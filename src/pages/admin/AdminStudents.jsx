@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as peopleApi from "../../api/people";
@@ -27,10 +27,53 @@ function getValue(obj, keys) {
 export default function AdminStudents() {
   const { user } = useAuth();
   const [search, setSearch] = useState("");
+  const [classFilter, setClassFilter] = useState("");
+  const [sort, setSort] = useState("name");
+  const [sortDir, setSortDir] = useState("asc");
   const { data, loading, error, refetch } = useApi(() => peopleApi.listStudents({ search: search || undefined }), [search]);
   const { data: classes } = useApi(() => academicsApi.listClasses(), []);
   const toast = useToast();
-  const pager = usePagination(data);
+
+  const sorted = useMemo(() => {
+    const list = (data || []).filter((s) => {
+      if (!classFilter) return true;
+      return String(s.class_id) === classFilter;
+    });
+    return [...list].sort((a, b) => {
+      let av, bv;
+      switch (sort) {
+        case "admission_no":
+          av = a.admission_no || ""; bv = b.admission_no || ""; break;
+        case "roll_number":
+          av = a.roll_number || ""; bv = b.roll_number || ""; break;
+        case "class": {
+          const ac = (classes || []).find((c) => c.class_id === a.class_id)?.name || "Unassigned";
+          const bc = (classes || []).find((c) => c.class_id === b.class_id)?.name || "Unassigned";
+          av = ac; bv = bc; break;
+        }
+        case "status":
+          av = a.present_today ? 1 : 0; bv = b.present_today ? 1 : 0; break;
+        case "name":
+        default:
+          av = a.name; bv = b.name; break;
+      }
+      if (typeof av === "string" && typeof bv === "string") {
+        return av.localeCompare(bv, undefined, { sensitivity: "base" }) * (sortDir === "asc" ? 1 : -1);
+      }
+      return (av > bv ? 1 : av < bv ? -1 : 0) * (sortDir === "asc" ? 1 : -1);
+    });
+  }, [data, classes, classFilter, sort, sortDir]);
+
+  const pager = usePagination(sorted);
+
+  function setSortField(field) {
+    setSortDir(sort === field && sortDir === "asc" ? "desc" : "asc");
+    setSort(field);
+  }
+
+  function sortIconClass(field) {
+    return sort === field ? `sort${sortDir[0].toUpperCase() + sortDir.slice(1)}` : "";
+  }
 
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
@@ -353,14 +396,49 @@ export default function AdminStudents() {
         </form>
       )}
 
-      <div className="field">
-        <FormField label="Search by name or admission no.">
-          <input
-            placeholder="Search by name or admission no."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </FormField>
+      <div className={styles.filterBar}>
+        <div className="field">
+          <FormField label="Search by name or admission no.">
+            <input
+              placeholder="Search by name or admission no."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </FormField>
+        </div>
+        <div className="field">
+          <FormField label="Class">
+            <Select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              aria-label="Filter by class"
+            >
+              <option value="">All classes</option>
+              {(classes || []).map((c) => (
+                <option key={c.class_id} value={c.class_id}>{c.name}</option>
+              ))}
+            </Select>
+          </FormField>
+        </div>
+      </div>
+
+      <div className={styles.studentHeader}>
+        <div className={styles.headerCell} onClick={() => setSortField("name")} role="button" tabIndex={0}>
+          Name <span className={`sortIcon ${sortIconClass("name")}`} aria-hidden="true"></span>
+        </div>
+        <div className={styles.headerCell} onClick={() => setSortField("admission_no")} role="button" tabIndex={0}>
+          Admission No <span className={`sortIcon ${sortIconClass("admission_no")}`} aria-hidden="true"></span>
+        </div>
+        <div className={styles.headerCell} onClick={() => setSortField("roll_number")} role="button" tabIndex={0}>
+          Roll No <span className={`sortIcon ${sortIconClass("roll_number")}`} aria-hidden="true"></span>
+        </div>
+        <div className={styles.headerCell} onClick={() => setSortField("class")} role="button" tabIndex={0}>
+          Class <span className={`sortIcon ${sortIconClass("class")}`} aria-hidden="true"></span>
+        </div>
+        <div className={styles.headerCell} onClick={() => setSortField("status")} role="button" tabIndex={0}>
+          Status <span className={`sortIcon ${sortIconClass("status")}`} aria-hidden="true"></span>
+        </div>
+        <div className={styles.headerCell}>Actions</div>
       </div>
 
       {loading && <Spinner />}
@@ -399,6 +477,8 @@ export default function AdminStudents() {
                     <div className={styles.studentAdmission}>
                       {s.roll_number ? <span>Roll: {s.roll_number}</span> : <span>Roll: —</span>}
                     </div>
+
+                    <div className={styles.studentAdmission}>{className}</div>
 
                     <div className={`cta-row ${styles.studentActions}`} onClick={(e) => e.stopPropagation()}>
                       <Pill tone={s.present_today ? "ok" : "warn"}>{s.present_today ? "Present" : "Absent"}</Pill>
