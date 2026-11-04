@@ -14,7 +14,7 @@ export default function PilotLeave() {
   const [toDate, setToDate] = useState("");
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const { data, loading, refetch } = useApi(() => leaveApi.listLeave(), []);
+  const { data, loading, refetch } = useApi(() => leaveApi.listMine(), []);
   const mine = (data || []).filter((l) => l.requester_type === "Pilot");
   const pager = usePagination(mine);
 
