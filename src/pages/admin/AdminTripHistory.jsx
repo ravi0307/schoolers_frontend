@@ -5,6 +5,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import Modal from "../../components/ui/Modal";
 import Select from "../../components/ui/Select";
+import DatePicker from "../../components/ui/DatePicker";
 import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
@@ -311,6 +312,8 @@ export default function AdminTripHistory() {
   const [filterRoute, setFilterRoute] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
   const [filterDirection, setFilterDirection] = useState("");
+  const [filterDateFrom, setFilterDateFrom] = useState("");
+  const [filterDateTo, setFilterDateTo] = useState("");
   const [selectedTripId, setSelectedTripId] = useState(null);
   const [reopenTrip, setReopenTrip] = useState(null);
   const [reopenReason, setReopenReason] = useState("");
@@ -325,9 +328,11 @@ export default function AdminTripHistory() {
     () => trips.filter((trip) =>
       (!filterRoute || trip.route_name === filterRoute) &&
       (!filterStatus || trip.status === filterStatus) &&
-      (!filterDirection || trip.direction === filterDirection)
+      (!filterDirection || trip.direction === filterDirection) &&
+      (!filterDateFrom || String(trip.trip_date || "").slice(0, 10) >= filterDateFrom) &&
+      (!filterDateTo || String(trip.trip_date || "").slice(0, 10) <= filterDateTo)
     ),
-    [trips, filterRoute, filterStatus, filterDirection]
+    [trips, filterRoute, filterStatus, filterDirection, filterDateFrom, filterDateTo]
   );
   const pager = usePagination(filteredTrips, 20);
 
@@ -388,6 +393,24 @@ export default function AdminTripHistory() {
             <option value="pickup">Pickup</option>
             <option value="drop">Drop</option>
           </Select>
+        </label>
+        <label>
+          From date
+          <DatePicker className={styles.filterInput} type="date"
+            value={filterDateFrom}
+            onChange={(event) => setFilterDateFrom(event.target.value)}
+            max={filterDateTo || undefined}
+            aria-label="From date"
+          />
+        </label>
+        <label>
+          To date
+          <DatePicker className={styles.filterInput} type="date"
+            value={filterDateTo}
+            onChange={(event) => setFilterDateTo(event.target.value)}
+            min={filterDateFrom || undefined}
+            aria-label="To date"
+          />
         </label>
       </section>
 
