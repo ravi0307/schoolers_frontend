@@ -2,6 +2,76 @@
   min-width: 0;
 }
 
+.filterBar {
+  display: flex;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
+}
+
+.studentHeader {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-bottom: 1px solid var(--color-border);
+  margin-bottom: var(--space-1);
+}
+
+.headerCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+  user-select: none;
+  flex: 1;
+  min-width: 0;
+}
+
+.headerCell:hover {
+  color: var(--color-text);
+}
+
+.sortIcon {
+  font-size: var(--font-size-xs);
+  opacity: 0.45;
+}
+
+.sortAsc {
+  color: var(--color-focus);
+}
+
+.sortDesc {
+  color: var(--color-focus);
+}
+
+.sortAsc .sortIcon,
+.sortDesc .sortIcon {
+  opacity: 1;
+}
+
+.sortAsc::after, .sortDesc::after {
+  content: " ▲";
+}
+
+.sortDesc::after {
+  content: " ▼";
+}
+
+@media (max-width: 42rem) {
+  .filterBar {
+    flex-direction: column;
+  }
+
+  .studentHeader {
+    display: none;
+  }
+}
+
 .studentRow {
   display: flex;
   align-items: center;
