@@ -24,10 +24,31 @@ export const addStudentToRoute = (routeId, studentId, data) =>
   client.post(`/routes/${routeId}/students/${studentId}`, data).then((r) => r.data);
 export const removeStudentFromRoute = (routeId, studentId) =>
   client.delete(`/routes/${routeId}/students/${studentId}`);
-export const updatePickupStatus = (routeId, studentId, status) =>
-  client.patch(`/routes/${routeId}/students/${studentId}/status`, { status }).then((r) => r.data);
+export const updatePickupStatus = (routeId, studentId, status, stopId) =>
+  client.patch(`/routes/${routeId}/students/${studentId}/status`, {
+    status,
+    ...(stopId != null ? { stop_id: stopId } : {}),
+  }).then((r) => r.data);
 
 export const getMyPickdropStatus = () => client.get("/routes/mine").then((r) => r.data);
+
+// Pilot journey status and stop-based progress (not GPS/live location).
+export const getRouteJourney = (routeId) =>
+  client.get(`/routes/${routeId}/journey`).then((r) => r.data);
+export const startRoute = (routeId, mode = "running") =>
+  client.post(`/routes/${routeId}/start`, { mode }).then((r) => r.data);
+export const markArrivedAtStop = (routeId, stopId) =>
+  client.post(`/routes/${routeId}/arrived`, { stop_id: stopId }).then((r) => r.data);
+export const markPickupCompleted = (routeId, stopId) =>
+  client.post(`/routes/${routeId}/pickup-completed`, { stop_id: stopId }).then((r) => r.data);
+export const markDropCompleted = (routeId, stopId) =>
+  client.post(`/routes/${routeId}/drop-completed`, { stop_id: stopId }).then((r) => r.data);
+export const moveToNextStop = (routeId, stopId) =>
+  client.post(`/routes/${routeId}/next-stop`, { stop_id: stopId }).then((r) => r.data);
+export const markRouteDelayed = (routeId, reason) =>
+  client.post(`/routes/${routeId}/delayed`, { reason }).then((r) => r.data);
+export const completeRoute = (routeId) =>
+  client.post(`/routes/${routeId}/complete`, { confirm: true }).then((r) => r.data);
 
 // Admin Trip History APIs
 export const listAdminTrips = (params) => client.get("/trips", { params }).then((r) => r.data);

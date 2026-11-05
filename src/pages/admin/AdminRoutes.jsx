@@ -37,11 +37,6 @@ function studentNameOf(student) {
   );
 }
 
-function pilotNameForId(pilotId, pilotRecords) {
-  const match = pilotRecords.find((record) => String(record.id) === String(pilotId));
-  return match ? match.value : "";
-}
-
 function stopOptionLabel(stop) {
   const legs = [];
   if (stop.pickup_time) legs.push(`Pickup ${stop.pickup_time}`);
@@ -58,18 +53,34 @@ function pilotIdOf(route, pilotRecords) {
   return match ? match.id : "";
 }
 
-function RouteDetail({ route, onBack, onChanged, vehicleRecords, pilotRecords }) {
+function RouteDetail({ route, onBack, onChanged, vehicleRecords, pilotRecords, openEditor = false }) {
   const toast = useToast();
   const [routeSummary, setRouteSummary] = useState(route);
-  const [routeEditOpen, setRouteEditOpen] = useState(false);
+
+  const [routeEditOpen, setRouteEditOpen] = useState(!!openEditor);
   const [routeVehicle, setRouteVehicle] = useState(route.vehicle || "");
   const [routeDriver, setRouteDriver] = useState(pilotIdOf(route, pilotRecords) || "");
   const [savingRoute, setSavingRoute] = useState(false);
-  const { data: stops, refetch: refetchStops } = useApi(() => transportApi.listStops(route.route_id), [route.route_id]);
-  const { data: routeStudents, refetch: refetchStudents } = useApi(
-    () => transportApi.listRouteStudents(route.route_id),
-    [route.route_id]
+  const { data: stops, loading: stopsLoading, error: stopsError, refetch: refetchStops } = useApi(
+    () => transportApi.listStops(route.route_id),
+    [route.route_id],
   );
+  const {
+    data: routeStudents,
+    loading: studentsLoading,
+    error: studentsError,
+    refetch: refetchStudents,
+  } = useApi(() => transportApi.listRouteStudents(route.route_id), [route.route_id]);
+
+  if (stopsError || studentsError) {
+    return (
+      <main className={styles.page}>
+        <button className={`btn ghost sm ${styles.back}`} type="button" onClick={onBack}>← Back to Routes</button>
+        <ErrorBanner message="Could not load route details. Please try again." />
+      </main>
+    );
+  }
+
   const stopsPager = usePagination(stops);
   const routeStudentsPager = usePagination(routeStudents);
   const { data: allStudents, refetch: refetchAvailableStudents } = useApi(
@@ -87,8 +98,8 @@ function RouteDetail({ route, onBack, onChanged, vehicleRecords, pilotRecords })
   const [selectedStopId, setSelectedStopId] = useState("");
 
   function openRouteEditor() {
-    setRouteVehicle(routeSummary.vehicle || "");
-    setRouteDriver(pilotIdOf(routeSummary, pilotRecords) || "");
+    setRouteVehicle(route.vehicle || "");
+    setRouteDriver(pilotIdOf(route, pilotRecords) || "");
     setRouteEditOpen(true);
   }
 
@@ -101,7 +112,7 @@ function RouteDetail({ route, onBack, onChanged, vehicleRecords, pilotRecords })
 
     setSavingRoute(true);
     try {
-      await transportApi.updateRoute(route.route_id, {
+      const updatedRoute = await transportApi.updateRoute(route.route_id, {
         vehicle: routeVehicle,
         driver_pilot_id: Number(routeDriver),
       });
@@ -109,12 +120,11 @@ function RouteDetail({ route, onBack, onChanged, vehicleRecords, pilotRecords })
       onChanged();
       setRouteSummary((current) => ({
         ...current,
-        vehicle: routeVehicle,
-        driver_name: pilotNameForId(routeDriver, pilotRecords),
+        vehicle: updatedRoute.vehicle,
+        driver_name: updatedRoute.driver_name,
       }));
       setRouteEditOpen(false);
       toast("Route assignment updated");
-      onChanged();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
@@ -289,7 +299,7 @@ function RouteDetail({ route, onBack, onChanged, vehicleRecords, pilotRecords })
               <Select value={routeDriver} onChange={(e) => setRouteDriver(e.target.value)} disabled={!pilotRecords.length} aria-label="Driver">
                 <option value="">Select driver</option>
                 {pilotRecords.map((record) => (
-                  <option key={record.id} value={record.value}>{record.value} · {record.username}</option>
+                  <option key={record.id} value={record.id}>{record.value} · {record.username}</option>
                 ))}
               </Select>
             </div>
@@ -468,6 +478,7 @@ export default function AdminRoutes() {
   const { data: pilots } = useApi(() => transportApi.listPilots(), []);
   const toast = useToast();
   const [selected, setSelected] = useState(null);
+  const [editRouteId, setEditRouteId] = useState(null);
   const [formOpen, setFormOpen] = useState(false);
   const [name, setName] = useState("");
   const [vehicle, setVehicle] = useState("");
@@ -591,10 +602,11 @@ export default function AdminRoutes() {
       <AdminShell>
         <RouteDetail
           route={selected}
-          onBack={() => setSelected(null)}
+          onBack={() => { setSelected(null); setEditRouteId(null); }}
           onChanged={refetch}
           vehicleRecords={vehicleRecords}
           pilotRecords={pilotRecords}
+          openEditor={editRouteId === selected?.route_id}
         />
       </AdminShell>
     );
@@ -683,8 +695,14 @@ export default function AdminRoutes() {
                           <td className={styles.tableActions}>
                             <button className="btn ghost sm" onClick={(e) => {
                               e.stopPropagation();
+                              setEditRouteId(null);
                               setSelected(r);
                             }}>View</button>
+                            <button className="btn ghost sm" onClick={(e) => {
+                              e.stopPropagation();
+                              setEditRouteId(r.route_id);
+                              setSelected(r);
+                            }}>Edit</button>
                           </td>
                         </tr>
                       ))}
