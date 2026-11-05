@@ -21,10 +21,17 @@ export default function PilotPickDrop() {
   );
   const pager = usePagination(students);
 
-  async function cycleStatus(studentId, current) {
+  async function cycleStatus(student) {
+    const studentId = student.student_id;
+    const current = student.status;
     const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(current) + 1) % STATUS_CYCLE.length];
+    const stopId = next === "picked"
+      ? student.pickup_stop_id
+      : next === "dropped"
+        ? student.drop_stop_id
+        : undefined;
     try {
-      await transportApi.updatePickupStatus(route.route_id, studentId, next);
+      await transportApi.updatePickupStatus(route.route_id, studentId, next, stopId);
       refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
@@ -67,13 +74,14 @@ export default function PilotPickDrop() {
                 <div className="meta">
                   <b>{s.student_name || `Student #${s.student_id}`}</b>
                 </div>
-                <span
+                <button
+                  type="button"
                   className={`pill ${STATUS_TONE[s.status]}`}
-                  style={{ cursor: "pointer" }}
-                  onClick={() => cycleStatus(s.student_id, s.status)}
+                  disabled={route.status !== "At Stop"}
+                  onClick={() => cycleStatus(s)}
                 >
-                  {s.status}
-                </span>
+                  {s.status} · {route.status === "At Stop" ? "Update" : "at next stop"}
+                </button>
               </div>
             ))
           ) : (

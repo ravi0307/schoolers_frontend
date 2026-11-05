@@ -917,6 +917,7 @@ test("route driver select is fed by the pilot endpoint and keyed on pilot_id", (
     /pilot\.is_active !== false/,
     /pilot\.full_name \|\| pilot\.username/,
     /<Select value=\{driver\} onChange=\{\(e\) => setDriver\(e\.target\.value\)\} disabled=\{!pilots\}/,
+    /<Select value=\{routeDriver\}[\s\S]*?<option key=\{record\.id\} value=\{record\.id\}/,
   ]);
 });
 

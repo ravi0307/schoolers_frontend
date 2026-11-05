@@ -8,6 +8,18 @@ export const listMyTrips = (params) =>
 export const getMyTripDetails = (tripId) =>
   client.get(`/trips/mine/${tripId}`).then((r) => r.data);
 
+export const createTrip = (data) =>
+  client.post("/trips", data).then((r) => r.data);
+
+export const startTrip = (tripId) =>
+  client.post(`/trips/${tripId}/start`).then((r) => r.data);
+
+export const completeTrip = (tripId) =>
+  client.post(`/trips/${tripId}/complete`).then((r) => r.data);
+
+export const updateTripStudent = (tripId, studentId, data) =>
+  client.patch(`/trips/${tripId}/students/${studentId}`, data).then((r) => r.data);
+
 /** GET /trips/children/{student_id} */
 export const getChildTripHistory = (studentId, params) =>
   client.get(`/trips/children/${studentId}`, { params }).then((r) => r.data);

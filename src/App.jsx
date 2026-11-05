@@ -67,6 +67,7 @@ import PilotBroadcast from "./pages/pilot/PilotBroadcast";
 import PilotLeave from "./pages/pilot/PilotLeave";
 import PilotReport from "./pages/pilot/PilotReport";
 import PilotTrips from "./pages/pilot/PilotTrips";
+import VehicleCurrentStatus from "./pages/pilot/VehicleCurrentStatus";
 
 import MasterSchools from "./pages/master/MasterSchools";
 import MasterSchoolDetail from "./pages/master/MasterSchoolDetail";
@@ -82,7 +83,7 @@ function RootRedirect() {
     teacher: "/teacher/dashboard",
     admin: "/admin/dashboard",
     subadmin: "/admin/dashboard",
-    pilot: "/pilot/pickdrop",
+    pilot: "/pilot/current-status",
     master: "/master/schools",
     submaster: "/master/schools",
     staff: "/staff/broadcast",
@@ -213,13 +214,14 @@ export default function App() {
               element={
                 <ProtectedRoute roles={["pilot"]}>
                   <Routes>
+                    <Route path="current-status" element={<VehicleCurrentStatus />} />
                     <Route path="pickdrop" element={<PilotPickDrop />} />
                     <Route path="broadcast" element={<PilotBroadcast />} />
                     <Route path="leave" element={<PilotLeave />} />
                     <Route path="trips" element={<PilotTrips />} />
                     <Route path="report" element={<PilotReport />} />
                     <Route path="profile" element={<UserProfile />} />
-                    <Route path="*" element={<Navigate to="/pilot/pickdrop" replace />} />
+                    <Route path="*" element={<Navigate to="/pilot/current-status" replace />} />
                   </Routes>
                 </ProtectedRoute>
               }
