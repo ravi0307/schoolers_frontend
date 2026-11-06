@@ -5,12 +5,23 @@ import test from "node:test";
 const page = fs.readFileSync("src/pages/admin/AdminDashboard.jsx", "utf8");
 const styles = fs.readFileSync("src/pages/admin/AdminDashboard.module.css", "utf8");
 
-test("dashboard quick cards use a light surface and tokenized responsive styles", () => {
+test("admin dashboard uses data-backed widgets, navigation, and responsive tokenized styles", () => {
   assert.match(page, /import styles from "\.\/AdminDashboard\.module\.css"/);
-  assert.match(page, /className=\{`card \$\{styles\.quickCard\}`\}/);
-  assert.doesNotMatch(page, /style=\{\{/);
+  assert.match(page, /schoolOverview\(user\?\.schoolId\)/);
+  assert.match(page, /summarizeTransport\(routeRows, vehicleRows\)/);
+  assert.match(page, /studentsByClass\(studentRows, classRows\)/);
+  assert.match(page, /upcomingSchoolEvents\(/);
+  assert.match(page, /communicationApi\.listBroadcasts\(\)/);
+  assert.match(page, /setRefreshKey\(\(key\) => key \+ 1\)/);
+  assert.match(page, /Add Student/);
+  assert.match(page, /Review Leave/);
+  assert.match(page, /\/admin\/vehicle-monitoring/);
+  assert.match(page, /routeEnabled \? transportApi\.listRoutes\(\)/);
   assert.doesNotMatch(page, /#[0-9a-fA-F]{3,8}\b/);
-  assert.match(styles, /color: var\(--color-text\)/);
-  assert.match(styles, /var\(--surface-text-muted, var\(--color-text-muted\)\)/);
+  assert.doesNotMatch(styles, /#[0-9a-fA-F]{3,8}\b/);
+  assert.match(styles, /background: var\(--color-surface\)/);
+  assert.match(styles, /grid-template-columns: repeat\(8, minmax\(0, 1fr\)\)/);
   assert.match(styles, /@media \(max-width: 42rem\)/);
+  assert.match(styles, /@media \(max-width: 78rem\)/);
+  assert.match(styles, /overflow-x: auto/);
 });

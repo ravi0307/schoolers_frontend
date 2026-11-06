@@ -73,15 +73,15 @@ test("the shared calendar uses theme tokens for surfaces, states, and positionin
 
 test("filter-panel date inputs use the tokenized filter control", () => {
   const page = read("src/pages/admin/AdminTripHistory.jsx");
-  assert.match(page, /<DatePicker className=\{styles\.filterInput\} type="date"/);
+  assert.match(page, /<DatePicker className=\{styles\.filterInput\} value=\{filters\.(?:from_date|to_date)\}/);
   const css = read("src/pages/admin/AdminTripHistory.module.css");
-  const body = ruleBody(css, "\\.filterInput", "trip history filter input");
+  const body = ruleBody(css, "\\.filterSelect,\\s*\\.filterInput,\\s*\\.pageSizeSelect", "trip history filter input");
   assert.match(body, /height:\s*var\(--control-height\)/);
   assert.match(body, /border-radius:\s*var\(--radius-md\)/);
-  assert.match(body, /background-color:\s*var\(--color-surface-raised\)/);
+  assert.match(body, /background:\s*var\(--color-surface-raised\)/);
   assert.match(body, /color:\s*var\(--color-text\)/);
   assert.doesNotMatch(body, /#[0-9a-fA-F]{3,8}\b|\b\d+px\b/);
-  assert.match(css, /\.filtersBar :global\(\[data-date-picker-root\]\)/);
+  assert.match(css, /\.filterForm :global\(\[data-date-picker-root\]\)/);
 });
 
 test("all application date and month callsites use the shared DatePicker", () => {
