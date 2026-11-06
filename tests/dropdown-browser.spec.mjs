@@ -187,6 +187,60 @@ test("admin broadcast dropdowns open as real portal menus at every target width"
   }
 });
 
+test("admin broadcast pagination shows one summary and preserves the applied search", async ({ browser, baseURL }) => {
+  const session = await openPage(browser, baseURL, "admin", 1440);
+  const broadcasts = Array.from({ length: 14 }, (_, index) => ({
+    broadcast_id: index + 1,
+    sender_user_id: 1,
+    sender_name: "Ravi Admin",
+    role_name: "School Admin",
+    scope: "school",
+    message: `Notice ${String(index + 1).padStart(2, "0")} for the school community.`,
+    created_at: `2026-10-${String(30 - index).padStart(2, "0")}T08:30:00Z`,
+  }));
+  try {
+    await session.page.route("**/api/v1/broadcasts**", (route) => route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify(broadcasts),
+    }));
+    await gotoRoute(session.page, baseURL, "/admin/broadcast");
+
+    const search = session.page.getByRole("textbox", { name: "Search broadcasts" });
+    await search.fill("school community");
+    await session.page.getByRole("button", { name: /Apply Filters/ }).click();
+
+    const footer = session.page.locator('footer[aria-label="Broadcast pagination"]');
+    await expect(footer).toHaveCount(1);
+    await expect(footer).toContainText("Showing 1–10 of 14 broadcasts");
+    await expect(footer.getByText("Page 1 of 2")).toBeVisible();
+    await expect(session.page.getByRole("button", { name: "Previous page" })).toBeDisabled();
+    await expect(session.page.getByRole("button", { name: "Next page" })).toBeEnabled();
+    await expect(session.page.locator("article")).toHaveCount(10);
+
+    await session.page.getByRole("button", { name: "Next page" }).click();
+    await expect(footer).toContainText("Showing 11–14 of 14 broadcasts");
+    await expect(footer.getByText("Page 2 of 2")).toBeVisible();
+    await expect(session.page.getByRole("button", { name: "Previous page" })).toBeEnabled();
+    await expect(session.page.getByRole("button", { name: "Next page" })).toBeDisabled();
+    await expect(session.page.locator("article")).toHaveCount(4);
+    await expect(session.page.getByRole("heading", {
+      name: "Notice 11 for the school community.",
+      exact: true,
+    })).toBeVisible();
+
+    await session.page.getByRole("button", { name: "Previous page" }).click();
+    await expect(footer).toContainText("Showing 1–10 of 14 broadcasts");
+    await expect(session.page.getByRole("textbox", { name: "Search broadcasts" })).toHaveValue("school community");
+    await expect(session.page.locator("article")).toHaveCount(10);
+
+    assertNoWrites(session.api, assert);
+    assertBrowserHealthy(session.errors, "/admin/broadcast", 1440);
+  } finally {
+    await closePage(session);
+  }
+});
+
 test("accounts sort, period, and fee-dialog dropdowns open without committing data", async ({ browser, baseURL }) => {
   for (const width of TARGET_WIDTHS) {
     const session = await openPage(browser, baseURL, "admin", width);

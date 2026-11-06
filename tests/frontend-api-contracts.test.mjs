@@ -385,8 +385,20 @@ test("parent pages keep per-child selection in every layout", () => {
   assert.match(shell, /selectedChildId/);
 });
 
-test("broadcast history is split vertically 50-50 into Posted and Received columns", () => {
-  for (const file of ["src/pages/admin/AdminBroadcast.jsx", "src/pages/teacher/TeacherBroadcast.jsx"]) {
+test("admin broadcast history uses direction tabs while teacher history keeps its two columns", () => {
+  assertContains("src/pages/admin/AdminBroadcast.jsx", [
+    /Posted by Me \/ School/,
+    /Received Broadcasts/,
+    /splitBroadcastsByAuthor\(filteredBroadcasts, user\)/,
+    /role="tablist"/,
+    /Apply Filters/,
+    /View Details/,
+  ]);
+  assertContains("src/pages/admin/AdminBroadcast.module.css", [
+    /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
+    /@media \(max-width: 48rem\)/,
+  ]);
+  for (const file of ["src/pages/teacher/TeacherBroadcast.jsx"]) {
     assertContains(file, [
       /Posted \(Outgoing\)/,
       /Received \(Incoming\)/,
@@ -660,7 +672,6 @@ test("pagination caps every list at 25 records per page", () => {
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
     "src/pages/admin/AdminRoutes.jsx",
-    "src/pages/admin/AdminBroadcast.jsx",
     "src/pages/admin/AdminLeave.jsx",
     "src/pages/admin/AdminNotifications.jsx",
     "src/components/gallery/GalleryView.jsx",
