@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft,
   ArrowRight,
   Bus,
   CalendarDays,
@@ -15,7 +14,6 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
 import PilotShell from "../../components/layout/PilotShell";
 import Modal from "../../components/ui/Modal";
 import { useApi } from "../../hooks/useApi";
@@ -214,7 +212,6 @@ function ConfirmationDialog({ kind, route, journey, stops, students, pendingItem
 
 export default function VehicleCurrentStatus() {
   const toast = useToast();
-  const navigate = useNavigate();
   const [dialog, setDialog] = useState(null);
   const [delayReason, setDelayReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -790,10 +787,6 @@ export default function VehicleCurrentStatus() {
             )}
 
             <section className={styles.actionBar} aria-label="Journey actions">
-              <button type="button" className={`btn ghost ${styles.backAction}`} onClick={() => navigate("/pilot/pickdrop")}>
-                <ArrowLeft size={18} /> Back to Route
-              </button>
-              <span className={styles.actionSpacer} />
               {status === "Scheduled" && (
                 <button type="button" className={`${styles.primaryAction} btn primary`} disabled={busy} onClick={() => setDialog("start")}>
                   <Bus size={18} /> Start Journey

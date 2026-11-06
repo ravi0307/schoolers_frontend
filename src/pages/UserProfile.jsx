@@ -66,7 +66,7 @@ const HOME_BY_ROLE = {
   staff: "/staff/broadcast",
   admin: "/admin/dashboard",
   subadmin: "/admin/dashboard",
-  pilot: "/pilot/pickdrop",
+  pilot: "/pilot/current-status",
   master: "/master/schools",
   submaster: "/master/schools",
 };

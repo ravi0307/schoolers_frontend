@@ -31,6 +31,8 @@ export const updatePickupStatus = (routeId, studentId, status, stopId) =>
   }).then((r) => r.data);
 
 export const getMyPickdropStatus = () => client.get("/routes/mine").then((r) => r.data);
+export const getMyChildVehicleStatus = (studentId) =>
+  client.get(`/routes/mine/${studentId}/vehicle-status`).then((r) => r.data);
 
 // Pilot journey status and stop-based progress (not GPS/live location).
 export const getRouteJourney = (routeId) =>
