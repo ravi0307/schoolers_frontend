@@ -3,6 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { normalizeTripList, resolveTripRoster } from "../src/utils/tripHistory.js";
+import { buildTripAuditEvents, tripActivityLabels } from "../src/utils/adminTripHistory.js";
 
 const source = (file) => fs.readFileSync(path.resolve(file), "utf8");
 
@@ -121,25 +122,75 @@ test("parent trip history renders normalized records and pickup/drop details", (
   assert.match(styles, /@media \(max-width:\s*40rem\)[\s\S]*?\.tripRow\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto/s);
 });
 
-test("admin completed trip details expose stop and child outcome breakdowns", () => {
+test("admin trip history exposes paginated summaries and detailed recorded activity", () => {
   const page = source("src/pages/admin/AdminTripHistory.jsx");
   const styles = source("src/pages/admin/AdminTripHistory.module.css");
 
-  assert.match(page, /<TripDetails trip=\{trip\} \/>/);
-  assert.match(page, /aria-expanded=\{expanded\}/);
-  assert.match(page, /\{expanded \? "Hide" : "Details"\}/);
-  assert.match(page, /<h2>Stops<\/h2>/);
-  assert.match(page, /Children \(\{students\.length\} expected, \{boarded\} boarded, \{didNotBoard\} did not board\)/);
+  assert.match(page, /<TripDetails[\s\S]*?trip=\{selectedTrip\}/);
+  assert.match(page, /<h3>Route progress<\/h3>/);
   assert.match(page, /academicsApi\.listClasses\(\)/);
-  assert.match(page, /transportApi\.listRouteStudents\(trip\.route_id\)/);
   assert.match(page, /isCurrentRouteRoster/);
   assert.match(page, /not a historical snapshot/);
-  assert.match(page, /student_name \|\| `Child #/);
-  assert.match(styles, /\.detailRow > td\s*\{[^}]*background:\s*#fff/s);
-  assert.match(styles, /\.nestedTable \.missingCell\s*\{[^}]*text-align:\s*center/s);
-  assert.match(styles, /\.filtersBar\s*\{[^}]*grid-template-columns:\s*repeat\(auto-fit,\s*minmax\(min\(100%,\s*var\(--filter-col-min\)\),\s*1fr\)\)/s);
-  assert.match(styles, /\.tableScroll\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(styles, /\.nestedTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(styles, /\.reopenModal\s*\{[^}]*max-width:\s*min\(100%,\s*44rem\)/s);
-  assert.match(styles, /@media \(max-width:\s*40rem\)[\s\S]*?\.detailSummary\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+  assert.match(page, /student_name \|\| `Student #/);
+  assert.match(page, /transportApi\.listAdminTrips\(params\)/);
+  assert.match(page, /page_size:\s*pageSize/);
+  assert.match(page, /transportApi\.listRouteStudents\(trip\.route_id\)/);
+  assert.match(page, /buildTripAuditEvents\(details\)/);
+  assert.match(page, /stop_progress/);
+  assert.match(page, /Apply filters/);
+  assert.match(page, /aria-label="Rows per page"/);
+  assert.match(page, /aria-label="Trip summary"/);
+  assert.match(page, /Student Activity \(\{students\.length\}\)/);
+  assert.match(page, /Journey Events \(\{events\.length\}\)/);
+  assert.match(styles, /width:\s*min\(32vw,\s*32rem\)/);
+  assert.match(styles, /\.detailTab\[aria-selected="true"\]/);
+  assert.match(styles, /\.drawerOverlay\s*\{[^}]*justify-content:\s*flex-end/s);
+  assert.match(styles, /\.routeTimeline\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(styles, /\.studentTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(styles, /@media \(max-width:\s*40rem\)[\s\S]*?\.filterForm\s*\{[^}]*display:\s*none/s);
+});
+
+test("admin trip activity keeps missing pickup and drop outcomes distinct", () => {
+  assert.deepEqual(tripActivityLabels({
+    direction: "pickup",
+    boarded_count: 2,
+    did_not_board_count: 1,
+    pending_pickup_count: 1,
+    dropped_count: 1,
+    drop_not_recorded_count: 1,
+    pending_drop_count: 2,
+  }), {
+    pickup: ["2 boarded", "1 not boarded", "1 pickup pending"],
+    drop: [],
+  });
+  assert.deepEqual(tripActivityLabels({
+    direction: "drop",
+    dropped_count: 1,
+    drop_not_recorded_count: 1,
+    pending_drop_count: 2,
+  }), {
+    pickup: [],
+    drop: ["1 dropped", "1 drop not recorded", "2 drop pending"],
+  });
+});
+
+test("admin trip audit events use persisted timestamps and leave absent times unspecified", () => {
+  const events = buildTripAuditEvents({
+    status: "cancelled",
+    started_at: "2026-09-01T07:30:00",
+    cancelled_at: "2026-09-01T08:00:00",
+    cancelled_by: 10,
+    students: [
+      { student_id: 1, student_name: "Aarav", boarding_status: "picked", boarding_at: "2026-09-01T07:40:00", drop_status: "pending" },
+      { student_id: 2, student_name: "Anika", boarding_status: "did_not_board", drop_status: "pending" },
+    ],
+  });
+
+  assert.deepEqual(events.map(({ type }) => type), [
+    "Journey started",
+    "Aarav boarded",
+    "Journey cancelled",
+  ]);
+  assert.equal(events[2].actor, "User #10");
+  assert.ok(events.every((event) => event.timestamp instanceof Date));
 });

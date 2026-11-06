@@ -94,7 +94,7 @@ test("page-specific dropdown overrides keep light tokenized surfaces", () => {
   const tripHistoryCss = read("src/pages/admin/AdminTripHistory.module.css");
   const tripHistorySelect = ruleBody(
     tripHistoryCss,
-    "\\.filterSelect,\\s*\\.filterInput",
+    "\\.filterSelect,\\s*\\.filterInput,\\s*\\.pageSizeSelect",
     "AdminTripHistory filter controls"
   );
   assert.match(tripHistorySelect, /background(?:-color)?:\s*var\(--color-surface-raised\)/);
