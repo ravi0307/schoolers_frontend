@@ -285,7 +285,9 @@ export default function VehicleCurrentStatus() {
               : "pending"
           : tripStudent?.drop_status === "dropped"
             ? "dropped"
-            : "pending";
+            : tripStudent?.drop_status === "drop_not_recorded"
+              ? "drop_not_recorded"
+              : "pending";
         return { ...student, tripStudent, status };
       }),
     [activityMode, data?.students, tripStudentsById],
@@ -319,7 +321,7 @@ export default function VehicleCurrentStatus() {
         label: `Pickup · ${studentName}${assignedStops[0] ? ` · ${assignedStops[0]}` : ""}`,
       });
     }
-    if (activityMode === "drop" && student.status !== "dropped") {
+    if (activityMode === "drop" && !["dropped", "drop_not_recorded"].includes(student.status)) {
       pending.push({
         student_id: student.student_id,
         activity: "drop",
@@ -424,10 +426,18 @@ export default function VehicleCurrentStatus() {
     const assigned = stop
       ? studentStatusForStop(student, stop)[mode]
       : student[`${mode}_stop_id`] != null;
-    return assigned && (mode === "pickup" ? student.status === "pending" : student.status !== "dropped");
+    return assigned && (
+      mode === "pickup"
+        ? student.status === "pending"
+        : !["dropped", "drop_not_recorded"].includes(student.status)
+    );
   };
   const pickedActivityCount = currentStopStudents.filter((student) => student.status === "picked").length;
-  const absentActivityCount = currentStopStudents.filter((student) => student.status === "did_not_board").length;
+  const absentActivityCount = currentStopStudents.filter((student) => (
+    activityMode === "pickup"
+      ? student.status === "did_not_board"
+      : student.status === "drop_not_recorded"
+  )).length;
   const droppedActivityCount = currentStopStudents.filter((student) => student.status === "dropped").length;
   const pendingActivityCount = currentStopStudents.filter(
     (student) => hasPendingActivity(student, activeStop, activityMode),
@@ -658,7 +668,10 @@ export default function VehicleCurrentStatus() {
                       <span className={styles.countAbsent}><X size={15} /> {absentActivityCount} Absent</span>
                     </>
                   ) : (
-                    <span className={styles.countDone}><Check size={17} /> {droppedActivityCount} Dropped</span>
+                    <>
+                      <span className={styles.countDone}><Check size={17} /> {droppedActivityCount} Dropped</span>
+                      <span className={styles.countAbsent}><X size={15} /> {absentActivityCount} Absent</span>
+                    </>
                   )}
                   <span className={styles.countPending}><Hourglass size={16} /> {pendingActivityCount} Pending</span>
                 </div>
@@ -693,13 +706,13 @@ export default function VehicleCurrentStatus() {
                           );
                           const currentActivity = activeStop ? studentStatusForStop(student, activeStop) : { pickup: false, drop: false };
                           const pickupDone = ["picked", "did_not_board"].includes(student.status);
-                          const dropDone = student.status === "dropped";
+                          const dropDone = ["dropped", "drop_not_recorded"].includes(student.status);
                           const canPickUp = student.status === "pending" && currentActivity.pickup && isAtStop;
                           const canDropOff = currentActivity.drop && isAtStop && student.status === "pending";
                           const activityDone = activityMode === "pickup" ? pickupDone : dropDone;
                           const activityPending = activityMode === "pickup"
                             ? student.status === "pending"
-                            : student.status !== "dropped";
+                            : !["dropped", "drop_not_recorded"].includes(student.status);
                           const scheduledTime = activityMode === "pickup"
                             ? activityStop?.pickup_time
                             : activityStop?.drop_time;
@@ -711,10 +724,10 @@ export default function VehicleCurrentStatus() {
                               <td data-label="Student"><strong>{student.student_name || `Student #${student.student_id}`}</strong></td>
                               <td data-label="Class">{student.class_name || student.grade_level || student.class || "—"}</td>
                               <td data-label={activityMode === "pickup" ? "Pickup" : "Drop"}>
-                                <span className={`${styles.activityStatus} ${student.status === "did_not_board" ? styles.activityAbsent : activityDone ? styles.activityDone : styles.activityPending}`}>
-                                  {student.status === "did_not_board" ? <X size={15} /> : activityDone ? <Check size={15} /> : <Hourglass size={14} />}
+                                <span className={`${styles.activityStatus} ${["did_not_board", "drop_not_recorded"].includes(student.status) ? styles.activityAbsent : activityDone ? styles.activityDone : styles.activityPending}`}>
+                                  {["did_not_board", "drop_not_recorded"].includes(student.status) ? <X size={15} /> : activityDone ? <Check size={15} /> : <Hourglass size={14} />}
                                     {activityDone
-                                      ? activityMode === "pickup" && student.status === "did_not_board"
+                                      ? ["did_not_board", "drop_not_recorded"].includes(student.status)
                                         ? "Absent"
                                         : activityMode === "pickup" ? "Picked" : "Dropped"
                                       : "Pending"}
@@ -734,9 +747,14 @@ export default function VehicleCurrentStatus() {
                                     </button>
                                   </div>
                                 ) : activityPending && activityMode === "drop" && canDropOff ? (
-                                  <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "dropped")}>
-                                    <Check size={15} /> Mark Dropped
-                                  </button>
+                                  <div className={styles.studentActions}>
+                                    <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "dropped")}>
+                                      <Check size={15} /> Mark Dropped
+                                    </button>
+                                    <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "absent")}>
+                                      <X size={15} /> Mark Absent
+                                    </button>
+                                  </div>
                                 ) : "—"}
                               </td>
                             </tr>

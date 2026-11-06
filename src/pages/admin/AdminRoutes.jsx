@@ -484,6 +484,7 @@ export default function AdminRoutes() {
   const [vehicle, setVehicle] = useState("");
   const [driver, setDriver] = useState("");
   const [editingVehicleId, setEditingVehicleId] = useState(null);
+  const [deletingRouteId, setDeletingRouteId] = useState(null);
   const [vehicleDraft, setVehicleDraft] = useState("");
   const [vehicleTypeDraft, setVehicleTypeDraft] = useState("");
   const [vehicleRegistrationDraft, setVehicleRegistrationDraft] = useState("");
@@ -571,6 +572,20 @@ export default function AdminRoutes() {
       refetchVehicles();
     } catch (err) {
       toast(apiErrorMessage(err));
+    }
+  }
+
+  async function removeRoute(route) {
+    if (!window.confirm(`Remove route "${route.name}"? This will deactivate it.`)) return;
+    setDeletingRouteId(route.route_id);
+    try {
+      await transportApi.deleteRoute(route.route_id);
+      toast("Route removed");
+      refetch();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setDeletingRouteId(null);
     }
   }
 
@@ -695,14 +710,20 @@ export default function AdminRoutes() {
                           <td className={styles.tableActions}>
                             <button className="btn ghost sm" onClick={(e) => {
                               e.stopPropagation();
-                              setEditRouteId(null);
-                              setSelected(r);
-                            }}>View</button>
-                            <button className="btn ghost sm" onClick={(e) => {
-                              e.stopPropagation();
                               setEditRouteId(r.route_id);
                               setSelected(r);
                             }}>Edit</button>
+                            <button
+                              className="btn danger sm"
+                              type="button"
+                              disabled={deletingRouteId === r.route_id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                removeRoute(r);
+                              }}
+                            >
+                              {deletingRouteId === r.route_id ? "Removing…" : "Remove"}
+                            </button>
                           </td>
                         </tr>
                       ))}

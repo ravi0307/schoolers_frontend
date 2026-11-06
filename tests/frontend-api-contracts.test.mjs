@@ -970,6 +970,7 @@ test("no frontend module posts a teacher id where the API now expects staff_id",
 const ADMIN_SHELL = "src/components/layout/AdminShell.jsx";
 const ADMIN_NAV = [
   "/admin/dashboard",
+  "/admin/vehicle-monitoring",
   "/admin/routes",
   "/admin/trips",
   "/admin/broadcast",

@@ -73,6 +73,17 @@ test("pickup and drop journeys are separate and end is gated by current-directio
   assert.doesNotMatch(page, /Move to Next Stop/);
 });
 
+test("Pilot can mark a drop student absent and the outcome completes their drop activity", () => {
+  const page = source("src/pages/pilot/VehicleCurrentStatus.jsx");
+
+  assert.match(page, /drop_status === "drop_not_recorded"[\s\S]*?"drop_not_recorded"/);
+  assert.match(page, /updateStudent\(student, "absent"\)/);
+  assert.match(page, /drop_status: status === "dropped" \? "dropped" : "drop_not_recorded"/);
+  assert.match(page, /!?\["dropped", "drop_not_recorded"\]\.includes\(student\.status\)/);
+  assert.match(page, /\["did_not_board", "drop_not_recorded"\]\.includes\(student\.status\)[\s\S]*?"Absent"/);
+  assert.match(page, /Mark Absent/);
+});
+
 test("Pilot pickup and drop tabs show only their respective student actions", () => {
   const page = source("src/pages/pilot/VehicleCurrentStatus.jsx");
   assert.match(page, /setActivityMode\("pickup"\)/);

@@ -17,6 +17,7 @@ export const FEATURES = [
 // backend on each request).
 export const NAV_FEATURES = {
   "/admin/routes": "route_enabled",
+  "/admin/vehicle-monitoring": "route_enabled",
   "/admin/trips": "route_enabled",
   "/admin/build-your-site": "website_enabled",
   "/admin/accounts": ["fees_enabled", "salary_enabled"],

@@ -76,3 +76,16 @@ test("Add Route lives in the route card head and opens inside the card", () => {
   assert.match(styles, /\.routeListHead\s*\{[^}]*justify-content:\s*space-between/s);
   assert.match(styles, /\.routeListHead\s*\{[^}]*align-items:\s*center/s);
 });
+
+test("Route list removes the View action and offers confirmed route removal", () => {
+  const transport = readFileSync(new URL("../src/api/transport.js", import.meta.url), "utf8");
+
+  assert.match(component, /async function removeRoute\(route\)/);
+  assert.match(component, /transportApi\.deleteRoute\(route\.route_id\)/);
+  assert.match(component, /Remove route "\$\{route\.name\}"\? This will deactivate it\./);
+  assert.match(component, /deletingRouteId === r\.route_id/);
+  assert.match(component, /setSelected\(r\);[\s\S]*?\}>Edit<\/button>/);
+  assert.match(component, /\{deletingRouteId === r\.route_id \? "Removing…" : "Remove"\}/);
+  assert.doesNotMatch(component, /\}>View<\/button>/);
+  assert.match(transport, /deleteRoute = \(id\) => client\.delete\(`\/routes\/\$\{id\}`\)/);
+});
