@@ -48,6 +48,7 @@ import AdminBroadcast from "./pages/admin/AdminBroadcast";
 import AdminStudents from "./pages/admin/AdminStudents";
 import AdminStaff from "./pages/admin/AdminStaff";
 import AdminRoutes from "./pages/admin/AdminRoutes";
+import AdminVehicleMonitoring from "./pages/admin/AdminVehicleMonitoring";
 import AdminLeave from "./pages/admin/AdminLeave";
 import AdminWebsiteBuilder from "./pages/admin/AdminWebsiteBuilder";
 import AdminNotifications from "./pages/admin/AdminNotifications";
@@ -189,6 +190,7 @@ export default function App() {
               <Route path="students" element={<AdminStudents />} />
               <Route path="staff" element={<AdminStaff />} />
               <Route path="routes" element={<FeatureRoute feature="route_enabled"><AdminRoutes /></FeatureRoute>} />
+              <Route path="vehicle-monitoring" element={<FeatureRoute feature="route_enabled"><AdminVehicleMonitoring /></FeatureRoute>} />
               <Route path="trips" element={<FeatureRoute feature="route_enabled"><AdminTripHistory /></FeatureRoute>} />
               <Route path="leave" element={<AdminLeave />} />
               <Route path="website" element={<Navigate to="/admin/build-your-site" replace />} />

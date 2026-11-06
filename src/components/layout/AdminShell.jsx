@@ -3,6 +3,7 @@ import { useFeatures } from "../../context/FeatureContext";
 import { filterNavByFeatures } from "../../features/registry";
 import {
   BarChart3,
+  Activity,
   Bell,
   BookOpen,
   Bus,
@@ -24,7 +25,14 @@ import {
 
 const NAV = [
   { to: "/admin/dashboard", icon: House, label: "Dashboard" },
-  { to: "/admin/routes", icon: Bus, label: "Commute" },
+  {
+    label: "Commute",
+    icon: Bus,
+    items: [
+      { to: "/admin/vehicle-monitoring", icon: Activity, label: "Vehicle Monitoring" },
+      { to: "/admin/routes", icon: Bus, label: "Routes & Stops" },
+    ],
+  },
   { to: "/admin/trips", icon: History, label: "Trip History" },
   { to: "/admin/broadcast", icon: Megaphone, label: "Broadcast" },
   { to: "/admin/leave", icon: CalendarDays, label: "Leave Requests" },

@@ -65,7 +65,7 @@ test("admin academics sidebar group is ordered, collapsible, and collapsed by de
 
   // One Academics group holds the six exam-area entries in reference order.
   assert.match(shell, /label: "Academics"/);
-  const itemsBlock = shell.match(/items:\s*\[(.*?)\s*\],\s*\},/s)?.[1] ?? "";
+  const itemsBlock = shell.match(/label:\s*"Academics"[\s\S]*?items:\s*\[(.*?)\s*\],\s*\},/s)?.[1] ?? "";
   assert.ok(itemsBlock, "Academics items block missing");
   const tos = [...itemsBlock.matchAll(/to: "([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(tos, [
