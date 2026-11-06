@@ -127,7 +127,7 @@ test("trip history API paths are relative to the versioned API base URL", () => 
 
 test("admin and parent trip history are registered in portal navigation and routes", () => {
   assert.match(source("src/components/layout/AdminShell.jsx"), /to: "\/admin\/trips", icon: History, label: "Trip History"/);
-  assert.match(source("src/components/layout/ParentShell.jsx"), /to: "\/parent\/trips", icon: History, label: "Trip History"/);
+  assert.match(source("src/components/layout/ParentShell.jsx"), /to: "\/parent\/trips", icon: History, label: "Transport History"/);
   assert.match(source("src/App.jsx"), /path="trips" element=\{\s*<FeatureRoute feature="route_enabled">\s*<AdminTripHistory \/>\s*<\/FeatureRoute>\s*\}/);
   assert.match(source("src/App.jsx"), /path="trips" element=\{<ParentTripHistory \/>\}/);
   assert.match(source("src/api/trips.js"), /getChildTripHistory = \(studentId, params\)/);
@@ -259,8 +259,8 @@ test("role shells and feature pages are imported by the application", () => {
   for (const component of [
     "Login", "PublicWebsite", "ParentHome", "TeacherDashboard", "AdminDashboard",
     "AdminTimetable", "AdminBroadcast", "AdminRoutes",
-    "PilotPickDrop", "MasterSchools", "MasterSystemHealth",
-    "ParentPickDrop",
+    "MasterSchools", "MasterSystemHealth",
+    "ParentVehicleStatus",
   ]) {
     assert.match(app, new RegExp(`import ${component} from`), `${component} is not imported`);
   }
@@ -283,84 +283,88 @@ test("pilot broadcast is a routed tab that sends school-scoped broadcasts", () =
   ]);
 });
 
-test("pilot tab bar orders tabs as Pick & Drop → Broadcast → Leave", () => {
+test("pilot Vehicle Status is the landing page and Pickup/Drop is no longer a separate screen", () => {
+  const app = source("src/App.jsx");
   const shell = source("src/components/layout/PilotShell.jsx");
-  const ordered =
-    shell.indexOf('to: "/pilot/pickdrop"') !== -1 &&
-    shell.indexOf("pickdrop") < shell.indexOf("broadcast") &&
-    shell.indexOf("broadcast") < shell.indexOf("leave");
-  assert.ok(ordered, "PilotShell does not order tabs Pick & Drop → Broadcast → Leave");
-  for (const file of [
-    "src/pages/pilot/PilotPickDrop.jsx",
-    "src/pages/pilot/PilotBroadcast.jsx",
-    "src/pages/pilot/PilotLeave.jsx",
-  ]) {
-    assertContains(file, [/PilotShell/]);
-  }
+  assert.match(app, /pilot: "\/pilot\/current-status"/);
+  assert.match(source("src/pages/Login.jsx"), /pilot: "\/pilot\/current-status"/);
+  assert.match(source("src/pages/UserProfile.jsx"), /pilot: "\/pilot\/current-status"/);
+  assert.match(app, /<Route path="current-status" element=\{<VehicleCurrentStatus \/>}/);
+  assert.doesNotMatch(app, /<Route path="pickdrop" element=\{<Pilot/);
+  assert.doesNotMatch(shell, /\/pilot\/pickdrop|label: "Pick & Drop"/);
+  assert.ok(shell.indexOf('to: "/pilot/current-status"') < shell.indexOf('to: "/pilot/broadcast"'));
+  const vehicleStatus = source("src/pages/pilot/VehicleCurrentStatus.jsx");
+  assert.match(vehicleStatus, /setActivityMode\("pickup"\)/);
+  assert.match(vehicleStatus, /setActivityMode\("drop"\)/);
+  assertContains("src/pages/pilot/PilotBroadcast.jsx", [/PilotShell/]);
+  assertContains("src/pages/pilot/PilotLeave.jsx", [/PilotShell/]);
 });
 
-test("pilot pick & drop maps stop API fields (stop_name, pickup_time, drop_time)", () => {
-  assertContains("src/pages/pilot/PilotPickDrop.jsx", [
-    /s\.stop_name/,
-    /s\.pickup_time/,
-    /s\.drop_time/,
+test("parent vehicle status is selected-child scoped and shows persisted route and activity data", () => {
+  const page = source("src/pages/parent/ParentVehicleStatus.jsx");
+  assertContains("src/App.jsx", [
+    /path="vehicle-status" element=\{<ParentVehicleStatus \/>}/,
+    /path="pickdrop" element=\{<Navigate to="\/parent\/vehicle-status"/,
   ]);
-  assert.ok(
-    source("src/pages/pilot/PilotPickDrop.jsx").includes(
-      "s.student_name || `Student #${s.student_id}`"
-    ),
-    "pilot assigned-route rows should show the student name when available",
-  );
-});
-
-test("parent pick & drop shows each child's live route status, bus, and stops", () => {
-  assertContains("src/pages/parent/ParentPickDrop.jsx", [
-    /getMyPickdropStatus\(\)/,
-    /getMyPickdropStatus/,
-    /STATUS_META\[snapshot\.status\]/,
-    /pending|picked|dropped/,
-    /not_assigned/,
-    // The stop schedule arrives on the snapshot itself, so the page must not
-    // re-fetch it per route — that was the source of the missing where/when.
-    /snapshot\?\.stops \|\| NO_STOPS/,
-    /setInterval\(refetch, /,
-    /Pill tone=/,
-    /driver_name/,
-    /Pickup .*· Drop/,
+  assertContains("src/api/transport.js", [
+    /getMyChildVehicleStatus/,
+    /\/routes\/mine\/\$\{studentId\}\/vehicle-status/,
   ]);
+  assertContains("src/api/trips.js", [/getChildTripHistory/]);
+  assertContains("src/components/layout/ParentShell.jsx", [
+    /label: "Transport"/,
+    /\/parent\/vehicle-status/,
+    /label: "Vehicle Status"/,
+    /\/parent\/trips/,
+  ]);
+  assertContains("src/context/ParentContext.jsx", [/myChildren\(\)/, /selectedChild/]);
+  assertContains("src/pages/parent/ParentVehicleStatus.jsx", [
+    /getMyChildVehicleStatus\(child\.student_id\)/,
+    /My Child’s Transport Activity/,
+    /Route Progress/,
+    /Journey History/,
+    /is_child_pickup|is_child_drop/,
+    /setInterval\(refetch, POLL_MS\)/,
+    /not GPS tracking/,
+    /No transport service assigned to this child\./,
+  ]);
+  assertContains("src/pages/parent/ParentVehicleStatus.module.css", [
+    /\.timelineViewport\s*\{[^}]*overflow-x:\s*auto/s,
+    /@media \(max-width: 48rem\)/,
+    /@media \(max-width: 34rem\)/,
+  ]);
+  assert.match(source("src/api/people.js"), /myChildren = \(\) => client\.get\("\/parents\/me\/children"\)/);
   const shell = source("src/components/layout/ParentShell.jsx");
-  assert.match(shell, /to: "\/parent\/pickdrop"/, "ParentShell lacks the Pick & Drop tab");
+  assert.match(shell, /to: "\/parent\/vehicle-status"/, "ParentShell lacks Vehicle Status");
   const home = source("src/pages/parent/ParentHome.jsx");
-assert.ok(
-    home.includes('to: "/parent/pickdrop"') || /navigate\("\/parent\/pickdrop"\)/.test(home),
-    "ParentHome lacks the Pick & Drop shortcut"
-  );
+  assert.match(home, /to: "\/parent\/vehicle-status"/);
 });
 
-test("parent pick & drop maps every status to a friendly label", () => {
-  const page = source("src/pages/parent/ParentPickDrop.jsx");
+test("parent vehicle status is read-only and has no sibling roster or operations", () => {
+  const page = source("src/pages/parent/ParentVehicleStatus.jsx");
   for (const [key, label] of [
-    ["pending", "Pickup pending"],
-    ["picked", "Picked up"],
-    ["dropped", "Dropped at school"],
-    ["not_assigned", "No transport route"],
+    ["Scheduled", "Scheduled"],
+    ["Running", "Running"],
+    ["Delayed", "Delayed"],
+    ["At Stop", "At Stop"],
+    ["Completed", "Completed"],
+    ["Cancelled", "Cancelled"],
+    ["picked_up", "Picked Up"],
+    ["dropped", "Dropped"],
   ]) {
-    assert.match(page, new RegExp(`${key}: \\{ label`), `missing ${key} entry`);
-    assert.match(page, new RegExp(label), `missing label for ${key}: ${label}`);
+    assert.ok(page.includes(key), `missing ${key} status`);
+    assert.ok(page.includes(label), `missing status label ${label}`);
   }
-  assertContains("src/api/transport.js", [/getMyPickdropStatus = \(\) => client\.get\("\/routes\/mine"\)/]);
-});
-
-test("parent pick & drop is strictly read-only", () => {
-  const page = source("src/pages/parent/ParentPickDrop.jsx");
   assert.doesNotMatch(page, /updatePickupStatus/, "parents must not flip pilots' status");
   assert.doesNotMatch(page, /\.post\(|\.patch\(|\.delete\(/, "parent page must not mutate route data");
-  assertContains("src/pages/parent/ParentPickDrop.jsx", [
-    /useParentContext\(\)/,
-    /selectedChild/,
-    /No stops set for this route\./,
-    /has not been assigned a transport route yet\./,
-  ]);
+  assert.doesNotMatch(page, /students\.map|student_name.*student_name/, "parent page must not render a route roster");
+});
+
+test("parent vehicle status distinguishes request errors from a child with no transport assignment", () => {
+  const page = source("src/pages/parent/ParentVehicleStatus.jsx");
+  assert.match(page, /\{error && <ErrorBanner message=\{error\} \/>}/);
+  assert.match(page, /\{journey && !journey\.has_transport_assignment &&/);
+  assert.match(page, /\{journey\?\.has_transport_assignment &&/);
 });
 
 test("pilot and parent shells use the shared drawer-based web layout on every screen", () => {
@@ -504,7 +508,7 @@ test("parent home quick access cards show live summary + history for each portal
     /label: `\$\{l\.from_date\} → \$\{l\.to_date\}`/,
     "leave history must show request dates"
   );
-  assert.match(home, /\.filter\(\(r\) => r\.student_id !== selectedChild\?\.student_id\)/);
+  assert.match(home, /\.filter\(\(r\) => r\.student_id === selectedChild\?\.student_id\)/);
   assert.match(home, /PICKDROP_LABEL\[r\.status\]/);
   // Summary + Recent list render together in each card, and the gallery shows ALL media.
   assert.match(home, /function QuickCard/);
@@ -520,7 +524,7 @@ test("parent home quick access cards show live summary + history for each portal
   assert.match(styles, /\.previewList,\s*\.historyList\s*\{[^}]*flex-direction:\s*column/s, "gallery media list must stack vertically");
   // Each card keeps navigating to its portal section.
   for (const route of [
-    "/parent/pickdrop",
+    "/parent/vehicle-status",
     "/parent/attendance",
     "/parent/marks",
     "/parent/leave",
@@ -670,7 +674,6 @@ test("pagination caps every list at 25 records per page", () => {
     "src/pages/parent/ParentMarks.jsx",
     "src/pages/parent/ParentLeave.jsx",
     "src/pages/parent/ParentBarter.jsx",
-    "src/pages/pilot/PilotPickDrop.jsx",
     "src/pages/pilot/PilotLeave.jsx",
   ];
 
@@ -935,16 +938,10 @@ test("admin route display uses the server-derived driver_name", () => {
   ]);
 });
 
-test("parent pick & drop shows the derived driver name", () => {
-  assertContains("src/pages/parent/ParentPickDrop.jsx", [
-    /snapshot\.vehicle\} · Driver \{snapshot\.driver_name\}/,
+test("parent vehicle status shows only the selected child's assigned driver", () => {
+  assertContains("src/pages/parent/ParentVehicleStatus.jsx", [
+    /journey\.pilot_name/,
   ]);
-  // Parents are read-only, so they must never post a driver back.
-  assert.doesNotMatch(
-    source("src/pages/parent/ParentPickDrop.jsx"),
-    /driver_pilot_id/,
-    "parents must not assign a route driver"
-  );
 });
 
 test("no frontend module posts a teacher id where the API now expects staff_id", () => {
@@ -1064,12 +1061,7 @@ test("parent, teacher, pilot and master sidebars stay flat", () => {
 });
 
 // ---------------------------------------------------------------------------
-// Parent pick & drop: stop name and time
-//
-// ParentPickDropRead used to carry no stop name or time, so a parent saw
-// "Route 1 / Picked up" and could not tell where the bus stops or when. The
-// backend now returns the route's stop schedule on each snapshot and the
-// parent portal must actually surface it.
+// Parent transport status: child-specific route progress and activity.
 // ---------------------------------------------------------------------------
 
 test("parent home pairs pick & drop status with a stop and time", () => {
@@ -1089,20 +1081,11 @@ test("parent home pairs pick & drop status with a stop and time", () => {
   );
 });
 
-test("parent home and pick & drop read stops off the snapshot", () => {
-  for (const file of ["src/pages/parent/ParentHome.jsx", "src/pages/parent/ParentPickDrop.jsx"]) {
-    assert.match(source(file), /\.stops\b/, `${file} must read the snapshot stop list`);
-  }
-});
-
-test("parent pick & drop no longer re-fetches stops per route", () => {
-  // One payload, one request. listStops stays available for admin screens.
-  const page = source("src/pages/parent/ParentPickDrop.jsx");
-  assert.doesNotMatch(
-    page,
-    /transportApi\s*\.\s*listStops/,
-    "the parent page must not issue a second request for stops"
-  );
+test("parent vehicle status reads only the server-scoped selected-child response", () => {
+  const page = source("src/pages/parent/ParentVehicleStatus.jsx");
+  assert.match(page, /getMyChildVehicleStatus\(child\.student_id\)/);
+  assert.doesNotMatch(page, /listRouteStudents|listStops|listVehicles|\/trips\/monitoring/);
+  assert.match(page, /key=\{selectedChild\.student_id\}/, "child change should remount and clear prior child data");
 });
 
 // ---------------------------------------------------------------------------

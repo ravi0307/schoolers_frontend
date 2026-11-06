@@ -15,6 +15,7 @@ export const listParents = () => client.get("/parents").then((r) => r.data);
 export const createParent = (data) => client.post("/parents", data).then((r) => r.data);
 export const childrenOfParent = (parentId) =>
   client.get(`/parents/${parentId}/children`).then((r) => r.data);
+export const myChildren = () => client.get("/parents/me/children").then((r) => r.data);
 
 export const listStudents = (params) => client.get("/students", { params }).then((r) => r.data);
 export const createStudent = (data) => client.post("/students", data).then((r) => r.data);

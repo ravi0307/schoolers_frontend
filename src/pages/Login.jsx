@@ -10,7 +10,7 @@ const ROLE_HOME = {
   teacher: "/teacher/dashboard",
   admin: "/admin/dashboard",
   subadmin: "/admin/dashboard",
-  pilot: "/pilot/pickdrop",
+  pilot: "/pilot/current-status",
   master: "/master/schools",
   submaster: "/master/schools",
   staff: "/staff/broadcast",

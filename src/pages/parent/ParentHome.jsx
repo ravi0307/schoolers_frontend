@@ -247,7 +247,7 @@ export default function ParentHome() {
       : `${galleryItems.length} photo${galleryItems.length === 1 ? "" : "s"} & video${galleryItems.length === 1 ? "" : "s"}`;
 
   const pickdropHistory = (pickdrop || [])
-    .filter((r) => r.student_id !== selectedChild?.student_id)
+    .filter((r) => r.student_id === selectedChild?.student_id)
     .slice(0, 100)
     .map((r) => {
       const where = pickdropStopText(r);
@@ -283,9 +283,9 @@ export default function ParentHome() {
 
   const quickLinks = [
     {
-      to: "/parent/pickdrop",
+      to: "/parent/vehicle-status",
       icon: Bus,
-      title: "Pick & Drop",
+      title: "Vehicle Status",
       summary: pickdropText,
       rows: pdLoading ? [] : pickdropHistory,
     },

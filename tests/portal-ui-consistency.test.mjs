@@ -29,8 +29,6 @@ test("parent navigation keeps every destination inside the shared responsive she
   const shell = read("src/components/layout/ParentShell.jsx");
   for (const route of [
     "/parent/home",
-    "/parent/pickdrop",
-    "/parent/trips",
     "/parent/attendance",
     "/parent/timetable",
     "/parent/marks",
@@ -42,6 +40,9 @@ test("parent navigation keeps every destination inside the shared responsive she
     assert.ok(shell.includes(`to: "${route}"`), `ParentShell lost ${route}`);
   }
   assert.match(shell, /<WebLayout navItems=\{TABS\} portalLabel="PARENT PORTAL">/);
+  assert.match(shell, /label: "Transport"/);
+  assert.match(shell, /to: "\/parent\/vehicle-status"/);
+  assert.match(shell, /to: "\/parent\/trips"/);
   assert.doesNotMatch(shell, /MobileLayout|useIsWide/);
   assert.match(shell, /setSelectedChildId\(Number\(e\.target\.value\)\)/);
   assert.match(shell, /No children linked to this parent account yet/);
@@ -53,7 +54,7 @@ test("admin and parent trip history sidebar entries open registered pages", () =
   const app = read("src/App.jsx");
 
   assert.match(admin, /to: "\/admin\/trips", icon: History, label: "Trip History"/);
-  assert.match(parent, /to: "\/parent\/trips", icon: History, label: "Trip History"/);
+  assert.match(parent, /to: "\/parent\/trips", icon: History, label: "Transport History"/);
   assert.match(app, /path="trips" element=\{\s*<FeatureRoute feature="route_enabled">\s*<AdminTripHistory \/>\s*<\/FeatureRoute>\s*\}/);
   assert.match(app, /path="trips" element=\{<ParentTripHistory \/>\}/);
 });

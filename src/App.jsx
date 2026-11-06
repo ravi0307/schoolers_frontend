@@ -16,7 +16,7 @@ import PublicWebsite from "./pages/PublicWebsite";
 import UserProfile from "./pages/UserProfile";
 
 import ParentHome from "./pages/parent/ParentHome";
-import ParentPickDrop from "./pages/parent/ParentPickDrop";
+import ParentVehicleStatus from "./pages/parent/ParentVehicleStatus";
 import ParentAttendance from "./pages/parent/ParentAttendance";
 import ParentMarks from "./pages/parent/ParentMarks";
 import ParentLeave from "./pages/parent/ParentLeave";
@@ -63,7 +63,6 @@ import AdminMarksEntry from "./pages/admin/AdminMarksEntry";
 import AdminPromotion from "./pages/admin/AdminPromotion";
 import AdminExamResults from "./pages/admin/AdminExamResults";
 
-import PilotPickDrop from "./pages/pilot/PilotPickDrop";
 import PilotBroadcast from "./pages/pilot/PilotBroadcast";
 import PilotLeave from "./pages/pilot/PilotLeave";
 import PilotReport from "./pages/pilot/PilotReport";
@@ -117,7 +116,8 @@ export default function App() {
             >
               <Route index element={<Navigate to="home" replace />} />
               <Route path="home" element={<ParentHome />} />
-              <Route path="pickdrop" element={<ParentPickDrop />} />
+              <Route path="vehicle-status" element={<ParentVehicleStatus />} />
+              <Route path="pickdrop" element={<Navigate to="/parent/vehicle-status" replace />} />
               <Route path="trips" element={<ParentTripHistory />} />
               <Route path="attendance" element={<ParentAttendance />} />
               <Route path="timetable" element={<ParentTimetable />} />
@@ -217,7 +217,6 @@ export default function App() {
                 <ProtectedRoute roles={["pilot"]}>
                   <Routes>
                     <Route path="current-status" element={<VehicleCurrentStatus />} />
-                    <Route path="pickdrop" element={<PilotPickDrop />} />
                     <Route path="broadcast" element={<PilotBroadcast />} />
                     <Route path="leave" element={<PilotLeave />} />
                     <Route path="trips" element={<PilotTrips />} />
