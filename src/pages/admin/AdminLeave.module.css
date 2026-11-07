@@ -105,15 +105,71 @@
 }
 .filterRow {
   display: grid;
-  grid-template-columns: minmax(12.5rem, 1.6fr) repeat(5, minmax(0, 1fr)) auto;
+  /* The search box gets roughly twice the room of a single select, matching
+     the reference toolbar. Dates need a little more than the selects so the
+     native dd/mm/yyyy value and its calendar trigger both fit. */
+  grid-template-columns:
+    minmax(14rem, 2.2fr)
+    minmax(0, 1fr)
+    minmax(0, 1fr)
+    minmax(0, 1.15fr)
+    minmax(0, 1.15fr)
+    minmax(0, 1fr)
+    auto;
   gap: var(--space-2);
   align-items: end;
   min-width: 0;
 }
 .filterRow > * { min-width: 0; }
-.filterCol :global(button[role="combobox"]) { padding-inline: var(--space-2); }
-.filterCol input { width: 100%; }
+.filterCol :global(button[role="combobox"]) {
+  padding-inline: 4px;
+  font-size: var(--font-size-label);
+}
+/* The shared Select reserves 8px before its caret; tighten it slightly so
+   "All statuses" and "Newest first" stay fully readable in this dense row. */
+.filterCol :global(button[role="combobox"] > span:last-child) {
+  margin-inline-start: 2px;
+}
 .filterCol > div { margin-bottom: 0; }
+.filterCol :global([data-date-picker-root]) { width: 100%; min-width: 0; }
+.filterInput {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-normal);
+}
+.filterInput:hover:not(:disabled) { border-color: var(--color-focus); }
+.filterInput:focus-visible {
+  border-color: var(--color-focus);
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
+}
+/* DatePicker keeps its calendar trigger inside the input's right padding. */
+.filterCol :global([data-date-input]) {
+  padding-left: var(--space-2);
+  padding-right: 2.25rem;
+}
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.searchWrap > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.searchWrap .searchInput { padding-left: 2.5rem; }
 .filterCol label {
   display: block;
   font-size: var(--font-size-label);
@@ -170,93 +226,95 @@
   color: var(--color-text-muted-on-dark);
 }
 
-/* ===== Pending Requests — horizontal cards ===== */
-.pendingList {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-.pendingList > .pagination {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-}
-.pendingCard {
-  display: grid;
-  grid-template-columns: minmax(11rem, 0.85fr) minmax(0, 2.15fr) auto;
-  align-items: center;
-  column-gap: var(--space-4);
-  row-gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+/* ===== Pending Requests — compact table ===== */
+.pendingTableCard {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
   background: var(--color-surface-raised);
-  overflow: visible;
-  transition: border-color var(--transition-fast), background-color var(--transition-fast);
 }
-.pendingCard:hover {
-  background: var(--color-neutral-100);
-  border-color: var(--color-primary);
+.pendingTable {
+  width: 100%;
+  min-width: 66rem;
+  table-layout: fixed;
+  background: var(--color-surface-raised);
 }
+.pendingTable.data-table th {
+  padding: 12px;
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+.pendingTable.data-table td {
+  padding: 9px 12px;
+  font-size: var(--font-size-table);
+  color: var(--color-text);
+  line-height: var(--line-height-tight);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-neutral-200);
+  background: transparent;
+}
+.pendingTable tbody tr:last-child td { border-bottom: none; }
+.pendingTable tbody tr:hover { background: var(--color-row-hover); }
+/* The shared table bolds the first cell; the applicant name carries its own weight. */
+.pendingTable.data-table td:first-child { font-weight: var(--font-weight-regular); }
+.pendingTable th:last-child,
+.pendingTable td:last-child { text-align: right; }
+
+.pcolApplicant { width: 15%; }
+.pcolRole { width: 8%; }
+.pcolPeriod { width: 19%; }
+.pcolDays { width: 6.5%; }
+.pcolReason { width: 15.5%; }
+.pcolRequested { width: 14%; }
+.pcolActions { width: 22%; }
 
 .pendingApplicant {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
   min-width: 0;
+}
+.pendingApplicant :global(.avatar) {
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--font-size-meta);
 }
 .pendingApplicantInfo {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-flow: row wrap;
+  align-items: center;
   gap: var(--space-1);
   min-width: 0;
 }
 .pendingName {
   font-weight: var(--font-weight-semibold);
   color: var(--color-text);
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-table);
   line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
 }
-
-.pendingDetails {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  align-items: start;
-  gap: var(--space-2) var(--space-4);
-  min-width: 0;
+.pendingStatusBadge {
+  font-size: 0.625rem;
+  line-height: 1.4;
+  padding: 1px 6px;
 }
-.pendingDetailItem {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  min-width: 0;
-}
-.pendingDetailLabel {
-  flex: 0 0 auto;
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-semibold);
-  color: var(--color-text-muted);
-  text-transform: uppercase;
-  letter-spacing: var(--letter-spacing-label);
-  line-height: var(--line-height-tight);
+.pendingPeriodCell {
   white-space: nowrap;
+  font-size: var(--font-size-table);
 }
-.pendingDetailValue {
-  min-width: 0;
-  font-size: var(--font-size-label);
+.pendingPeriodCell .periodValue { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.pendingPeriodCell .periodValue svg { flex: 0 0 auto; color: var(--color-text-muted); }
+.pendingRequestedOn {
+  white-space: nowrap;
   color: var(--color-text);
-  line-height: var(--line-height-tight);
-  overflow-wrap: anywhere;
-}
-
-.pendingActionsGroup {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: var(--space-2);
-  min-width: 0;
+  font-size: var(--font-size-table);
 }
 .pendingActionButtons {
   display: flex;
@@ -265,15 +323,20 @@
   gap: var(--space-2);
   flex-wrap: nowrap;
 }
-.pendingActionButtons :global(.btn) {
+.pendingTable .pendingActionButtons :global(.btn) {
   min-height: 2rem;
   height: 2rem;
-  padding: 0 var(--space-2);
-  font-size: var(--font-size-meta);
+  padding: 0 10px;
+  font-size: var(--font-size-xs);
   line-height: 1;
-  gap: var(--space-1);
+  gap: 4px;
   flex: 0 0 auto;
   white-space: nowrap;
+}
+.pendingTable .roleBadge,
+.pendingTable .daysBadge {
+  padding: 2px 6px;
+  font-size: 0.6875rem;
 }
 
 /* ===== Pending status pill ===== */
@@ -351,36 +414,58 @@
   overflow: hidden;
 }
 .historyTable {
-  min-width: 66rem;
+  /* Fits the 1280px desktop content area without a page-level scrollbar;
+     narrower screens scroll the table inside .table-scroll. */
+  min-width: 58rem;
   table-layout: fixed;
 }
 .historyTable th,
 .historyTable td {
   vertical-align: middle;
-  padding: var(--space-3);
+  padding: 12px 6px;
 }
+.historyTable th { white-space: nowrap; }
+.historyTable td { font-size: var(--font-size-meta); }
 .historyTable tbody tr { height: 4rem; }
 .historyTable tbody tr:hover { background: var(--color-row-hover); }
 .historyTable :global(.pill) {
   white-space: nowrap;
   overflow-wrap: normal;
+  padding: 3px 4px;
+  font-size: 0.6875rem;
+}
+/* The table's narrow columns need slightly more compact badges than the
+   pending cards so they never bleed into the adjacent column. */
+.historyTable .roleBadge,
+.historyTable .daysBadge {
+  padding: 2px 5px;
+  font-size: 0.6875rem;
 }
 
-.colApplicant { width: 15%; }
-.colRole { width: 7%; }
-.colPeriod { width: 16%; }
-.colDays { width: 6%; }
-.colReason { width: 10%; }
-.colStatus { width: 9%; }
-.colReviewed { width: 9%; }
-.colRemarks { width: 18%; }
-.actionsCol { width: 10%; text-align: right; }
+.colApplicant { width: 12%; }
+.colRole { width: 6.5%; }
+.colPeriod { width: 20.5%; }
+.colDays { width: 5.5%; }
+.colReason { width: 13.5%; }
+.colStatus { width: 7.5%; }
+.colReviewed { width: 12%; }
+.colRemarks { width: 11.5%; }
+/* Beat the shared .data-table left alignment so the header and buttons line
+   up against the right edge of the last column. */
+.historyTable th.actionsCol { width: 11%; text-align: right; }
 
 .historyApplicant {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
+}
+/* The table uses the compact avatar from the reference; the pending cards
+   keep the larger shared avatar. */
+.historyApplicant :global(.avatar) {
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--font-size-meta);
 }
 .historyName {
   min-width: 0;
@@ -391,6 +476,13 @@
   overflow-wrap: break-word;
   font-size: var(--font-size-table);
 }
+.periodValue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.periodValue svg { flex: 0 0 auto; color: var(--color-text-muted); }
 .reasonCell {
   overflow-wrap: anywhere;
 }
@@ -399,11 +491,16 @@
   line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
 }
+.reviewedName {
+  display: block;
+  font-weight: var(--font-weight-semibold);
+}
 .historySub {
   display: block;
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  font-size: 0.625rem;
   line-height: var(--line-height-tight);
+  white-space: nowrap;
 }
 .historyRemark {
   overflow-wrap: anywhere;
@@ -411,13 +508,13 @@
   line-height: var(--line-height-tight);
 }
 .historyEmpty { color: var(--color-text-muted); }
-.actionsCell {
+.historyTable td.actionsCell {
   text-align: right;
   white-space: nowrap;
 }
-.historyAction {
-  min-height: 2rem;
-  height: 2rem;
+.historyTable td .historyAction {
+  min-height: 2.25rem;
+  height: 2.25rem;
   padding: 0 var(--space-2);
   font-size: var(--font-size-meta);
   line-height: 1;
@@ -573,20 +670,9 @@
 }
 
 /* ===== Responsive ===== */
-@media (max-width: 80rem) {
+@media (max-width: 88rem) {
   .filterRow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .filterActions { grid-column: 1 / -1; justify-content: flex-end; }
-}
-
-@media (max-width: 72rem) {
-  .pendingCard { grid-template-columns: minmax(10rem, auto) minmax(0, 1fr); }
-  .pendingActionsGroup {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-  }
-  .pendingActionButtons { flex-wrap: wrap; }
 }
 
 @media (max-width: 64rem) {
@@ -604,13 +690,6 @@
   .pagerNav { flex-wrap: wrap; }
 }
 
-@media (max-width: 40rem) {
-  .pendingCard { grid-template-columns: minmax(0, 1fr); }
-  .pendingDetails { grid-template-columns: minmax(0, 1fr); }
-  .pendingActionsGroup { flex-direction: column; align-items: flex-start; }
-  .pendingActionButtons { justify-content: flex-start; flex-wrap: wrap; }
-}
-
 @media (max-width: 30rem) {
   .summaryGrid { grid-template-columns: minmax(0, 1fr); }
   .filterRow { grid-template-columns: minmax(0, 1fr); }
@@ -621,6 +700,4 @@
   .pagerControls { flex-direction: column; align-items: stretch; gap: var(--space-2); }
   .pageSize { width: 100%; justify-content: space-between; }
   .pagerNav { justify-content: center; }
-  .pendingActionButtons { width: 100%; }
-  .pendingActionButtons :global(.btn) { flex: 1 1 auto; justify-content: center; }
 }

@@ -56,6 +56,10 @@ test("filter toolbar provides search, role, status, dates, sort", () => {
   assert.match(page, /Clear Filters/);
   assert.match(page, /Apply Filters/);
   assert.match(styles, /\.filterRow\s*\{/);
+  assert.match(page, /styles\.searchWrap/);
+  assert.match(page, /styles\.filterInput/);
+  assert.match(styles, /\.searchWrap\s*\{/);
+  assert.match(styles, /\.filterInput\s*\{/);
 });
 
 test("header has Refresh and Export actions", () => {
@@ -96,20 +100,64 @@ test("pending buttons open the dialog instead of deciding directly", () => {
   assert.match(page, /setDecision\(\{ request, action \}\)/);
 });
 
-test("pending requests is horizontal cards not a table", () => {
-  assert.match(page, /pendingCard/);
-  assert.match(page, /pendingApplicant/);
-  assert.match(page, /pendingDetails/);
-  assert.match(page, /pendingActionsGroup/);
-  assert.match(page, /pendingList/);
-  assert.match(styles, /\.pendingCard\s*\{/);
+test("pending requests renders a compact seven-column table", () => {
+  assert.match(page, /styles\.pendingTableCard/);
+  assert.match(page, /className=\{`data-table \$\{styles\.pendingTable\}`\}/);
+  assert.match(page, /styles\.pendingApplicant/);
+  assert.match(page, /styles\.pendingActionButtons/);
+  assert.match(styles, /\.pendingTableCard\s*\{/);
+  assert.match(styles, /\.pendingTable\s*\{[^}]*table-layout:\s*fixed/s);
   assert.match(styles, /\.btnApprove\s*\{/);
   assert.match(styles, /\.btnReject\s*\{/);
+  assert.match(styles, /\.btnView\s*\{/);
+  assert.doesNotMatch(page, /pendingCard/);
+  assert.doesNotMatch(page, /pendingList/);
 });
 
-test("pending cards display requested-on timestamp from created_at", () => {
-  assert.match(page, /l\.created_at/);
+test("pending table columns follow the reference order", () => {
+  const columns = [
+    "Applicant",
+    "Role",
+    "Leave Period",
+    "Days",
+    "Reason",
+    "Requested On",
+    "Actions",
+  ];
+  const positions = columns.map((column) => page.indexOf(`>${column}</th>`));
+  positions.forEach((position) => assert.ok(position > -1, `missing ${columns[positions.indexOf(position)]} column`));
+  for (let index = 1; index < positions.length; index += 1) {
+    assert.ok(positions[index] > positions[index - 1], `${columns[index]} must follow ${columns[index - 1]}`);
+  }
+  assert.match(page, /styles\.pcolApplicant/);
+  assert.match(page, /styles\.pcolRole/);
+  assert.match(page, /styles\.pcolPeriod/);
+  assert.match(page, /styles\.pcolDays/);
+  assert.match(page, /styles\.pcolReason/);
+  assert.match(page, /styles\.pcolRequested/);
+  assert.match(page, /styles\.pcolActions/);
+});
+
+test("pending table keeps the status badge inside the applicant cell", () => {
+  const pendingTable = page.slice(
+    page.indexOf("Pending Requests — compact seven-column table"),
+    page.indexOf("{/* Leave History */}")
+  );
+  assert.match(page, /styles\.pendingStatusBadge/);
+  assert.match(styles, /\.pendingStatusBadge\s*\{/);
+  assert.doesNotMatch(pendingTable, /<th[^>]*>Status<\/th>/);
+  assert.match(page, /<th className=\{styles\.colStatus\}>Status<\/th>/);
+});
+
+test("pending table pagination sits inside the same container", () => {
+  assert.match(page, /<\/table>\s*<\/div>\s*\{renderPagination\(pendingPager\)\}\s*<\/div>/);
+});
+
+test("pending table displays requested-on timestamp from created_at", () => {
+  assert.match(page, /leave\.created_at/);
+  assert.match(page, /formatDateTime\(leave\.created_at\)/);
   assert.match(page, /Requested On/);
+  assert.doesNotMatch(page, /formatDate\(leave\.created_at\)/);
 });
 
 test("leave history is a structured table showing decision remarks and reviewer", () => {
@@ -121,8 +169,11 @@ test("leave history is a structured table showing decision remarks and reviewer"
   assert.match(page, /<th[^>]*>Status<\/th>/);
   assert.match(page, /<th[^>]*>Reviewed By<\/th>/);
   assert.match(page, /<th[^>]*>Remarks<\/th>/);
-  assert.match(page, /l\.review_remark/);
-  assert.match(page, /l\.reviewed_by/);
+  assert.match(page, /leave\.review_remark/);
+  assert.match(page, /leave\.reviewed_by/);
+  assert.match(page, /leave\.reviewed_at/);
+  assert.match(page, /styles\.reviewedName/);
+  assert.match(styles, /\.reviewedName\s*\{/);
   assert.match(styles, /\.historySub\s*\{/);
   assert.match(styles, /\.historyRemark\s*\{[^}]*overflow-wrap:\s*anywhere/s);
   assert.match(styles, /\.historyEmpty\s*\{/);
@@ -157,6 +208,7 @@ test("request detail modal is available", () => {
   assert.match(page, /View Details/);
   assert.match(page, /panelClassName=\{styles\.detailBox\}/);
   assert.match(styles, /\.detailBox\s*\{/);
+  assert.doesNotMatch(page, /Eye/);
 });
 
 test("filter actions sit side by side in one toolbar row", () => {
@@ -166,10 +218,11 @@ test("filter actions sit side by side in one toolbar row", () => {
   assert.match(styles, /\.filterActions\s*\{[^}]*display:\s*flex/s);
 });
 
-test("pending cards create a three-section grid with no clipping", () => {
-  assert.match(styles, /\.pendingCard\s*\{[^}]*display:\s*grid/s);
-  assert.match(styles, /grid-template-columns:\s*minmax\(11rem,\s*0\.85fr\)\s*minmax\(0,\s*2\.15fr\)\s*auto/);
-  assert.match(styles, /\.pendingActionsGroup\s*\{[^}]*align-items:\s*flex-end/s);
+test("pending table uses fixed columns and keeps compact actions within its scroll container", () => {
+  assert.match(styles, /\.pendingTable\s*\{[^}]*min-width:\s*66rem/s);
+  assert.match(styles, /\.pendingTable\s*\{[^}]*table-layout:\s*fixed/s);
+  assert.match(styles, /\.pendingActionButtons\s*\{[^}]*align-items:\s*center/s);
+  assert.match(styles, /\.pendingActionButtons\s*\{[^}]*justify-content:\s*flex-end/s);
   assert.match(styles, /\.pendingActionButtons\s*\{[^}]*flex-wrap:\s*nowrap/s);
 });
 
@@ -200,8 +253,28 @@ test("export writes the filtered leave rows to a CSV download", () => {
   assert.match(page, /link\.download = `leave-requests-/);
 });
 
-test("remarks and leave period columns have adequate width in history table", () => {
-  assert.match(styles, /\.colRemarks\s*\{\s*width:\s*18%\s*;?\s*\}/);
-  assert.match(styles, /\.colPeriod\s*\{\s*width:\s*16%\s*;?\s*\}/);
+test("history table gives the leave period enough room for one line", () => {
+  assert.match(styles, /\.colRemarks\s*\{\s*width:\s*11\.5%\s*;?\s*\}/);
+  assert.match(styles, /\.colPeriod\s*\{\s*width:\s*20\.5%\s*;?\s*\}/);
   assert.match(styles, /\.historyTable :global\(\.pill\)\s*\{[^}]*white-space:\s*nowrap/s);
+  assert.match(styles, /\.periodValue\s*\{[^}]*display:\s*inline-flex/s);
+});
+
+test("history actions are right-aligned and use the compact button size", () => {
+  assert.match(styles, /\.historyTable th\.actionsCol\s*\{[^}]*text-align:\s*right/s);
+  assert.match(styles, /\.historyTable td\.actionsCell\s*\{[^}]*text-align:\s*right/s);
+  assert.match(styles, /\.historyTable td \.historyAction\s*\{[^}]*height:\s*2\.25rem/s);
+});
+
+test("leave periods use a calendar icon in the pending table and history", () => {
+  assert.match(page, /CalendarDays size=\{14\}/);
+  assert.match(page, /styles\.pendingPeriodCell/);
+  assert.match(page, /styles\.periodValue/);
+  assert.match(styles, /\.pendingPeriodCell\s*\{/);
+  assert.match(styles, /\.periodValue\s*\{/);
+});
+
+test("filter actions use filter and clear icons", () => {
+  assert.match(page, /<Filter size=\{15\}/);
+  assert.match(page, /<XIcon size=\{15\}/);
 });

@@ -21,7 +21,8 @@ import {
   CheckCircle,
   XCircle,
   Layers,
-  Eye,
+  CalendarDays,
+  Filter,
   Check,
   X as XIcon,
   ChevronLeft,
@@ -31,6 +32,7 @@ import styles from "./AdminLeave.module.css";
 
 const ROLES = ["Teacher", "Staff", "Student", "Pilot"];
 const STATUSES = ["Pending", "Approved", "Rejected"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**
  * Compact page list: every page when there are few, otherwise first / last
@@ -126,21 +128,32 @@ export default function AdminLeave() {
 
   const dayLabel = (count) => `${count} ${count === 1 ? "day" : "days"}`;
 
+  // Dates are rendered as "26 Sep 2026" and timestamps as
+  // "22 Sep 2026, 10:15 AM". Building them explicitly keeps the page
+  // consistent regardless of the browser's locale (en-GB would otherwise
+  // print "Sept" and a 24-hour clock).
   const formatDate = useCallback((iso) => {
     if (!iso) return "";
-    return new Date(`${iso}T00:00:00`).toLocaleDateString(undefined, {
-      day: "numeric", month: "short", year: "numeric",
-    });
+    const value = String(iso);
+    const dateOnly = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+    if (dateOnly) {
+      const [, year, month, day] = dateOnly;
+      return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+    }
+    const parsed = new Date(value);
+    if (Number.isNaN(parsed.getTime())) return "";
+    return `${parsed.getDate()} ${MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}`;
   }, []);
 
   const formatDateTime = useCallback((iso) => {
     if (!iso) return "";
     const parsed = new Date(iso);
     if (Number.isNaN(parsed.getTime())) return "";
-    return parsed.toLocaleString(undefined, {
-      day: "numeric", month: "short", year: "numeric",
-      hour: "2-digit", minute: "2-digit",
-    });
+    const hours = parsed.getHours();
+    const suffix = hours >= 12 ? "PM" : "AM";
+    const hour12 = hours % 12 || 12;
+    const minutes = String(parsed.getMinutes()).padStart(2, "0");
+    return `${parsed.getDate()} ${MONTHS[parsed.getMonth()]} ${parsed.getFullYear()}, ${hour12}:${minutes} ${suffix}`;
   }, []);
 
   const statusTone = (status) => {
@@ -448,12 +461,17 @@ export default function AdminLeave() {
         <div className={styles.filterRow}>
           <div className={styles.filterCol}>
             <FormField label="Search by applicant name">
-              <input
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="Search by name..."
-                aria-label="Search by applicant name"
-              />
+              <span className={styles.searchWrap}>
+                <SearchIcon size={16} aria-hidden="true" />
+                <input
+                  className={`${styles.filterInput} ${styles.searchInput}`}
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search by name..."
+                  aria-label="Search by applicant name"
+                />
+              </span>
             </FormField>
           </div>
           <div className={styles.filterCol}>
@@ -482,12 +500,12 @@ export default function AdminLeave() {
           </div>
           <div className={styles.filterCol}>
             <FormField label="From Date">
-              <DatePicker type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} aria-label="From date" />
+              <DatePicker className={styles.filterInput} type="date" value={fromDate} onChange={(event) => setFromDate(event.target.value)} aria-label="From date" />
             </FormField>
           </div>
           <div className={styles.filterCol}>
             <FormField label="To Date">
-              <DatePicker type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} aria-label="To date" />
+              <DatePicker className={styles.filterInput} type="date" value={toDate} onChange={(event) => setToDate(event.target.value)} aria-label="To date" />
             </FormField>
           </div>
           <div className={styles.filterCol}>
@@ -500,9 +518,11 @@ export default function AdminLeave() {
           </div>
           <div className={styles.filterActions}>
             <button className="btn primary sm" type="button" onClick={applyFilters}>
+              <Filter size={15} aria-hidden="true" />
               <span>Apply Filters</span>
             </button>
             <button className="btn ghost sm" type="button" onClick={clearFilters}>
+              <XIcon size={15} aria-hidden="true" />
               <span>Clear Filters</span>
             </button>
           </div>
@@ -515,7 +535,7 @@ export default function AdminLeave() {
         )}
       </div>
 
-      {/* Pending Requests — three-section horizontal cards */}
+      {/* Pending Requests — compact seven-column table */}
       <div className={styles.section}>
         <div className={styles.sectionHead}>
           <div className={styles.sectionTitle}>
@@ -524,80 +544,95 @@ export default function AdminLeave() {
             <span className={styles.sectionCount}>({pending.length})</span>
           </div>
         </div>
-        <div className={styles.pendingList}>
-          {pending.length ? (
-            pendingPager.pageItems.map((leave) => (
-              <div key={leave.leave_id} className={styles.pendingCard}>
-                <div className={styles.pendingApplicant}>
-                  <div className="avatar">{initials(leave.requester_name)}</div>
-                  <div className={styles.pendingApplicantInfo}>
-                    <span className={styles.pendingName}>{leave.requester_name}</span>
-                    <span className={`${styles.roleBadge} ${roleBadgeClass(leave.requester_type)}`}>
-                      {leave.requester_type}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={styles.pendingDetails}>
-                  <div className={styles.pendingDetailItem}>
-                    <span className={styles.pendingDetailLabel}>Leave Period</span>
-                    <span className={styles.pendingDetailValue}>
-                      {formatDate(leave.from_date)} – {formatDate(leave.to_date)}
-                    </span>
-                  </div>
-                  <div className={styles.pendingDetailItem}>
-                    <span className={styles.pendingDetailLabel}>Days</span>
-                    <span className={styles.daysBadge}>{dayLabel(computeDays(leave.from_date, leave.to_date))}</span>
-                  </div>
-                  <div className={styles.pendingDetailItem}>
-                    <span className={styles.pendingDetailLabel}>Reason</span>
-                    <span className={styles.pendingDetailValue}>{leave.reason || "—"}</span>
-                  </div>
-                  <div className={styles.pendingDetailItem}>
-                    <span className={styles.pendingDetailLabel}>Requested On</span>
-                    <span className={styles.pendingDetailValue}>
-                      {leave.created_at ? formatDateTime(leave.created_at) : "—"}
-                    </span>
-                  </div>
-                </div>
-
-                <div className={styles.pendingActionsGroup}>
-                  <span className={`pill ${statusTone(leave.status)}`}>{leave.status}</span>
-                  <div className={styles.pendingActionButtons}>
-                    <button
-                      className={`btn sm ${styles.btnApprove}`}
-                      type="button"
-                      onClick={(event) => { event.stopPropagation(); openDecision(leave, "Approved"); }}
-                      aria-label={`Approve leave request from ${leave.requester_name}`}
-                    >
-                      <Check size={14} strokeWidth={2.5} aria-hidden="true" />
-                      <span>Approve</span>
-                    </button>
-                    <button
-                      className={`btn sm ${styles.btnReject}`}
-                      type="button"
-                      onClick={(event) => { event.stopPropagation(); openDecision(leave, "Rejected"); }}
-                      aria-label={`Reject leave request from ${leave.requester_name}`}
-                    >
-                      <XIcon size={14} strokeWidth={2.5} aria-hidden="true" />
-                      <span>Reject</span>
-                    </button>
-                    <button
-                      className={`btn sm ${styles.btnView}`}
-                      type="button"
-                      onClick={(event) => { event.stopPropagation(); openDetail(leave); }}
-                      aria-label={`View details for ${leave.requester_name}`}
-                    >
-                      <Eye size={14} aria-hidden="true" />
-                      <span>View Details</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <Empty>No pending requests.</Empty>
-          )}
+        <div className={`${styles.tableCard} ${styles.pendingTableCard} card`}>
+          <div className="table-scroll">
+            <table className={`data-table ${styles.pendingTable}`}>
+              <thead>
+                <tr>
+                  <th className={styles.pcolApplicant}>Applicant</th>
+                  <th className={styles.pcolRole}>Role</th>
+                  <th className={styles.pcolPeriod}>Leave Period</th>
+                  <th className={styles.pcolDays}>Days</th>
+                  <th className={styles.pcolReason}>Reason</th>
+                  <th className={styles.pcolRequested}>Requested On</th>
+                  <th className={styles.pcolActions}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pending.length ? (
+                  pendingPager.pageItems.map((leave) => (
+                    <tr key={leave.leave_id}>
+                      <td>
+                        <div className={styles.pendingApplicant}>
+                          <div className="avatar">{initials(leave.requester_name)}</div>
+                          <div className={styles.pendingApplicantInfo}>
+                            <span className={styles.pendingName}>{leave.requester_name}</span>
+                            <span className={`pill ${statusTone(leave.status)} ${styles.pendingStatusBadge}`}>
+                              {leave.status}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td>
+                        <span className={`${styles.roleBadge} ${roleBadgeClass(leave.requester_type)}`}>
+                          {leave.requester_type}
+                        </span>
+                      </td>
+                      <td className={styles.pendingPeriodCell}>
+                        <span className={styles.periodValue}>
+                          <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
+                          <span>{formatDate(leave.from_date)} – {formatDate(leave.to_date)}</span>
+                        </span>
+                      </td>
+                      <td>
+                        <span className={styles.daysBadge}>{dayLabel(computeDays(leave.from_date, leave.to_date))}</span>
+                      </td>
+                      <td className={styles.reasonCell}>{leave.reason || "—"}</td>
+                      <td className={styles.pendingRequestedOn}>
+                        {leave.created_at ? formatDateTime(leave.created_at) : "—"}
+                      </td>
+                      <td className={styles.actionsCell}>
+                        <div className={styles.pendingActionButtons}>
+                          <button
+                            className={`btn sm ${styles.btnApprove}`}
+                            type="button"
+                            onClick={(event) => { event.stopPropagation(); openDecision(leave, "Approved"); }}
+                            aria-label={`Approve leave request from ${leave.requester_name}`}
+                          >
+                            <Check size={14} strokeWidth={2.5} aria-hidden="true" />
+                            <span>Approve</span>
+                          </button>
+                          <button
+                            className={`btn sm ${styles.btnReject}`}
+                            type="button"
+                            onClick={(event) => { event.stopPropagation(); openDecision(leave, "Rejected"); }}
+                            aria-label={`Reject leave request from ${leave.requester_name}`}
+                          >
+                            <XIcon size={14} strokeWidth={2.5} aria-hidden="true" />
+                            <span>Reject</span>
+                          </button>
+                          <button
+                            className={`btn sm ${styles.btnView}`}
+                            type="button"
+                            onClick={(event) => { event.stopPropagation(); openDetail(leave); }}
+                            aria-label={`View details for ${leave.requester_name}`}
+                          >
+                            <span>View Details</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={7}>
+                      <Empty>No pending requests.</Empty>
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
           {renderPagination(pendingPager)}
         </div>
       </div>
@@ -643,7 +678,10 @@ export default function AdminLeave() {
                         </span>
                       </td>
                       <td className={styles.periodCell}>
-                        {formatDate(leave.from_date)} – {formatDate(leave.to_date)}
+                        <span className={styles.periodValue}>
+                          <CalendarDays size={14} strokeWidth={1.9} aria-hidden="true" />
+                          <span>{formatDate(leave.from_date)} – {formatDate(leave.to_date)}</span>
+                        </span>
                       </td>
                       <td>
                         <span className={styles.daysBadge}>{dayLabel(computeDays(leave.from_date, leave.to_date))}</span>
@@ -653,11 +691,13 @@ export default function AdminLeave() {
                         <span className={`pill ${statusTone(leave.status)}`}>{leave.status}</span>
                       </td>
                       <td className={styles.reviewedBy}>
-                        {leave.reviewed_by || <span className={styles.historyEmpty}>—</span>}
+                        {leave.reviewed_by ? (
+                          <span className={styles.reviewedName}>{leave.reviewed_by}</span>
+                        ) : (
+                          <span className={styles.historyEmpty}>—</span>
+                        )}
                         {leave.reviewed_at ? (
-                          <>
-                            <span className={styles.historySub}>{formatDateTime(leave.reviewed_at)}</span>
-                          </>
+                          <span className={styles.historySub}>{formatDateTime(leave.reviewed_at)}</span>
                         ) : null}
                       </td>
                       <td className={styles.historyRemark}>
@@ -674,7 +714,6 @@ export default function AdminLeave() {
                           onClick={(event) => { event.stopPropagation(); openDetail(leave); }}
                           aria-label={`View details for ${leave.requester_name}`}
                         >
-                          <Eye size={14} aria-hidden="true" />
                           <span>View Details</span>
                         </button>
                       </td>
