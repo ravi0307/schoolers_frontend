@@ -672,7 +672,6 @@ test("pagination caps every list at 25 records per page", () => {
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
     "src/pages/admin/AdminRoutes.jsx",
-    "src/pages/admin/AdminLeave.jsx",
     "src/pages/admin/AdminNotifications.jsx",
     "src/components/gallery/GalleryView.jsx",
     "src/pages/master/MasterSchools.jsx",
@@ -695,6 +694,20 @@ test("pagination caps every list at 25 records per page", () => {
       /<Pagination \{\.\.\./,
     ]);
   }
+
+  // AdminLeave renders its own pager (page numbers + rows-per-page selector)
+  // for the Pending and History lists, but keeps the same 25-record ceiling.
+  assertContains("src/pages/admin/AdminLeave.jsx", [
+    /usePagination\(/,
+    /\.pageItems\.map\(/,
+    /renderPagination\(pendingPager\)/,
+    /renderPagination\(historyPager\)/,
+    /<option value="25">25<\/option>/,
+  ]);
+  assert.doesNotMatch(
+    source("src/pages/admin/AdminLeave.jsx"),
+    /<option value="(?:50|100|250)">/,
+  );
 });
 
 test("teacher marks rounds scores and guards unsaved edits on class switch", () => {
