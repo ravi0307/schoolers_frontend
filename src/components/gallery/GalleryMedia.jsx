@@ -1,9 +1,17 @@
 import { useEffect, useState } from "react";
-import { ImageOff } from "lucide-react";
+import { ImageOff, RotateCcw } from "lucide-react";
 import styles from "./GalleryMedia.module.css";
 
-export default function GalleryMedia({ src, alt, kind = "image", className = "", compact = false }) {
+export default function GalleryMedia({
+  src,
+  alt,
+  kind = "image",
+  className = "",
+  compact = false,
+  onDuration,
+}) {
   const [failed, setFailed] = useState(!src);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     setFailed(!src);
@@ -21,6 +29,20 @@ export default function GalleryMedia({ src, alt, kind = "image", className = "",
       >
         <ImageOff aria-hidden="true" size={compact ? 18 : 28} />
         {!compact && <span>Preview unavailable</span>}
+        {!compact && src && (
+          <button
+            type="button"
+            className={styles.retry}
+            onClick={(event) => {
+              event.stopPropagation();
+              setFailed(false);
+              setRetryKey((n) => n + 1);
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            Retry
+          </button>
+        )}
       </span>
     );
   }
@@ -28,11 +50,16 @@ export default function GalleryMedia({ src, alt, kind = "image", className = "",
   if (kind === "video") {
     return (
       <video
+        key={retryKey}
         className={mediaClassName}
         src={src}
         muted
         preload="metadata"
         onError={() => setFailed(true)}
+        onLoadedMetadata={(event) => {
+          const duration = event.currentTarget.duration;
+          if (Number.isFinite(duration) && onDuration) onDuration(duration);
+        }}
         aria-label={alt}
       />
     );
@@ -40,6 +67,7 @@ export default function GalleryMedia({ src, alt, kind = "image", className = "",
 
   return (
     <img
+      key={retryKey}
       className={mediaClassName}
       src={src}
       alt={alt || "Gallery media"}

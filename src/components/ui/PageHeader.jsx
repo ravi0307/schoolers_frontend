@@ -1,10 +1,13 @@
 import styles from "./PageHeader.module.css";
 
-export default function PageHeader({ title, subtitle, action, className = "" }) {
+export default function PageHeader({ title, subtitle, badge, action, className = "" }) {
   return (
     <header className={`${styles.header} ${className}`.trim()}>
       <div className={styles.copy}>
-        <h1 className="scr-title">{title}</h1>
+        <div className={styles.titleRow}>
+          <h1 className="scr-title">{title}</h1>
+          {badge != null && badge !== "" && <span className={styles.badge}>{badge}</span>}
+        </div>
         {subtitle && <p className={`scr-sub ${styles.subtitle}`}>{subtitle}</p>}
       </div>
       {action && <div className={styles.action}>{action}</div>}

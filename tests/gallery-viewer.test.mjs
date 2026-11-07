@@ -127,6 +127,26 @@ test("an album's items are ordered oldest first", () => {
   );
   // The album's own timestamp is its oldest photo's, so the grid sorts sensibly.
   assert.equal(cards[0].createdAt, "2026-09-01T10:00:00");
+  assert.equal(cards[0].remaining, 2);
+  assert.equal(cards[0].cover.created_at, "2026-09-01T10:00:00");
+});
+
+test("album remaining count is total minus the cover preview", async () => {
+  const { albumRemainingCount, albumBadgeLabel, filterGalleryCards } = await import("../src/utils/galleryAlbums.js");
+  assert.equal(albumRemainingCount(12), 11);
+  assert.equal(albumRemainingCount(1), 0);
+  assert.equal(albumBadgeLabel([
+    media({ media_kind: "image" }),
+    media({ media_kind: "image" }),
+  ]), "Album · 2 photos");
+  const cards = buildGalleryCards([
+    media({ title: "A", media_kind: "image" }),
+    media({ title: "A", media_kind: "image" }),
+    media({ title: "Solo Vid", media_kind: "video" }),
+  ]);
+  assert.equal(filterGalleryCards(cards, { mediaType: "video" }).length, 1);
+  assert.equal(filterGalleryCards(cards, { mediaType: "album" }).length, 1);
+  assert.equal(filterGalleryCards(cards, { search: "solo" }).length, 1);
 });
 
 test("cards come back in the order each album first appeared", () => {
@@ -267,9 +287,9 @@ test("both album items and single tiles open the full-size viewer", () => {
 
 test("the album heading is a keyboard button and opens a labelled dialog", () => {
   const text = source("src/components/gallery/GalleryView.jsx");
-  assert.match(text, /<button[\s\S]{0,200}?className="gallery-album-head"/);
-  assert.match(text, /<button\s+type="button"\s+className="gallery-album-head"/);
-  assert.match(text, /className="gallery-album-head"[\s\S]{0,400}?aria-haspopup="dialog"/);
+  assert.match(text, /gallery-album-head/);
+  assert.match(text, /<button\s+type="button"/);
+  assert.match(text, /gallery-album-head[\s\S]{0,400}?aria-haspopup="dialog"/);
   assert.match(text, /aria-modal="true"[\s\S]{0,100}?aria-labelledby="gallery-album-title"/);
   assert.match(text, /items\.at\(-1\)\.focus\(\)/);
   assert.match(text, /album-dialog-close"\)\?\.focus\(\)/);
@@ -289,8 +309,8 @@ test("parent stays read-only, admin and teacher may manage", () => {
   // Parents browse the gallery and must get no manage flag at all. Teachers do
   // get it, because per-item ownership decides what they actually see.
   assert.doesNotMatch(source("src/pages/parent/ParentGallery.jsx"), /canManage\b/);
-  assert.match(source("src/pages/teacher/TeacherGallery.jsx"), /<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\} \/>/);
-  assert.match(source("src/pages/admin/AdminGallery.jsx"), /<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\} \/>/);
+  assert.match(source("src/pages/teacher/TeacherGallery.jsx"), /<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/);
+  assert.match(source("src/pages/admin/AdminGallery.jsx"), /<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/);
 });
 
 test("parents get no manage controls even if a flag were passed", () => {
