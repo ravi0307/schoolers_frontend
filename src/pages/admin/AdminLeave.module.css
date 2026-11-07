@@ -1,26 +1,703 @@
-.requestActions {
+/* ===== Leave summary cards ===== */
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+  min-width: 0;
+}
+.summaryGrid > * { min-width: 0; }
+
+.summaryCard {
   display: flex;
-  flex: 0 0 auto;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--color-surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  width: 100%;
+  min-width: 0;
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+.summaryCard:hover { border-color: var(--color-primary); box-shadow: var(--shadow-sm); }
+.summaryCard:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
 }
 
+.summaryIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  flex: 0 0 3rem;
+  border-radius: var(--radius-md);
+  line-height: 1;
+}
+.summaryBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.summaryLabel {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  line-height: var(--line-height-tight);
+}
+.summaryValue {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
+  letter-spacing: -0.02em;
+}
+.summarySub {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  line-height: var(--line-height-tight);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cardPending { border-left: 4px solid var(--color-warning); }
+.cardPending .summaryIcon { background: var(--color-warning-surface); color: var(--color-warning-text); }
+.cardPending .summaryValue { color: var(--color-warning-text); }
+
+.cardApproved { border-left: 4px solid var(--color-success); }
+.cardApproved .summaryIcon { background: var(--ok-green-light); color: var(--ok-green); }
+.cardApproved .summaryValue { color: var(--ok-green); }
+
+.cardRejected { border-left: 4px solid var(--color-danger); }
+.cardRejected .summaryIcon { background: var(--red-pen-light); color: var(--red-pen); }
+.cardRejected .summaryValue { color: var(--red-pen); }
+
+.cardTotal { border-left: 4px solid var(--color-primary); }
+.cardTotal .summaryIcon { background: var(--ruled-blue-light); color: var(--ruled-blue); }
+.cardTotal .summaryValue { color: var(--color-primary); }
+
+/* ===== Header actions ===== */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.headerActions :global(.btn) {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+/* ===== Filter toolbar ===== */
+.filterCard {
+  padding: var(--space-3) var(--space-4);
+  overflow: visible;
+}
+.filterRow {
+  display: grid;
+  /* The search box gets roughly twice the room of a single select, matching
+     the reference toolbar. Dates need a little more than the selects so the
+     native dd/mm/yyyy value and its calendar trigger both fit. */
+  grid-template-columns:
+    minmax(14rem, 2.2fr)
+    minmax(0, 1fr)
+    minmax(0, 1fr)
+    minmax(0, 1.15fr)
+    minmax(0, 1.15fr)
+    minmax(0, 1fr)
+    auto;
+  gap: var(--space-2);
+  align-items: end;
+  min-width: 0;
+}
+.filterRow > * { min-width: 0; }
+.filterCol :global(button[role="combobox"]) {
+  padding-inline: 4px;
+  font-size: var(--font-size-label);
+}
+/* The shared Select reserves 8px before its caret; tighten it slightly so
+   "All statuses" and "Newest first" stay fully readable in this dense row. */
+.filterCol :global(button[role="combobox"] > span:last-child) {
+  margin-inline-start: 2px;
+}
+.filterCol > div { margin-bottom: 0; }
+.filterCol :global([data-date-picker-root]) { width: 100%; min-width: 0; }
+.filterInput {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-normal);
+}
+.filterInput:hover:not(:disabled) { border-color: var(--color-focus); }
+.filterInput:focus-visible {
+  border-color: var(--color-focus);
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
+}
+/* DatePicker keeps its calendar trigger inside the input's right padding. */
+.filterCol :global([data-date-input]) {
+  padding-left: var(--space-2);
+  padding-right: 2.25rem;
+}
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.searchWrap > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+.searchWrap .searchInput { padding-left: 2.5rem; }
+.filterCol label {
+  display: block;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  line-height: var(--line-height-control);
+  margin-bottom: 6px;
+}
+.filterActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.filterActions :global(.btn) {
+  min-height: var(--control-height);
+  padding: 0 var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+.activeFilters {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  margin-top: var(--space-2);
+}
+
+/* ===== Sections ===== */
+.section { margin-bottom: var(--space-4); }
+.section:last-of-type { margin-bottom: 0; }
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-on-dark);
+  margin: 0;
+}
+.sectionCount {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted-on-dark);
+}
+
+/* ===== Pending Requests — compact table ===== */
+.pendingTableCard {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+.pendingTable {
+  width: 100%;
+  min-width: 66rem;
+  table-layout: fixed;
+  background: var(--color-surface-raised);
+}
+.pendingTable.data-table th {
+  padding: 12px;
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  text-transform: none;
+  letter-spacing: normal;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+.pendingTable.data-table td {
+  padding: 9px 12px;
+  font-size: var(--font-size-table);
+  color: var(--color-text);
+  line-height: var(--line-height-tight);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-neutral-200);
+  background: transparent;
+}
+.pendingTable tbody tr:last-child td { border-bottom: none; }
+.pendingTable tbody tr:hover { background: var(--color-row-hover); }
+/* The shared table bolds the first cell; the applicant name carries its own weight. */
+.pendingTable.data-table td:first-child { font-weight: var(--font-weight-regular); }
+.pendingTable th:last-child,
+.pendingTable td:last-child { text-align: right; }
+
+.pcolApplicant { width: 15%; }
+.pcolRole { width: 8%; }
+.pcolPeriod { width: 19%; }
+.pcolDays { width: 6.5%; }
+.pcolReason { width: 15.5%; }
+.pcolRequested { width: 14%; }
+.pcolActions { width: 22%; }
+
+.pendingApplicant {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.pendingApplicant :global(.avatar) {
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--font-size-meta);
+}
+.pendingApplicantInfo {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.pendingName {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  font-size: var(--font-size-table);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+.pendingStatusBadge {
+  font-size: 0.625rem;
+  line-height: 1.4;
+  padding: 1px 6px;
+}
+.pendingPeriodCell {
+  white-space: nowrap;
+  font-size: var(--font-size-table);
+}
+.pendingPeriodCell .periodValue { display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+.pendingPeriodCell .periodValue svg { flex: 0 0 auto; color: var(--color-text-muted); }
+.pendingRequestedOn {
+  white-space: nowrap;
+  color: var(--color-text);
+  font-size: var(--font-size-table);
+}
+.pendingActionButtons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  flex-wrap: nowrap;
+}
+.pendingTable .pendingActionButtons :global(.btn) {
+  min-height: 2rem;
+  height: 2rem;
+  padding: 0 10px;
+  font-size: var(--font-size-xs);
+  line-height: 1;
+  gap: 4px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+.pendingTable .roleBadge,
+.pendingTable .daysBadge {
+  padding: 2px 6px;
+  font-size: 0.6875rem;
+}
+
+/* ===== Pending status pill ===== */
+.statusPending {
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+  border: 1px solid var(--color-neutral-300);
+  padding: 3px 9px;
+}
+
+/* ===== Role badges ===== */
+.roleBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+.roleTeacher { background: var(--ruled-blue-light); color: var(--ruled-blue); }
+.roleStaff { background: #e3f2fd; color: #1565c0; }
+.roleStudent { background: var(--color-warning-surface); color: var(--color-warning-text); }
+.rolePilot { background: var(--ok-green-light); color: var(--ok-green); }
+.roleOther { background: var(--color-neutral-100); color: var(--color-text-muted); }
+
+/* ===== Days badge ===== */
+.daysBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-100);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+/* ===== Custom approve / reject / view buttons ===== */
+.btnApprove {
+  background: var(--color-success);
+  border: 1px solid var(--color-success);
+  color: var(--color-neutral-0);
+}
+.btnApprove:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-success) 85%, black);
+  border-color: color-mix(in srgb, var(--color-success) 85%, black);
+}
+.btnReject {
+  background: transparent;
+  border: 1.5px solid var(--color-danger);
+  color: var(--color-danger);
+}
+.btnReject:hover:not(:disabled) {
+  background: var(--color-danger);
+  color: var(--color-neutral-0);
+}
+.btnView {
+  background: var(--color-surface);
+  border: 1px solid var(--line);
+  color: var(--color-text);
+}
+.btnView:hover:not(:disabled) {
+  background: var(--color-neutral-100);
+  border-color: var(--color-primary);
+}
+
+/* ===== History table ===== */
+.tableCard {
+  padding: 0;
+  overflow: hidden;
+}
+.historyTable {
+  /* Fits the 1280px desktop content area without a page-level scrollbar;
+     narrower screens scroll the table inside .table-scroll. */
+  min-width: 58rem;
+  table-layout: fixed;
+}
+.historyTable th,
+.historyTable td {
+  vertical-align: middle;
+  padding: 12px 6px;
+}
+.historyTable th { white-space: nowrap; }
+.historyTable td { font-size: var(--font-size-meta); }
+.historyTable tbody tr { height: 4rem; }
+.historyTable tbody tr:hover { background: var(--color-row-hover); }
+.historyTable :global(.pill) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  padding: 3px 4px;
+  font-size: 0.6875rem;
+}
+/* The table's narrow columns need slightly more compact badges than the
+   pending cards so they never bleed into the adjacent column. */
+.historyTable .roleBadge,
+.historyTable .daysBadge {
+  padding: 2px 5px;
+  font-size: 0.6875rem;
+}
+
+.colApplicant { width: 12%; }
+.colRole { width: 6.5%; }
+.colPeriod { width: 20.5%; }
+.colDays { width: 5.5%; }
+.colReason { width: 13.5%; }
+.colStatus { width: 7.5%; }
+.colReviewed { width: 12%; }
+.colRemarks { width: 11.5%; }
+/* Beat the shared .data-table left alignment so the header and buttons line
+   up against the right edge of the last column. */
+.historyTable th.actionsCol { width: 11%; text-align: right; }
+
+.historyApplicant {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+/* The table uses the compact avatar from the reference; the pending cards
+   keep the larger shared avatar. */
+.historyApplicant :global(.avatar) {
+  width: 2rem;
+  height: 2rem;
+  font-size: var(--font-size-meta);
+}
+.historyName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.periodCell {
+  white-space: normal;
+  overflow-wrap: break-word;
+  font-size: var(--font-size-table);
+}
+.periodValue {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.periodValue svg { flex: 0 0 auto; color: var(--color-text-muted); }
+.reasonCell {
+  overflow-wrap: anywhere;
+}
+.reviewedBy {
+  font-size: var(--font-size-table);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+.reviewedName {
+  display: block;
+  font-weight: var(--font-weight-semibold);
+}
 .historySub {
   display: block;
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  font-size: 0.625rem;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
 }
-
 .historyRemark {
-  min-width: 10rem;
   overflow-wrap: anywhere;
+  font-size: var(--font-size-table);
+  line-height: var(--line-height-tight);
+}
+.historyEmpty { color: var(--color-text-muted); }
+.historyTable td.actionsCell {
+  text-align: right;
+  white-space: nowrap;
+}
+.historyTable td .historyAction {
+  min-height: 2.25rem;
+  height: 2.25rem;
+  padding: 0 var(--space-2);
+  font-size: var(--font-size-meta);
+  line-height: 1;
+  gap: 4px;
+  white-space: nowrap;
 }
 
-.historyEmpty {
+/* ===== Custom pagination ===== */
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--line);
+  background: var(--color-surface-raised);
+  min-height: 3.5rem;
+}
+.pagerInfo {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.pagerControls {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.pageSize {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+.pageSizeLabel {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+.pageSize button {
+  width: 4.5rem;
+  min-width: 4.5rem;
+  flex: 0 0 4.5rem;
+  min-height: 2.25rem;
+  height: 2.25rem;
+  padding-block: 0;
+}
+.pagerNav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.pagerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  min-width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+.pagerBtn:hover:not(:disabled) {
+  background: var(--color-neutral-100);
+  border-color: var(--color-primary);
+}
+.pagerBtn:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
+}
+.pagerBtn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.pagerBtnActive,
+.pagerBtnActive:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-neutral-0);
+}
+.pagerEllipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  color: var(--color-text-muted);
+  user-select: none;
 }
 
-@media (max-width: 42rem) {
-  .requestActions {
-    flex-wrap: wrap;
-  }
+/* ===== Dialog form fields ===== */
+.field { margin-bottom: var(--space-3); }
+.field label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  margin-bottom: var(--space-1);
+}
+.requiredMark { color: var(--red-pen); }
+.fieldError {
+  margin-top: var(--space-1);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--red-pen);
+}
+
+/* ===== Detail modal ===== */
+.detailBox {
+  max-width: 560px;
+  width: 92%;
+  max-height: 85vh;
+  overflow-y: auto;
+}
+.detailBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+.detailRow {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.detailRow :global(.avatar) { flex-shrink: 0; }
+.detailInfo { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.detailName { font-weight: var(--font-weight-semibold); color: var(--color-text); overflow-wrap: anywhere; }
+.detailSub { font-size: var(--font-size-meta); color: var(--color-text-muted); overflow-wrap: anywhere; }
+.detailLabel {
+  flex: 0 0 auto;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
+  min-width: 9rem;
+  padding-top: 2px;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 88rem) {
+  .filterRow { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .filterActions { grid-column: 1 / -1; justify-content: flex-end; }
+}
+
+@media (max-width: 64rem) {
+  .summaryGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pagination { flex-wrap: wrap; }
+  .pagerControls { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+}
+
+@media (max-width: 48rem) {
+  .filterRow { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filterActions { grid-column: 1 / -1; justify-content: stretch; }
+  .filterActions :global(.btn) { flex: 1 1 0; justify-content: center; }
+  .pagination { flex-direction: column; align-items: stretch; }
+  .pagerControls { width: 100%; }
+  .pagerNav { flex-wrap: wrap; }
+}
+
+@media (max-width: 30rem) {
+  .summaryGrid { grid-template-columns: minmax(0, 1fr); }
+  .filterRow { grid-template-columns: minmax(0, 1fr); }
+  .filterActions { grid-column: 1 / -1; flex-direction: column; align-items: stretch; }
+  .filterActions :global(.btn) { width: 100%; }
+  .headerActions { flex-direction: row; align-items: center; gap: var(--space-2); }
+  .headerActions :global(.btn) { width: auto; flex: 1 1 0; justify-content: center; }
+  .pagerControls { flex-direction: column; align-items: stretch; gap: var(--space-2); }
+  .pageSize { width: 100%; justify-content: space-between; }
+  .pagerNav { justify-content: center; }
 }
