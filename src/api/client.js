@@ -2,12 +2,18 @@ import axios from "axios";
 
 export const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1";
 
-/** Turn a stored upload path into a browser-loadable URL. */
+/** Turn a stored upload path into a browser-loadable URL.
+ *
+ *  Returns a path under /api/v1 so media requests go through Vite's dev proxy
+ *  (http://localhost:5173/api/v1/* -> http://localhost:8000/*) and work in
+ *  production when frontend and backend share a domain. Absolute URLs are
+ *  passed through unchanged.
+ */
 export function resolveMediaUrl(url) {
   if (!url) return "";
   if (/^(https?:|data:|blob:)/.test(url)) return url;
-  const origin = BASE_URL.replace(/\/api\/v1\/?$/, "");
-  return `${origin}${url.startsWith("/") ? url : `/${url}`}`;
+  const path = url.startsWith("/") ? url : `/${url}`;
+  return path.startsWith("/api/v1") ? path : `/api/v1${path}`;
 }
 
 const client = axios.create({ baseURL: BASE_URL });
