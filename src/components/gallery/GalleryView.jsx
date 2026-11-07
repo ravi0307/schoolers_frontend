@@ -519,6 +519,9 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
             </span>
             <span className={`album-meta gallery-tile-meta ${styles.meta}`}>
               <b>{card.title}</b>
+              {card.description && (
+                <p className={styles.description}>{card.description}</p>
+              )}
               <span className={styles.metaRow}>
                 <span><User size={13} aria-hidden="true" /> {card.postedBy || "School Admin"}</span>
                 <span><Calendar size={13} aria-hidden="true" /> {formatDateTime(card.createdAt)}</span>
@@ -593,6 +596,9 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
         </button>
         <div className={`gallery-tile-meta ${styles.meta}`}>
           <b>{it.title}</b>
+          {it.description && (
+            <p className={styles.description}>{it.description}</p>
+          )}
           <span className={styles.metaRow}>
             <span><User size={13} aria-hidden="true" /> {it.posted_by || "School Admin"}</span>
             <span><Calendar size={13} aria-hidden="true" /> {it.created_at ? formatDateTime(it.created_at) : ""}</span>
@@ -773,48 +779,60 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
         </form>
       )}
 
-      <div className={styles.toolbar} role="search">
-        <label className={styles.search}>
-          <Search size={16} aria-hidden="true" />
-          <input
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by title or description..."
-            aria-label="Search gallery"
-          />
-        </label>
-        <select
-          className={styles.select}
-          value={mediaType}
-          onChange={(e) => setMediaType(e.target.value)}
-          aria-label="Media type"
-        >
-          <option value="all">All Media</option>
-          <option value="photo">Photos</option>
-          <option value="video">Videos</option>
-          <option value="album">Albums</option>
-        </select>
-        <select
-          className={styles.select}
-          value={albumFilter}
-          onChange={(e) => setAlbumFilter(e.target.value)}
-          aria-label="Category"
-        >
-          <option value="all">All Categories</option>
-          {albumTitles.map((name) => (
-            <option key={name} value={name}>{name}</option>
-          ))}
-        </select>
-        <select
-          className={styles.select}
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          aria-label="Sort by"
-        >
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-        </select>
+      <div className={styles.toolbar} role="search" aria-label="Gallery filters">
+        <div className={styles.searchWrap}>
+          <label className={styles.search}>
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by title or description..."
+              aria-label="Search gallery"
+            />
+          </label>
+        </div>
+        <div className={styles.controlGroup}>
+          <span className={styles.controlLabel}>Media Type</span>
+          <select
+            className={styles.select}
+            value={mediaType}
+            onChange={(e) => setMediaType(e.target.value)}
+            aria-label="Media type"
+          >
+            <option value="all">All Media</option>
+            <option value="photo">Photos</option>
+            <option value="video">Videos</option>
+            <option value="album">Albums</option>
+          </select>
+        </div>
+        <div className={styles.controlGroup}>
+          <span className={styles.controlLabel}>Category</span>
+          <select
+            className={styles.select}
+            value={albumFilter}
+            onChange={(e) => setAlbumFilter(e.target.value)}
+            aria-label="Category"
+          >
+            <option value="all">All Categories</option>
+            {albumTitles.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+        </div>
+        <div className={styles.controlGroup}>
+          <span className={styles.controlLabel}>Sort By</span>
+          <select
+            className={styles.select}
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            aria-label="Sort by"
+          >
+            <option value="newest">Newest first</option>
+            <option value="oldest">Oldest first</option>
+          </select>
+        </div>
+        <div className={styles.toolbarDivider} aria-hidden="true" />
         <div className={styles.viewToggle} role="group" aria-label="Layout">
           <button
             type="button"
@@ -847,7 +865,9 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
             <div className={`gallery-grid ${styles.grid} ${viewMode === "list" ? styles.listGrid : ""}`}>
               {pager.pageItems.map((card) => renderCard(card))}
             </div>
-            <Pagination {...pager} pageSizeOptions={PAGE_SIZE_OPTIONS} onPageSizeChange={setPageSize} alwaysShow />
+            {pager.pageCount > 1 && (
+              <Pagination {...pager} pageSizeOptions={PAGE_SIZE_OPTIONS} onPageSizeChange={setPageSize} className={styles.galleryPager} />
+            )}
           </>
         ) : (
           <Empty>

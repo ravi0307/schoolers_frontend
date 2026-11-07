@@ -44,6 +44,7 @@ function pageNumbers(page, pageCount) {
 }
 
 export default function Pagination({
+  className = "",
   page,
   setPage,
   pageCount,
@@ -63,7 +64,7 @@ export default function Pagination({
   const numbers = pageNumbers(page, pageCount);
 
   return (
-    <div className="pager">
+    <div className={`pager ${className}`.trim()}>
       <span className="pager-info">
         Showing {start + 1}–{end} of {total}
       </span>
