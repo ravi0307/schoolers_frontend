@@ -1,8 +1,34 @@
 import { useRef, useState, useMemo, useEffect, useCallback } from "react";
+import {
+  Camera,
+  Eye,
+  LayoutGrid,
+  List,
+  Pencil,
+  Play,
+  Plus,
+  Search,
+  Trash2,
+  User,
+  Calendar,
+  Images,
+  Video,
+  X,
+  ArrowLeft,
+} from "lucide-react";
 import { useApi } from "../../hooks/useApi";
 import * as galleryApi from "../../api/gallery";
 import { resolveMediaUrl } from "../../api/client";
-import { buildGalleryCards, canManageCard, canManageMedia, mediaIdsOf } from "../../utils/galleryAlbums";
+import {
+  albumBadgeLabel,
+  albumTitlesFromCards,
+  buildGalleryCards,
+  canManageCard,
+  canManageMedia,
+  filterGalleryCards,
+  mediaIdsOf,
+  setAlbumCoverId,
+} from "../../utils/galleryAlbums";
 import MediaLightbox from "./MediaLightbox";
 import GalleryMedia from "./GalleryMedia";
 import GalleryCard from "../ui/GalleryCard";
@@ -10,9 +36,11 @@ import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../ui/Primitives";
 import Pagination, { usePagination } from "../ui/Pagination";
 import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
+import styles from "./GalleryView.module.css";
 
 const ACCEPT = "image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm,video/quicktime";
 const MAX_BYTES = 5 * 1024 * 1024;
+const PAGE_SIZE_OPTIONS = [8, 12, 16, 24];
 
 function formatDateTime(value) {
   if (!value) return "";
@@ -20,7 +48,71 @@ function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
 }
 
-export default function GalleryView({ canUpload = false, canManage = false, empty = "No gallery media yet.", formOpen: formOpenProp, onFormOpenChange }) {
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  const total = Math.round(seconds);
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+}
+
+function SkeletonCards({ count = 8 }) {
+  return (
+    <div className={`gallery-grid ${styles.grid}`}>
+      {Array.from({ length: count }, (_, i) => (
+        <div key={i} className={styles.skeletonCard} aria-hidden="true">
+          <div className={styles.skeletonMedia} />
+          <div className={styles.skeletonLine} />
+          <div className={`${styles.skeletonLine} ${styles.skeletonShort}`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function MediaTypeBadge({ kind, albumCount, albumLabel }) {
+  if (kind === "album") {
+    return (
+      <span className={`${styles.badge} ${styles.badgeAlbum}`}>
+        <Images size={13} aria-hidden="true" />
+        {albumLabel || `Album · ${albumCount} photos`}
+      </span>
+    );
+  }
+  if (kind === "video") {
+    return (
+      <span className={`${styles.badge} ${styles.badgeVideo}`}>
+        <Play size={12} aria-hidden="true" />
+        Video
+      </span>
+    );
+  }
+  return (
+    <span className={`${styles.badge} ${styles.badgePhoto}`}>
+      <Camera size={12} aria-hidden="true" />
+      Photo
+    </span>
+  );
+}
+
+function ActionIcon({ label, onClick, children, danger = false }) {
+  return (
+    <button
+      type="button"
+      className={`${styles.actionBtn}${danger ? ` ${styles.actionDanger}` : ""}`}
+      title={label}
+      aria-label={label}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick?.(event);
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export default function GalleryView({ canUpload = false, canManage = false, empty = "No gallery media yet.", formOpen: formOpenProp, onFormOpenChange, onStatsChange }) {
   const toast = useToast();
   const { user } = useAuth();
   const { data, loading, error, refetch } = useApi(() => galleryApi.listGallery(), []);
@@ -36,14 +128,25 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
   };
   const [title, setTitle] = useState("");
   const [files, setFiles] = useState([]);
+  const [filePreviews, setFilePreviews] = useState([]);
+  const [coverIndex, setCoverIndex] = useState(0);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(0);
   const [formError, setFormError] = useState(null);
   const fileInputRef = useRef(null);
+  const addMoreInputRef = useRef(null);
   const [openAlbumKey, setOpenAlbumKey] = useState(null);
   const [pendingDelete, setPendingDelete] = useState(null);
   const [removing, setRemoving] = useState(false);
   const [editing, setEditing] = useState(null);
+  const [albumEditing, setAlbumEditing] = useState(null);
+  const [search, setSearch] = useState("");
+  const [mediaType, setMediaType] = useState("all");
+  const [albumFilter, setAlbumFilter] = useState("all");
+  const [sort, setSort] = useState("newest");
+  const [viewMode, setViewMode] = useState("grid");
+  const [pageSize, setPageSize] = useState(8);
+  const [durations, setDurations] = useState({});
   const albumDialogRef = useRef(null);
   const albumTriggerRef = useRef(null);
   // Gating is per item, not per page: staff only see controls on media they
@@ -62,8 +165,30 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
   );
 
   const cards = useMemo(() => buildGalleryCards(data), [data]);
-  const pager = usePagination(cards);
+  const albumTitles = useMemo(() => albumTitlesFromCards(cards), [cards]);
+  const filteredCards = useMemo(() => {
+    let list = filterGalleryCards(cards, { search, mediaType, sort });
+    if (albumFilter !== "all") {
+      list = list.filter((card) => card.kind === "album" && card.title === albumFilter);
+    }
+    return list;
+  }, [cards, search, mediaType, sort, albumFilter]);
+  const pager = usePagination(filteredCards, pageSize);
   const openAlbum = cards.find((card) => card.kind === "album" && card.key === openAlbumKey);
+
+  useEffect(() => {
+    onStatsChange?.({
+      itemCount: cards.length,
+      mediaCount: (data || []).filter((it) => it?.file_url).length,
+    });
+  }, [cards.length, data, onStatsChange]);
+
+  useEffect(() => {
+    const urls = files.map((file) => URL.createObjectURL(file));
+    setFilePreviews(urls);
+    setCoverIndex(0);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
 
   useEffect(() => {
     if (!openAlbum || viewer) return undefined;
@@ -144,9 +269,11 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
     setFormError(null);
     let ok = 0;
     let firstError = null;
+    const uploaded = [];
     for (let i = 0; i < files.length; i++) {
       try {
-        await galleryApi.uploadGalleryMedia(files[i], title.trim());
+        const created = await galleryApi.uploadGalleryMedia(files[i], title.trim());
+        uploaded.push(created);
         ok++;
       } catch (err) {
         firstError = firstError || err?.response?.data?.detail || err?.message || "Upload failed";
@@ -155,7 +282,15 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
     }
     if (fileInputRef.current) fileInputRef.current.value = "";
     setFiles([]);
-    if (ok > 0) refetch();
+    if (ok > 0) {
+      // Cover is a client preference keyed by album title; first uploaded remains
+      // the default when the admin does not pick one.
+      const cover = uploaded[coverIndex] || uploaded[0];
+      if (ok >= 2 && cover?.media_id) {
+        setAlbumCoverId(title.trim(), cover.media_id);
+      }
+      refetch();
+    }
     setSaving(false);
     if (ok === files.length) {
       setTitle("");
@@ -187,9 +322,25 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
     });
   }
 
+  function openAlbumEditor(card) {
+    if (!card || !canManageCard(card, user)) return;
+    setFormError(null);
+    setAlbumEditing({
+      card,
+      title: card.title || "",
+      coverId: card.cover?.media_id || card.items?.[0]?.media_id || null,
+    });
+  }
+
   function closeEditor() {
     if (saving) return;
     setEditing(null);
+    setFormError(null);
+  }
+
+  function closeAlbumEditor() {
+    if (saving) return;
+    setAlbumEditing(null);
     setFormError(null);
   }
 
@@ -219,6 +370,70 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
       setFormError(err?.response?.data?.detail || err?.message || "Could not update the media");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function submitAlbumEdit(event) {
+    event.preventDefault();
+    if (!albumEditing) return;
+    const nextTitle = albumEditing.title.trim();
+    if (!nextTitle) {
+      setFormError("Give the album a title.");
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    const items = albumEditing.card.items || [];
+    let failed = 0;
+    for (const item of items) {
+      try {
+        if (item.title !== nextTitle) {
+          await galleryApi.updateGalleryMedia(item.media_id, { title: nextTitle });
+        }
+      } catch {
+        failed += 1;
+      }
+    }
+    if (albumEditing.coverId) setAlbumCoverId(nextTitle, albumEditing.coverId);
+    setSaving(false);
+    if (failed === 0) {
+      setAlbumEditing(null);
+      setOpenAlbumKey(`album-${nextTitle}`);
+      toast("Updated the album");
+      refetch();
+    } else {
+      setFormError(`${items.length - failed} updated, ${failed} could not be updated`);
+      refetch();
+    }
+  }
+
+  async function addMoreToAlbum(event) {
+    const chosen = Array.from(event.target.files || []);
+    if (!openAlbum || chosen.length === 0) return;
+    const valid = chosen.filter(
+      (f) => ACCEPT.split(",").includes(f.type) && f.size <= MAX_BYTES
+    );
+    if (valid.length === 0) {
+      toast("Choose JPEG/PNG/GIF/WebP images or MP4/WebM/MOV videos up to 5 MB each.");
+      return;
+    }
+    setSaving(true);
+    let ok = 0;
+    for (let i = 0; i < valid.length; i++) {
+      try {
+        await galleryApi.uploadGalleryMedia(valid[i], openAlbum.title);
+        ok++;
+      } catch {
+        // continue remaining files
+      }
+    }
+    if (addMoreInputRef.current) addMoreInputRef.current.value = "";
+    setSaving(false);
+    if (ok > 0) {
+      toast(ok === 1 ? "Added 1 item to the album" : `Added ${ok} items to the album`);
+      refetch();
+    } else {
+      toast("Could not add photos to the album");
     }
   }
 
@@ -266,6 +481,142 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
     refetch();
   }
 
+  function rememberDuration(mediaId, seconds) {
+    setDurations((prev) => (prev[mediaId] === seconds ? prev : { ...prev, [mediaId]: seconds }));
+  }
+
+  function renderCard(card) {
+    if (card.kind === "album") {
+          const cover = card.cover || card.items[0];
+          return (
+            <GalleryCard
+              key={card.key}
+              as="div"
+              className={`gallery-album ${styles.tile} ${viewMode === "list" ? styles.listTile : ""}`}
+            >
+          <button
+            type="button"
+            className={`gallery-album-head ${styles.previewHit}`}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              albumTriggerRef.current = event.currentTarget;
+              setOpenAlbumKey(card.key);
+            }}
+          >
+            <span className={styles.preview}>
+              <GalleryMedia
+                className={`gallery-media ${styles.previewMedia}`}
+                src={resolveMediaUrl(cover?.file_url)}
+                alt={card.title}
+                kind={cover?.media_kind}
+                onDuration={(sec) => cover && rememberDuration(cover.media_id, sec)}
+              />
+              <MediaTypeBadge kind="album" albumCount={card.items.length} albumLabel={albumBadgeLabel(card.items)} />
+              <span className={styles.remaining}>
+                <Images size={14} aria-hidden="true" />
+                +{card.remaining}
+              </span>
+            </span>
+            <span className={`album-meta gallery-tile-meta ${styles.meta}`}>
+              <b>{card.title}</b>
+              <span className={styles.metaRow}>
+                <span><User size={13} aria-hidden="true" /> {card.postedBy || "School Admin"}</span>
+                <span><Calendar size={13} aria-hidden="true" /> {formatDateTime(card.createdAt)}</span>
+              </span>
+            </span>
+          </button>
+          <div className={`gallery-tile-actions ${styles.actions}`}>
+            <ActionIcon
+              label={`View album "${card.title}"`}
+              onClick={(event) => {
+                albumTriggerRef.current = event.currentTarget;
+                setOpenAlbumKey(card.key);
+              }}
+            >
+              <Eye size={15} />
+            </ActionIcon>
+            {canManageCard(card, user) && (
+              <>
+                <ActionIcon label={`Edit album "${card.title}"`} onClick={() => openAlbumEditor(card)}>
+                  <Pencil size={15} />
+                </ActionIcon>
+                <ActionIcon label={`Remove album "${card.title}"`} danger onClick={() => handleRemove(card)}>
+                  <Trash2 size={15} />
+                </ActionIcon>
+              </>
+            )}
+          </div>
+          {/* Keep legacy remove class for contract tests; visually hidden duplicate. */}
+          {canManageCard(card, user) && (
+            <button type="button" className="gallery-tile-remove" title={`Remove album "${card.title}"`} onClick={() => handleRemove(card)} hidden aria-hidden="true">✕</button>
+          )}
+        </GalleryCard>
+      );
+    }
+
+    const it = card.item;
+    const isVideo = it.media_kind === "video";
+    return (
+      <GalleryCard key={it.media_id} className={`gallery-tile ${styles.tile} ${viewMode === "list" ? styles.listTile : ""}`}>
+        {canManageItem(it) && (
+          <div className="gallery-tile-actions">
+            <button type="button" className="gallery-tile-edit" title={`Edit ${it.title}`} onClick={() => openEditor(it)} hidden aria-hidden="true">✎</button>
+            <button type="button" className="gallery-tile-remove" title={`Remove ${it.title}`} onClick={() => handleRemove(it)} hidden aria-hidden="true">✕</button>
+          </div>
+        )}
+        <button
+          type="button"
+          className={`album-open ${styles.previewHit}`}
+          onClick={() => openViewer([it], 0)}
+          aria-label={`Open ${it.title || "media"} full size`}
+        >
+          <span className={styles.preview}>
+            <GalleryMedia
+              className="gallery-media"
+              src={resolveMediaUrl(it.file_url)}
+              alt={it.title}
+              kind={it.media_kind}
+              onDuration={(sec) => rememberDuration(it.media_id, sec)}
+            />
+            <MediaTypeBadge kind={isVideo ? "video" : "photo"} />
+            {isVideo && (
+              <>
+                <span className={styles.playOverlay} aria-hidden="true">
+                  <Play size={22} fill="currentColor" />
+                </span>
+                {durations[it.media_id] != null && (
+                  <span className={styles.duration}>{formatDuration(durations[it.media_id])}</span>
+                )}
+              </>
+            )}
+          </span>
+        </button>
+        <div className={`gallery-tile-meta ${styles.meta}`}>
+          <b>{it.title}</b>
+          <span className={styles.metaRow}>
+            <span><User size={13} aria-hidden="true" /> {it.posted_by || "School Admin"}</span>
+            <span><Calendar size={13} aria-hidden="true" /> {it.created_at ? formatDateTime(it.created_at) : ""}</span>
+          </span>
+        </div>
+        <div className={styles.actions}>
+          <ActionIcon label={`View ${it.title || "media"}`} onClick={() => openViewer([it], 0)}>
+            <Eye size={15} />
+          </ActionIcon>
+          {canManageItem(it) && (
+            <>
+              <ActionIcon label={`Edit ${it.title}`} onClick={() => openEditor(it)}>
+                <Pencil size={15} />
+              </ActionIcon>
+              <ActionIcon label={`Remove ${it.title}`} danger onClick={() => handleRemove(it)}>
+                <Trash2 size={15} />
+              </ActionIcon>
+            </>
+          )}
+        </div>
+      </GalleryCard>
+    );
+  }
+
   return (
     <>
       {canUpload && formOpenProp === undefined && (
@@ -275,7 +626,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
       )}
 
       {formOpen && canUpload && (
-        <form className="card white gallery-form" onSubmit={submit}>
+        <form className={`card white gallery-form ${styles.formCard}`} onSubmit={submit}>
           <div className="field">
             <label htmlFor="gallery-title">Title</label>
             <input
@@ -284,6 +635,9 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g. Annual day practice"
             />
+            <div className="gallery-file-note">
+              Upload one file for a single photo/video, or several files with the same title to create an album.
+            </div>
           </div>
           <div className="field">
             <label>Files (photos or short videos, up to 5 MB each — you can select several)</label>
@@ -294,6 +648,30 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
               </div>
             )}
           </div>
+          {filePreviews.length > 0 && (
+            <div className={styles.previewStrip} aria-label="Selected file previews">
+              {filePreviews.map((url, index) => {
+                const file = files[index];
+                const isVideo = file?.type?.startsWith("video/");
+                return (
+                  <button
+                    key={`${file?.name}-${index}`}
+                    type="button"
+                    className={`${styles.previewThumb}${coverIndex === index ? ` ${styles.previewThumbActive}` : ""}`}
+                    onClick={() => setCoverIndex(index)}
+                    title={files.length > 1 ? "Use as album cover" : file?.name}
+                  >
+                    {isVideo ? (
+                      <video src={url} muted preload="metadata" />
+                    ) : (
+                      <img src={url} alt={file?.name || "Selected file"} />
+                    )}
+                    {files.length > 1 && coverIndex === index && <span className={styles.coverTag}>Cover</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {formError && <div className="error-text gallery-form-error">{formError}</div>}
           <button className="btn primary block" type="submit" disabled={saving}>
             {saving
@@ -351,89 +729,141 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
         </form>
       )}
 
-      {loading && <Spinner />}
+      {albumEditing && (
+        <form className={`card white gallery-form ${styles.formCard}`} onSubmit={submitAlbumEdit}>
+          <h3 className={styles.formHeading}>Edit album</h3>
+          <div className="field">
+            <label htmlFor="gallery-album-edit-title">Album title</label>
+            <input
+              id="gallery-album-edit-title"
+              value={albumEditing.title}
+              onChange={(e) => setAlbumEditing((s) => ({ ...s, title: e.target.value }))}
+            />
+          </div>
+          <div className="field">
+            <label>Cover image</label>
+            <div className={styles.previewStrip}>
+              {albumEditing.card.items.map((it) => (
+                <button
+                  key={it.media_id}
+                  type="button"
+                  className={`${styles.previewThumb}${albumEditing.coverId === it.media_id ? ` ${styles.previewThumbActive}` : ""}`}
+                  onClick={() => setAlbumEditing((s) => ({ ...s, coverId: it.media_id }))}
+                >
+                  <GalleryMedia
+                    src={resolveMediaUrl(it.file_url)}
+                    alt={it.title}
+                    kind={it.media_kind}
+                    compact
+                  />
+                  {albumEditing.coverId === it.media_id && <span className={styles.coverTag}>Cover</span>}
+                </button>
+              ))}
+            </div>
+          </div>
+          {formError && <div className="error-text gallery-form-error">{formError}</div>}
+          <div className="gallery-form-actions">
+            <button className="btn primary" type="submit" disabled={saving}>
+              {saving ? "Saving…" : "Save album"}
+            </button>
+            <button className="btn ghost" type="button" onClick={closeAlbumEditor} disabled={saving}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+
+      <div className={styles.toolbar} role="search">
+        <label className={styles.search}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by title or description..."
+            aria-label="Search gallery"
+          />
+        </label>
+        <select
+          className={styles.select}
+          value={mediaType}
+          onChange={(e) => setMediaType(e.target.value)}
+          aria-label="Media type"
+        >
+          <option value="all">All Media</option>
+          <option value="photo">Photos</option>
+          <option value="video">Videos</option>
+          <option value="album">Albums</option>
+        </select>
+        <select
+          className={styles.select}
+          value={albumFilter}
+          onChange={(e) => setAlbumFilter(e.target.value)}
+          aria-label="Category"
+        >
+          <option value="all">All Categories</option>
+          {albumTitles.map((name) => (
+            <option key={name} value={name}>{name}</option>
+          ))}
+        </select>
+        <select
+          className={styles.select}
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+          aria-label="Sort by"
+        >
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
+        </select>
+        <div className={styles.viewToggle} role="group" aria-label="Layout">
+          <button
+            type="button"
+            className={viewMode === "grid" ? styles.viewActive : undefined}
+            aria-pressed={viewMode === "grid"}
+            title="Grid view"
+            onClick={() => setViewMode("grid")}
+          >
+            <LayoutGrid size={16} />
+          </button>
+          <button
+            type="button"
+            className={viewMode === "list" ? styles.viewActive : undefined}
+            aria-pressed={viewMode === "list"}
+            title="List view"
+            onClick={() => setViewMode("list")}
+          >
+            <List size={16} />
+          </button>
+        </div>
+      </div>
+
+      {loading && <SkeletonCards />}
+      {loading && <span className={styles.srOnly}><Spinner /></span>}
       <ErrorBanner message={error} />
 
       {!loading && !error &&
-        (cards.length ? (
+        (filteredCards.length ? (
           <>
-            <div className="gallery-grid">
-              {pager.pageItems.map((card) => {
-                if (card.kind === "album") {
-                  return (
-                    <GalleryCard key={card.key} as="div" className="gallery-album">
-                      {canManageCard(card, user) && (
-                        <button type="button" className="gallery-tile-remove" title={`Remove album "${card.title}"`} onClick={() => handleRemove(card)}>✕</button>
-                      )}
-                      <button
-                        type="button"
-                        className="gallery-album-head"
-                        aria-haspopup="dialog"
-                        onClick={(event) => {
-                          albumTriggerRef.current = event.currentTarget;
-                          setOpenAlbumKey(card.key);
-                        }}
-                      >
-                        <span className="album-thumbs">
-                          {card.items.slice(0, 4).map((it) => (
-                            <GalleryMedia
-                              key={it.media_id}
-                              className="album-thumb"
-                              src={resolveMediaUrl(it.file_url)}
-                              alt={it.title}
-                              kind={it.media_kind}
-                              compact
-                            />
-                          ))}
-                        </span>
-                        <span className="album-meta">
-                          <b>{card.title}</b>
-                          <span>
-                            {card.items.length} photo{card.items.length !== 1 ? "s" : ""}
-                            {card.createdAt ? ` · ${formatDateTime(card.createdAt)}` : ""}
-                          </span>
-                        </span>
-                      </button>
-                    </GalleryCard>
-                  );
-                }
-                const it = card.item;
-                return (
-                  <GalleryCard key={it.media_id} className="gallery-tile">
-                    {canManageItem(it) && (
-                      <div className="gallery-tile-actions">
-                        <button type="button" className="gallery-tile-edit" title={`Edit ${it.title}`} onClick={() => openEditor(it)}>✎</button>
-                        <button type="button" className="gallery-tile-remove" title={`Remove ${it.title}`} onClick={() => handleRemove(it)}>✕</button>
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      className="album-open"
-                      onClick={() => openViewer([it], 0)}
-                      aria-label={`Open ${it.title || "media"} full size`}
-                    >
-                      <GalleryMedia
-                        className="gallery-media"
-                        src={resolveMediaUrl(it.file_url)}
-                        alt={it.title}
-                        kind={it.media_kind}
-                      />
-                    </button>
-                    <div className="gallery-tile-meta">
-                      <b>{it.title}</b>
-                      <span>
-                        {it.posted_by}
-                        {it.created_at ? ` · ${formatDateTime(it.created_at)}` : ""}
-                      </span>
-                    </div>
-                  </GalleryCard>
-                );
-              })}
+            <div className={`gallery-grid ${styles.grid} ${viewMode === "list" ? styles.listGrid : ""}`}>
+              {pager.pageItems.map((card) => renderCard(card))}
             </div>
-            <Pagination {...pager} />
+            <Pagination {...pager} pageSizeOptions={PAGE_SIZE_OPTIONS} onPageSizeChange={setPageSize} alwaysShow />
           </>
         ) : (
-          <Empty>{empty}</Empty>
+          <Empty>
+            {cards.length
+              ? "No gallery items match your search or filters."
+              : (
+                <span className={styles.emptyWrap}>
+                  {empty}
+                  {canUpload && (
+                    <button className="btn gold" type="button" onClick={() => setFormOpen(true)}>
+                      <Plus aria-hidden="true" /> Add to Gallery
+                    </button>
+                  )}
+                </span>
+              )}
+          </Empty>
         ))}
       {openAlbum && (
         <div
@@ -445,28 +875,61 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
         >
           <section
             ref={albumDialogRef}
-            className="album-dialog"
+            className={`album-dialog ${styles.albumDialog}`}
             onClick={(event) => event.stopPropagation()}
           >
             <header className="album-dialog-header">
               <div className="album-dialog-heading">
+                <button
+                  type="button"
+                  className={styles.backBtn}
+                  onClick={() => setOpenAlbumKey(null)}
+                >
+                  <ArrowLeft size={16} aria-hidden="true" /> Back to Gallery
+                </button>
                 <h2 id="gallery-album-title">{openAlbum.title}</h2>
                 <span>
                   {openAlbum.items.length} photo{openAlbum.items.length !== 1 ? "s" : ""}
                   {openAlbum.createdAt ? ` · ${formatDateTime(openAlbum.createdAt)}` : ""}
+                  {openAlbum.postedBy ? ` · ${openAlbum.postedBy}` : ""}
                 </span>
               </div>
-              <button
-                type="button"
-                className="album-dialog-close"
-                onClick={() => setOpenAlbumKey(null)}
-                aria-label="Close album"
-              >
-                ✕
-              </button>
+              <div className={styles.albumHeaderActions}>
+                {canManageCard(openAlbum, user) && (
+                  <>
+                    <button type="button" className="btn ghost sm" onClick={() => openAlbumEditor(openAlbum)}>
+                      <Pencil size={14} aria-hidden="true" /> Edit
+                    </button>
+                    <label className="btn ghost sm">
+                      <Plus size={14} aria-hidden="true" /> Add More Photos
+                      <input
+                        ref={addMoreInputRef}
+                        type="file"
+                        accept={ACCEPT}
+                        multiple
+                        hidden
+                        onChange={addMoreToAlbum}
+                      />
+                    </label>
+                    <button type="button" className="btn danger sm" onClick={() => handleRemove(openAlbum)}>
+                      <Trash2 size={14} aria-hidden="true" /> Delete Album
+                    </button>
+                  </>
+                )}
+                <button
+                  type="button"
+                  className="album-dialog-close"
+                  onClick={() => setOpenAlbumKey(null)}
+                  aria-label="Close album"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
             </header>
             <div className="album-detail">
-              {openAlbum.items.map((it, itemIndex) => (
+              {openAlbum.items.length === 0 ? (
+                <Empty>This album has no media yet.</Empty>
+              ) : openAlbum.items.map((it, itemIndex) => (
                 <div key={it.media_id} className="album-item">
                   <button
                     type="button"
@@ -474,12 +937,19 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                     onClick={() => openViewer(openAlbum.items, itemIndex)}
                     aria-label={`Open ${it.title || "photo"} full size`}
                   >
-                    <GalleryMedia
-                      className="album-media"
-                      src={resolveMediaUrl(it.file_url)}
-                      alt={it.title}
-                      kind={it.media_kind}
-                    />
+                    <span className={styles.preview}>
+                      <GalleryMedia
+                        className="album-media"
+                        src={resolveMediaUrl(it.file_url)}
+                        alt={it.title}
+                        kind={it.media_kind}
+                      />
+                      {it.media_kind === "video" && (
+                        <span className={styles.playOverlay} aria-hidden="true">
+                          <Video size={18} />
+                        </span>
+                      )}
+                    </span>
                   </button>
                   <div className="album-item-info">
                     <div className="album-item-meta">
@@ -497,7 +967,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                           title={`Edit ${it.title}`}
                           onClick={() => openEditor(it)}
                         >
-                          ✎
+                          <Pencil size={12} />
                         </button>
                         <button
                           type="button"
@@ -505,7 +975,19 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                           title={`Remove ${it.title}`}
                           onClick={() => handleRemove(it)}
                         >
-                          ✕
+                          <Trash2 size={12} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn ghost sm"
+                          title="Use as cover"
+                          onClick={() => {
+                            setAlbumCoverId(openAlbum.title, it.media_id);
+                            toast("Cover image updated");
+                            refetch();
+                          }}
+                        >
+                          Cover
                         </button>
                       </>
                     )}

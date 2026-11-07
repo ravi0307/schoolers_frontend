@@ -10,3 +10,6 @@ dist
 schoolers_data.sql
 *.sql.gz
 .gstack/
+
+# macOS system files
+.DS_Store
