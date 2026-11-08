@@ -71,6 +71,8 @@ export default function AdminSubjects() {
   const [editingId, setEditingId] = useState(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [name, setName] = useState("");
+  const [code, setCode] = useState("");
+  const [description, setDescription] = useState("");
 
   // Activate/deactivate dialog state
   const [toggleOpen, setToggleOpen] = useState(false);
@@ -124,11 +126,15 @@ export default function AdminSubjects() {
     setEditingId(null);
     setFormOpen(false);
     setName("");
+    setCode("");
+    setDescription("");
   }
 
   function startEdit(subject) {
     setEditingId(subject.subject_id);
     setName(subject.name || "");
+    setCode(subject.code || "");
+    setDescription(subject.description || "");
     setFormOpen(true);
   }
 
@@ -141,7 +147,7 @@ export default function AdminSubjects() {
     }
     setFormSubmitting(true);
     try {
-      const payload = { name: trimmed };
+      const payload = { name: trimmed, code: code.trim() || undefined, description: description.trim() || undefined };
       if (editingId) {
         await academicsApi.updateSubject(editingId, payload);
         toast(`"${trimmed}" updated`);
@@ -282,24 +288,24 @@ export default function AdminSubjects() {
               <div className={styles.field}>
                 <label>Subject code <span className={styles.optional}>Optional</span></label>
                 <input
-                  disabled
-                  placeholder="Not supported by backend"
-                  className={styles.disabledInput}
+                  value={code}
+                  onChange={(e) => setCode(e.target.value)}
+                  placeholder="e.g. MATH"
                 />
                 <span className={styles.fieldHint}>
-                  Subject codes are not tracked by the backend yet.
+                  Short subject identifier (max 20 chars).
                 </span>
               </div>
               <div className={`${styles.field} ${styles.fieldSpan2}`}>
                 <label>Description <span className={styles.optional}>Optional</span></label>
                 <textarea
-                  disabled
-                  placeholder="Not supported by backend"
-                  className={styles.disabledInput}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="Brief description about the subject..."
                   rows={3}
                 />
                 <span className={styles.fieldHint}>
-                  Subject descriptions are not tracked by the backend yet.
+                  Free-text subject summary (max 200 chars).
                 </span>
               </div>
             </div>
