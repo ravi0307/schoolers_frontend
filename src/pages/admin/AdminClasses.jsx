@@ -216,6 +216,21 @@ export default function AdminClasses() {
     return () => { cancelled = true; };
   }, [drawerOpen, drawerClassId]);
 
+  // Lock body scroll and handle Escape when drawer is open
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") closeDrawer();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [drawerOpen]);
+
   async function reassignTeacher(teacherId) {
     if (!drawerClassId) return;
     setDrawerLoading(true);
