@@ -625,7 +625,7 @@ export default function AdminClasses() {
                     const studentCount = classStudents.length;
 
                     return (
-                      <tr key={classId} className={styles.classRow}>
+                      <tr key={classId} className={styles.classRow} onClick={() => openDrawer(classId)}>
                         <td className={styles.colClassCell}>
                           <div className={styles.classMemberWrap}>
                             <div className={styles.classAvatar}>{avatarText}</div>
