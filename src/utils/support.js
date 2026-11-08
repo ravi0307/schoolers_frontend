@@ -63,3 +63,22 @@ export function formatTicketTime(value) {
     minute: "2-digit",
   });
 }
+
+/* The table's Created column is narrow, so the date and time are rendered on
+   two lines instead of one long string that would overflow the cell. */
+export function formatTicketTimeParts(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return {
+    date: date.toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }),
+    time: date.toLocaleTimeString(undefined, {
+      hour: "numeric",
+      minute: "2-digit",
+    }),
+  };
+}

@@ -3,6 +3,7 @@ import AdminShell from "../../components/layout/AdminShell";
 import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
 import * as supportApi from "../../api/support";
+import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
@@ -10,10 +11,12 @@ import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import SupportTicketPanel from "../../components/support/SupportTicketPanel";
+import { apiErrorMessage } from "../../api/client";
 import {
   SUPPORT_STATUSES,
   statusTone,
-  formatTicketTime,
+  formatTicketTimeParts,
+  validateTicketDraft,
 } from "../../utils/support";
 import {
   RefreshCw,
@@ -22,6 +25,7 @@ import {
   Ticket as TicketIcon,
   MessageCircle,
   ChevronRight,
+  Eye,
   X as XIcon,
 } from "lucide-react";
 import styles from "./AdminSupport.module.css";
@@ -46,8 +50,7 @@ const CATEGORIES = [
  *   Left:  Raise a Ticket card + Your Tickets table
  *   Right: Ticket Details panel (shows the selected ticket's thread)
  *
- * On mobile the columns stack vertically and the details panel appears below
- * the list when a ticket is selected.
+ * On mobile the columns stack vertically.
  */
 function RaiseTicketForm({ schoolId, onCreated }) {
   const [draft, setDraft] = useState(EMPTY_DRAFT);
@@ -149,6 +152,8 @@ function RaiseTicketForm({ schoolId, onCreated }) {
         value={attachments}
         onChange={setAttachments}
         schoolId={schoolId}
+        variant="dropzone"
+        buttonLabel="Choose Files"
         hint="Supported formats: JPG, PNG, PDF, DOCX (Max 5 MB each)"
       />
 
@@ -157,7 +162,7 @@ function RaiseTicketForm({ schoolId, onCreated }) {
           <span className={styles.validationNote}>{problem}</span>
         ) : null}
         <button
-          className="btn primary"
+          className={`btn primary ${styles.submitBtn}`}
           type="submit"
           disabled={busy || Boolean(problem)}
         >
@@ -285,7 +290,13 @@ export default function AdminSupport() {
         <div className={styles.leftColumn}>
           <RaiseTicketForm
             schoolId={schoolId}
-            onCreated={handleOpenTicket}
+            onCreated={(ticketId) => {
+              // Open the new ticket and refresh the list so its row and the
+              // counts appear immediately instead of waiting for a manual
+              // Refresh.
+              handleOpenTicket(ticketId);
+              refetch();
+            }}
           />
 
           <div className={styles.ticketsSection}>
@@ -295,20 +306,24 @@ export default function AdminSupport() {
                   <MessageCircle size={17} strokeWidth={2} />
                 </div>
                 <div>
-                  <div className={styles.sectionTitleText}>Your Tickets</div>
+                  <div className={styles.titleRow}>
+                    <span className={styles.sectionTitleText}>Your Tickets</span>
+                    <span className={styles.sectionCountBadge}>
+                      {totalCount} {totalCount === 1 ? "Ticket" : "Tickets"}
+                    </span>
+                  </div>
                   <div className={styles.sectionSub}>
                     {totalCount} ticket{totalCount === 1 ? "" : "s"} in the portal
                   </div>
                 </div>
               </div>
-              <span className={styles.sectionCountBadge}>{totalCount} Tickets</span>
             </div>
 
             {/* Filter toolbar */}
             <div className={`${styles.filterCard} card`}>
               <div className={styles.filterRow}>
                 <div className={styles.filterCol}>
-                  <FormField label="Search by ticket ID or subject">
+                  <FormField label="Search">
                     <span className={styles.searchWrap}>
                       <SearchIcon size={16} aria-hidden="true" />
                       <input
@@ -329,7 +344,7 @@ export default function AdminSupport() {
                       onChange={(e) => setStatusFilter(e.target.value)}
                       aria-label="Status"
                     >
-                      <option value="">All Status</option>
+                      <option value="">All</option>
                       {SUPPORT_STATUSES.map((status) => (
                         <option key={status} value={status}>
                           {status}
@@ -345,7 +360,7 @@ export default function AdminSupport() {
                       onChange={(e) => setCategoryFilter(e.target.value)}
                       aria-label="Category"
                     >
-                      <option value="">All Categories</option>
+                      <option value="">All</option>
                       {categories.map((cat) => (
                         <option key={cat} value={cat}>
                           {cat}
@@ -361,8 +376,8 @@ export default function AdminSupport() {
                       onChange={(e) => setSort(e.target.value)}
                       aria-label="Sort by"
                     >
-                      <option value="Newest first">Newest First</option>
-                      <option value="Oldest first">Oldest First</option>
+                      <option value="Newest first">Newest</option>
+                      <option value="Oldest first">Oldest</option>
                     </Select>
                   </FormField>
                 </div>
@@ -390,7 +405,7 @@ export default function AdminSupport() {
               <table className={`${styles.ticketTable} data-table`}>
                 <thead>
                   <tr>
-                    <th className={styles.colTicketId}>TICKET ID</th>
+                    <th className={styles.colTicketId}>ID</th>
                     <th className={styles.colSubject}>SUBJECT</th>
                     <th className={styles.colCategory}>CATEGORY</th>
                     <th className={styles.colCreated}>CREATED</th>
@@ -426,9 +441,17 @@ export default function AdminSupport() {
                             </span>
                           </td>
                           <td className={styles.colCreated}>
-                            <span className={styles.ticketDate}>
-                              {ticket.created_at ? formatTicketTime(ticket.created_at) : "—"}
-                            </span>
+                            {(() => {
+                              const created = formatTicketTimeParts(ticket.created_at);
+                              return created ? (
+                                <span className={styles.ticketDate}>
+                                  <span>{created.date}</span>
+                                  <span className={styles.ticketDateTime}>{created.time}</span>
+                                </span>
+                              ) : (
+                                "—"
+                              );
+                            })()}
                           </td>
                           <td className={styles.colMessages}>
                             <span className={styles.messageCount}>
@@ -445,13 +468,13 @@ export default function AdminSupport() {
                           </td>
                           <td className={styles.colAction}>
                             <button
-                              className="btn ghost sm"
+                              className={`btn ghost sm ${styles.viewBtn}`}
                               type="button"
                               onClick={(event) => { event.stopPropagation(); handleOpenTicket(ticket.ticket_id); }}
                               aria-label={`View details for ticket ${ticket.ticket_id}`}
                             >
-                              <ChevronRight size={14} aria-hidden="true" />
-                              <span>View</span>
+                              <Eye size={14} aria-hidden="true" />
+                              <span>View Details</span>
                             </button>
                           </td>
                         </tr>
@@ -466,10 +489,11 @@ export default function AdminSupport() {
                   )}
                 </tbody>
               </table>
-              {pager.pageCount > 1 && (
+              {pager.total > 0 && (
                 <div className={styles.paginationFooter}>
                   <Pagination
                     {...pager}
+                    alwaysShow
                     pageSizeOptions={PAGE_SIZE_OPTIONS}
                     onPageSizeChange={setPageSize}
                   />
@@ -481,21 +505,44 @@ export default function AdminSupport() {
 
         {/* ===== Right column: Ticket Details ===== */}
         <div className={styles.rightColumn}>
-          {selectedId ? (
-            <SupportTicketPanel
-              ticketId={selectedId}
-              schoolId={schoolId}
-              onChanged={refetch}
-            />
-          ) : (
-            <div className={styles.emptyDetails}>
-              <TicketIcon size={32} strokeWidth={2} opacity={0.4} />
-              <div className={styles.emptyDetailsText}>
-                <div>Select a ticket</div>
-                <div>Click any ticket in the list to view its conversation and reply.</div>
+          <div className={styles.detailsCard}>
+            <div className={styles.detailsHead}>
+              <div className={styles.sectionIcon}>
+                <TicketIcon size={17} strokeWidth={2} />
+              </div>
+              <div>
+                <div className={styles.sectionTitleText}>Ticket Details</div>
+                <div className={styles.sectionSub}>
+                  {selectedId
+                    ? `Ticket #${selectedId} · conversation and replies`
+                    : "Select a ticket to view the conversation"}
+                </div>
               </div>
             </div>
-          )}
+            <div className={styles.detailsBody}>
+              {selectedId ? (
+                <SupportTicketPanel
+                  ticketId={selectedId}
+                  schoolId={schoolId}
+                  onChanged={refetch}
+                />
+              ) : (
+                <div className={styles.emptyDetails}>
+                  <div className={styles.emptyIcon}>
+                    <TicketIcon size={30} strokeWidth={1.8} />
+                  </div>
+                  <div className={styles.emptyTitle}>No ticket selected</div>
+                  <p className={styles.emptyText}>
+                    Choose a ticket from the list to read its conversation, check attachments and reply.
+                  </p>
+                  <span className={styles.emptyHint}>
+                    <ChevronRight size={14} aria-hidden="true" />
+                    Select a row or click View Details
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
     </AdminShell>
