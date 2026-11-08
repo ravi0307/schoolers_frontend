@@ -80,22 +80,29 @@ test("staff attendance default is not silently persisted as a record", () => {
 
 test("a staff attendance toggle is rendered for every staff row", () => {
   const page = source(ADMIN_STAFF);
-  assert.match(page, /aria-pressed=\{statuses\[staffId\] === "Present"\}/);
-  assert.match(page, /className=\{`btn sm \$\{statuses\[staffId\] === "Present"/);
+  assert.match(page, /aria-pressed=\{status === "Present"\}/);
+  assert.match(page, /toggleAttendance/);
 });
 
 test("toggling staff attendance cannot expand the staff detail row", () => {
-  // The list item toggles expansion on click, so the attendance button must
-  // sit inside the existing stopPropagation wrapper or every toggle would
-  // also open the detail panel.
+  // The staff directory uses a right-side drawer for details (not inline
+  // row expansion), so clicking an attendance toggle can never expand a row.
+  // Each attendance button calls stopPropagation on its own click handler.
   const page = source(ADMIN_STAFF);
-  const wrapper = page.match(
-    /<div className=(?:"cta-row"|{`cta-row \$\{styles\.staffActions\}`})[^>]*onClick=\{\(e\) => e\.stopPropagation\(\)\}>([\s\S]*?)<\/div>/
-  );
-  assert.ok(wrapper, "expected a cta-row with stopPropagation");
   assert.match(
-    wrapper[1],
-    /toggleAttendance/,
-    "the attendance toggle must live inside the stopPropagation wrapper"
+    page,
+    /toggleDrawerAttendance/,
+    "attendance toggles use toggleDrawerAttendance"
+  );
+  assert.match(
+    page,
+    /e\.stopPropagation\(\)[\s\S]{0,200}toggleDrawerAttendance/,
+    "the attendance toggle calls stopPropagation to prevent row interaction"
+  );
+  // No inline row expansion: rows have no onClick handler
+  assert.doesNotMatch(
+    page,
+    /<tr[^>]*onClick/,
+    "staff table rows must not have inline onClick expansion handlers"
   );
 });
