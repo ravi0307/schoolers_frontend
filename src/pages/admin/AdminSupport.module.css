@@ -1,0 +1,863 @@
+/* ===== Layout ===== */
+.supportLayout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.6fr) minmax(0, 0.4fr);
+  gap: var(--space-4);
+  width: 100%;
+  min-width: 0;
+  align-items: stretch;
+}
+
+.leftColumn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.rightColumn {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* ===== Raise a Ticket card ===== */
+.raiseCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+
+.cardHeadIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.cardTitle {
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin: 0;
+}
+
+.cardSub {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  margin: 0;
+  max-width: 55ch;
+}
+
+.fieldRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.fieldCol,
+.fieldColFull {
+  min-width: 0;
+}
+
+/* FormField uses its own module class, so the shared `.field input` rules do
+   not reach these controls. Give Subject and the description the same height,
+   padding and border as the shared Select trigger so the three-column row
+   lines up exactly. */
+.fieldCol :global(input),
+.fieldCol :global(textarea),
+.fieldCol :global([data-select-root]) {
+  width: 100%;
+  min-width: 0;
+}
+
+.fieldCol :global(input) {
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.fieldCol :global(input):hover {
+  border-color: var(--color-focus);
+}
+
+.fieldCol :global(input):focus-visible {
+  border-color: var(--color-focus);
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
+}
+
+.fieldColFull :global(textarea) {
+  display: block;
+  width: 100%;
+  min-height: 9rem;
+  padding: var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body);
+  resize: vertical;
+}
+
+.fieldColFull :global(textarea):hover {
+  border-color: var(--color-focus);
+}
+
+.fieldColFull :global(textarea):focus-visible {
+  border-color: var(--color-focus);
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
+}
+
+.fieldColFull {
+  grid-column: 1 / -1;
+}
+
+.formActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+/* The reference shows a bright teal primary action. The app-wide primary is a
+   deep navy-teal, so give this one button a stronger teal without touching the
+   shared `.btn.primary` used by every other screen. */
+.submitBtn {
+  background: #0e7490;
+  color: #ffffff;
+  min-height: 2.875rem;
+  padding: 0 var(--space-5, 1.25rem);
+  font-weight: var(--font-weight-bold);
+  box-shadow: 0 6px 16px rgb(14 116 144 / 28%);
+  transition: background-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.submitBtn:hover:not(:disabled) {
+  background: #0b5f77;
+  box-shadow: 0 8px 20px rgb(14 116 144 / 34%);
+}
+
+/* Keep the teal identity while disabled, instead of fading to a grey ghost. */
+.submitBtn:disabled {
+  background: #0e7490;
+  opacity: 0.62;
+  box-shadow: none;
+}
+
+.validationNote {
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-danger);
+  margin-right: auto;
+}
+
+/* ===== Your Tickets section ===== */
+.ticketsSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  margin-bottom: 0;
+}
+
+.sectionTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.sectionIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.sectionTitleText {
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  margin: 0;
+}
+
+/* "Your Tickets" sits directly on the navy page, not on a card. */
+.ticketsSection .sectionTitleText {
+  color: var(--color-text-on-dark);
+}
+
+.ticketsSection .sectionSub {
+  color: var(--color-text-muted-on-dark);
+}
+
+.titleRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sectionSub {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  margin: 0;
+}
+
+/* Keep the count attached to the heading instead of floating at the far edge
+   of the column. */
+.sectionCountBadge {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-on-dark);
+  background: rgb(255 255 255 / 12%);
+  border: 1px solid rgb(255 255 255 / 24%);
+  border-radius: var(--radius-full);
+  padding: 0.2rem 0.6rem;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+
+.ticketsSection .sectionIcon {
+  background: rgb(255 255 255 / 10%);
+  color: var(--color-accent);
+}
+
+/* ===== Filter toolbar ===== */
+.filterCard {
+  padding: var(--space-4);
+  margin: 0;
+  overflow: visible;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+}
+
+.filterRow {
+  display: grid;
+  /* Search + three selects + the two actions on one desktop row. The actions
+     column is auto-sized; the fields share the rest so Apply/Clear never drop
+     onto a second row until the responsive breakpoints below. */
+  grid-template-columns:
+    minmax(0, 1.3fr)
+    repeat(3, minmax(0, 1fr))
+    auto;
+  gap: 6px;
+  align-items: end;
+  min-width: 0;
+}
+
+.filterRow > * {
+  min-width: 0;
+}
+
+.filterCol > div {
+  margin-bottom: 0;
+}
+
+.filterCol :global([data-date-picker-root]) {
+  width: 100%;
+  min-width: 0;
+}
+
+.filterInput {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--control-height);
+  height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-normal);
+}
+
+.filterInput:hover:not(:disabled) {
+  border-color: var(--color-focus);
+}
+
+.filterInput:focus-visible {
+  border-color: var(--color-focus);
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
+}
+
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.searchWrap > svg {
+  position: absolute;
+  left: var(--space-3);
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.searchWrap .searchInput {
+  padding-left: 2.5rem;
+}
+
+.filterCol label {
+  display: block;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  line-height: var(--line-height-control);
+  margin-bottom: 6px;
+  white-space: nowrap;
+}
+
+/* Compact selects keep all six controls on one row at 1366 without clipping
+   the values (the trigger ellipsizes only as a last resort). */
+.filterCol :global([role="combobox"]) {
+  font-size: 0.6875rem;
+  padding-left: 9px;
+  padding-right: 6px;
+}
+
+.filterActions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.filterActions :global(.btn) {
+  min-height: var(--control-height);
+  padding: 0 9px;
+  font-size: var(--font-size-meta);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.activeFilters {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  margin-top: var(--space-2);
+}
+
+/* ===== Ticket table ===== */
+.tableCard {
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+}
+
+.ticketTable {
+  width: 100%;
+  min-width: 0;
+  table-layout: fixed;
+  background: var(--color-surface-raised);
+  border-collapse: collapse;
+}
+
+.ticketTable th {
+  padding: 10px;
+  background: var(--color-neutral-0);
+  color: var(--color-text-muted);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  line-height: var(--line-height-tight);
+  white-space: nowrap;
+  border-bottom: 1px solid var(--color-neutral-200);
+  text-align: left;
+}
+
+.ticketTable td {
+  padding: 10px;
+  font-size: var(--font-size-table);
+  color: var(--color-text);
+  line-height: var(--line-height-tight);
+  vertical-align: middle;
+  border-bottom: 1px solid var(--color-neutral-200);
+  background: transparent;
+  /* .data-table sets overflow-wrap:anywhere on every cell. Inside this table
+     that broke the "View" button label between letters, turning a 36px button
+     into an 84px stack and inflating every row to 105px. Long subjects still
+     wrap through .ticketSubject. */
+  overflow-wrap: normal;
+}
+
+.ticketTable tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.ticketTable tbody tr:hover {
+  background: var(--color-row-hover);
+}
+
+.colTicketId {
+  width: 8%;
+}
+
+.colSubject {
+  width: 21%;
+}
+
+.colCategory {
+  width: 13%;
+}
+
+.colCreated {
+  width: 14%;
+}
+
+.colMessages {
+  width: 13%;
+  text-align: center;
+}
+
+.colStatus {
+  width: 10.5%;
+}
+
+.colAction {
+  width: 20.5%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Headers carry the same classes as their cells, but `.ticketTable th` would
+   otherwise win on specificity and left-align the Action header. */
+.ticketTable th.colMessages {
+  text-align: center;
+}
+
+.ticketTable th.colAction {
+  text-align: right;
+}
+
+/* A real, legible action instead of the near-invisible ghost button. The
+   `.web-content .btn.ghost` dark-surface rules are more specific than a single
+   module class, so these selectors include the table ancestors to win. */
+.ticketTable .ticketRow td .viewBtn {
+  color: var(--color-primary);
+  border-color: var(--color-primary);
+  background: var(--color-neutral-0);
+  font-weight: var(--font-weight-semibold);
+  padding-inline: 10px;
+}
+
+.ticketTable .ticketRow td .viewBtn:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-neutral-0);
+}
+
+.ticketRow {
+  cursor: pointer;
+}
+
+.ticketRow.selectedRow {
+  background: color-mix(in srgb, var(--color-primary) 6%, white);
+}
+
+.ticketIdBadge {
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.ticketSubject {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  max-width: 22rem;
+}
+
+.categoryPill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.ticketDate {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-tight);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.ticketDateTime {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+.messageCount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  white-space: nowrap;
+}
+
+.statusOk {
+  background: var(--ok-green-light);
+  color: var(--ok-green);
+}
+
+.statusWarn {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.statusInfo {
+  background: var(--ruled-blue-light);
+  color: var(--ruled-blue);
+}
+
+/* Category pill colors */
+.catPillGeneral {
+  background: var(--ok-green-light);
+  color: var(--ok-green);
+}
+.catPillDues {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+.catPillActivation {
+  background: var(--ruled-blue-light);
+  color: var(--ruled-blue);
+}
+.catPillFees {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+.catPillAttendance {
+  background: var(--ruled-blue-light);
+  color: var(--ruled-blue);
+}
+.catPillLoginAccess {
+  background: var(--ok-green-light);
+  color: var(--ok-green);
+}
+.catPillAcademics {
+  background: var(--color-neutral-100);
+  color: var(--color-text-muted);
+}
+.catPillTechnicalIssue {
+  background: var(--color-neutral-100);
+  color: var(--color-text-muted);
+}
+
+/* ===== Pagination footer ===== */
+.paginationFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 0;
+  background: var(--color-neutral-50);
+  border-top: 1px solid var(--color-neutral-200);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  min-height: 3.5rem;
+  margin-top: 0;
+}
+
+/* The shared pager brings its own border/padding for cardless use; inside the
+   footer the footer supplies those, and every control gets a light surface so
+   the count, page size and page buttons read clearly. */
+.paginationFooter :global(.pager) {
+  width: 100%;
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-top: 0;
+}
+
+.paginationFooter :global(.pager-info) {
+  color: var(--color-neutral-700);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+}
+
+.paginationFooter :global(.pager-size) {
+  color: var(--color-neutral-700);
+}
+
+.paginationFooter :global(.pager-size select) {
+  border-color: var(--color-border);
+  background: var(--color-neutral-0);
+}
+
+.paginationFooter :global(.btn.ghost) {
+  background: var(--color-neutral-0);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+
+.paginationFooter :global(.btn.ghost:hover:not(:disabled)) {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.paginationFooter :global(.btn.ghost:disabled) {
+  opacity: 0.45;
+}
+
+.paginationFooter :global(.pager-num.is-active) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-neutral-0);
+}
+
+/* ===== Ticket details panel (right column) ===== */
+.detailsCard {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  background: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+
+.detailsHead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-neutral-200);
+}
+
+.detailsBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* The shared thread renders as its own card. Inside this panel the outer
+   details card is the surface, so the nested card must go flat and lose the
+   16px top margin it carries on the master/detail screens. */
+.rightColumn :global(.support-thread) {
+  margin-top: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.rightColumn :global(.support-messages) {
+  max-height: clamp(16rem, 46vh, 32rem);
+  overflow-y: auto;
+  padding-right: var(--space-1);
+}
+
+/* ===== Empty details panel (right column) ===== */
+.emptyDetails {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-8) var(--space-4);
+  color: var(--color-text-muted);
+  width: 100%;
+  min-height: 20rem;
+  box-sizing: border-box;
+}
+
+.emptyIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-100);
+  border: 1px solid var(--color-neutral-200);
+  color: var(--color-primary);
+}
+
+.emptyTitle {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  text-align: center;
+}
+
+.emptyText {
+  margin: 0;
+  max-width: 34ch;
+  font-size: var(--font-size-meta);
+  line-height: var(--line-height-body);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.emptyHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: var(--space-1);
+  padding: 5px 12px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--color-primary) 8%, white);
+  color: var(--color-primary);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  text-align: center;
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 64rem) {
+  .supportLayout {
+    grid-template-columns: 1fr;
+  }
+  .paginationFooter {
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+}
+
+@media (max-width: 48rem) {
+  .fieldRow {
+    grid-template-columns: 1fr;
+  }
+  .filterRow {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .filterRow .filterActions {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+  .filterRow .filterActions :global(.btn) {
+    flex: 1 1 0;
+    justify-content: center;
+  }
+  .paginationFooter {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ticketTable {
+    min-width: var(--table-min-width);
+    font-size: var(--font-size-meta);
+  }
+  .ticketTable th,
+  .ticketTable td {
+    padding: 8px 10px;
+  }
+  /* The shared table has a 620px min-width; the list card is narrower than
+     that on phones, so let the card scroll instead of clipping the right-hand
+     columns. */
+  .tableCard {
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+}
+
+@media (max-width: 30rem) {
+  .supportLayout {
+    grid-template-columns: 1fr;
+  }
+  .filterRow {
+    grid-template-columns: 1fr;
+  }
+  .filterRow .filterActions {
+    grid-column: 1 / -1;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .filterRow .filterActions :global(.btn) {
+    width: 100%;
+  }
+  .paginationFooter {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .paginationFooter .pagerControls {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-2);
+  }
+  .paginationFooter .pagerNav {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}

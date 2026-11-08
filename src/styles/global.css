@@ -805,6 +805,36 @@ select option:disabled,
 .document-upload-list { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
 .document-upload-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .document-upload-name { color: var(--color-primary); font-size: 13px; overflow-wrap: anywhere; }
+
+/* Dropzone variant (Contact Support): one dashed area with the picker inside. */
+.document-upload-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px 16px;
+  border: 2px dashed color-mix(in srgb, var(--color-primary) 45%, white);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-700);
+  text-align: center;
+  transition: border-color 0.15s, background 0.15s;
+}
+.document-upload-zone:hover,
+.document-upload-zone.is-dragging {
+  border-color: var(--color-primary);
+  background: var(--color-neutral-100);
+}
+.document-upload-zone-icon { color: var(--color-primary); width: 30px; height: 30px; }
+.document-upload-zone-title { font-size: 0.875rem; font-weight: 600; color: var(--color-text); }
+.document-upload-zone-hint { font-size: var(--font-size-meta); color: var(--color-neutral-600); }
+.document-upload-choose {
+  margin: 2px 0 0;
+  min-width: 7.5rem;
+  justify-content: center;
+  cursor: pointer;
+}
 .role-picker { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 20px; }
 .role-picker button {
   padding: 8px 14px; border-radius: 20px; border: 1.5px solid var(--line);
