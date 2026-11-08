@@ -775,41 +775,43 @@ export default function AdminClasses() {
                   </button>
                 </div>
               </div>
-              <div className={styles.drawerBody}>
-                <div className={styles.drawerAvatarWrap}>
-                  <div className={styles.drawerAvatar}>
-                    {drawerClass ? initials(drawerClass.name) : "?"}
-                  </div>
-                </div>
-                <div className={styles.drawerInfo}>
-                  <h2 id="drawer-title" className={styles.drawerName}>
-                    {drawerClass?.name || "Loading\u2026"}
-                  </h2>
-                  <div className={styles.drawerClassId}>
-                    #{String(drawerClassId).padStart(3, "0")}
-                  </div>
-                  <div className={styles.drawerMetaRow}>
-                    <span className={styles.drawerMetaLabel}>Class Teacher</span>
-                    <span className={styles.drawerMetaValue}>
-                      {(drawerClass?.class_teacher_id && (teachers || []).find((t) => t.staff_id === drawerClass.class_teacher_id)?.name) || "Not assigned"}
-                    </span>
-                  </div>
-                  <div className={styles.drawerMetaRow}>
-                    <span className={styles.drawerMetaLabel}>Total Students</span>
-                    <span className={styles.drawerMetaValue}>
-                      {drawerClass?.student_count || 0}
-                    </span>
-                  </div>
-                  <div className={styles.drawerMetaRow}>
-                    <span className={styles.drawerMetaLabel}>Total Subjects</span>
-                    <span className={styles.drawerMetaValue}>
-                      {drawerSubjects.length}
-                    </span>
-                  </div>
+            </div>
+
+            <div className={styles.drawerBody}>
+              <div className={styles.drawerAvatarWrap}>
+                <div className={styles.drawerAvatar}>
+                  {drawerClass ? initials(drawerClass.name) : "?"}
                 </div>
               </div>
+              <div className={styles.drawerInfo}>
+                <h2 id="drawer-title" className={styles.drawerName}>
+                  {drawerClass?.name || "Loading\u2026"}
+                </h2>
+                <div className={styles.drawerClassId}>
+                  #{String(drawerClassId).padStart(3, "0")}
+                </div>
+                <div className={styles.drawerMetaRow}>
+                  <span className={styles.drawerMetaLabel}>Class Teacher</span>
+                  <span className={styles.drawerMetaValue}>
+                    {(drawerClass?.class_teacher_id && (teachers || []).find((t) => t.staff_id === drawerClass.class_teacher_id)?.name) || "Not assigned"}
+                  </span>
+                </div>
+                <div className={styles.drawerMetaRow}>
+                  <span className={styles.drawerMetaLabel}>Total Students</span>
+                  <span className={styles.drawerMetaValue}>
+                    {drawerClass?.student_count || 0}
+                  </span>
+                </div>
+                <div className={styles.drawerMetaRow}>
+                  <span className={styles.drawerMetaLabel}>Total Subjects</span>
+                  <span className={styles.drawerMetaValue}>
+                    {drawerSubjects.length}
+                  </span>
+                </div>
+              </div>
+            </div>
 
-              <div className={styles.drawerTabs}>
+            <div className={styles.drawerTabs}>
                 <button
                   className={styles.drawerTabBtn + (drawerTab === "overview" ? " " + styles.drawerTabActive : "")}
                   type="button"
@@ -856,6 +858,13 @@ export default function AdminClasses() {
                 {drawerLoading ? (
                   <div className={styles.drawerLoadingState}>
                     <Spinner label="Loading class details\u2026" />
+                  </div>
+                ) : !drawerClass ? (
+                  <div className={styles.drawerEmpty}>
+                    <Shield size={32} aria-hidden="true" />
+                    <div className={styles.drawerEmptyText}>
+                      Class details could not be loaded. Please try again.
+                    </div>
                   </div>
                 ) : drawerTab === "overview" ? (
                   <div className={styles.drawerSection}>
@@ -1028,8 +1037,7 @@ export default function AdminClasses() {
                 )}
               </div>
             </div>
-          </div>
-        </>
+          </>
       )}
     </AdminShell>
   );
