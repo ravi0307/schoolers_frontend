@@ -228,9 +228,14 @@ test("admin website builder saves and publishes the canvas through the API", () 
   assert.match(builder, /Publish website/);
   assert.match(builder, /getPublicSite|publicSitePath/);
   assert.doesNotMatch(builder, /writeWebsiteBuilderDraft\(window\.localStorage/);
-  assert.match(builder, /school_name: user\?\.schoolName/);
-  assert.match(builder, /canvas_size: canvasSize/);
-  assert.match(builder, /pending_testimonials: pendingTestimonials/);
+  assert.match(builder, /serializeWebsiteBuilderContent\(document/);
+  assert.match(builder, /tagline: document\.settings\?\.tagline/);
+  assert.match(builder, /logoUrl: document\.settings\?\.logoUrl/);
+  const model = source("src/utils/websiteBuilder.js");
+  assert.match(model, /school_name: normalized\.schoolName/);
+  assert.match(model, /canvas_size: normalized\.canvasSize/);
+  assert.match(model, /settings: normalized\.settings/);
+  assert.match(model, /pending_testimonials: normalized\.pendingTestimonials/);
   assert.match(builder, /apiErrorMessage\(error\)/);
   assert.match(builder, /disabled=\{publishing \|\| !savedDraft \|\| dirty \|\| Boolean\(previewDraft\)\}/);
   assert.match(builder, /websiteApi\.getWebsiteQueries\(\)/);

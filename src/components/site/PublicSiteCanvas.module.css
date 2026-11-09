@@ -9,6 +9,12 @@
   font-family: var(--font-sans);
 }
 
+.sectionCanvas {
+  width: 100%;
+  min-width: 0;
+  overflow: clip;
+}
+
 .node {
   position: relative;
   width: 100%;

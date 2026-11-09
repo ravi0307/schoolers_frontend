@@ -20,6 +20,7 @@ export default function PublicWebsite() {
         nodes={site.nodes}
         canvasSize={site.canvas_size}
         canvasBackground={site.canvas_background}
+        settings={site.settings}
         testimonials={site.testimonials}
         schoolName={site.school_name}
         onContactSubmit={(payload) => submitWebsiteQuery(site.school_id, payload)}
