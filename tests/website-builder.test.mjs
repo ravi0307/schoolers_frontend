@@ -8,8 +8,18 @@ import {
   MOCK_BANNER_SLIDES,
   MOCK_PENDING_TESTIMONIALS,
   approveQueuedTestimonial,
+  collectWebsiteAssets,
+  duplicateWebsiteSection,
+  moveWebsiteSectionTo,
+  reorderWebsiteSections,
+  serializeWebsiteBuilderContent,
+  setWebsiteNodeProp,
   createDefaultWebsiteNodes,
+  createDefaultWebsiteBuilderContent,
+  createWebsiteSection,
+  normalizeWebsiteBuilderContent,
   normalizeWebsiteCanvasSize,
+  normalizeWebsiteSettings,
   normalizeWebsiteBackground,
   normalizeWebsiteBuilderNodes,
   websiteNodeBackgroundColor,
@@ -71,15 +81,29 @@ test("school profile toolkit nodes use valid nested data and canvas-relative dim
   assert.equal(node.y + node.height <= 100, true);
 });
 
-test("starter layout contains header navigation, banner, content, testimonials, contact, and footer", () => {
-  const nodes = createDefaultWebsiteNodes();
-  assert.deepEqual(nodes.map((node) => node.type), ["header", "banner", "center", "center", "center", "center", "testimonials", "contact", "footer"]);
-  assert.equal(nodes[0].labels.length, 6);
-  assert.equal(nodes.at(-1).labels.length, 5);
-  assert.equal(nodes.find((node) => node.type === "banner").slides.length, 2);
-  assert.deepEqual(nodes.find((node) => node.type === "banner").slides, MOCK_BANNER_SLIDES);
+test("starter layout is a realistic school site in reading order", () => {
+  const sections = createDefaultWebsiteNodes();
+  assert.deepEqual(sections.map((node) => node.sectionType), [
+    "header", "hero", "about", "programs", "why-choose",
+    "facilities", "news", "testimonials", "admissions", "footer",
+  ]);
+  // Legacy node types are still emitted so older API consumers keep working.
+  assert.deepEqual(sections.map((node) => node.type), [
+    "header", "banner", "center", "center", "center",
+    "center", "center", "testimonials", "contact", "footer",
+  ]);
+  assert.deepEqual(sections.map((node) => node.order), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.ok(sections.every((node) => node.visible === true));
+  assert.equal(sections.find((node) => node.sectionType === "header").props.links.length, 5);
+  assert.equal(sections.find((node) => node.sectionType === "footer").props.links.length, 4);
+  assert.equal(sections.find((node) => node.sectionType === "programs").props.items.length, 4);
+  assert.equal(sections.find((node) => node.sectionType === "why-choose").props.items.length, 4);
+  assert.equal(sections.find((node) => node.sectionType === "facilities").props.images.length, 4);
+  assert.equal(sections.find((node) => node.sectionType === "news").props.items.length, 3);
+  assert.match(sections.find((node) => node.sectionType === "hero").props.heading, /learn, grow and belong/i);
   assert.equal(MOCK_ACTIVE_TESTIMONIALS.length, 2);
   assert.equal(MOCK_PENDING_TESTIMONIALS.length, 3);
+  assert.ok(MOCK_BANNER_SLIDES.length >= 2);
 });
 
 test("approving a queued testimonial moves it to the live website state", () => {
@@ -128,9 +152,108 @@ test("normalizes school identity content and header/footer presentation variants
 });
 
 test("default canvas begins with editable school copy", () => {
-  const nodes = createDefaultWebsiteNodes();
-  assert.equal(nodes.length, 9);
-  assert.match(nodes.find((node) => node.id === "home-content").html, /Growing bright minds/);
+  const sections = createDefaultWebsiteNodes();
+  assert.equal(sections.length, 10);
+  const hero = sections.find((node) => node.sectionType === "hero");
+  assert.ok(hero.props.heading.trim().length > 0);
+  assert.match(hero.props.body, /academics|creativity|community/i);
+  assert.equal(typeof sections.find((node) => node.sectionType === "about").props.body, "string");
+  assert.notEqual(sections.find((node) => node.sectionType === "about").props.body.trim(), "");
+  assert.ok(sections.every((node) => node.id.startsWith("site-")));
+});
+
+test("sections reorder, move to a target and duplicate without losing content", () => {
+  const sections = createDefaultWebsiteNodes();
+  const movedUp = reorderWebsiteSections(sections, "site-programs", -1);
+  assert.deepEqual(movedUp.map((node) => node.sectionType).slice(2, 5), ["programs", "about", "why-choose"]);
+  assert.deepEqual(movedUp.map((node) => node.order), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+
+  const dropped = moveWebsiteSectionTo(sections, "site-footer", "site-header");
+  assert.equal(dropped[0].sectionType, "footer");
+  assert.equal(dropped.at(-1).sectionType, "admissions");
+
+  const { nodes, duplicate } = duplicateWebsiteSection(sections, "site-news");
+  assert.equal(nodes.length, 11);
+  assert.equal(duplicate.sectionType, "news");
+  assert.match(duplicate.title, /copy/i);
+  assert.notEqual(duplicate.id, "site-news");
+  assert.equal(nodes.findIndex((node) => node.id === duplicate.id), nodes.findIndex((node) => node.id === "site-news") + 1);
+});
+
+test("section prop updates are immutable and support nested paths", () => {
+  const sections = createDefaultWebsiteNodes();
+  const hero = sections.find((node) => node.sectionType === "hero");
+  const originalHeading = hero.props.heading;
+  const updated = setWebsiteNodeProp(hero, "heading", "A new headline");
+  assert.equal(updated.props.heading, "A new headline");
+  assert.equal(hero.props.heading, originalHeading);
+  assert.notEqual(hero.props.heading, updated.props.heading);
+  const nested = setWebsiteNodeProp(
+    { ...hero, props: { ...hero.props, stats: [{ id: "stat-1", value: "10+" }] } },
+    ["stats", 0, "value"],
+    "20+",
+  );
+  assert.equal(nested.props.stats[0].value, "20+");
+});
+
+test("builder content serializes settings and section fields for the existing draft API", () => {
+  const content = createDefaultWebsiteBuilderContent({ schoolName: "Sunrise School" });
+  const customized = {
+    ...content,
+    settings: { ...content.settings, accentColor: "#0e7490", contactEmail: "hello@sunrise.example" },
+    nodes: content.nodes.map((node) => (
+      node.sectionType === "hero"
+        ? setWebsiteNodeProp(node, "heading", "Learning that lasts")
+        : node
+    )),
+  };
+  const payload = serializeWebsiteBuilderContent(customized);
+  assert.equal(payload.school_name, "Sunrise School");
+  assert.equal(payload.settings.accentColor, "#0e7490");
+  assert.equal(payload.settings.contactEmail, "hello@sunrise.example");
+  const hero = payload.nodes.find((node) => node.sectionType === "hero");
+  assert.equal(hero.props.heading, "Learning that lasts");
+  assert.equal(hero.type, "banner");
+  assert.equal(typeof hero.order, "number");
+  assert.equal(hero.visible, true);
+  assert.ok(Array.isArray(payload.pending_testimonials));
+
+  const restored = normalizeWebsiteBuilderContent(payload, { schoolName: "Sunrise School" });
+  assert.equal(restored.settings.accentColor, "#0e7490");
+  assert.equal(restored.nodes.find((node) => node.sectionType === "hero").props.heading, "Learning that lasts");
+});
+
+test("custom sections receive realistic defaults and safe settings fallbacks", () => {
+  const section = createWebsiteSection("programs", { schoolName: "Sunrise School", order: 3 });
+  assert.equal(section.sectionType, "programs");
+  assert.equal(section.type, "center");
+  assert.equal(section.order, 3);
+  assert.ok(section.props.items.length >= 3);
+
+  const settings = normalizeWebsiteSettings({ accentColor: "url(javascript:alert(1))", logoUrl: "javascript:alert(1)" }, {
+    schoolName: "Sunrise School",
+  });
+  assert.equal(settings.accentColor, "#0f766e");
+  assert.equal(settings.logoUrl, "");
+  assert.match(settings.footerNote, /Sunrise School/);
+});
+
+test("asset collection de-duplicates images used across the site", () => {
+  const content = createDefaultWebsiteBuilderContent({ schoolName: "Sunrise School" });
+  const nodes = content.nodes.map((node) => {
+    if (node.sectionType === "hero") {
+      return setWebsiteNodeProp(setWebsiteNodeProp(node, "imageUrl", "/api/v1/website/builder/assets/hero.png"), "heading", "Hero");
+    }
+    if (node.sectionType === "about") {
+      return setWebsiteNodeProp(node, "imageUrl", "/api/v1/website/builder/assets/hero.png");
+    }
+    return node;
+  });
+  const assets = collectWebsiteAssets(nodes, { logoUrl: "/api/v1/website/builder/assets/logo.png" });
+  const urls = assets.map((asset) => asset.url);
+  assert.equal(urls.filter((url) => url.endsWith("hero.png")).length, 1);
+  assert.ok(urls.some((url) => url.endsWith("logo.png")));
+  assert.ok(assets.every((asset) => asset.url.startsWith("/api/v1/")));
 });
 
 test("local storage draft fallback accepts legacy camel-case canvas data per school", () => {
@@ -247,81 +370,102 @@ test("context menu position uses its measured size to stay inside the viewport",
   );
 });
 
-test("admin canvas route exposes server draft saving, publishing, and saved-site preview", () => {
+test("admin builder exposes the redesigned visual editing workflow", () => {
   const app = source("src/App.jsx");
   const shell = source("src/components/layout/AdminShell.jsx");
   const builder = source("src/pages/admin/AdminWebsiteBuilder.jsx");
   const publicCanvas = source("src/components/site/PublicSiteCanvas.jsx");
+  const siteSection = source("src/components/site/SiteSection.jsx");
+  const publicPage = source("src/pages/PublicWebsite.jsx");
+  const api = source("src/api/website.js");
+
+  // Route + navigation stay stable.
   assert.match(app, /path="build-your-site"/);
   assert.match(app, /path="my_website2" element={<Navigate to="\/admin\/build-your-site" replace \/>}/);
   assert.match(shell, /to: "\/admin\/build-your-site", icon: PanelsTopLeft, label: "Build Your Site"/);
-  assert.match(shell, /label: "Build Your Site"/);
-  assert.match(builder, /<div className="scr-title">Build Your Site<\/div>/);
-  assert.doesNotMatch(shell, /label: "School Website"/);
-  assert.match(builder, /onContextMenu={openContextMenu}/);
-  assert.match(builder, /Add Header Navigation Label/);
-  assert.match(builder, /Content block HTML editor/);
-  assert.match(builder, /Pending testimonials/);
-  assert.match(publicCanvas, /Submit Message/);
-  assert.match(publicCanvas, /setInterval/);
-  assert.match(publicCanvas, /Previous banner slide/);
-  assert.match(publicCanvas, /node\.type === "school-identity"/);
-  assert.match(publicCanvas, /canvasBackground/);
-  assert.doesNotMatch(publicCanvas, /width: `\$\{canvasSize\.width\}px`/);
-  assert.match(builder, /Uploading media layout asset\.\.\./);
-  assert.match(publicCanvas, /onContactSubmit\(contact\)/);
-  assert.match(publicCanvas, /Thank you\. Your message has been sent to the school\./);
-  assert.match(publicCanvas, /contactSubmitting/);
-  assert.match(builder, /User queries/);
+
+  // Three-pane builder shell.
+  assert.match(builder, /Build Your Site/);
+  assert.match(builder, /sidebarTabs/);
+  assert.match(builder, /activeTab === "add"/);
+  assert.match(builder, /activeTab === "layers"/);
+  assert.match(builder, /activeTab === "assets"/);
+  assert.match(builder, /className=\{styles\.properties\}/);
+  assert.match(builder, /General website settings/);
+
+  // Device preview modes + undo/redo.
+  assert.match(builder, /const DEVICES = \[/);
+  assert.match(builder, /id: "desktop"/);
+  assert.match(builder, /id: "tablet"/);
+  assert.match(builder, /id: "mobile"/);
+  assert.match(builder, /useBuilderHistory/);
+  assert.match(builder, /aria-label="Undo"/);
+  assert.match(builder, /aria-label="Redo"/);
+
+  // Server draft + publish workflow through the existing API contract.
+  assert.match(builder, /websiteApi\.getBuilderState\(user\?\.schoolId\)/);
+  assert.match(builder, /websiteApi\.saveBuilderDraft\(content\)/);
+  assert.match(builder, /const draft = await websiteApi\.saveBuilderDraft\(content\);\s*const site = await websiteApi\.publishBuilderSite\(\)/);
+  assert.match(builder, /websiteApi\.publishBuilderSite\(\)/);
+  assert.match(builder, /websiteApi\.uploadBuilderAsset/);
+  assert.match(api, /client\.put\("\/website\/builder\/draft", content\)/);
+  assert.match(api, /client\.post\("\/website\/builder\/publish"\)/);
+  assert.match(api, /client\.post\("\/website\/builder\/assets", form\)/);
+
+  // Section management + inline editing + drag reordering.
+  assert.match(builder, /addSection\(/);
+  assert.match(builder, /removeSection\(/);
+  assert.match(builder, /duplicateSection\(/);
+  assert.match(builder, /moveSection\(/);
+  assert.match(builder, /toggleVisibility\(/);
+  assert.match(builder, /onEditField=\{\(field, value\)/);
+  assert.match(builder, /draggable/);
+  assert.match(builder, /application\/x-schoolers-section/);
+  assert.match(builder, /onContextMenu=\{\(event\) => openSectionMenu/);
+  assert.match(siteSection, /contentEditable/);
+  assert.match(siteSection, /function EditableText/);
+
+  // Preview + server-side version history.
+  assert.match(builder, /websiteApi\.getWebsiteVersions\(\)/);
+  assert.match(builder, /Version history/);
+  assert.match(builder, /restoreWebsiteVersion\(/);
+  assert.match(builder, /Previewing an archived published version/);
+  assert.match(api, /client\.get\("\/website\/versions"\)/);
+
+  // Testimonial moderation + query response workflow.
+  assert.match(builder, /Testimonial approvals/);
+  assert.match(builder, /testimonialTab === "pending"/);
+  assert.match(builder, /moveTestimonial\(/);
+  assert.match(builder, /setTestimonialPreview/);
   assert.match(builder, /websiteApi\.getWebsiteQueries\(\)/);
   assert.match(builder, /query\.message/);
   assert.match(builder, /query\.email/);
-  assert.match(source("src/pages/PublicWebsite.jsx"), /submitWebsiteQuery\(site\.school_id, payload\)/);
+  assert.match(builder, /respondToQuery\(/);
+  assert.match(builder, /websiteApi\.updateWebsiteQueryStatus/);
+  assert.match(builder, /Pagination/);
+
+  // Shared section renderer keeps public rendering consistent with the canvas.
+  assert.match(publicCanvas, /SiteSectionList/);
+  assert.match(publicCanvas, /hasSectionSchema/);
+  assert.match(publicCanvas, /LegacySiteCanvas/);
+  assert.doesNotMatch(publicCanvas, /width: `\$\{canvasSize\.width\}px`/);
+  assert.match(publicCanvas, /onContactSubmit\(contact\)/);
   assert.match(publicCanvas, /function scrollToSection\(event, anchorId\)/);
-  assert.match(publicCanvas, /event\.preventDefault\(\)/);
   assert.match(publicCanvas, /target\.scrollIntoView\(/);
-  assert.match(publicCanvas, /querySelectorAll\("\[id\]"\)/);
-  assert.match(builder, /setShowGuides\(true\)/);
-  assert.match(builder, /HANDLES\.map/);
-  assert.match(builder, /setTimeout\(\(\) => \{[\s\S]*?\}, 400\)/);
-  assert.match(builder, /resizeDimensionsTooltip\(/);
-  assert.match(builder, /id="website-resize-tooltip"/);
-  assert.match(builder, /event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
-  assert.match(builder, /onLostPointerCapture={finishTransform}/);
-  assert.match(builder, /websiteApi\.saveBuilderDraft\(content\)/);
-  assert.match(builder, /Website Version History/);
-  assert.match(builder, /Preview Version/);
-  assert.match(builder, /Restore This Version/);
-  assert.match(builder, /addWebsiteVersion\(versionHistory, content/);
-  assert.match(builder, /restoreWebsiteVersionContent\(version\)/);
-  assert.match(builder, /websiteApi\.getBuilderState\(user\?\.schoolId\)/);
-  assert.match(builder, /websiteApi\.publishBuilderSite\(\)/);
-  assert.match(builder, /const draft = await websiteApi\.saveBuilderDraft\(content\);[\s\S]*?const site = await websiteApi\.publishBuilderSite\(\)/);
-  assert.match(builder, /previewActions/);
-  assert.match(builder, /disabled=\{publishing \|\| !savedDraft \|\| dirty \|\| Boolean\(previewDraft\)\}/);
-  assert.match(builder, /setPreviewDraft\(null\);\s*setShowPreview\(true\)/);
-  assert.match(builder, /Preview saved website/);
-  assert.match(builder, /<PublicSiteCanvas\s+nodes={\(previewDraft \|\| savedDraft\)\.nodes}/);
-  assert.match(builder, /onDrop=\{node\.type === "banner"/);
-  assert.match(builder, /websiteApi\.uploadBuilderAsset\(imageFile\)/);
-  assert.match(builder, /Add Header Navigation Label/);
-  assert.match(builder, /Add New Center Content Box/);
-  assert.match(builder, /Insert Mock Testimonial Section/);
-  assert.match(builder, /Load sample school site/);
-  assert.match(builder, /Canvas width in pixels/);
-  assert.match(builder, /Canvas height in pixels/);
-  assert.match(builder, /aspectRatio: `\$\{canvasSize\.width\} \/ \$\{canvasSize\.height\}`/);
-  assert.match(builder, /Canvas background hex or RGBA value/);
-  assert.match(builder, /Add school profile node/i);
-  assert.match(builder, /School Profile Info Block/);
-  assert.match(builder, /application\/x-schoolers-node/);
-  assert.match(builder, /Div block background opacity/);
-  assert.match(builder, /Text box background hex or RGBA/);
-  assert.match(builder, /Save Layout/);
-  assert.match(builder, /Add carousel images/);
-  assert.match(builder, /Font family/);
-  assert.match(builder, /Highlight color/);
-  assert.match(builder, /style=\{\{ width: "100%", aspectRatio: `\$\{canvasSize\.width\} \/ \$\{canvasSize\.height\}`, backgroundColor:/);
+  assert.match(publicPage, /settings=\{site\.settings\}/);
+  assert.match(publicPage, /submitWebsiteQuery\(site\.school_id, payload\)/);
+  assert.match(siteSection, /case "header":/);
+  assert.match(siteSection, /case "hero":/);
+  assert.match(siteSection, /case "about":/);
+  assert.match(siteSection, /case "programs":/);
+  assert.match(siteSection, /case "why-choose":/);
+  assert.match(siteSection, /case "facilities":/);
+  assert.match(siteSection, /case "news":/);
+  assert.match(siteSection, /case "testimonials":/);
+  assert.match(siteSection, /case "admissions":/);
+  assert.match(siteSection, /case "footer":/);
+
+  // Legacy page-builder APIs must not come back.
   assert.doesNotMatch(builder, /websiteApi\.upsertPage/);
 });
 

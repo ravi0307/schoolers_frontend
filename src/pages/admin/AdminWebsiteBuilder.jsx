@@ -1,352 +1,355 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
+  BadgeCheck,
   Bold,
+  BookOpen,
   Check,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  CircleCheck,
+  Clock,
+  Copy,
+  Eye,
+  EyeOff,
+  ExternalLink,
+  FolderOpen,
+  GraduationCap,
+  GripVertical,
+  History,
   Image as ImageIcon,
+  Images,
   Inbox,
+  Info,
   Italic,
+  Layers,
   List,
   ListOrdered,
+  MessageSquareQuote,
   MessageSquareText,
+  Monitor,
+  Newspaper,
+  PanelBottom,
+  PanelTop,
+  Pencil,
+  Plus,
+  Redo2,
+  RefreshCw,
+  Reply,
+  RotateCcw,
   Save,
   School,
+  Search,
+  Send,
+  Settings2,
+  Smartphone,
   Sparkles,
+  Tablet,
   Trash2,
+  Type,
+  Undo2,
+  UploadCloud,
   X,
-  ExternalLink,
-  History,
-  ImagePlus,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import PublicSiteCanvas from "../../components/site/PublicSiteCanvas";
+import { SiteSection } from "../../components/site/SiteSection";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import * as websiteApi from "../../api/website";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
 import { publicSitePath } from "../../utils/siteFlow";
-import { FONT_FAMILY_OPTIONS, FONT_SIZE_OPTIONS, sanitizeRichText } from "../../components/ui/richText";
-import Select from "../../components/ui/Select";
+import { sanitizeRichText } from "../../components/ui/richText";
 import {
-  DEFAULT_WEBSITE_CANVAS_SIZE,
   DEFAULT_WEBSITE_BACKGROUND,
+  DEFAULT_SITE_ACCENT,
   WEBSITE_BACKGROUND_PRESETS,
+  WEBSITE_SECTION_LIBRARY,
+  collectWebsiteAssets,
+  createDefaultWebsiteBuilderContent,
+  createWebsiteSection,
+  duplicateWebsiteSection,
+  moveWebsiteSectionTo,
   normalizeWebsiteBackground,
-  normalizeWebsiteCanvasSize,
-  addWebsiteVersion,
-  readWebsiteVersionHistory,
-  restoreWebsiteVersionContent,
-  writeWebsiteVersionHistory,
+  normalizeWebsiteBuilderContent,
+  orderedWebsiteSections,
+  reorderWebsiteSections,
+  serializeWebsiteBuilderContent,
+  setWebsiteNodeProp,
+  websiteSectionAnchorOptions,
   writeLocalWebsiteDraft,
-  WEBSITE_CANVAS_LIMITS,
-  createDefaultWebsiteNodes,
-  MOCK_ACTIVE_TESTIMONIALS,
-  MOCK_PENDING_TESTIMONIALS,
-  approveQueuedTestimonial,
-  createSchoolIdentityNode,
-  normalizeWebsiteBuilderNodes,
-  websiteNodeBackgroundColor,
-  resizeHandleClassName,
-  resizeDimensionsTooltip,
-  resizeHandleTooltip,
-  resizeTooltipPosition,
-  contextMenuPosition as contextMenuViewportPosition,
-  transformWebsiteNode,
 } from "../../utils/websiteBuilder";
 import styles from "./AdminWebsiteBuilder.module.css";
 
-const SPAWN_OPTIONS = [
-  { type: "center", label: "Add New Center Content Box" },
-  { type: "testimonials", label: "Insert Mock Testimonial Section" },
-  { type: "school-identity", label: "Add School Profile Node" },
+const DEVICES = [
+  { id: "desktop", label: "Desktop", icon: Monitor },
+  { id: "tablet", label: "Tablet", icon: Tablet },
+  { id: "mobile", label: "Mobile", icon: Smartphone },
 ];
-const HANDLES = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
 
-function makeId() {
-  return globalThis.crypto?.randomUUID?.() || `node-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const SECTION_ICONS = {
+  header: PanelTop,
+  hero: Sparkles,
+  about: BookOpen,
+  programs: GraduationCap,
+  "why-choose": BadgeCheck,
+  facilities: Images,
+  news: Newspaper,
+  testimonials: MessageSquareQuote,
+  admissions: Send,
+  footer: PanelBottom,
+  "school-identity": School,
+  text: Type,
+};
+
+const TESTIMONIAL_BUCKETS = {
+  pending: "pendingTestimonials",
+  approved: "testimonials",
+  rejected: "rejectedTestimonials",
+};
+
+const TESTIMONIAL_TABS = [
+  { id: "pending", label: "Pending", status: "Awaiting review" },
+  { id: "approved", label: "Approved", status: "Live on site" },
+  { id: "rejected", label: "Rejected", status: "Not published" },
+];
+
+const QUERY_STATUS = {
+  open: { label: "Open", tone: "warning" },
+  responded: { label: "Responded", tone: "info" },
+  resolved: { label: "Resolved", tone: "success" },
+};
+
+const PAGE_SIZE = 6;
+
+function makeId(prefix = "item") {
+  return `${prefix}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
 }
 
-function backgroundColorInputValue(value) {
-  if (typeof value !== "string" || !value) return "#ffffff";
-  const match = value.match(/^#([0-9a-f]{6})$/i);
-  if (match) return value;
-  const rgb = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-  if (rgb) return `#${rgb.slice(1, 4).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
-  const short = value.match(/^#([0-9a-f]{3})$/i);
-  return short ? `#${[...short[1]].map((part) => part + part).join("")}` : "#ffffff";
+function SectionIcon({ type, size = 16 }) {
+  const Icon = SECTION_ICONS[type] || Layers;
+  return <Icon size={size} aria-hidden="true" />;
 }
 
-function backgroundOpacity(value) {
-  if (typeof value !== "string" || !value) return 1;
-  return Number(value.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*(0|1|0?\.\d+)\)$/i)?.[1] ?? 1);
-}
+function useBuilderHistory(initialValue) {
+  const [state, setState] = useState(initialValue);
+  const stateRef = useRef(initialValue);
+  const pastRef = useRef([]);
+  const futureRef = useRef([]);
+  const lastKeyRef = useRef({ key: null, at: 0 });
+  const [, forceRender] = useState(0);
 
-function rgbaBackground(value, alpha) {
-  const hex = backgroundColorInputValue(value).slice(1);
-  const rgb = [0, 2, 4].map((index) => Number.parseInt(hex.slice(index, index + 2), 16));
-  return `rgba(${rgb.join(", ")}, ${alpha})`;
-}
-
-function isRichColor(value) {
-  return /^#[0-9a-f]{3,8}$/i.test(value)
-    || /^rgba?\(\s*[\d.]+%?\s*,\s*[\d.]+%?\s*,\s*[\d.]+%?(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\)$/i.test(value);
-}
-
-function richColorPickerValue(value) {
-  if (typeof value !== "string" || !value) return "#1e293b";
-  const match = value.match(/^#([0-9a-f]{6})$/i);
-  if (match) return value;
-  const rgb = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
-  if (rgb) return `#${rgb.slice(1, 4).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
-  return "#1e293b";
-}
-
-function RichTextModal({ initialHtml, initialBoxBgColor, onClose, onSave, onChange, onBoxBgColorChange, onUploadImage }) {
-  const editorRef = useRef(null);
-  const savedSelectionRef = useRef(null);
-  const imageInputRef = useRef(null);
-  const [html, setHtml] = useState(initialHtml || "");
-  const [textColor, setTextColor] = useState("#1e293b");
-  const [highlightColor, setHighlightColor] = useState("#fff7b2");
-  const [boxBgColor, setBoxBgColor] = useState(initialBoxBgColor || "");
-
-  useEffect(() => {
-    const editor = editorRef.current;
-    const safeHtml = sanitizeRichText(initialHtml || "", { allowAlignment: true });
-    if (editor && editor.innerHTML !== safeHtml) editor.innerHTML = safeHtml;
-  }, [initialHtml]);
-
-  useEffect(() => {
-    setBoxBgColor(initialBoxBgColor || "");
-  }, [initialBoxBgColor]);
-
-  function updateBoxBackground(value) {
-    setBoxBgColor(value);
-    if (!value.trim()) onBoxBgColorChange("");
-    else if (isRichColor(value)) onBoxBgColorChange(normalizeWebsiteBackground(value));
-  }
-
-  function saveSelection() {
-    const selection = window.getSelection();
-    if (!editorRef.current || !selection?.rangeCount || !editorRef.current.contains(selection.anchorNode)) return;
-    savedSelectionRef.current = selection.getRangeAt(0).cloneRange();
-  }
-
-  function format(command, value) {
-    const editor = editorRef.current;
-    editor?.focus();
-    const selection = window.getSelection();
-    if (editor && selection && savedSelectionRef.current) {
-      selection.removeAllRanges();
-      selection.addRange(savedSelectionRef.current);
+  const update = useCallback((updater, { history = true, key = null } = {}) => {
+    const previous = stateRef.current;
+    const next = typeof updater === "function" ? updater(previous) : updater;
+    if (next === undefined || next === previous) return previous;
+    const now = Date.now();
+    const coalesce = history && key && lastKeyRef.current.key === key && now - lastKeyRef.current.at < 900;
+    if (history && !coalesce) {
+      pastRef.current = [...pastRef.current.slice(-59), previous];
+      futureRef.current = [];
     }
-    document.execCommand(command, false, value || null);
-    const nextHtml = editor?.innerHTML || "";
-    setHtml(nextHtml);
-    onChange(nextHtml);
-    saveSelection();
-  }
+    if (history && key) lastKeyRef.current = { key, at: now };
+    stateRef.current = next;
+    setState(next);
+    forceRender((value) => value + 1);
+    return next;
+  }, []);
 
-  async function insertImages(event) {
-    const files = Array.from(event.target.files || []);
-    event.target.value = "";
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) continue;
-      try {
-        const asset = await onUploadImage(file);
-        format("insertImage", asset);
-      } catch (error) {
-        window.alert(error?.message || "The image could not be uploaded.");
-      }
-    }
-  }
+  const undo = useCallback(() => {
+    if (!pastRef.current.length) return;
+    const previous = pastRef.current.at(-1);
+    pastRef.current = pastRef.current.slice(0, -1);
+    futureRef.current = [stateRef.current, ...futureRef.current];
+    stateRef.current = previous;
+    setState(previous);
+    forceRender((value) => value + 1);
+  }, []);
 
-  function insertImageUrl() {
-    const url = window.prompt("Enter an image URL (https:// or a school website upload URL):");
-    if (!url) return;
-    format("insertImage", url.trim());
-  }
+  const redo = useCallback(() => {
+    if (!futureRef.current.length) return;
+    const [next, ...rest] = futureRef.current;
+    futureRef.current = rest;
+    pastRef.current = [...pastRef.current, stateRef.current];
+    stateRef.current = next;
+    setState(next);
+    forceRender((value) => value + 1);
+  }, []);
 
-  return (
-    <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <section className={styles.editorModal} role="dialog" aria-modal="true" aria-labelledby="builder-editor-title">
-        <header className={styles.modalHeader}>
-          <div>
-            <h2 id="builder-editor-title">Edit content block</h2>
-            <p>Format the copy; the saved HTML is sanitized before it is stored.</p>
-          </div>
-          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close editor"><X /></button>
-        </header>
-        <div className={styles.toolbar} aria-label="Text formatting">
-          <button type="button" title="Bold" aria-label="Bold" onMouseDown={(event) => event.preventDefault()} onClick={() => format("bold")}><Bold /></button>
-          <button type="button" title="Italic" aria-label="Italic" onMouseDown={(event) => event.preventDefault()} onClick={() => format("italic")}><Italic /></button>
-          <button type="button" title="Bulleted list" aria-label="Bulleted list" onMouseDown={(event) => event.preventDefault()} onClick={() => format("insertUnorderedList")}><List /></button>
-          <button type="button" title="Numbered list" aria-label="Numbered list" onMouseDown={(event) => event.preventDefault()} onClick={() => format("insertOrderedList")}><ListOrdered /></button>
-          <button type="button" title="Align left" aria-label="Align left" onMouseDown={(event) => event.preventDefault()} onClick={() => format("justifyLeft")}><AlignLeft /></button>
-          <button type="button" title="Align center" aria-label="Align center" onMouseDown={(event) => event.preventDefault()} onClick={() => format("justifyCenter")}><AlignCenter /></button>
-          <button type="button" title="Align right" aria-label="Align right" onMouseDown={(event) => event.preventDefault()} onClick={() => format("justifyRight")}><AlignRight /></button>
-          <Select aria-label="Font family" defaultValue="Arial" onChange={(event) => format("fontName", event.target.value)}>
-            {FONT_FAMILY_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </Select>
-          <Select aria-label="Font size" defaultValue="3" onChange={(event) => format("fontSize", event.target.value)}>
-            {FONT_SIZE_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-          </Select>
-          <label className={styles.colorTool}>Text color <input type="color" value={richColorPickerValue(textColor)} aria-label="Font color" onChange={(event) => {
-            setTextColor(event.target.value);
-            format("foreColor", event.target.value);
-          }} /><input type="text" aria-label="Text color hex or RGBA" value={textColor} onChange={(event) => setTextColor(event.target.value)} onBlur={() => {
-            if (isRichColor(textColor)) format("foreColor", textColor);
-          }} /></label>
-          <label className={styles.colorTool}>Highlight <input type="color" value={richColorPickerValue(highlightColor)} aria-label="Highlight color" onChange={(event) => {
-            setHighlightColor(event.target.value);
-            format("hiliteColor", event.target.value);
-          }} /><input type="text" aria-label="Highlight hex or RGBA" value={highlightColor} onChange={(event) => setHighlightColor(event.target.value)} onBlur={() => {
-            if (isRichColor(highlightColor)) format("hiliteColor", highlightColor);
-          }} /></label>
-          <label className={styles.colorTool}>Box background
-            <input type="color" aria-label="Text box background color" value={richColorPickerValue(boxBgColor || "#ffffff")} onChange={(event) => updateBoxBackground(event.target.value)} />
-            <input type="text" aria-label="Text box background hex or RGBA" placeholder="transparent" value={boxBgColor} onChange={(event) => updateBoxBackground(event.target.value)} onBlur={() => {
-              if (boxBgColor && !isRichColor(boxBgColor)) setBoxBgColor(initialBoxBgColor || "");
-            }} />
-          </label>
-          <button type="button" title="Upload image" aria-label="Upload image" onMouseDown={(event) => event.preventDefault()} onClick={() => imageInputRef.current?.click()}><ImagePlus /></button>
-          <button type="button" title="Insert image URL" onMouseDown={(event) => event.preventDefault()} onClick={insertImageUrl}>Image URL</button>
-          <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden onChange={insertImages} />
-        </div>
-        <div
-          ref={editorRef}
-          className={styles.richEditor}
-          role="textbox"
-          aria-label="Content block HTML editor"
-          aria-multiline="true"
-          contentEditable
-          suppressContentEditableWarning
-          onInput={(event) => {
-            const nextHtml = event.currentTarget.innerHTML;
-            setHtml(nextHtml);
-            onChange(nextHtml);
-          }}
-          onKeyUp={saveSelection}
-          onMouseUp={saveSelection}
-          onPaste={(event) => {
-            event.preventDefault();
-            document.execCommand("insertText", false, event.clipboardData.getData("text/plain"));
-          }}
-        />
-        <footer className={styles.modalActions}>
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn primary" onClick={() => onSave(sanitizeRichText(html, { allowAlignment: true }), boxBgColor)}>Save content</button>
-        </footer>
-      </section>
-    </div>
-  );
+  const reset = useCallback((value) => {
+    pastRef.current = [];
+    futureRef.current = [];
+    lastKeyRef.current = { key: null, at: 0 };
+    stateRef.current = value;
+    setState(value);
+    forceRender((count) => count + 1);
+  }, []);
+
+  return {
+    state,
+    update,
+    undo,
+    redo,
+    reset,
+    canUndo: pastRef.current.length > 0,
+    canRedo: futureRef.current.length > 0,
+  };
+}
+
+function paginate(items, page, size = PAGE_SIZE) {
+  const pages = Math.max(1, Math.ceil(items.length / size));
+  const safePage = Math.min(Math.max(1, page), pages);
+  return {
+    page: safePage,
+    pages,
+    items: items.slice((safePage - 1) * size, safePage * size),
+  };
+}
+
+function mergeAssets(primary, extra) {
+  const seen = new Set(primary.map((asset) => asset.url));
+  const merged = [...primary];
+  extra.forEach((asset) => {
+    if (!asset?.url || seen.has(asset.url)) return;
+    seen.add(asset.url);
+    merged.push(asset);
+  });
+  return merged;
+}
+
+function statusBadgeClass(tone) {
+  if (tone === "success") return styles.badgeSuccess;
+  if (tone === "info") return styles.badgeInfo;
+  if (tone === "warning") return styles.badgeWarning;
+  return styles.badgeNeutral;
 }
 
 export default function AdminWebsiteBuilder() {
   const { user } = useAuth();
   const toast = useToast();
-  const canvasRef = useRef(null);
-  const contextMenuRef = useRef(null);
-  const bannerUploadRefs = useRef({});
-  const transformRef = useRef(null);
-  const resizeTooltipRef = useRef(null);
-  const hoverTooltipTimerRef = useRef(null);
-  const [nodes, setNodes] = useState([]);
-  const [selectedNodeId, setSelectedNodeId] = useState(null);
-  const [canvasSize, setCanvasSize] = useState(DEFAULT_WEBSITE_CANVAS_SIZE);
-  const [canvasBackground, setCanvasBackground] = useState(DEFAULT_WEBSITE_BACKGROUND);
-  const [canvasBackgroundOpacity, setCanvasBackgroundOpacity] = useState(1);
-  const [testimonials, setTestimonials] = useState(MOCK_ACTIVE_TESTIMONIALS.map((item) => ({ ...item })));
-  const [pendingTestimonials, setPendingTestimonials] = useState(MOCK_PENDING_TESTIMONIALS.map((item) => ({ ...item })));
-  const [websiteQueries, setWebsiteQueries] = useState([]);
-  const [queriesLoading, setQueriesLoading] = useState(false);
-  const [queriesError, setQueriesError] = useState("");
-  const [queriesAttempt, setQueriesAttempt] = useState(0);
+  const history = useBuilderHistory(null);
+  const resetHistory = history.reset;
+  const document = history.state;
+
+  const [loading, setLoading] = useState(true);
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const [storageError, setStorageError] = useState("");
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishedAt, setPublishedAt] = useState(null);
   const [savedDraft, setSavedDraft] = useState(null);
-  const [versionHistory, setVersionHistory] = useState({ versions: [], activeVersionId: null });
-  const [menu, setMenu] = useState(null);
-  const [activeEditor, setActiveEditor] = useState(null);
+  const [viewMode, setViewMode] = useState("design");
+  const [activeTab, setActiveTab] = useState("add");
+  const [selectedNodeId, setSelectedNodeId] = useState(null);
+  const [panelTab, setPanelTab] = useState("content");
+  const [device, setDevice] = useState("desktop");
+  const [previewDevice, setPreviewDevice] = useState("desktop");
   const [showPreview, setShowPreview] = useState(false);
   const [previewDraft, setPreviewDraft] = useState(null);
   const [showHistory, setShowHistory] = useState(false);
-  const [viewMode, setViewMode] = useState("design");
-  const [uploadingBannerId, setUploadingBannerId] = useState(null);
-  const [showGuides, setShowGuides] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [publishing, setPublishing] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [publishedAt, setPublishedAt] = useState(null);
-  const [loadAttempt, setLoadAttempt] = useState(0);
-  const [dirty, setDirty] = useState(false);
-  const [storageError, setStorageError] = useState("");
+  const [versions, setVersions] = useState([]);
+  const [activeVersionNumber, setActiveVersionNumber] = useState(null);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [versionsError, setVersionsError] = useState("");
+  const [uploadedAssets, setUploadedAssets] = useState([]);
+  const [uploading, setUploading] = useState(false);
+  const [addSearch, setAddSearch] = useState("");
+  const [contextMenu, setContextMenu] = useState(null);
   const [menuPosition, setMenuPosition] = useState(null);
-  const selectedNode = nodes.find((node) => node.id === selectedNodeId) || null;
+  const [richEditorNodeId, setRichEditorNodeId] = useState(null);
+  const [dragSectionId, setDragSectionId] = useState(null);
+  const [dragOverLayerId, setDragOverLayerId] = useState(null);
+
+  const [queries, setQueries] = useState([]);
+  const [queriesLoading, setQueriesLoading] = useState(false);
+  const [queriesError, setQueriesError] = useState("");
+  const [queriesAttempt, setQueriesAttempt] = useState(0);
+  const [queryFilter, setQueryFilter] = useState("all");
+  const [querySearch, setQuerySearch] = useState("");
+  const [queryPage, setQueryPage] = useState(1);
+  const [queryDialog, setQueryDialog] = useState(null);
+
+  const [testimonialTab, setTestimonialTab] = useState("pending");
+  const [testimonialSearch, setTestimonialSearch] = useState("");
+  const [testimonialPage, setTestimonialPage] = useState(1);
+  const [testimonialPreview, setTestimonialPreview] = useState(null);
+
+  const canvasViewportRef = useRef(null);
+  const contextMenuRef = useRef(null);
+  const fileInputRef = useRef(null);
+
+  const schoolNameForSite = user?.schoolName || document?.schoolName || "Your School";
+  const normalizedNodes = useMemo(() => (document ? orderedWebsiteSections(document.nodes, { includeHidden: true }) : []), [document]);
+  const visibleSections = useMemo(() => normalizedNodes.filter((node) => node.visible !== false), [normalizedNodes]);
+  const selectedNode = useMemo(() => normalizedNodes.find((node) => node.id === selectedNodeId) || null, [normalizedNodes, selectedNodeId]);
+  const anchors = useMemo(() => (document ? websiteSectionAnchorOptions(document.nodes) : []), [document]);
+  const assets = useMemo(() => {
+    if (!document) return uploadedAssets;
+    return mergeAssets(collectWebsiteAssets(document.nodes, document.settings), uploadedAssets);
+  }, [document, uploadedAssets]);
+
+  const loadVersions = useCallback(async () => {
+    setVersionsLoading(true);
+    setVersionsError("");
+    try {
+      const data = await websiteApi.getWebsiteVersions();
+      setVersions(Array.isArray(data?.versions) ? data.versions : []);
+      setActiveVersionNumber(data?.active_version_number ?? null);
+    } catch (error) {
+      setVersionsError(apiErrorMessage(error));
+    } finally {
+      setVersionsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     websiteApi.getBuilderState(user?.schoolId).then((state) => {
       if (!active) return;
+      const options = {
+        schoolName: user?.schoolName || "Your School",
+        tagline: "A place to learn and grow",
+        logoUrl: "",
+      };
       const draft = state.draft;
-      setNodes(normalizeWebsiteBuilderNodes(draft?.nodes || createDefaultWebsiteNodes()));
-      setCanvasSize(normalizeWebsiteCanvasSize(draft?.canvas_size));
-      setCanvasBackground(normalizeWebsiteBackground(draft?.canvas_background));
-      setCanvasBackgroundOpacity(backgroundOpacity(normalizeWebsiteBackground(draft?.canvas_background)));
-      setTestimonials(draft?.testimonials || MOCK_ACTIVE_TESTIMONIALS.map((item) => ({ ...item })));
-      setPendingTestimonials(draft?.pending_testimonials || MOCK_PENDING_TESTIMONIALS.map((item) => ({ ...item })));
+      const content = draft
+        ? normalizeWebsiteBuilderContent(draft, options)
+        : createDefaultWebsiteBuilderContent({ schoolName: options.schoolName });
+      resetHistory(content);
       setSavedDraft(draft ? {
-        schoolName: draft.school_name,
         savedAt: state.updated_at,
-        canvasSize: draft.canvas_size,
-        canvasBackground: normalizeWebsiteBackground(draft.canvas_background),
-        nodes: draft.nodes,
-        testimonials: draft.testimonials,
-        pendingTestimonials: draft.pending_testimonials,
+        content,
       } : null);
       setPublishedAt(state.published_at);
-      let nextHistory = { versions: [], activeVersionId: null };
-      let historyError = "";
-      try {
-        const history = readWebsiteVersionHistory(window.localStorage, user?.schoolId);
-        nextHistory = !history.versions.length && state.published
-          ? addWebsiteVersion(history, state.published, state.published_at || new Date().toISOString())
-          : history;
-        if (nextHistory !== history) {
-          writeWebsiteVersionHistory(window.localStorage, user?.schoolId, nextHistory);
-        }
-      } catch (error) {
-        historyError = apiErrorMessage(error);
-        if (state.published) {
-          nextHistory = addWebsiteVersion(nextHistory, state.published, state.published_at || new Date().toISOString());
-        }
-      }
-      setVersionHistory(nextHistory);
       setDirty(!draft);
-      setStorageError(historyError);
+      setStorageError("");
+      setSelectedNodeId(null);
+      loadVersions();
     }).catch((error) => {
       if (!active) return;
       setStorageError(apiErrorMessage(error));
-      setNodes([]);
+      resetHistory(null);
       setSavedDraft(null);
     }).finally(() => {
       if (active) setLoading(false);
     });
     return () => { active = false; };
-  }, [user?.schoolId, loadAttempt]);
+  }, [user?.schoolId, user?.schoolName, loadAttempt, resetHistory, loadVersions]);
 
   useEffect(() => {
     if (viewMode !== "queries") return undefined;
     let active = true;
-    setWebsiteQueries([]);
     setQueriesLoading(true);
     setQueriesError("");
-    websiteApi.getWebsiteQueries().then((queries) => {
-      if (active) setWebsiteQueries(queries);
+    websiteApi.getWebsiteQueries().then((result) => {
+      if (active) setQueries(Array.isArray(result) ? result : []);
     }).catch((error) => {
       if (active) setQueriesError(apiErrorMessage(error));
     }).finally(() => {
@@ -356,458 +359,288 @@ export default function AdminWebsiteBuilder() {
   }, [viewMode, user?.schoolId, queriesAttempt]);
 
   useLayoutEffect(() => {
-    if (!menu) {
+    if (!contextMenu) {
       setMenuPosition(null);
       return undefined;
     }
-    const menuElement = contextMenuRef.current;
-    if (!menuElement) return undefined;
-
-    function placeMenu() {
-      const rect = menuElement.getBoundingClientRect();
-      setMenuPosition(contextMenuViewportPosition(
-        menu.viewportX,
-        menu.viewportY,
-        rect,
-        window.innerWidth,
-        window.innerHeight,
-      ));
-    }
-
-    placeMenu();
-    window.addEventListener("resize", placeMenu);
-    return () => window.removeEventListener("resize", placeMenu);
-  }, [menu]);
+    const element = contextMenuRef.current;
+    if (!element) return undefined;
+    const place = () => {
+      const rect = element.getBoundingClientRect();
+      const padding = 8;
+      setMenuPosition({
+        left: Math.max(padding, Math.min(contextMenu.viewportX, window.innerWidth - rect.width - padding)),
+        top: Math.max(padding, Math.min(contextMenu.viewportY, window.innerHeight - rect.height - padding)),
+      });
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [contextMenu]);
 
   useEffect(() => {
-    if (!menu) return undefined;
-    const closeOnOutside = (event) => {
-      if (!contextMenuRef.current?.contains(event.target)) setMenu(null);
+    if (!contextMenu) return undefined;
+    const close = (event) => {
+      if (!contextMenuRef.current?.contains(event.target)) setContextMenu(null);
     };
-    const closeOnEscape = (event) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setMenu(null);
-      }
+    const escape = (event) => {
+      if (event.key === "Escape") setContextMenu(null);
     };
-    const closeOnScroll = () => setMenu(null);
-    window.addEventListener("pointerdown", closeOnOutside);
-    window.addEventListener("focusin", closeOnOutside);
-    window.addEventListener("keydown", closeOnEscape);
-    window.addEventListener("scroll", closeOnScroll, true);
+    const scroll = () => setContextMenu(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("focusin", close);
+    window.addEventListener("keydown", escape);
+    window.addEventListener("scroll", scroll, true);
     return () => {
-      window.removeEventListener("pointerdown", closeOnOutside);
-      window.removeEventListener("focusin", closeOnOutside);
-      window.removeEventListener("keydown", closeOnEscape);
-      window.removeEventListener("scroll", closeOnScroll, true);
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("focusin", close);
+      window.removeEventListener("keydown", escape);
+      window.removeEventListener("scroll", scroll, true);
     };
-  }, [menu]);
+  }, [contextMenu]);
 
-  useLayoutEffect(() => {
-    if (!menu) return undefined;
-    const focusFirstItem = () => {
-      contextMenuRef.current?.querySelector('[role="menuitem"]')?.focus();
-    };
-    focusFirstItem();
-    const frame = window.requestAnimationFrame(focusFirstItem);
-    return () => window.cancelAnimationFrame(frame);
-  }, [menu, menuPosition]);
-
-  useEffect(() => {
-    function hideTooltip() {
-      const tooltip = resizeTooltipRef.current;
-      if (!tooltip) return;
-      tooltip.dataset.visible = "false";
-      tooltip.setAttribute("aria-hidden", "true");
-    }
-    function placeTooltip(text, mode, clientX, clientY, bounds) {
-      const tooltip = resizeTooltipRef.current;
-      if (!tooltip) return;
-      const position = resizeTooltipPosition(mode, clientX, clientY, bounds, window.innerWidth, window.innerHeight);
-      tooltip.textContent = text;
-      tooltip.style.left = `${position.left}px`;
-      tooltip.style.top = `${position.top}px`;
-      tooltip.dataset.visible = "true";
-      tooltip.setAttribute("aria-hidden", "false");
-    }
-    function clearHoverTimer() {
-      if (hoverTooltipTimerRef.current) {
-        window.clearTimeout(hoverTooltipTimerRef.current);
-        hoverTooltipTimerRef.current = null;
-      }
-    }
-    function moveTransform(event) {
-      const start = transformRef.current;
-      if (!start || event.pointerId !== start.pointerId) return;
-      const dx = ((event.clientX - start.clientX) / start.canvasWidth) * 100;
-      const dy = ((event.clientY - start.clientY) / start.canvasHeight) * 100;
-      const next = transformWebsiteNode(start, start.mode, dx, dy);
-      setNodes((current) => current.map((node) => node.id === start.id ? { ...node, ...next } : node));
-      setDirty(true);
-      if (start.mode === "move") setShowGuides(true);
-      placeTooltip(
-        resizeDimensionsTooltip(
-          (next.width / 100) * start.canvasWidth,
-          (next.height / 100) * start.canvasHeight
-        ),
-        start.mode,
-        event.clientX,
-        event.clientY,
-        start.nodeBounds
-      );
-    }
-    function finishTransform(event) {
-      if (!transformRef.current || event.pointerId !== transformRef.current.pointerId) return;
-      transformRef.current = null;
-      setShowGuides(false);
-      hideTooltip();
-    }
-    function cancelTransform() {
-      transformRef.current = null;
-      setShowGuides(false);
-      hideTooltip();
-    }
-    window.addEventListener("pointermove", moveTransform);
-    window.addEventListener("pointerup", finishTransform);
-    window.addEventListener("pointercancel", cancelTransform);
-    return () => {
-      clearHoverTimer();
-      window.removeEventListener("pointermove", moveTransform);
-      window.removeEventListener("pointerup", finishTransform);
-      window.removeEventListener("pointercancel", cancelTransform);
-    };
-  }, []);
-
-  function updateNode(id, update) {
-    setNodes((current) => current.map((node) => node.id === id
-      ? { ...node, ...(typeof update === "function" ? update(node) : update) }
-      : node));
+  function commit(updater, options) {
     setDirty(true);
+    return history.update(updater, options);
   }
 
-  function updateCanvasDimension(dimension, value) {
-    if (value === "") return;
-    const nextSize = normalizeWebsiteCanvasSize({
-      ...canvasSize,
-      [dimension]: Number(value),
-    });
-    setCanvasSize(nextSize);
-    setDirty(true);
+  function patchNode(id, updater, key) {
+    commit((current) => ({
+      ...current,
+      nodes: current.nodes.map((node) => {
+        if (node.id !== id) return node;
+        return { ...node, ...(typeof updater === "function" ? updater(node) : updater) };
+      }),
+    }), { key });
+  }
+
+  function patchNodeProp(id, path, value, key) {
+    patchNode(id, (node) => setWebsiteNodeProp(node, path, value), key || `${id}:${Array.isArray(path) ? path.join(".") : path}`);
+  }
+
+  function patchSettings(patch, key) {
+    commit((current) => ({
+      ...current,
+      settings: { ...current.settings, ...patch },
+    }), { key });
   }
 
   function updateCanvasBackground(value) {
-    const normalized = normalizeWebsiteBackground(value);
-    setCanvasBackground(normalized);
-    setCanvasBackgroundOpacity(backgroundOpacity(normalized));
-    setDirty(true);
+    commit((current) => ({
+      ...current,
+      canvasBackground: normalizeWebsiteBackground(value),
+    }), { key: "canvas-background" });
   }
 
-  function addSchoolProfileNode() {
-    const node = createSchoolIdentityNode({
-      id: `school-profile-${makeId()}`,
-      schoolName: user?.schoolName || "Blue Horizon Academy",
-      canvasSize,
-    });
-    setNodes((current) => [...current, node]);
-    setSelectedNodeId(node.id);
-    setDirty(true);
+  function insertionIndex(sectionType) {
+    if (sectionType === "header") return 0;
+    if (sectionType === "footer") return normalizedNodes.length;
+    const footerIndex = normalizedNodes.findIndex((node) => node.sectionType === "footer");
+    return footerIndex >= 0 ? footerIndex : normalizedNodes.length;
   }
 
-  function dropSchoolIdentity(event) {
-    if (event.dataTransfer.getData("application/x-schoolers-node") !== "school-identity") return;
-    event.preventDefault();
-    const bounds = canvasRef.current.getBoundingClientRect();
-    const node = createSchoolIdentityNode({
-      id: `school-profile-${makeId()}`,
-      x: ((event.clientX - bounds.left) / bounds.width) * 100,
-      y: ((event.clientY - bounds.top) / bounds.height) * 100,
-      schoolName: user?.schoolName || "Blue Horizon Academy",
-      canvasSize,
-    });
-    setNodes((current) => [...current, node]);
-    setSelectedNodeId(node.id);
-    setDirty(true);
-  }
-
-  function beginSchoolIdentityDrag(event) {
-    event.dataTransfer.effectAllowed = "copy";
-    event.dataTransfer.setData("application/x-schoolers-node", "school-identity");
-  }
-
-  async function uploadBannerImages(event, nodeId) {
-    const files = Array.from(event.target.files || []).filter((file) => file.type.startsWith("image/"));
-    event.target.value = "";
-    if (!files.length) return;
-    setUploadingBannerId(nodeId);
-    try {
-      const uploaded = [];
-      for (const file of files) {
-        const asset = await websiteApi.uploadBuilderAsset(file);
-        uploaded.push({
-          id: makeId(),
-          imageUrl: resolveMediaUrl(asset.url),
-          title: file.name.replace(/\.[^.]+$/, ""),
-          subtitle: "",
-        });
+  function addSection(sectionType) {
+    if (!document) return;
+    const node = createWebsiteSection(sectionType, { schoolName: schoolNameForSite, order: insertionIndex(sectionType) });
+    // Section anchors drive in-page navigation, so a newly added section must
+    // not steal the anchor used by the starter section of the same type.
+    const usedAnchors = new Set(document.nodes.map((item) => item.anchorId).filter(Boolean));
+    if (node.anchorId && usedAnchors.has(node.anchorId)) {
+      const base = `${node.anchorId}-${normalizedNodes.length + 1}`;
+      let candidate = base;
+      let suffix = 2;
+      while (usedAnchors.has(candidate)) candidate = `${base}-${suffix++}`;
+      node.anchorId = candidate.slice(0, 80);
+    }
+    commit((current) => {
+      const ordered = orderedWebsiteSections(current.nodes, { includeHidden: true });
+      let index = ordered.length;
+      if (sectionType === "header") index = 0;
+      else if (sectionType !== "footer") {
+        const footerIndex = ordered.findIndex((item) => item.sectionType === "footer");
+        if (footerIndex >= 0) index = footerIndex;
       }
-      updateNode(nodeId, (node) => ({ slides: [...(node.slides || []), ...uploaded] }));
-      toast(`${uploaded.length} banner image${uploaded.length === 1 ? "" : "s"} added`);
-    } catch (error) {
-      toast(apiErrorMessage(error));
-    } finally {
-      setUploadingBannerId(null);
+      ordered.splice(index, 0, node);
+      return {
+        ...current,
+        nodes: ordered.map((item, itemIndex) => ({ ...item, order: itemIndex, y: Math.min(92, itemIndex * 9) })),
+      };
+    }, { key: `add:${sectionType}` });
+    setSelectedNodeId(node.id);
+    setActiveTab("layers");
+    setPanelTab("content");
+    window.setTimeout(() => {
+      elementById(node.anchorId || node.id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 80);
+  }
+
+  function removeSection(id) {
+    const node = normalizedNodes.find((item) => item.id === id);
+    if (!node) return;
+    if (!window.confirm(`Remove the “${node.title}” section from this draft?`)) return;
+    commit((current) => ({
+      ...current,
+      nodes: current.nodes.filter((item) => item.id !== id),
+    }), { key: `remove:${id}` });
+    if (selectedNodeId === id) setSelectedNodeId(null);
+  }
+
+  function duplicateSection(id) {
+    commit((current) => ({ ...current, nodes: duplicateWebsiteSection(current.nodes, id).nodes }), { key: `duplicate:${id}` });
+    const duplicate = duplicateWebsiteSection(document.nodes, id).duplicate;
+    if (duplicate) {
+      setSelectedNodeId(duplicate.id);
+      toast("Section duplicated");
     }
   }
 
-  async function uploadProfileLogo(event, nodeId) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  function moveSection(id, delta) {
+    commit((current) => ({ ...current, nodes: reorderWebsiteSections(current.nodes, id, delta) }), { key: `move:${id}:${delta}` });
+  }
+
+  function toggleVisibility(id) {
+    patchNode(id, (node) => ({ visible: node.visible === false }), `visibility:${id}`);
+  }
+
+  function handleLayerDrop(event, targetId) {
+    event.preventDefault();
+    const sourceId = event.dataTransfer.getData("application/x-schoolers-section") || dragSectionId;
+    setDragOverLayerId(null);
+    setDragSectionId(null);
+    if (!sourceId || sourceId === targetId) return;
+    commit((current) => ({ ...current, nodes: moveWebsiteSectionTo(current.nodes, sourceId, targetId) }), { key: `layer-drop:${sourceId}:${targetId}` });
+  }
+
+  function openSectionMenu(event, node) {
+    event.preventDefault();
+    event.stopPropagation();
+    setSelectedNodeId(node.id);
+    setContextMenu({
+      nodeId: node.id,
+      sectionType: node.sectionType,
+      viewportX: event.clientX,
+      viewportY: event.clientY,
+    });
+  }
+
+  function addNavigationLink(nodeId) {
+    const node = normalizedNodes.find((item) => item.id === nodeId);
+    if (!node) return;
+    const links = Array.isArray(node.props?.links) ? node.props.links : [];
+    patchNodeProp(nodeId, "links", [
+      ...links,
+      { id: makeId("link"), label: "New link", anchor: anchors[0]?.value || "" },
+    ], `nav:${nodeId}`);
+    setContextMenu(null);
+  }
+
+  async function uploadImage(file) {
+    const asset = await websiteApi.uploadBuilderAsset(file);
+    return resolveMediaUrl(asset.url);
+  }
+
+  async function uploadAsset(file, { applyToLogo = false } = {}) {
     if (!file) return;
+    setUploading(true);
     try {
-      const asset = await websiteApi.uploadBuilderAsset(file);
-      const logoUrl = resolveMediaUrl(asset.url);
-      updateNode(nodeId, (node) => ({ data: { ...node.data, logoUrl } }));
-      toast("School logo uploaded");
+      const url = await uploadImage(file);
+      setUploadedAssets((current) => [...current, { url, label: file.name, kind: "upload" }]);
+      if (applyToLogo) {
+        patchSettings({ logoUrl: url }, "logo");
+        toast("School logo updated");
+      } else {
+        toast("Image uploaded to assets");
+      }
     } catch (error) {
       toast(apiErrorMessage(error));
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function applyAsset(asset) {
+    if (!selectedNode) {
+      patchSettings({ logoUrl: asset.url }, "logo");
+      toast("Image set as the school logo");
+      return;
+    }
+    if (["hero", "about"].includes(selectedNode.sectionType)) {
+      patchNodeProp(selectedNode.id, "imageUrl", asset.url, `${selectedNode.id}:asset`);
+      toast("Image applied to the selected section");
+      return;
+    }
+    if (selectedNode.sectionType === "facilities") {
+      const images = Array.isArray(selectedNode.props?.images) ? selectedNode.props.images : [];
+      patchNodeProp(selectedNode.id, "images", [...images, { id: makeId("facility"), url: asset.url, caption: "Campus facility" }], `${selectedNode.id}:asset`);
+      toast("Image added to the facilities gallery");
+      return;
+    }
+    if (selectedNode.sectionType === "news") {
+      const items = Array.isArray(selectedNode.props?.items) ? selectedNode.props.items : [];
+      if (items.length) {
+        patchNodeProp(selectedNode.id, ["items", 0, "imageUrl"], asset.url, `${selectedNode.id}:asset`);
+      } else {
+        patchNodeProp(selectedNode.id, "items", [{ id: makeId("news"), date: "Today", title: "School update", summary: "", imageUrl: asset.url }], `${selectedNode.id}:asset`);
+      }
+      toast("Image applied to the first news story");
+      return;
+    }
+    if (selectedNode.sectionType === "school-identity") {
+      patchNodeProp(selectedNode.id, "logoUrl", asset.url, `${selectedNode.id}:asset`);
+      toast("Image applied to the school profile");
+      return;
+    }
+    toast("Select a section that displays an image first");
+  }
+
+  async function copyAssetUrl(url) {
+    try {
+      await navigator.clipboard.writeText(url);
+      toast("Image URL copied");
+    } catch {
+      toast("Could not copy the image URL");
     }
   }
 
   function loadSampleSchoolSite() {
-    if (!window.confirm("Load the Sunrise School sample site? This replaces the current editor contents. Save your current layout first if you want to keep it.")) return;
-    setNodes(createDefaultWebsiteNodes());
-    setCanvasSize(DEFAULT_WEBSITE_CANVAS_SIZE);
-    setCanvasBackground(DEFAULT_WEBSITE_BACKGROUND);
-    setCanvasBackgroundOpacity(1);
-    setTestimonials(MOCK_ACTIVE_TESTIMONIALS.map((item) => ({ ...item })));
-    setPendingTestimonials(MOCK_PENDING_TESTIMONIALS.map((item) => ({ ...item })));
-    setDirty(true);
-    setStorageError("");
+    if (!window.confirm("Load the starter school site? This replaces the current draft content in your browser. Save first if you want to keep your changes.")) return;
+    const content = createDefaultWebsiteBuilderContent({ schoolName: schoolNameForSite });
+    commit(() => content, { key: "starter-site" });
+    setSelectedNodeId(null);
     setViewMode("design");
-    toast("Sample school site loaded. Save draft to keep it in this browser.");
-  }
-
-  function openContextMenu(event) {
-    event.preventDefault();
-    const bounds = canvasRef.current.getBoundingClientRect();
-    const target = event.target.closest("[data-builder-node]");
-    const targetType = target?.dataset.nodeType;
-    const canvasX = Math.max(0, Math.min(event.clientX - bounds.left, bounds.width));
-    const canvasY = Math.max(0, Math.min(event.clientY - bounds.top, bounds.height));
-    setMenuPosition(null);
-    setMenu({
-      x: canvasX,
-      y: canvasY,
-      viewportX: event.clientX,
-      viewportY: event.clientY,
-      nodeId: targetType === "header" || targetType === "footer" ? target.dataset.nodeId : null,
-      nodeType: targetType,
-    });
-  }
-
-  function handleContextMenuKeyDown(event) {
-    const menuItems = Array.from(event.currentTarget.querySelectorAll('[role="menuitem"]'));
-    if (!menuItems.length) return;
-    const activeIndex = menuItems.indexOf(document.activeElement);
-    const focusMenuItem = (index) => menuItems[(index + menuItems.length) % menuItems.length]?.focus();
-
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      focusMenuItem(activeIndex + 1);
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      focusMenuItem(activeIndex - 1);
-    } else if (event.key === "Home") {
-      event.preventDefault();
-      focusMenuItem(0);
-    } else if (event.key === "End") {
-      event.preventDefault();
-      focusMenuItem(menuItems.length - 1);
-    } else if (event.key === "Enter" || event.key === " ") {
-      const menuItem = event.target.closest?.('[role="menuitem"]');
-      if (!menuItem) return;
-      event.preventDefault();
-      menuItem.click();
-    }
-  }
-
-  function spawn(type) {
-    const bounds = canvasRef.current.getBoundingClientRect();
-    const x = Math.max(0, Math.min(82, (menu.x / bounds.width) * 100));
-    const y = Math.max(0, Math.min(82, (menu.y / bounds.height) * 100));
-    if (type === "school-identity") {
-      const identityNode = normalizeWebsiteBuilderNodes([createSchoolIdentityNode({
-        id: `school-profile-${makeId()}`,
-        x,
-        y,
-        schoolName: user?.schoolName || "Blue Horizon Academy",
-        canvasSize,
-      })])[0];
-      setNodes((current) => [...current, identityNode]);
-      setSelectedNodeId(identityNode.id);
-      setDirty(true);
-      setMenu(null);
-      return;
-    }
-    const title = type === "center" ? "New content block" : type === "school-profile" ? "School profile" : "Families say it best";
-    const node = normalizeWebsiteBuilderNodes([{
-      id: makeId(),
-      anchorId: `section-${makeId().slice(0, 8)}`,
-      type,
-      title,
-      x,
-      y,
-      width: type === "testimonials" ? 90 : type === "school-profile" ? 55 : 38,
-      height: type === "testimonials" ? 16 : type === "school-profile" ? 14 : 20,
-      html: type === "center" ? "<h2>Your new section</h2><p>Click to edit this content and make it your own.</p>" : "",
-      labels: [],
-      profileName: type === "school-profile" ? user?.schoolName || "" : "",
-      profileMotto: "",
-      profileLogo: "",
-    }])[0];
-    setNodes((current) => [...current, node]);
-    if (type === "testimonials") {
-      setTestimonials((current) => current.length ? current : MOCK_ACTIVE_TESTIMONIALS.map((item) => ({ ...item })));
-    }
-    setDirty(true);
-    setMenu(null);
-  }
-
-  function addLabel(nodeId) {
-    const targetId = nodeId || nodes.find((node) => node.type === "header")?.id;
-    if (!targetId) return;
-    updateNode(targetId, (node) => ({
-      labels: [...node.labels, { id: makeId(), text: "", anchorId: "", editing: true }],
-    }));
-    setMenu(null);
-  }
-
-  async function uploadBannerImage(event, nodeId) {
-    event.preventDefault();
-    const imageFile = Array.from(event.dataTransfer?.files || [])
-      .find((file) => file.type.startsWith("image/"));
-    if (!imageFile) return;
-    setUploadingBannerId(nodeId);
-    try {
-      const asset = await websiteApi.uploadBuilderAsset(imageFile);
-      updateNode(nodeId, (node) => ({
-        slides: [...(node.slides || []).slice(0, 19), {
-          id: makeId(),
-          imageUrl: resolveMediaUrl(asset.url),
-          title: imageFile.name.replace(/\.[^.]+$/, ""),
-          subtitle: "",
-        }],
-      }));
-      toast("Banner image uploaded");
-    } catch (error) {
-      toast(apiErrorMessage(error));
-    } finally {
-      setUploadingBannerId(null);
-    }
-  }
-
-  function approveTestimonial(id) {
-    const result = approveQueuedTestimonial(pendingTestimonials, testimonials, id);
-    if (result.pending === pendingTestimonials) return;
-    setPendingTestimonials(result.pending);
-    setTestimonials(result.live);
-    setDirty(true);
-  }
-
-  function beginTransform(event, node, mode) {
-    event.preventDefault();
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    if (hoverTooltipTimerRef.current) {
-      window.clearTimeout(hoverTooltipTimerRef.current);
-      hoverTooltipTimerRef.current = null;
-    }
-    const canvasBounds = canvasRef.current.getBoundingClientRect();
-    const nodeBounds = event.currentTarget.closest("[data-builder-node]").getBoundingClientRect();
-    transformRef.current = {
-      id: node.id,
-      mode,
-      pointerId: event.pointerId,
-      clientX: event.clientX,
-      clientY: event.clientY,
-      x: node.x,
-      y: node.y,
-      width: node.width,
-      height: node.height,
-      canvasWidth: canvasBounds.width,
-      canvasHeight: canvasBounds.height,
-      nodeBounds,
-    };
-  }
-
-  function showResizeHint(event, mode) {
-    if (transformRef.current) return;
-    if (hoverTooltipTimerRef.current) window.clearTimeout(hoverTooltipTimerRef.current);
-    const bounds = event.currentTarget.closest("[data-builder-node]").getBoundingClientRect();
-    const { clientX, clientY } = event;
-    hoverTooltipTimerRef.current = window.setTimeout(() => {
-      hoverTooltipTimerRef.current = null;
-      const tooltip = resizeTooltipRef.current;
-      if (!tooltip || transformRef.current) return;
-      const position = resizeTooltipPosition(mode, clientX, clientY, bounds, window.innerWidth, window.innerHeight);
-      tooltip.textContent = resizeHandleTooltip(mode);
-      tooltip.style.left = `${position.left}px`;
-      tooltip.style.top = `${position.top}px`;
-      tooltip.dataset.visible = "true";
-      tooltip.setAttribute("aria-hidden", "false");
-    }, 400);
-  }
-
-  function hideResizeHint() {
-    if (hoverTooltipTimerRef.current) {
-      window.clearTimeout(hoverTooltipTimerRef.current);
-      hoverTooltipTimerRef.current = null;
-    }
-    if (!transformRef.current && resizeTooltipRef.current) {
-      resizeTooltipRef.current.dataset.visible = "false";
-      resizeTooltipRef.current.setAttribute("aria-hidden", "true");
-    }
-  }
-
-  function finishTransform(event) {
-    if (!transformRef.current || event.pointerId !== transformRef.current.pointerId) return;
-    transformRef.current = null;
-    const tooltip = resizeTooltipRef.current;
-    if (tooltip) {
-      tooltip.dataset.visible = "false";
-      tooltip.setAttribute("aria-hidden", "true");
-    }
+    toast("Starter site loaded. Save the draft to keep it.");
   }
 
   async function save() {
+    if (!document) return;
     setSaving(true);
     try {
-      const safeNodes = normalizeWebsiteBuilderNodes(nodes).map((node) => ({
+      const content = serializeWebsiteBuilderContent(document, {
+        schoolName: user?.schoolName || document.schoolName,
+        tagline: document.settings?.tagline,
+        logoUrl: document.settings?.logoUrl,
+      });
+      content.nodes = content.nodes.map((node) => ({
         ...node,
         html: sanitizeRichText(node.html, { allowAlignment: true }),
-        labels: node.labels.filter((label) => label.text.trim()).map((label) => ({ ...label, editing: false })),
+        props: node.props?.legacyHtml
+          ? { ...node.props, legacyHtml: sanitizeRichText(node.props.legacyHtml, { allowAlignment: true }) }
+          : node.props,
       }));
-      const content = {
-        school_name: user?.schoolName || "School website",
-        canvas_size: canvasSize,
-        canvas_background: normalizeWebsiteBackground(canvasBackground),
-        nodes: safeNodes,
-        testimonials,
-        pending_testimonials: pendingTestimonials,
-      };
-      const result = await websiteApi.saveBuilderDraft(content);
-      writeLocalWebsiteDraft(window.localStorage, user?.schoolId, content);
-      setNodes(safeNodes);
-      setSavedDraft({
-        schoolName: content.school_name,
-        savedAt: result.updated_at,
-        canvasSize,
-        canvasBackground,
-        nodes: safeNodes,
-        testimonials,
-        pendingTestimonials,
+      const draft = await websiteApi.saveBuilderDraft(content);
+      try {
+        writeLocalWebsiteDraft(window.localStorage, user?.schoolId, content);
+      } catch {
+        /* local caching is best-effort; the server draft is authoritative */
+      }
+      const normalized = normalizeWebsiteBuilderContent(content, {
+        schoolName: user?.schoolName || document.schoolName,
+        tagline: document.settings?.tagline,
+        logoUrl: document.settings?.logoUrl,
       });
-      setPublishedAt(result.published_at);
+      history.update(() => normalized, { history: false });
+      setSavedDraft({ savedAt: draft.updated_at, content: normalized });
+      setPublishedAt(draft.published_at);
       setDirty(false);
       setStorageError("");
       toast("Website draft saved");
@@ -821,104 +654,157 @@ export default function AdminWebsiteBuilder() {
   }
 
   async function publish() {
+    if (!document) return;
     setPublishing(true);
     try {
-      const content = {
-        school_name: savedDraft.schoolName || user?.schoolName || "School website",
-        canvas_size: savedDraft.canvasSize,
-        canvas_background: normalizeWebsiteBackground(savedDraft.canvasBackground || canvasBackground),
-        nodes: savedDraft.nodes,
-        testimonials: savedDraft.testimonials || testimonials,
-        pending_testimonials: savedDraft.pendingTestimonials || pendingTestimonials,
-      };
+      const content = serializeWebsiteBuilderContent(document, {
+        schoolName: user?.schoolName || document.schoolName,
+        tagline: document.settings?.tagline,
+        logoUrl: document.settings?.logoUrl,
+      });
       const draft = await websiteApi.saveBuilderDraft(content);
-      const publishableDraft = {
-        schoolName: content.school_name,
-        savedAt: draft.updated_at,
-        canvasSize: content.canvas_size,
-        canvasBackground: content.canvas_background,
-        nodes: content.nodes,
-        testimonials: content.testimonials,
-        pendingTestimonials: content.pending_testimonials,
-      };
-      setSavedDraft(publishableDraft);
-      setDirty(false);
-      setStorageError("");
-      try {
-        writeLocalWebsiteDraft(window.localStorage, user?.schoolId, content);
-      } catch (error) {
-        setStorageError(`Draft saved to the server but could not be cached locally: ${apiErrorMessage(error)}`);
-      }
-
       const site = await websiteApi.publishBuilderSite();
       setPublishedAt(site.published_at);
-      const nextHistory = addWebsiteVersion(versionHistory, content, site.published_at || new Date().toISOString());
-      setVersionHistory(nextHistory);
-      try {
-        writeWebsiteVersionHistory(window.localStorage, user?.schoolId, nextHistory);
-        toast("Website published");
-      } catch (error) {
-        const message = apiErrorMessage(error);
-        setStorageError(message);
-        toast(`Website published, but version history could not be saved locally: ${message}`);
-      }
+      setSavedDraft({ savedAt: draft.updated_at, content: normalizeWebsiteBuilderContent(content) });
+      setDirty(false);
+      setStorageError("");
+      await loadVersions();
+      toast("Website published");
     } catch (error) {
-      toast(apiErrorMessage(error));
+      const message = apiErrorMessage(error);
+      setStorageError(message);
+      toast(message);
     } finally {
       setPublishing(false);
     }
   }
 
-  function previewWebsiteVersion(version) {
-    const content = version.content;
-    setPreviewDraft({
-      schoolName: content.school_name || content.schoolName || "School website",
-      canvasSize: content.canvas_size || content.canvasSize,
-      canvasBackground: content.canvas_background || content.canvasBackground,
-      nodes: content.nodes,
-      testimonials: content.testimonials || [],
-    });
-    setShowHistory(false);
-    setShowPreview(true);
-  }
-
-  function previewSavedWebsite() {
+  function openPreview() {
+    setPreviewDevice(device);
     setPreviewDraft(null);
     setShowPreview(true);
   }
 
-  function restoreWebsiteVersion(version) {
-    const content = restoreWebsiteVersionContent(version);
-    const restoredNodes = normalizeWebsiteBuilderNodes(content.nodes);
-    const restoredCanvasSize = normalizeWebsiteCanvasSize(content.canvas_size || content.canvasSize);
-    setNodes(restoredNodes);
-    setCanvasSize(restoredCanvasSize);
-    setCanvasBackground(normalizeWebsiteBackground(content.canvas_background || content.canvasBackground));
-    setCanvasBackgroundOpacity(backgroundOpacity(normalizeWebsiteBackground(content.canvas_background || content.canvasBackground)));
-    setTestimonials(content.testimonials || []);
-    setPendingTestimonials(content.pending_testimonials || content.pendingTestimonials || []);
-    setDirty(true);
+  function previewWebsiteVersion(version) {
+    setPreviewDraft(version);
+    setPreviewDevice(device);
     setShowHistory(false);
-    try {
-      writeLocalWebsiteDraft(window.localStorage, user?.schoolId, content);
-      setStorageError("");
-      toast(`Version ${version.number} restored to the canvas. Save and publish to make it live.`);
-    } catch (error) {
-      const message = apiErrorMessage(error);
-      setStorageError(message);
-      toast(`Version ${version.number} restored in this session, but could not be saved locally: ${message}`);
-    }
+    setShowPreview(true);
   }
+
+  function restoreWebsiteVersion(version) {
+    if (!window.confirm(`Restore version ${version.version_number} into your draft? The live site stays unchanged until you publish.`)) return;
+    const content = normalizeWebsiteBuilderContent(version.content, {
+      schoolName: user?.schoolName || document?.schoolName,
+      tagline: document?.settings?.tagline,
+      logoUrl: document?.settings?.logoUrl,
+    });
+    commit(() => content, { key: `restore:${version.version_number}` });
+    setSelectedNodeId(null);
+    setShowHistory(false);
+    setDirty(true);
+    toast(`Version ${version.version_number} restored to the draft. Save and publish to make it live.`);
+  }
+
+  function moveTestimonial(id, from, to) {
+    const fromKey = TESTIMONIAL_BUCKETS[from];
+    const toKey = TESTIMONIAL_BUCKETS[to];
+    commit((current) => {
+      const source = Array.isArray(current[fromKey]) ? current[fromKey] : [];
+      const item = source.find((entry) => entry.id === id);
+      if (!item) return current;
+      const target = Array.isArray(current[toKey]) ? current[toKey] : [];
+      if (target.some((entry) => entry.id === id)) return current;
+      return {
+        ...current,
+        [fromKey]: source.filter((entry) => entry.id !== id),
+        [toKey]: [...target, item],
+      };
+    }, { key: `testimonial:${id}:${to}` });
+  }
+
+  function deleteTestimonial(id, bucket) {
+    const key = TESTIMONIAL_BUCKETS[bucket];
+    commit((current) => ({
+      ...current,
+      [key]: (Array.isArray(current[key]) ? current[key] : []).filter((entry) => entry.id !== id),
+    }), { key: `testimonial-delete:${id}` });
+  }
+
+  async function respondToQuery(query, status, response) {
+    const updated = await websiteApi.updateWebsiteQueryStatus(query.query_id, {
+      status,
+      response: response?.trim() ? response.trim() : null,
+    });
+    setQueries((current) => current.map((item) => item.query_id === updated.query_id ? updated : item));
+    toast(status === "resolved" ? "Query marked as resolved" : "Response saved");
+  }
+
+  function openHistory() {
+    setShowHistory(true);
+    loadVersions();
+  }
+
+  const previewContent = useMemo(() => {
+    if (!document) return null;
+    if (!previewDraft) return document;
+    return normalizeWebsiteBuilderContent(previewDraft.content, {
+      schoolName: user?.schoolName || document.schoolName,
+      tagline: document.settings?.tagline,
+      logoUrl: document.settings?.logoUrl,
+    });
+  }, [document, previewDraft, user?.schoolName]);
+
+  const queryCounts = useMemo(() => queries.reduce((counts, query) => {
+    const status = query.review_status || "open";
+    counts[status] = (counts[status] || 0) + 1;
+    counts.all += 1;
+    return counts;
+  }, { all: 0, open: 0, responded: 0, resolved: 0 }), [queries]);
+
+  const filteredQueries = useMemo(() => {
+    const needle = querySearch.trim().toLowerCase();
+    return queries.filter((query) => {
+      if (queryFilter !== "all" && (query.review_status || "open") !== queryFilter) return false;
+      if (!needle) return true;
+      return `${query.name} ${query.email} ${query.message}`.toLowerCase().includes(needle);
+    });
+  }, [queries, queryFilter, querySearch]);
+  const queryPages = paginate(filteredQueries, queryPage);
+  useEffect(() => { setQueryPage(1); }, [queryFilter, querySearch]);
+
+  const testimonialItems = useMemo(() => {
+    if (!document) return [];
+    const key = TESTIMONIAL_BUCKETS[testimonialTab];
+    const source = Array.isArray(document[key]) ? document[key] : [];
+    const needle = testimonialSearch.trim().toLowerCase();
+    if (!needle) return source;
+    return source.filter((item) => `${item.name} ${item.role} ${item.quote}`.toLowerCase().includes(needle));
+  }, [document, testimonialTab, testimonialSearch]);
+  const testimonialPages = paginate(testimonialItems, testimonialPage);
+  useEffect(() => { setTestimonialPage(1); }, [testimonialTab, testimonialSearch]);
+
+  const testimonialCounts = useMemo(() => ({
+    pending: document?.pendingTestimonials?.length || 0,
+    approved: document?.testimonials?.length || 0,
+    rejected: document?.rejectedTestimonials?.length || 0,
+  }), [document]);
+
+  const addLibrary = useMemo(() => {
+    const needle = addSearch.trim().toLowerCase();
+    if (!needle) return WEBSITE_SECTION_LIBRARY;
+    return WEBSITE_SECTION_LIBRARY.filter((item) => `${item.label} ${item.description} ${item.group}`.toLowerCase().includes(needle));
+  }, [addSearch]);
 
   if (loading) {
     return <AdminShell><div className="card white">Loading website builder…</div></AdminShell>;
   }
 
-  if (storageError && !nodes.length) {
+  if (!document) {
     return (
       <AdminShell>
         <div className="card white" role="alert">
-          <p>Could not load the website builder: {storageError}</p>
+          <p>Could not load the website builder: {storageError || "Unexpected response"}</p>
           <button type="button" className="btn primary" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Retry</button>
         </div>
       </AdminShell>
@@ -928,484 +814,586 @@ export default function AdminWebsiteBuilder() {
   return (
     <AdminShell>
       <div className={styles.page}>
-        <header className={styles.pageHeader}>
-          <div>
-            <div className="scr-title">Build Your Site</div>
-            <div className="scr-sub">Design and preview your one-page school website.</div>
+        <header className={styles.builderHeader}>
+          <div className={styles.builderTitle}>
+            <span className={styles.builderLogo} aria-hidden="true"><School size={20} /></span>
+            <div>
+              <strong>Build Your Site</strong>
+              <span>{schoolNameForSite}</span>
+            </div>
+            <span className={`${styles.stateBadge} ${dirty ? styles.stateDirty : styles.stateSaved}`} aria-live="polite">
+              <span aria-hidden="true" />
+              {saving ? "Saving…" : publishing ? "Publishing…" : dirty ? "Unsaved changes" : savedDraft ? "All changes saved" : "Not saved yet"}
+            </span>
           </div>
+
+          <div className={styles.deviceSwitch} role="group" aria-label="Canvas preview width">
+            {DEVICES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={device === item.id ? styles.deviceActive : ""}
+                  aria-pressed={device === item.id}
+                  title={`${item.label} preview`}
+                  onClick={() => setDevice(item.id)}
+                >
+                  <Icon size={16} aria-hidden="true" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+
           <div className={styles.headerActions}>
-            <button className="btn ghost" type="button" onClick={loadSampleSchoolSite}>
-              <Sparkles size={16} aria-hidden="true" /> Load sample school site
-            </button>
-            <button className="btn ghost" type="button" onClick={previewSavedWebsite} disabled={!savedDraft}>
-              Preview saved website
-            </button>
-            <button className="btn ghost" type="button" onClick={() => setShowHistory(true)}>
+            <div className={styles.iconGroup} role="group" aria-label="History controls">
+              <button type="button" className={styles.iconButton} title="Undo" aria-label="Undo" disabled={!history.canUndo} onClick={() => { history.undo(); setDirty(true); }}>
+                <Undo2 size={17} />
+              </button>
+              <button type="button" className={styles.iconButton} title="Redo" aria-label="Redo" disabled={!history.canRedo} onClick={() => { history.redo(); setDirty(true); }}>
+                <Redo2 size={17} />
+              </button>
+            </div>
+            <button type="button" className="btn ghost" onClick={openHistory}>
               <History size={16} aria-hidden="true" /> History
             </button>
-            <button className="btn primary" type="button" onClick={save} disabled={saving || !dirty}>
-              <Save size={17} aria-hidden="true" /> {saving ? "Saving..." : "Save Layout"}
+            <button type="button" className="btn ghost" onClick={openPreview}>
+              <Eye size={16} aria-hidden="true" /> Preview
+            </button>
+            <button type="button" className="btn ghost" onClick={save} disabled={saving || !dirty}>
+              <Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save draft"}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={publish}
+              disabled={publishing || !savedDraft || dirty || Boolean(previewDraft)}
+              title={dirty ? "Save the draft before publishing" : "Publish the saved draft"}
+            >
+              <UploadCloud size={16} aria-hidden="true" /> {publishing ? "Publishing…" : "Publish website"}
             </button>
           </div>
         </header>
-        <div className={styles.prototypeNotice} role="status">
-          <strong>Website builder</strong>
-          <span>Drafts and published versions are saved to your school website. Save changes before publishing.</span>
-          {savedDraft?.savedAt ? <span className={styles.savedTimestamp}>Last saved {new Date(savedDraft.savedAt).toLocaleString()}</span> : null}
-          {publishedAt ? <a className={styles.savedTimestamp} href={publicSitePath(savedDraft?.schoolName || user?.schoolName)} target="_blank" rel="noreferrer"><ExternalLink size={14} /> View live website</a> : null}
+
+        <div className={styles.subBar}>
+          <div className={styles.viewTabs} role="tablist" aria-label="Website builder views">
+            <button type="button" role="tab" aria-selected={viewMode === "design"} className={viewMode === "design" ? styles.activeView : ""} onClick={() => setViewMode("design")}>
+              <Layers size={15} /> Designer
+            </button>
+            <button type="button" role="tab" aria-selected={viewMode === "moderation"} className={viewMode === "moderation" ? styles.activeView : ""} onClick={() => setViewMode("moderation")}>
+              <MessageSquareText size={15} /> Testimonials <span>{testimonialCounts.pending}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={viewMode === "queries"} className={viewMode === "queries" ? styles.activeView : ""} onClick={() => setViewMode("queries")}>
+              <Inbox size={15} /> User queries <span>{queries.length}</span>
+            </button>
+          </div>
+          <div className={styles.subBarMeta}>
+            {savedDraft?.savedAt ? <span><Clock size={14} aria-hidden="true" /> Saved {formatDateTime(savedDraft.savedAt)}</span> : <span>Draft not saved yet</span>}
+            {publishedAt ? (
+              <a href={publicSitePath(schoolNameForSite)} target="_blank" rel="noreferrer">
+                <ExternalLink size={14} aria-hidden="true" /> View live site
+              </a>
+            ) : null}
+          </div>
         </div>
+
         {storageError ? <div className={styles.storageError} role="alert">{storageError}</div> : null}
-        <div className={styles.modeTabs} role="tablist" aria-label="Website builder views">
-          <button type="button" role="tab" aria-selected={viewMode === "design"} className={viewMode === "design" ? styles.activeTab : ""} onClick={() => setViewMode("design")}>
-            <ImageIcon size={16} /> Website designer
-          </button>
-          <button type="button" role="tab" aria-selected={viewMode === "moderation"} className={viewMode === "moderation" ? styles.activeTab : ""} onClick={() => setViewMode("moderation")}>
-            <MessageSquareText size={16} /> Testimonial approvals <span>{pendingTestimonials.length}</span>
-          </button>
-          <button type="button" role="tab" aria-selected={viewMode === "queries"} className={viewMode === "queries" ? styles.activeTab : ""} onClick={() => setViewMode("queries")}>
-            <Inbox size={16} /> User queries <span>{websiteQueries.length}</span>
-          </button>
-        </div>
-        {viewMode === "queries" ? (
-          <section className={styles.queriesPanel} aria-label="User queries">
-            <header>
-              <div><h2>Contact form submissions</h2><p>Messages submitted through your published school website.</p></div>
-              <button type="button" className="btn ghost sm" onClick={() => setQueriesAttempt((attempt) => attempt + 1)}>Refresh queries</button>
-            </header>
-            {queriesLoading ? <p className={styles.queryState} role="status">Loading user queries…</p> : null}
-            {queriesError ? <p className={styles.queryError} role="alert">{queriesError}</p> : null}
-            {!queriesLoading && !queriesError && websiteQueries.length === 0 ? (
-              <p className={styles.emptyQueue}>No contact form submissions yet.</p>
-            ) : null}
-            {!queriesLoading && websiteQueries.length > 0 ? (
-              <div className={styles.queryList}>
-                {websiteQueries.map((query) => (
-                  <article className={styles.queryCard} key={query.query_id}>
-                    <header>
-                      <div><h3>{query.name}</h3><a href={`mailto:${query.email}`}>{query.email}</a></div>
-                      <time dateTime={query.created_at}>{new Date(query.created_at).toLocaleString()}</time>
-                    </header>
-                    <p>{query.message}</p>
-                  </article>
-                ))}
+
+        {viewMode === "design" ? (
+          <div className={styles.workspace}>
+            <aside className={styles.sidebar} aria-label="Builder sidebar">
+              <div className={styles.sidebarTabs} role="tablist" aria-label="Builder tools">
+                <button type="button" role="tab" aria-selected={activeTab === "add"} className={activeTab === "add" ? styles.sidebarTabActive : ""} onClick={() => setActiveTab("add")}>
+                  <Plus size={15} /> Add
+                </button>
+                <button type="button" role="tab" aria-selected={activeTab === "layers"} className={activeTab === "layers" ? styles.sidebarTabActive : ""} onClick={() => setActiveTab("layers")}>
+                  <Layers size={15} /> Layers
+                </button>
+                <button type="button" role="tab" aria-selected={activeTab === "assets"} className={activeTab === "assets" ? styles.sidebarTabActive : ""} onClick={() => setActiveTab("assets")}>
+                  <FolderOpen size={15} /> Assets
+                </button>
               </div>
-            ) : null}
-          </section>
-        ) : viewMode === "moderation" ? (
-          <section className={styles.moderationPanel} aria-label="Testimonial approvals">
-            <header><div><h2>Pending testimonials</h2><p>Approve a story to add it to the live website preview.</p></div><span>{pendingTestimonials.length} pending</span></header>
-            {pendingTestimonials.length ? (
-              <div className={styles.pendingGrid}>
-                {pendingTestimonials.map((item) => (
-                  <article className={styles.pendingCard} key={item.id}>
-                    <span className={styles.pendingBadge}>Pending approval</span>
-                    <blockquote>“{item.quote}”</blockquote>
-                    <strong>{item.name}</strong><small>{item.role}</small>
-                    <button type="button" className="btn primary sm" onClick={() => approveTestimonial(item.id)}><Check size={15} /> Approve</button>
-                  </article>
-                ))}
-              </div>
-            ) : <p className={styles.emptyQueue}>All caught up. Approved stories appear in the saved website preview after saving.</p>}
-          </section>
-        ) : (
-        <>
-        <div className={styles.instructions}>
-          <strong>Canvas builder</strong>
-          <span>Right-click the canvas or header/footer for actions. Drag the banner image here to simulate replacing it. Drag and resize sections; click a content box to edit.</span>
-          <span className={styles.saveState} aria-live="polite">{dirty ? "Unsaved changes" : savedDraft ? "Saved to your school website" : "Not saved yet"}</span>
-        </div>
-        <div className={styles.canvasControls}>
-          <strong>Canvas size</strong>
-          <label>
-            Width
-            <input
-              type="number"
-              min={WEBSITE_CANVAS_LIMITS.minWidth}
-              max={WEBSITE_CANVAS_LIMITS.maxWidth}
-              step="50"
-              value={canvasSize.width}
-              onChange={(event) => updateCanvasDimension("width", event.target.value)}
-              aria-label="Canvas width in pixels"
-            />
-            <span>px</span>
-          </label>
-          <label>
-            Height
-            <input
-              type="number"
-              min={WEBSITE_CANVAS_LIMITS.minHeight}
-              max={WEBSITE_CANVAS_LIMITS.maxHeight}
-              step="50"
-              value={canvasSize.height}
-              onChange={(event) => updateCanvasDimension("height", event.target.value)}
-              aria-label="Canvas height in pixels"
-            />
-            <span>px</span>
-          </label>
-          <span className={styles.canvasSizeHint}>Custom dimensions apply to the design canvas and are saved with your draft.</span>
-          <button type="button" className="btn ghost sm" onClick={addSchoolProfileNode}>Add School Profile</button>
-        </div>
-        <section className={styles.backgroundControls} aria-label="Canvas background settings">
-          <strong>Canvas background</strong>
-          <div className={styles.backgroundPickerRow}>
-            <input
-              type="color"
-              aria-label="Pick canvas background color"
-              value={backgroundColorInputValue(canvasBackground)}
-              onChange={(event) => updateCanvasBackground(rgbaBackground(event.target.value, canvasBackgroundOpacity))}
-            />
-            <label>
-              Hex or RGBA
-              <input
-                type="text"
-                aria-label="Canvas background hex or RGBA value"
-                value={canvasBackground}
-                onChange={(event) => {
-                  setCanvasBackground(event.target.value);
-                  setDirty(true);
-                }}
-                onBlur={() => updateCanvasBackground(canvasBackground)}
-              />
-            </label>
-            <label className={styles.opacityControl}>
-              Opacity
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.05"
-                value={canvasBackgroundOpacity}
-                aria-label="Canvas background opacity"
-                onChange={(event) => {
-                  const opacity = Number(event.target.value);
-                  setCanvasBackgroundOpacity(opacity);
-                  setCanvasBackground(rgbaBackground(canvasBackground, opacity));
-                  setDirty(true);
-                }}
-              />
-              <span>{Math.round(canvasBackgroundOpacity * 100)}%</span>
-            </label>
-          </div>
-          <div className={styles.backgroundSwatches} role="group" aria-label="Canvas background presets">
-            {WEBSITE_BACKGROUND_PRESETS.map((color) => (
-              <button
-                key={color}
-                type="button"
-                title={color}
-                aria-label={`Set canvas background to ${color}`}
-                aria-pressed={canvasBackground.toLowerCase() === color}
-                style={{ backgroundColor: color }}
-                onClick={() => updateCanvasBackground(color)}
-              />
-            ))}
-          </div>
-        </section>
-        <div className={styles.builderWorkspace}>
-        <aside className={styles.elementToolkit} aria-label="Element toolkit">
-          <header><School size={17} aria-hidden="true" /><h2>Element Toolkit</h2></header>
-          <button
-            type="button"
-            className={styles.toolNode}
-            draggable
-            onDragStart={beginSchoolIdentityDrag}
-            onClick={addSchoolProfileNode}
-            title="Drag onto the canvas or click to place"
-          >
-            <School size={18} aria-hidden="true" />
-            <span><strong>School Profile Info Block</strong><small>Drag to place on the canvas</small></span>
-          </button>
-          <section className={styles.propertyPanel} aria-label="Selected element properties">
-            <h3>{selectedNode?.type === "school-identity" ? "School profile properties" : selectedNode?.type === "center" ? "Div block properties" : "Element properties"}</h3>
-            {!selectedNode || !["school-identity", "center"].includes(selectedNode.type) ? (
-              <p>Select a school profile or content block to edit its properties.</p>
-            ) : selectedNode.type === "school-identity" ? (
-              <>
-                <label>School name
-                  <input value={selectedNode.data.schoolName} maxLength={120} onChange={(event) => updateNode(selectedNode.id, (node) => ({ data: { ...node.data, schoolName: event.target.value } }))} />
-                </label>
-                <label>Tagline / motto
-                  <textarea value={selectedNode.data.tagline} maxLength={240} rows={3} onChange={(event) => updateNode(selectedNode.id, (node) => ({ data: { ...node.data, tagline: event.target.value } }))} />
-                </label>
-                <label>Logo URL
-                  <input value={selectedNode.data.logoUrl} placeholder="https://..." onChange={(event) => updateNode(selectedNode.id, (node) => ({ data: { ...node.data, logoUrl: event.target.value } }))} />
-                </label>
-                <label>Upload institutional logo
-                  <input type="file" accept="image/png,image/jpeg,image/gif,image/webp" onChange={(event) => uploadProfileLogo(event, selectedNode.id)} />
-                </label>
-              </>
-            ) : (
-              <>
-                <label>Background color
-                  <span className={styles.divColorControl}>
-                    <input type="color" aria-label="Div block background color picker" value={backgroundColorInputValue(selectedNode.backgroundColor)} onChange={(event) => updateNode(selectedNode.id, { backgroundColor: event.target.value })} />
-                    <input aria-label="Div block background hex or RGBA" value={selectedNode.backgroundColor ?? ""} onChange={(event) => updateNode(selectedNode.id, { backgroundColor: event.target.value })} onBlur={() => updateNode(selectedNode.id, (node) => ({ backgroundColor: normalizeWebsiteBackground(node.backgroundColor) }))} />
-                  </span>
-                </label>
-                <div className={styles.backgroundSwatches} role="group" aria-label="Div block color presets">
-                  {WEBSITE_BACKGROUND_PRESETS.map((color) => (
-                    <button key={color} type="button" title={color} aria-label={`Set div block background to ${color}`} onClick={() => updateNode(selectedNode.id, { backgroundColor: color, backgroundOpacity: 1 })} style={{ backgroundColor: color }} />
-                  ))}
+
+              {activeTab === "add" ? (
+                <div className={styles.sidebarBody}>
+                  <label className={styles.searchBox}>
+                    <Search size={15} aria-hidden="true" />
+                    <input value={addSearch} onChange={(event) => setAddSearch(event.target.value)} placeholder="Search sections" aria-label="Search sections" />
+                  </label>
+                  <div className={styles.libraryList}>
+                    {addLibrary.map((item) => (
+                      <button type="button" key={item.sectionType} className={styles.libraryItem} onClick={() => addSection(item.sectionType)}>
+                        <span className={styles.libraryIcon}><SectionIcon type={item.sectionType} /></span>
+                        <span><strong>{item.label}</strong><small>{item.description}</small></span>
+                        <Plus size={15} aria-hidden="true" />
+                      </button>
+                    ))}
+                    {!addLibrary.length ? <p className={styles.emptyNote}>No sections match “{addSearch}”.</p> : null}
+                  </div>
+                  <div className={styles.sidebarFooter}>
+                    <button type="button" className="btn ghost sm" onClick={loadSampleSchoolSite}>
+                      <Sparkles size={14} aria-hidden="true" /> Load starter site
+                    </button>
+                  </div>
                 </div>
-                <label>Transparency
-                  <span className={styles.sliderRow}>
-                    <input type="range" min="0" max="1" step="0.05" aria-label="Div block background opacity" value={selectedNode.backgroundOpacity} onChange={(event) => updateNode(selectedNode.id, { backgroundOpacity: Number(event.target.value) })} />
-                    <output>{Math.round(selectedNode.backgroundOpacity * 100)}%</output>
-                  </span>
-                </label>
-                <p>Changes apply to the block fill only, keeping its text fully readable.</p>
-              </>
-            )}
-          </section>
-        </aside>
-        <div
-          className={styles.canvasViewport}
-          onDragOver={(event) => {
-            if (event.dataTransfer.types.includes("application/x-schoolers-node")) {
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "copy";
-            }
-          }}
-          onDrop={dropSchoolIdentity}
-        >
-          <div
-            ref={canvasRef}
-            className={styles.canvas}
-            style={{ width: "100%", aspectRatio: `${canvasSize.width} / ${canvasSize.height}`, backgroundColor: normalizeWebsiteBackground(canvasBackground) }}
-            onContextMenu={openContextMenu}
-            onPointerDown={(event) => {
-              if (event.target === event.currentTarget) {
-                setMenu(null);
-                setSelectedNodeId(null);
-              }
-            }}
-            aria-label="Website layout canvas"
-          >
-            {nodes.map((node) => (
-              <section
-                key={node.id}
-                id={node.anchorId || `builder-${node.id}`}
-                data-builder-node
-                data-node-id={node.id}
-                data-node-type={node.type}
-                className={`${styles.node} ${styles[node.type] || ""} ${selectedNodeId === node.id ? styles.selectedNode : ""}`}
-                style={{
-                  left: `${node.x}%`,
-                  top: `${node.y}%`,
-                  width: `${node.width}%`,
-                  height: `${node.height}%`,
-                  backgroundColor: node.type === "center" ? websiteNodeBackgroundColor(node) : undefined,
-                }}
-                onClick={(event) => {
-                  setSelectedNodeId(node.id);
-                  if (node.type === "center" && !event.target.closest("input, button, a")) {
-                    setActiveEditor(node.id);
-                  }
-                }}
-                onDragOver={node.type === "banner" ? (event) => {
-                  event.preventDefault();
-                  event.dataTransfer.dropEffect = "copy";
-                } : undefined}
-                onDrop={node.type === "banner" ? (event) => uploadBannerImage(event, node.id) : undefined}
-                aria-label={`${node.title} canvas section`}
-              >
-                <div className={styles.nodeToolbar} onPointerDown={(event) => beginTransform(event, node, "move")}>
-                  <span>{node.title}</span>
-                  <button type="button" className={styles.deleteButton} title={`Remove ${node.title}`} aria-label={`Remove ${node.title}`} onPointerDown={(event) => event.stopPropagation()} onClick={(event) => {
-                    event.stopPropagation();
-                    setNodes((current) => current.filter((item) => item.id !== node.id));
-                    setDirty(true);
-                  }}><Trash2 size={14} /></button>
-                </div>
-                <label className={styles.anchorField}>
-                  Anchor ID
-                  <input
-                    value={node.anchorId || ""}
-                    aria-label={`${node.title} anchor ID`}
-                    placeholder="section-id"
-                    onPointerDown={(event) => event.stopPropagation()}
-                    onChange={(event) => updateNode(node.id, {
-                      anchorId: event.target.value.replace(/[^a-zA-Z0-9_-]/g, ""),
-                    })}
-                  />
-                </label>
-                {node.type === "header" || node.type === "footer" ? (
-                  <div className={styles.labels}>
-                    <label className={styles.variantControl}>
-                      Presentation
-                      <Select value={node.variant || "minimal"} onChange={(event) => updateNode(node.id, { variant: event.target.value })} aria-label="Presentation">
-                        <option value="minimal">Minimalist left-branded</option>
-                        <option value="centered">Centered hub</option>
-                        <option value="accented">High-contrast accent</option>
-                      </Select>
-                    </label>
-                    {node.labels.map((label) => (
-                      <div className={styles.labelItem} key={label.id}>
-                        <input aria-label="Navigation label" placeholder="Label (e.g. Services)" value={label.text} onChange={(event) => updateNode(node.id, (current) => ({
-                          labels: current.labels.map((item) => item.id === label.id ? { ...item, text: event.target.value } : item),
-                        }))} onPointerDown={(event) => event.stopPropagation()} />
-                        <input aria-label="Anchor coordinate ID" placeholder="Anchor ID (e.g. services)" value={label.anchorId} onChange={(event) => updateNode(node.id, (current) => ({
-                          labels: current.labels.map((item) => item.id === label.id ? { ...item, anchorId: event.target.value.replace(/[^a-zA-Z0-9_-]/g, "") } : item),
-                        }))} onPointerDown={(event) => event.stopPropagation()} />
-                        <button type="button" aria-label="Remove label" onClick={() => updateNode(node.id, (current) => ({
-                          labels: current.labels.filter((item) => item.id !== label.id),
-                        }))}><X size={13} /></button>
+              ) : null}
+
+              {activeTab === "layers" ? (
+                <div className={styles.sidebarBody}>
+                  <div className={styles.layerHeader}>
+                    <strong>{normalizedNodes.length} sections</strong>
+                    <span>Drag to reorder</span>
+                  </div>
+                  <div className={styles.layerList}>
+                    {normalizedNodes.map((node, index) => (
+                      <div
+                        key={node.id}
+                        data-layer-id={node.id}
+                        className={`${styles.layerRow} ${selectedNodeId === node.id ? styles.layerSelected : ""} ${node.visible === false ? styles.layerHidden : ""} ${dragOverLayerId === node.id ? styles.layerDropTarget : ""}`}
+                        draggable
+                        onDragStart={(event) => {
+                          setDragSectionId(node.id);
+                          event.dataTransfer.effectAllowed = "move";
+                          event.dataTransfer.setData("application/x-schoolers-section", node.id);
+                        }}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          setDragOverLayerId(node.id);
+                        }}
+                        onDragLeave={() => setDragOverLayerId((current) => current === node.id ? null : current)}
+                        onDrop={(event) => handleLayerDrop(event, node.id)}
+                        onDragEnd={() => { setDragSectionId(null); setDragOverLayerId(null); }}
+                      >
+                        <GripVertical size={14} className={styles.dragHandle} aria-hidden="true" />
+                        <button type="button" className={styles.layerMain} onClick={() => { setSelectedNodeId(node.id); setPanelTab("content"); }}>
+                          <span className={styles.layerIndex}>{String(index + 1).padStart(2, "0")}</span>
+                          <span className={styles.layerName}><SectionIcon type={node.sectionType} size={14} /> {node.title}</span>
+                        </button>
+                        <div className={styles.layerActions}>
+                          <button type="button" title={node.visible === false ? "Show section" : "Hide section"} aria-label={node.visible === false ? `Show ${node.title}` : `Hide ${node.title}`} onClick={() => toggleVisibility(node.id)}>
+                            {node.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}
+                          </button>
+                          <button type="button" title="Move up" aria-label={`Move ${node.title} up`} disabled={index === 0} onClick={() => moveSection(node.id, -1)}><ChevronUp size={13} /></button>
+                          <button type="button" title="Move down" aria-label={`Move ${node.title} down`} disabled={index === normalizedNodes.length - 1} onClick={() => moveSection(node.id, 1)}><ChevronDown size={13} /></button>
+                          <button type="button" title="Duplicate" aria-label={`Duplicate ${node.title}`} onClick={() => duplicateSection(node.id)}><Copy size={13} /></button>
+                          <button type="button" title="Delete" aria-label={`Remove ${node.title}`} onClick={() => removeSection(node.id)}><Trash2 size={13} /></button>
+                        </div>
                       </div>
                     ))}
-                    {!node.labels.length ? <span className={styles.emptyHint}>Right-click to add navigation labels</span> : null}
                   </div>
-                ) : node.type === "banner" ? (
-                  <div className={styles.bannerEditor}>
-                    <img src={node.slides?.[0]?.imageUrl || undefined} alt="Mock school banner preview" />
-                    <div>
-                      <strong>{node.slides?.[0]?.title}</strong>
-                      <span>{node.slides?.length || 0} carousel images · Drop or add images to upload</span>
-                      <button type="button" onPointerDown={(event) => event.stopPropagation()} onClick={() => bannerUploadRefs.current[node.id]?.click()}>Add carousel images</button>
-                      <input ref={(element) => { bannerUploadRefs.current[node.id] = element; }} type="file" accept="image/png,image/jpeg,image/gif,image/webp" multiple hidden onChange={(event) => uploadBannerImages(event, node.id)} />
-                    </div>
-                    {uploadingBannerId === node.id ? <div className={styles.bannerLoader}><span className={styles.spinner} />Uploading media layout asset...</div> : null}
-                  </div>
-                ) : node.type === "school-identity" ? (
-                  <div className={styles.profilePreview} onClick={() => setSelectedNodeId(node.id)}>
-                    <div className={styles.profileLogoSlot}>{node.data.logoUrl ? <img src={node.data.logoUrl} alt="" /> : <School size={20} aria-hidden="true" />}</div>
-                    <div><strong>{node.data.schoolName || "School name"}</strong><span>{node.data.tagline || "Add your school motto"}</span></div>
-                  </div>
-                ) : node.type === "testimonials" ? (
-                  <div className={styles.nodeContent}>
-                    <strong>{node.title}</strong>
-                    <div className={styles.editorTestimonialList}>
-                      {testimonials.map((item) => <blockquote key={item.id}><span>“{item.quote}”</span><small>{item.name} · {item.role}</small></blockquote>)}
-                    </div>
-                  </div>
-                ) : node.type === "contact" ? (
-                  <div className={styles.nodeContent}>
-                    <strong>{node.title}</strong>
-                    <span>Contact form simulation appears in the saved website preview.</span>
-                  </div>
-                ) : node.type === "testimonial" ? (
-                  <div className={styles.nodeContent}>
-                    <strong>Testimonial section</strong>
-                    <span>Approved family stories appear in the public preview.</span>
-                  </div>
-                ) : (
-                  <div className={styles.nodeContent}>
-                    {node.html
-                      ? <div style={node.boxBgColor ? { backgroundColor: node.boxBgColor } : undefined} dangerouslySetInnerHTML={{ __html: sanitizeRichText(node.html, { allowAlignment: true }) }} />
-                      : <span>Click to edit this content block</span>}
-                  </div>
-                )}
-                {HANDLES.map((handle) => (
-                  <button
-                    key={handle}
-                    type="button"
-                    className={`${styles.resizeHandle} ${styles[resizeHandleClassName(handle)]}`}
-                    aria-label={`${resizeHandleTooltip(handle)} ${node.title}`}
-                    aria-describedby="website-resize-tooltip"
-                    onPointerEnter={(event) => showResizeHint(event, handle)}
-                    onPointerLeave={hideResizeHint}
-                    onPointerDown={(event) => beginTransform(event, node, handle)}
-                    onPointerUp={finishTransform}
-                    onLostPointerCapture={finishTransform}
+                </div>
+              ) : null}
+
+              {activeTab === "assets" ? (
+                <div className={styles.sidebarBody}>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/png,image/jpeg,image/gif,image/webp"
+                    hidden
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+                      event.target.value = "";
+                      uploadAsset(file);
+                    }}
                   />
-                ))}
-              </section>
-            ))}
-            {showGuides ? <div className={styles.guides} aria-hidden="true"><span /><span /></div> : null}
+                  <button type="button" className={`btn primary ${styles.uploadButton}`} onClick={() => fileInputRef.current?.click()} disabled={uploading}>
+                    <UploadCloud size={16} aria-hidden="true" /> {uploading ? "Uploading…" : "Upload image"}
+                  </button>
+                  <p className={styles.assetHint}>Images already used on your site, plus anything you upload here. Select a section first to apply an image directly.</p>
+                  <div className={styles.assetList}>
+                    {assets.map((asset) => (
+                      <article className={styles.assetCard} key={asset.url}>
+                        <img src={asset.url} alt={asset.label} loading="lazy" />
+                        <div>
+                          <strong>{asset.label}</strong>
+                          <small>{asset.kind || "image"}</small>
+                        </div>
+                        <div className={styles.assetActions}>
+                          <button type="button" title="Use in selected section" onClick={() => applyAsset(asset)} disabled={!selectedNode && !asset.kind?.startsWith("brand")}>
+                            <Check size={13} /> Use
+                          </button>
+                          <button type="button" title="Set as school logo" onClick={() => patchSettings({ logoUrl: asset.url }, "logo")}>
+                            <School size={13} /> Logo
+                          </button>
+                          <button type="button" title="Copy image URL" onClick={() => copyAssetUrl(asset.url)}><Copy size={13} /></button>
+                        </div>
+                      </article>
+                    ))}
+                    {!assets.length ? <p className={styles.emptyNote}>No images yet. Upload one to get started.</p> : null}
+                  </div>
+                </div>
+              ) : null}
+            </aside>
+
+            <main className={styles.canvasArea} aria-label="Website canvas">
+              <div className={styles.canvasToolbar}>
+                <div className={styles.canvasMeta}>
+                  <span><SectionIcon type="hero" size={14} /> {visibleSections.length} visible sections</span>
+                  <span>{device === "desktop" ? "Desktop" : device === "tablet" ? "Tablet · 768px" : "Mobile · 390px"}</span>
+                </div>
+                <div className={styles.canvasTips}>
+                  <span><Pencil size={13} aria-hidden="true" /> Select a section, then click its text to edit inline</span>
+                </div>
+              </div>
+              <div className={styles.canvasViewport} ref={canvasViewportRef}>
+                <div className={`${styles.canvasFrame} ${styles[`frame-${device}`]}`}>
+                  <div className={styles.browserBar} aria-hidden="true">
+                    <span /><span /><span />
+                    <div>{publicSitePath(schoolNameForSite)}</div>
+                  </div>
+                  <div
+                    className={styles.canvas}
+                    style={{ backgroundColor: normalizeWebsiteBackground(document.canvasBackground) }}
+                    onClick={(event) => {
+                      if (event.target === event.currentTarget) setSelectedNodeId(null);
+                    }}
+                  >
+                    {normalizedNodes.map((node) => (
+                      <div
+                        key={node.id}
+                        id={`builder-${node.id}`}
+                        data-builder-section
+                        data-section-id={node.id}
+                        data-section-type={node.sectionType}
+                        className={`${styles.sectionWrap} ${selectedNodeId === node.id ? styles.sectionSelected : ""} ${node.visible === false ? styles.sectionHidden : ""}`}
+                        onClick={() => { setSelectedNodeId(node.id); setPanelTab("content"); }}
+                        onContextMenu={(event) => openSectionMenu(event, node)}
+                      >
+                        <div className={styles.sectionBoundary} aria-hidden={false}>
+                          <span className={styles.sectionTag}><SectionIcon type={node.sectionType} size={13} /> {node.title}</span>
+                          <div className={styles.sectionTools}>
+                            {node.visible === false ? <span className={styles.hiddenPill}>Hidden</span> : null}
+                            <button type="button" title="Move section up" aria-label={`Move ${node.title} up`} onClick={(event) => { event.stopPropagation(); moveSection(node.id, -1); }}><ChevronUp size={13} /></button>
+                            <button type="button" title="Move section down" aria-label={`Move ${node.title} down`} onClick={(event) => { event.stopPropagation(); moveSection(node.id, 1); }}><ChevronDown size={13} /></button>
+                            <button type="button" title="Duplicate section" aria-label={`Duplicate ${node.title}`} onClick={(event) => { event.stopPropagation(); duplicateSection(node.id); }}><Copy size={13} /></button>
+                            <button type="button" title={node.visible === false ? "Show section" : "Hide section"} aria-label={node.visible === false ? `Show ${node.title}` : `Hide ${node.title}`} onClick={(event) => { event.stopPropagation(); toggleVisibility(node.id); }}>
+                              {node.visible === false ? <EyeOff size={13} /> : <Eye size={13} />}
+                            </button>
+                            <button type="button" title="Delete section" aria-label={`Remove ${node.title}`} onClick={(event) => { event.stopPropagation(); removeSection(node.id); }}><Trash2 size={13} /></button>
+                          </div>
+                        </div>
+                        <SiteSection
+                          node={{ ...node, visible: true }}
+                          settings={{ ...document.settings, schoolName: document.schoolName }}
+                          schoolName={document.schoolName}
+                          testimonials={document.testimonials}
+                          editable={selectedNodeId === node.id}
+                          mode="builder"
+                          onEditField={(field, value) => patchNodeProp(node.id, field, value, `${node.id}:${field}`)}
+                        />
+                      </div>
+                    ))}
+                    {!normalizedNodes.length ? (
+                      <div className={styles.emptyCanvas}>
+                        <span><Layers size={26} aria-hidden="true" /></span>
+                        <h2>Start with a section</h2>
+                        <p>Add a hero, about section or programs grid from the sidebar.</p>
+                        <button type="button" className="btn primary" onClick={() => addSection("hero")}><Plus size={15} /> Add a hero section</button>
+                      </div>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+            </main>
+
+            <aside className={styles.properties} aria-label="Properties panel">
+              <div className={styles.propertiesHeader}>
+                <div>
+                  <span>{selectedNode ? "Section settings" : "Site settings"}</span>
+                  <strong>{selectedNode ? selectedNode.title : "General website settings"}</strong>
+                </div>
+                {selectedNode ? (
+                  <button type="button" className={styles.iconButton} title="Close section settings" aria-label="Close section settings" onClick={() => setSelectedNodeId(null)}>
+                    <X size={15} />
+                  </button>
+                ) : <Settings2 size={16} aria-hidden="true" />}
+              </div>
+              {selectedNode ? (
+                <>
+                  <div className={styles.panelTabs} role="tablist" aria-label="Section settings tabs">
+                    <button type="button" role="tab" aria-selected={panelTab === "content"} className={panelTab === "content" ? styles.panelTabActive : ""} onClick={() => setPanelTab("content")}>Content</button>
+                    <button type="button" role="tab" aria-selected={panelTab === "style"} className={panelTab === "style" ? styles.panelTabActive : ""} onClick={() => setPanelTab("style")}>Style & advanced</button>
+                  </div>
+                  <div className={styles.propertiesBody}>
+                    {panelTab === "content" ? (
+                      <SectionContentEditor
+                        node={selectedNode}
+                        anchors={anchors}
+                        onPatch={(path, value) => patchNodeProp(selectedNode.id, path, value)}
+                        onUploadImage={uploadImage}
+                        onEditRichText={() => setRichEditorNodeId(selectedNode.id)}
+                        onOpenTestimonials={() => setViewMode("moderation")}
+                      />
+                    ) : (
+                      <SectionStyleEditor
+                        node={selectedNode}
+                        onPatch={(patch) => patchNode(selectedNode.id, patch)}
+                        onPatchProp={(path, value) => patchNodeProp(selectedNode.id, path, value)}
+                        onToggleVisibility={() => toggleVisibility(selectedNode.id)}
+                      />
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className={styles.propertiesBody}>
+                  <SiteSettingsEditor
+                    document={document}
+                    schoolName={schoolNameForSite}
+                    onSettings={(patch, key) => patchSettings(patch, key)}
+                    onCanvasBackground={updateCanvasBackground}
+                    onUploadLogo={(file) => uploadAsset(file, { applyToLogo: true })}
+                    uploading={uploading}
+                  />
+                </div>
+              )}
+            </aside>
           </div>
-        </div>
-        </div>
-        <p className={styles.canvasNote}>Tip: section positions and sizes are responsive percentages, so the published layout adapts to different screen widths.</p>
-        <div ref={resizeTooltipRef} id="website-resize-tooltip" className={styles.resizeTooltip} role="tooltip" aria-hidden="true" data-visible="false" />
-        </>
-        )}
+        ) : null}
+
+        {viewMode === "moderation" ? (
+          <section className={styles.contentPanel} aria-label="Testimonial approvals">
+            <header className={styles.panelHeading}>
+              <div>
+                <h2>Testimonial approvals</h2>
+                <p>Review family stories, approve what appears on the public site and keep rejected quotes for later.</p>
+              </div>
+              <div className={styles.panelHeadingActions}>
+                <label className={styles.searchBox}>
+                  <Search size={15} aria-hidden="true" />
+                  <input value={testimonialSearch} onChange={(event) => setTestimonialSearch(event.target.value)} placeholder="Search testimonials" aria-label="Search testimonials" />
+                </label>
+              </div>
+            </header>
+            <div className={styles.filterTabs} role="tablist" aria-label="Testimonial status">
+              {TESTIMONIAL_TABS.map((tab) => (
+                <button key={tab.id} type="button" role="tab" aria-selected={testimonialTab === tab.id} className={testimonialTab === tab.id ? styles.filterActive : ""} onClick={() => setTestimonialTab(tab.id)}>
+                  {tab.label} <span>{testimonialCounts[tab.id]}</span>
+                </button>
+              ))}
+            </div>
+            <div className={styles.testimonialGrid}>
+              {testimonialPages.items.map((item) => (
+                <article className={styles.testimonialCard} key={item.id}>
+                  <header>
+                    <span className={`${styles.statusBadge} ${statusBadgeClass(testimonialTab === "pending" ? "warning" : testimonialTab === "approved" ? "success" : "neutral")}`}>
+                      {testimonialTab === "pending" ? "Awaiting review" : testimonialTab === "approved" ? "Live on site" : "Not published"}
+                    </span>
+                    <button type="button" className={styles.iconButton} title="Preview testimonial" aria-label={`Preview testimonial from ${item.name}`} onClick={() => setTestimonialPreview({ ...item, bucket: testimonialTab })}>
+                      <Eye size={14} />
+                    </button>
+                  </header>
+                  <blockquote>“{item.quote}”</blockquote>
+                  <footer>
+                    <span className={styles.testimonialAvatar} aria-hidden="true">{String(item.name || "F").slice(0, 1)}</span>
+                    <span><strong>{item.name}</strong><small>{item.role}</small></span>
+                  </footer>
+                  <div className={styles.cardActions}>
+                    {testimonialTab !== "approved" ? <button type="button" className="btn primary sm" onClick={() => moveTestimonial(item.id, testimonialTab, "approved")}><Check size={14} /> Approve</button> : null}
+                    {testimonialTab !== "pending" ? <button type="button" className="btn ghost sm" onClick={() => moveTestimonial(item.id, testimonialTab, "pending")}><RotateCcw size={14} /> Move to pending</button> : null}
+                    {testimonialTab !== "rejected" ? <button type="button" className="btn ghost sm" onClick={() => moveTestimonial(item.id, testimonialTab, "rejected")}><X size={14} /> Reject</button> : null}
+                    <button type="button" className={styles.dangerLink} onClick={() => deleteTestimonial(item.id, testimonialTab)}>Delete</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            {!testimonialItems.length ? <p className={styles.emptyNote}>{testimonialSearch ? "No testimonials match your search." : "Nothing in this queue yet."}</p> : null}
+            <Pagination page={testimonialPages.page} pages={testimonialPages.pages} onChange={setTestimonialPage} />
+          </section>
+        ) : null}
+
+        {viewMode === "queries" ? (
+          <section className={styles.contentPanel} aria-label="User queries">
+            <header className={styles.panelHeading}>
+              <div>
+                <h2>Contact form submissions</h2>
+                <p>Messages submitted through your published school website.</p>
+              </div>
+              <div className={styles.panelHeadingActions}>
+                <label className={styles.searchBox}>
+                  <Search size={15} aria-hidden="true" />
+                  <input value={querySearch} onChange={(event) => setQuerySearch(event.target.value)} placeholder="Search name, email or message" aria-label="Search user queries" />
+                </label>
+                <button type="button" className="btn ghost sm" onClick={() => setQueriesAttempt((attempt) => attempt + 1)}>
+                  <RefreshCw size={14} aria-hidden="true" /> Refresh
+                </button>
+              </div>
+            </header>
+            <div className={styles.queryStats}>
+              {[
+                { id: "all", label: "All queries", tone: "neutral" },
+                { id: "open", label: "Open", tone: "warning" },
+                { id: "responded", label: "Responded", tone: "info" },
+                { id: "resolved", label: "Resolved", tone: "success" },
+              ].map((stat) => (
+                <button key={stat.id} type="button" className={`${styles.queryStat} ${queryFilter === stat.id ? styles.queryStatActive : ""}`} onClick={() => setQueryFilter(stat.id)}>
+                  <span className={`${styles.statusDot} ${statusBadgeClass(stat.tone)}`} aria-hidden="true" />
+                  <strong>{queryCounts[stat.id] || 0}</strong>
+                  <small>{stat.label}</small>
+                </button>
+              ))}
+            </div>
+            {queriesLoading ? <p className={styles.queryState} role="status">Loading user queries…</p> : null}
+            {queriesError ? <p className={styles.queryError} role="alert">{queriesError}</p> : null}
+            {!queriesLoading && !queriesError && !filteredQueries.length ? (
+              <p className={styles.emptyNote}>{querySearch ? "No queries match your search." : "No contact form submissions yet."}</p>
+            ) : null}
+            <div className={styles.queryList}>
+              {queryPages.items.map((query) => {
+                const status = QUERY_STATUS[query.review_status || "open"] || QUERY_STATUS.open;
+                return (
+                  <article className={styles.queryCard} key={query.query_id}>
+                    <header>
+                      <div>
+                        <span className={`${styles.statusBadge} ${statusBadgeClass(status.tone)}`}>{status.label}</span>
+                        <h3>{query.name}</h3>
+                        <a href={`mailto:${query.email}`}>{query.email}</a>
+                      </div>
+                      <time dateTime={query.created_at}>{formatDateTime(query.created_at)}</time>
+                    </header>
+                    <p>{query.message}</p>
+                    {query.response_body ? (
+                      <div className={styles.queryReply}><strong><Reply size={13} aria-hidden="true" /> School reply</strong><p>{query.response_body}</p></div>
+                    ) : null}
+                    <div className={styles.cardActions}>
+                      <button type="button" className="btn primary sm" onClick={() => setQueryDialog(query)}>
+                        <MessageSquareText size={14} /> {query.response_body ? "View & update" : "Respond"}
+                      </button>
+                      {query.review_status !== "resolved" ? (
+                        <button type="button" className="btn ghost sm" onClick={async () => {
+                          try {
+                            await respondToQuery(query, "resolved", query.response_body || "");
+                          } catch (error) {
+                            toast(apiErrorMessage(error));
+                          }
+                        }}><CircleCheck size={14} /> Mark resolved</button>
+                      ) : null}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+            <Pagination page={queryPages.page} pages={queryPages.pages} onChange={setQueryPage} />
+          </section>
+        ) : null}
       </div>
-      {menu && typeof document !== "undefined" ? createPortal(
+
+      {contextMenu && typeof document !== "undefined" ? createPortal(
         <div
           ref={contextMenuRef}
           className={styles.contextMenu}
           style={{
-            left: `${menuPosition?.left ?? menu.viewportX}px`,
-            top: `${menuPosition?.top ?? menu.viewportY}px`,
+            left: `${menuPosition?.left ?? contextMenu.viewportX}px`,
+            top: `${menuPosition?.top ?? contextMenu.viewportY}px`,
             visibility: menuPosition ? "visible" : "hidden",
           }}
           role="menu"
-          tabIndex={-1}
           aria-orientation="vertical"
-          onKeyDown={handleContextMenuKeyDown}
-          onPointerDown={(event) => event.stopPropagation()}
         >
-          <button autoFocus type="button" role="menuitem" tabIndex={-1} onClick={() => addLabel(menu.nodeId)}>
-            {menu.nodeType === "footer" ? "Add Footer Navigation Label" : "Add Header Navigation Label"}
+          <button type="button" role="menuitem" onClick={() => { setActiveTab("add"); setContextMenu(null); }}>Add a new section…</button>
+          {["header", "footer"].includes(contextMenu.sectionType) ? (
+            <button type="button" role="menuitem" onClick={() => addNavigationLink(contextMenu.nodeId)}>Add navigation link</button>
+          ) : null}
+          <button type="button" role="menuitem" onClick={() => { duplicateSection(contextMenu.nodeId); setContextMenu(null); }}>Duplicate section</button>
+          <button type="button" role="menuitem" onClick={() => { toggleVisibility(contextMenu.nodeId); setContextMenu(null); }}>
+            {normalizedNodes.find((node) => node.id === contextMenu.nodeId)?.visible === false ? "Show section" : "Hide section"}
           </button>
-          {SPAWN_OPTIONS.map((option) => (
-            <button type="button" role="menuitem" tabIndex={-1} key={option.type} onClick={() => spawn(option.type)}>{option.label}</button>
-          ))}
+          <button type="button" role="menuitem" className={styles.menuDanger} onClick={() => { removeSection(contextMenu.nodeId); setContextMenu(null); }}>Delete section</button>
         </div>,
-        document.body,
+        globalThis.document.body,
       ) : null}
+
       {showHistory ? (
-        <div className={styles.historyBackdrop} role="presentation" onMouseDown={(event) => {
+        <div className={styles.drawerBackdrop} role="presentation" onMouseDown={(event) => {
           if (event.target === event.currentTarget) setShowHistory(false);
         }}>
-          <aside className={styles.historyDrawer} role="dialog" aria-modal="true" aria-labelledby="website-history-title">
+          <aside className={`${styles.drawer} ${styles.historyDrawer}`} role="dialog" aria-modal="true" aria-labelledby="website-history-title">
             <header>
-              <div><h2 id="website-history-title">Website Version History</h2><p>Preview or restore an archived deployment.</p></div>
-              <button type="button" className={styles.iconButton} onClick={() => setShowHistory(false)} aria-label="Close version history"><X /></button>
-            </header>
-            {versionHistory.versions.length ? (
-              <div className={styles.versionList}>
-                {versionHistory.versions.map((version) => {
-                  const activeVersion = version.id === versionHistory.activeVersionId;
-                  return (
-                    <article className={styles.versionCard} key={version.id}>
-                      <strong>Version {version.number}{activeVersion ? " (Active)" : ""}</strong>
-                      <time dateTime={version.deployedAt}>
-                        Deployed on {new Date(version.deployedAt).toLocaleString("en-IN", {
-                          day: "2-digit", month: "short", year: "numeric",
-                          hour: "2-digit", minute: "2-digit", hour12: true,
-                        })}
-                      </time>
-                      <div>
-                        <button type="button" className="btn ghost sm" onClick={() => previewWebsiteVersion(version)}>Preview Version</button>
-                        <button type="button" className={styles.restoreButton} onClick={() => restoreWebsiteVersion(version)}>Restore This Version</button>
-                      </div>
-                    </article>
-                  );
-                })}
+              <div><h2 id="website-history-title">Version history</h2><p>Every publish creates an immutable snapshot for this school.</p></div>
+              <div className={styles.drawerActions}>
+                <button type="button" className={styles.iconButton} title="Refresh versions" aria-label="Refresh versions" onClick={loadVersions}><RefreshCw size={15} /></button>
+                <button type="button" className={styles.iconButton} title="Close version history" aria-label="Close version history" onClick={() => setShowHistory(false)}><X size={15} /></button>
               </div>
-            ) : (
-              <p className={styles.emptyHistory}>No deployments yet. Publish a saved website to start version history.</p>
-            )}
+            </header>
+            {versionsLoading ? <p className={styles.queryState} role="status">Loading versions…</p> : null}
+            {versionsError ? <p className={styles.queryError} role="alert">{versionsError}</p> : null}
+            {!versionsLoading && !versionsError && !versions.length ? (
+              <div className={styles.emptyHistory}>
+                <History size={26} aria-hidden="true" />
+                <strong>No published versions yet</strong>
+                <p>Save a draft and publish it to create the first version snapshot.</p>
+              </div>
+            ) : null}
+            <div className={styles.versionList}>
+              {versions.map((version) => (
+                <article className={`${styles.versionCard} ${version.version_number === activeVersionNumber ? styles.versionActive : ""}`} key={version.version_number}>
+                  <div>
+                    <strong>Version {version.version_number}</strong>
+                    {version.version_number === activeVersionNumber ? <span className={styles.activePill}>Live</span> : null}
+                  </div>
+                  <time dateTime={version.published_at}>{formatDateTime(version.published_at)}</time>
+                  <div className={styles.versionActions}>
+                    <button type="button" className="btn ghost sm" onClick={() => previewWebsiteVersion(version)}><Eye size={14} /> Preview</button>
+                    <button type="button" className="btn primary sm" onClick={() => restoreWebsiteVersion(version)}><RotateCcw size={14} /> Restore</button>
+                  </div>
+                </article>
+              ))}
+            </div>
           </aside>
         </div>
       ) : null}
-      {activeEditor ? (
-        <RichTextModal
-          initialHtml={nodes.find((node) => node.id === activeEditor)?.html || ""}
-          initialBoxBgColor={nodes.find((node) => node.id === activeEditor)?.boxBgColor || ""}
-          onClose={() => setActiveEditor(null)}
-          onSave={(html, boxBgColor) => {
-            updateNode(activeEditor, { html, boxBgColor });
-            setActiveEditor(null);
+
+      {queryDialog ? (
+        <QueryDialog
+          query={queryDialog}
+          onClose={() => setQueryDialog(null)}
+          onSave={async (status, response) => {
+            await respondToQuery(queryDialog, status, response);
+            setQueryDialog(null);
           }}
-          onChange={(html) => updateNode(activeEditor, { html })}
-          onBoxBgColorChange={(boxBgColor) => updateNode(activeEditor, { boxBgColor })}
-          onUploadImage={async (file) => {
-            const asset = await websiteApi.uploadBuilderAsset(file);
-            return resolveMediaUrl(asset.url);
-          }}
+          onError={(error) => toast(apiErrorMessage(error))}
         />
       ) : null}
-      {showPreview && savedDraft ? (
+
+      {testimonialPreview ? (
+        <TestimonialPreview item={testimonialPreview} onClose={() => setTestimonialPreview(null)} />
+      ) : null}
+
+      {richEditorNodeId ? (
+        <RichTextDialog
+          title="Edit rich text"
+          initialHtml={normalizedNodes.find((node) => node.id === richEditorNodeId)?.props?.legacyHtml || normalizedNodes.find((node) => node.id === richEditorNodeId)?.props?.body || ""}
+          onClose={() => setRichEditorNodeId(null)}
+          onSave={(html) => {
+            patchNodeProp(richEditorNodeId, "legacyHtml", html, `richtext:${richEditorNodeId}`);
+            setRichEditorNodeId(null);
+          }}
+          onUploadImage={uploadImage}
+        />
+      ) : null}
+
+      {showPreview && previewContent ? (
         <div className={styles.previewBackdrop} role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setShowPreview(false);
+          if (event.target === event.currentTarget) { setShowPreview(false); setPreviewDraft(null); }
         }}>
           <section className={styles.previewDialog} role="dialog" aria-modal="true" aria-labelledby="website-preview-title">
             <header className={styles.previewToolbar}>
               <div>
-                <h2 id="website-preview-title">{previewDraft ? "Website version preview" : "Saved website preview"}</h2>
-                <p>{previewDraft ? "Previewing an archived website version." : "This is the latest saved draft. Publish it to make it publicly available."}</p>
+                <h2 id="website-preview-title">{previewDraft ? `Version ${previewDraft.version_number} preview` : "Website preview"}</h2>
+                <p>{previewDraft ? "Previewing an archived published version. Restore it to continue editing." : "Previewing the current draft. Publish it to update the live website."}</p>
               </div>
               <div className={styles.previewActions}>
+                <div className={styles.deviceSwitch} role="group" aria-label="Preview width">
+                  {DEVICES.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button key={item.id} type="button" className={previewDevice === item.id ? styles.deviceActive : ""} aria-pressed={previewDevice === item.id} title={`${item.label} preview`} onClick={() => setPreviewDevice(item.id)}>
+                        <Icon size={15} aria-hidden="true" />
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   className="btn primary"
                   type="button"
@@ -1414,19 +1402,17 @@ export default function AdminWebsiteBuilder() {
                 >
                   {publishing ? "Publishing..." : "Publish website"}
                 </button>
-                <button type="button" className={styles.iconButton} onClick={() => {
-                  setShowPreview(false);
-                  setPreviewDraft(null);
-                }} aria-label="Close preview"><X /></button>
+                <button type="button" className={styles.iconButton} onClick={() => { setShowPreview(false); setPreviewDraft(null); }} aria-label="Close preview"><X size={16} /></button>
               </div>
             </header>
-            <div className={styles.previewFrame}>
+            <div className={`${styles.previewFrame} ${styles[`preview-${previewDevice}`]}`}>
               <PublicSiteCanvas
-                nodes={(previewDraft || savedDraft).nodes}
-                canvasSize={(previewDraft || savedDraft).canvasSize}
-                canvasBackground={(previewDraft || savedDraft).canvasBackground}
-                testimonials={(previewDraft || savedDraft).testimonials}
-                schoolName={(previewDraft || savedDraft).schoolName}
+                nodes={previewContent.nodes}
+                canvasSize={previewContent.canvasSize}
+                canvasBackground={previewContent.canvasBackground}
+                settings={{ ...previewContent.settings, schoolName: previewContent.schoolName }}
+                testimonials={previewContent.testimonials}
+                schoolName={previewContent.schoolName}
               />
             </div>
           </section>
@@ -1434,4 +1420,629 @@ export default function AdminWebsiteBuilder() {
       ) : null}
     </AdminShell>
   );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Properties editors                                                          */
+/* -------------------------------------------------------------------------- */
+
+function Field({ label, hint, children, className = "" }) {
+  return (
+    <label className={`${styles.field} ${className}`}>
+      <span>{label}</span>
+      {children}
+      {hint ? <small>{hint}</small> : null}
+    </label>
+  );
+}
+
+function TextInput({ value, onChange, placeholder, maxLength = 240, type = "text" }) {
+  return (
+    <input
+      type={type}
+      value={value || ""}
+      maxLength={maxLength}
+      placeholder={placeholder}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+function TextArea({ value, onChange, rows = 4, placeholder, maxLength = 2000 }) {
+  return (
+    <textarea value={value || ""} rows={rows} maxLength={maxLength} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+  );
+}
+
+function AnchorSelect({ value, anchors, onChange }) {
+  const options = anchors.some((anchor) => anchor.value === value) ? anchors : [...anchors, { value, label: value || "No anchor" }];
+  return (
+    <select value={value || ""} onChange={(event) => onChange(event.target.value)}>
+      <option value="">No anchor</option>
+      {options.filter((anchor) => anchor.value).map((anchor) => (
+        <option key={anchor.value} value={anchor.value}>{anchor.label}</option>
+      ))}
+    </select>
+  );
+}
+
+function ImagePicker({ label, value, onChange, onUploadImage, hint }) {
+  const inputRef = useRef(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className={styles.imageField}>
+      <div className={styles.imagePreview}>
+        {value ? <img src={value} alt="" /> : <span><ImageIcon size={20} aria-hidden="true" /></span>}
+      </div>
+      <div className={styles.imageControls}>
+        <strong>{label}</strong>
+        <TextInput value={value} onChange={onChange} placeholder="https://… or upload" maxLength={2000} />
+        <div>
+          <input
+            ref={inputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/gif,image/webp"
+            hidden
+            onChange={async (event) => {
+              const file = event.target.files?.[0];
+              event.target.value = "";
+              if (!file) return;
+              setBusy(true);
+              try {
+                const url = await onUploadImage(file);
+                onChange(url);
+              } finally {
+                setBusy(false);
+              }
+            }}
+          />
+          <button type="button" className="btn ghost sm" onClick={() => inputRef.current?.click()} disabled={busy}>
+            <UploadCloud size={14} aria-hidden="true" /> {busy ? "Uploading…" : "Upload"}
+          </button>
+          {value ? <button type="button" className={styles.dangerLink} onClick={() => onChange("")}>Remove</button> : null}
+        </div>
+        {hint ? <small>{hint}</small> : null}
+      </div>
+    </div>
+  );
+}
+
+function ColorField({ label, value, onChange, presets = WEBSITE_BACKGROUND_PRESETS }) {
+  return (
+    <div className={styles.colorField}>
+      <span>{label}</span>
+      <div>
+        <input type="color" value={toColorInput(value)} aria-label={`${label} picker`} onChange={(event) => onChange(event.target.value)} />
+        <input value={value || ""} aria-label={`${label} hex or rgba`} onChange={(event) => onChange(event.target.value)} onBlur={(event) => onChange(normalizeWebsiteBackground(event.target.value))} />
+      </div>
+      <div className={styles.swatches}>
+        {presets.map((color) => (
+          <button key={color} type="button" title={color} aria-label={`Set ${label} to ${color}`} style={{ backgroundColor: color }} onClick={() => onChange(color)} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function toColorInput(value) {
+  if (typeof value !== "string") return "#ffffff";
+  const match = value.match(/^#([0-9a-f]{6})$/i);
+  if (match) return value;
+  const short = value.match(/^#([0-9a-f]{3})$/i);
+  if (short) return `#${[...short[1]].map((part) => part + part).join("")}`;
+  const rgb = value.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgb) return `#${rgb.slice(1, 4).map((part) => Number(part).toString(16).padStart(2, "0")).join("")}`;
+  return "#ffffff";
+}
+
+function Toggle({ checked, onChange, label }) {
+  return (
+    <label className={styles.toggle}>
+      <input type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      <span aria-hidden="true" />
+      <strong>{label}</strong>
+    </label>
+  );
+}
+
+function SectionContentEditor({ node, anchors, onPatch, onUploadImage, onEditRichText, onOpenTestimonials }) {
+  const props = node.props || {};
+
+  if (node.sectionType === "header") {
+    return (
+      <>
+        <Field label="Section name"><TextInput value={node.title} onChange={(value) => onPatch("title", value)} /></Field>
+        <Field label="Call to action"><TextInput value={props.ctaLabel} onChange={(value) => onPatch("ctaLabel", value)} /></Field>
+        <Field label="Button anchor"><AnchorSelect value={props.ctaAnchor} anchors={anchors} onChange={(value) => onPatch("ctaAnchor", value)} /></Field>
+        <Repeater
+          label="Navigation links"
+          items={props.links}
+          createItem={() => ({ id: makeId("link"), label: "New link", anchor: anchors[0]?.value || "" })}
+          onChange={(items) => onPatch("links", items)}
+          renderItem={(link, update) => (
+            <>
+              <TextInput value={link.label} onChange={(value) => update({ label: value })} placeholder="Label" maxLength={80} />
+              <AnchorSelect value={link.anchor} anchors={anchors} onChange={(value) => update({ anchor: value })} />
+            </>
+          )}
+        />
+      </>
+    );
+  }
+
+  if (node.sectionType === "hero") {
+    return (
+      <>
+        <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+        <Field label="Headline"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+        <Field label="Intro copy"><TextArea value={props.body} rows={4} onChange={(value) => onPatch("body", value)} /></Field>
+        <div className={styles.fieldGrid}>
+          <Field label="Primary button"><TextInput value={props.primaryCta} onChange={(value) => onPatch("primaryCta", value)} /></Field>
+          <Field label="Primary anchor"><AnchorSelect value={props.primaryAnchor} anchors={anchors} onChange={(value) => onPatch("primaryAnchor", value)} /></Field>
+        </div>
+        <div className={styles.fieldGrid}>
+          <Field label="Secondary button"><TextInput value={props.secondaryCta} onChange={(value) => onPatch("secondaryCta", value)} /></Field>
+          <Field label="Secondary anchor"><AnchorSelect value={props.secondaryAnchor} anchors={anchors} onChange={(value) => onPatch("secondaryAnchor", value)} /></Field>
+        </div>
+        <ImagePicker label="Hero image" value={props.imageUrl} onChange={(value) => onPatch("imageUrl", value)} onUploadImage={onUploadImage} hint="Leave empty to use the built-in gradient artwork." />
+        <Field label={`Image overlay · ${Math.round(Number(props.overlay) || 0)}%`}>
+          <input type="range" min="0" max="90" step="1" value={Number(props.overlay) || 0} onChange={(event) => onPatch("overlay", Number(event.target.value))} />
+        </Field>
+        <Field label="Text alignment">
+          <Segmented value={props.align} options={[{ value: "left", label: "Left", icon: AlignLeft }, { value: "center", label: "Center", icon: AlignCenter }]} onChange={(value) => onPatch("align", value)} />
+        </Field>
+      </>
+    );
+  }
+
+  if (node.sectionType === "about") {
+    return (
+      <>
+        <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+        <Field label="Heading"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+        <Field label="Story"><TextArea value={props.body} rows={6} onChange={(value) => onPatch("body", value)} /></Field>
+        <ImagePicker label="About image" value={props.imageUrl} onChange={(value) => onPatch("imageUrl", value)} onUploadImage={onUploadImage} />
+        <Repeater
+          label="Key numbers"
+          items={props.stats}
+          createItem={() => ({ id: makeId("stat"), value: "10+", label: "New statistic" })}
+          onChange={(items) => onPatch("stats", items)}
+          renderItem={(stat, update) => (
+            <>
+              <TextInput value={stat.value} onChange={(value) => update({ value })} placeholder="25+" maxLength={40} />
+              <TextInput value={stat.label} onChange={(value) => update({ label: value })} placeholder="Years of learning" maxLength={80} />
+            </>
+          )}
+        />
+      </>
+    );
+  }
+
+  if (["programs", "why-choose"].includes(node.sectionType)) {
+    return (
+      <>
+        <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+        <Field label="Heading"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+        <Field label="Intro"><TextArea value={props.body} rows={3} onChange={(value) => onPatch("body", value)} /></Field>
+        <Repeater
+          label={node.sectionType === "programs" ? "Programmes" : "Reasons"}
+          items={props.items}
+          createItem={() => ({ id: makeId("item"), title: "New item", description: "Describe this item." })}
+          onChange={(items) => onPatch("items", items)}
+          renderItem={(item, update) => (
+            <>
+              <TextInput value={item.title} onChange={(value) => update({ title: value })} placeholder="Title" maxLength={160} />
+              <TextArea value={item.description} rows={2} onChange={(value) => update({ description: value })} placeholder="Description" maxLength={500} />
+            </>
+          )}
+        />
+      </>
+    );
+  }
+
+  if (node.sectionType === "facilities") {
+    return (
+      <>
+        <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+        <Field label="Heading"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+        <Field label="Intro"><TextArea value={props.body} rows={3} onChange={(value) => onPatch("body", value)} /></Field>
+        <Repeater
+          label="Gallery images"
+          items={props.images}
+          createItem={() => ({ id: makeId("facility"), url: "", caption: "New facility" })}
+          onChange={(items) => onPatch("images", items)}
+          renderItem={(image, update) => (
+            <ImagePicker label={image.caption || "Gallery image"} value={image.url} onChange={(value) => update({ url: value })} onUploadImage={onUploadImage} />
+          )}
+          renderFooter={(image, update) => (
+            <TextInput value={image.caption} onChange={(value) => update({ caption: value })} placeholder="Caption" maxLength={160} />
+          )}
+        />
+      </>
+    );
+  }
+
+  if (node.sectionType === "news") {
+    return (
+      <>
+        <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+        <Field label="Heading"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+        <Field label="Intro"><TextArea value={props.body} rows={3} onChange={(value) => onPatch("body", value)} /></Field>
+        <Repeater
+          label="News stories"
+          items={props.items}
+          createItem={() => ({ id: makeId("news"), date: "New date", title: "New story", summary: "", imageUrl: "" })}
+          onChange={(items) => onPatch("items", items)}
+          renderItem={(item, update) => (
+            <>
+              <div className={styles.fieldGrid}>
+                <TextInput value={item.date} onChange={(value) => update({ date: value })} placeholder="12 Nov" maxLength={40} />
+                <TextInput value={item.title} onChange={(value) => update({ title: value })} placeholder="Title" maxLength={160} />
+              </div>
+              <TextArea value={item.summary} rows={2} onChange={(value) => update({ summary: value })} placeholder="Summary" maxLength={500} />
+              <ImagePicker label="Story image" value={item.imageUrl} onChange={(value) => update({ imageUrl: value })} onUploadImage={onUploadImage} />
+            </>
+          )}
+        />
+      </>
+    );
+  }
+
+  if (node.sectionType === "testimonials") {
+    return (
+      <>
+        <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+        <Field label="Heading"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+        <Field label="Intro"><TextArea value={props.body} rows={3} onChange={(value) => onPatch("body", value)} /></Field>
+        <div className={styles.callout}>
+          <MessageSquareQuote size={18} aria-hidden="true" />
+          <div><strong>Approved stories appear here</strong><p>Manage the queue from the Testimonials tab.</p></div>
+          <button type="button" className="btn ghost sm" onClick={onOpenTestimonials}>Open approvals</button>
+        </div>
+      </>
+    );
+  }
+
+  if (node.sectionType === "admissions") {
+    return (
+      <>
+        <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+        <Field label="Heading"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+        <Field label="Intro"><TextArea value={props.body} rows={4} onChange={(value) => onPatch("body", value)} /></Field>
+        <Toggle checked={props.showForm !== false} onChange={(value) => onPatch("showForm", value)} label="Show contact form" />
+        <Repeater
+          label="Admissions steps"
+          items={props.steps}
+          createItem={() => ({ id: makeId("step"), title: "New step", description: "" })}
+          onChange={(items) => onPatch("steps", items)}
+          renderItem={(step, update) => (
+            <>
+              <TextInput value={step.title} onChange={(value) => update({ title: value })} placeholder="Step title" maxLength={120} />
+              <TextArea value={step.description} rows={2} onChange={(value) => update({ description: value })} placeholder="Step detail" maxLength={400} />
+            </>
+          )}
+        />
+      </>
+    );
+  }
+
+  if (node.sectionType === "footer") {
+    return (
+      <>
+        <Field label="Description"><TextArea value={props.description} rows={3} onChange={(value) => onPatch("description", value)} /></Field>
+        <Repeater
+          label="Footer links"
+          items={props.links}
+          createItem={() => ({ id: makeId("link"), label: "New link", anchor: anchors[0]?.value || "" })}
+          onChange={(items) => onPatch("links", items)}
+          renderItem={(link, update) => (
+            <>
+              <TextInput value={link.label} onChange={(value) => update({ label: value })} placeholder="Label" maxLength={80} />
+              <AnchorSelect value={link.anchor} anchors={anchors} onChange={(value) => update({ anchor: value })} />
+            </>
+          )}
+        />
+      </>
+    );
+  }
+
+  if (node.sectionType === "school-identity") {
+    return (
+      <>
+        <Field label="School name"><TextInput value={props.schoolName} onChange={(value) => onPatch("schoolName", value)} /></Field>
+        <Field label="Tagline"><TextInput value={props.tagline} onChange={(value) => onPatch("tagline", value)} /></Field>
+        <ImagePicker label="Logo" value={props.logoUrl} onChange={(value) => onPatch("logoUrl", value)} onUploadImage={onUploadImage} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Field label="Eyebrow"><TextInput value={props.eyebrow} onChange={(value) => onPatch("eyebrow", value)} /></Field>
+      <Field label="Heading"><TextArea value={props.heading} rows={2} onChange={(value) => onPatch("heading", value)} /></Field>
+      <Field label="Body"><TextArea value={props.body} rows={6} onChange={(value) => onPatch("body", value)} /></Field>
+      <button type="button" className="btn ghost sm" onClick={onEditRichText}><Pencil size={14} /> Edit rich text</button>
+    </>
+  );
+}
+
+function SectionStyleEditor({ node, onPatch, onPatchProp, onToggleVisibility }) {
+  return (
+    <>
+      <Field label="Section name"><TextInput value={node.title} onChange={(value) => onPatch({ title: value })} /></Field>
+      <Field label="Anchor ID" hint="Used by navigation links, e.g. #about.">
+        <TextInput value={node.anchorId} onChange={(value) => onPatch({ anchorId: value.replace(/[^a-zA-Z0-9_-]/g, "") })} maxLength={80} />
+      </Field>
+      <Toggle checked={node.visible !== false} onChange={onToggleVisibility} label="Visible on the published site" />
+      {["text", "about", "programs", "why-choose", "facilities", "news", "testimonials", "admissions"].includes(node.sectionType) ? (
+        <ColorField label="Section background" value={node.backgroundColor || "#ffffff"} onChange={(value) => onPatch({ backgroundColor: value })} />
+      ) : null}
+      {["text", "hero"].includes(node.sectionType) ? (
+        <Field label="Text alignment">
+          <Segmented value={node.props?.align} options={[{ value: "left", label: "Left", icon: AlignLeft }, { value: "center", label: "Center", icon: AlignCenter }]} onChange={(value) => onPatchProp("align", value)} />
+        </Field>
+      ) : null}
+      <div className={styles.callout}>
+        <Info size={18} aria-hidden="true" />
+        <div><strong>Layout is responsive</strong><p>Section spacing and columns adapt automatically on tablet and mobile.</p></div>
+      </div>
+    </>
+  );
+}
+
+function SiteSettingsEditor({ document, schoolName, onSettings, onCanvasBackground, onUploadLogo, uploading }) {
+  const settings = document.settings || {};
+  const logoInputRef = useRef(null);
+  return (
+    <>
+      <div className={styles.schoolCard}>
+        <span className={styles.schoolCardMark} aria-hidden="true">{String(schoolName || "S").slice(0, 1)}</span>
+        <div><strong>{schoolName}</strong><small>School website</small></div>
+      </div>
+      <Field label="Tagline" hint="Shown next to the school name in the header.">
+        <TextInput value={settings.tagline} onChange={(value) => onSettings({ tagline: value }, "tagline")} maxLength={240} />
+      </Field>
+      <div className={styles.imageField}>
+        <div className={styles.imagePreview}>
+          {settings.logoUrl ? <img src={settings.logoUrl} alt="" /> : <span><School size={20} aria-hidden="true" /></span>}
+        </div>
+        <div className={styles.imageControls}>
+          <strong>School logo</strong>
+          <TextInput value={settings.logoUrl} onChange={(value) => onSettings({ logoUrl: value }, "logo")} placeholder="https://…" maxLength={2000} />
+          <div>
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/gif,image/webp"
+              hidden
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                event.target.value = "";
+                onUploadLogo(file);
+              }}
+            />
+            <button type="button" className="btn ghost sm" onClick={() => logoInputRef.current?.click()} disabled={uploading}>
+              <UploadCloud size={14} /> {uploading ? "Uploading…" : "Upload logo"}
+            </button>
+          </div>
+        </div>
+      </div>
+      <ColorField label="Brand accent" value={settings.accentColor || DEFAULT_SITE_ACCENT} onChange={(value) => onSettings({ accentColor: value }, "accent")} presets={[DEFAULT_SITE_ACCENT, "#104863", "#0e7490", "#7c3aed", "#b45309", "#be123c"]} />
+      <ColorField label="Page background" value={document.canvasBackground || DEFAULT_WEBSITE_BACKGROUND} onChange={onCanvasBackground} presets={WEBSITE_BACKGROUND_PRESETS} />
+      <div className={styles.fieldHeading}>Contact details</div>
+      <Field label="Email"><TextInput type="email" value={settings.contactEmail} onChange={(value) => onSettings({ contactEmail: value }, "email")} placeholder="admissions@school.edu" maxLength={254} /></Field>
+      <Field label="Phone"><TextInput value={settings.contactPhone} onChange={(value) => onSettings({ contactPhone: value }, "phone")} placeholder="+91 98765 43210" maxLength={40} /></Field>
+      <Field label="Address"><TextArea value={settings.contactAddress} rows={2} onChange={(value) => onSettings({ contactAddress: value }, "address")} maxLength={240} /></Field>
+      <Field label="Footer note"><TextInput value={settings.footerNote} onChange={(value) => onSettings({ footerNote: value }, "footer")} maxLength={240} /></Field>
+      <div className={styles.callout}>
+        <Settings2 size={18} aria-hidden="true" />
+        <div><strong>Saved with the draft</strong><p>Publishing copies this draft to the live website. Your current published site is untouched until then.</p></div>
+      </div>
+    </>
+  );
+}
+
+function Repeater({ label, items = [], onChange, renderItem, renderFooter, createItem }) {
+  const list = Array.isArray(items) ? items : [];
+  const updateAt = (index, patch) => onChange(list.map((item, itemIndex) => itemIndex === index ? { ...item, ...patch } : item));
+  return (
+    <div className={styles.repeater}>
+      <div className={styles.repeaterHeader}><span>{label}</span><span>{list.length}</span></div>
+      {list.map((item, index) => (
+        <div className={styles.repeaterItem} key={item.id || index}>
+          <div className={styles.repeaterBody}>
+            {renderItem(item, (patch) => updateAt(index, patch), index)}
+            {renderFooter ? renderFooter(item, (patch) => updateAt(index, patch), index) : null}
+          </div>
+          <button type="button" className={styles.removeItem} title={`Remove ${label} item`} aria-label={`Remove ${label} item`} onClick={() => onChange(list.filter((_, itemIndex) => itemIndex !== index))}>
+            <Trash2 size={13} />
+          </button>
+        </div>
+      ))}
+      <button type="button" className={styles.addItem} onClick={() => onChange([...list, createItem()])}>
+        <Plus size={14} /> Add {label.toLowerCase().replace(/s$/, "")}
+      </button>
+    </div>
+  );
+}
+
+function Segmented({ value, options, onChange }) {
+  return (
+    <div className={styles.segmented} role="group">
+      {options.map((option) => {
+        const Icon = option.icon;
+        return (
+          <button key={option.value} type="button" className={value === option.value ? styles.segmentedActive : ""} aria-pressed={value === option.value} onClick={() => onChange(option.value)}>
+            {Icon ? <Icon size={14} aria-hidden="true" /> : null}
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Pagination({ page, pages, onChange }) {
+  if (pages <= 1) return null;
+  return (
+    <div className={styles.pagination}>
+      <button type="button" className="btn ghost sm" disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft size={14} /> Previous</button>
+      <span>Page {page} of {pages}</span>
+      <button type="button" className="btn ghost sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>Next <ChevronRight size={14} /></button>
+    </div>
+  );
+}
+
+function QueryDialog({ query, onClose, onSave, onError }) {
+  const [response, setResponse] = useState(query.response_body || "");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(status) {
+    if (status === "responded" && !response.trim()) return;
+    setBusy(true);
+    try {
+      await onSave(status, response);
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className={styles.modal} role="dialog" aria-modal="true" aria-labelledby="query-dialog-title">
+        <header>
+          <div><h2 id="query-dialog-title">Respond to {query.name}</h2><p>{query.email} · {formatDateTime(query.created_at)}</p></div>
+          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close query"><X size={16} /></button>
+        </header>
+        <div className={styles.modalBody}>
+          <div className={styles.queryMessage}><strong>Message</strong><p>{query.message}</p></div>
+          <Field label="Your response" hint="This is stored with the query record for your team.">
+            <TextArea value={response} rows={5} onChange={setResponse} placeholder="Write a reply for the family…" maxLength={5000} />
+          </Field>
+        </div>
+        <footer>
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn ghost" onClick={() => submit("resolved")} disabled={busy}><CircleCheck size={15} /> Mark resolved</button>
+          <button type="button" className="btn primary" onClick={() => submit("responded")} disabled={busy || !response.trim()}><Send size={15} /> Save response</button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+function TestimonialPreview({ item, onClose }) {
+  return (
+    <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className={`${styles.modal} ${styles.testimonialModal}`} role="dialog" aria-modal="true" aria-labelledby="testimonial-preview-title">
+        <header>
+          <div><h2 id="testimonial-preview-title">Testimonial preview</h2><p>This is how the story appears in the testimonial section.</p></div>
+          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close testimonial preview"><X size={16} /></button>
+        </header>
+        <div className={styles.modalBody}>
+          <blockquote className={styles.previewQuote}>
+            <MessageSquareQuote size={26} aria-hidden="true" />
+            <p>{item.quote}</p>
+            <footer><span className={styles.testimonialAvatar}>{String(item.name || "F").slice(0, 1)}</span><span><strong>{item.name}</strong><small>{item.role}</small></span></footer>
+          </blockquote>
+        </div>
+        <footer><button type="button" className="btn primary" onClick={onClose}>Close preview</button></footer>
+      </section>
+    </div>
+  );
+}
+
+function RichTextDialog({ title, initialHtml, onClose, onSave, onUploadImage }) {
+  const editorRef = useRef(null);
+  const imageRef = useRef(null);
+  const savedRangeRef = useRef(null);
+
+  useEffect(() => {
+    if (editorRef.current) editorRef.current.innerHTML = sanitizeRichText(initialHtml || "", { allowAlignment: true });
+  }, [initialHtml]);
+
+  function saveSelection() {
+    const selection = window.getSelection();
+    if (!editorRef.current || !selection?.rangeCount || !editorRef.current.contains(selection.anchorNode)) return;
+    savedRangeRef.current = selection.getRangeAt(0).cloneRange();
+  }
+
+  function format(command, value) {
+    const editor = editorRef.current;
+    editor?.focus();
+    const selection = window.getSelection();
+    if (editor && selection && savedRangeRef.current) {
+      selection.removeAllRanges();
+      selection.addRange(savedRangeRef.current);
+    }
+    document.execCommand(command, false, value || null);
+    saveSelection();
+  }
+
+  return (
+    <div className={styles.modalBackdrop} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <section className={`${styles.modal} ${styles.richModal}`} role="dialog" aria-modal="true" aria-labelledby="rich-text-title">
+        <header>
+          <div><h2 id="rich-text-title">{title}</h2><p>Format the copy; saved HTML is sanitized before it is stored.</p></div>
+          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close editor"><X size={16} /></button>
+        </header>
+        <div className={styles.richToolbar} aria-label="Text formatting">
+          <button type="button" title="Bold" aria-label="Bold" onMouseDown={(event) => event.preventDefault()} onClick={() => format("bold")}><Bold size={15} /></button>
+          <button type="button" title="Italic" aria-label="Italic" onMouseDown={(event) => event.preventDefault()} onClick={() => format("italic")}><Italic size={15} /></button>
+          <button type="button" title="Bulleted list" aria-label="Bulleted list" onMouseDown={(event) => event.preventDefault()} onClick={() => format("insertUnorderedList")}><List size={15} /></button>
+          <button type="button" title="Numbered list" aria-label="Numbered list" onMouseDown={(event) => event.preventDefault()} onClick={() => format("insertOrderedList")}><ListOrdered size={15} /></button>
+          <button type="button" title="Align left" aria-label="Align left" onMouseDown={(event) => event.preventDefault()} onClick={() => format("justifyLeft")}><AlignLeft size={15} /></button>
+          <button type="button" title="Align center" aria-label="Align center" onMouseDown={(event) => event.preventDefault()} onClick={() => format("justifyCenter")}><AlignCenter size={15} /></button>
+          <button type="button" title="Align right" aria-label="Align right" onMouseDown={(event) => event.preventDefault()} onClick={() => format("justifyRight")}><AlignRight size={15} /></button>
+          <input ref={imageRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onChange={async (event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (!file) return;
+            try {
+              const url = await onUploadImage(file);
+              format("insertImage", url);
+            } catch (error) {
+              toast(apiErrorMessage(error));
+            }
+          }} />
+          <button type="button" title="Insert image" aria-label="Insert image" onMouseDown={(event) => event.preventDefault()} onClick={() => imageRef.current?.click()}><ImageIcon size={15} /></button>
+        </div>
+        <div
+          ref={editorRef}
+          className={styles.richEditor}
+          contentEditable
+          suppressContentEditableWarning
+          role="textbox"
+          aria-multiline="true"
+          aria-label="Rich text editor"
+          onKeyUp={saveSelection}
+          onMouseUp={saveSelection}
+        />
+        <footer>
+          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
+          <button type="button" className="btn primary" onClick={() => onSave(sanitizeRichText(editorRef.current?.innerHTML || "", { allowAlignment: true }))}>Save content</button>
+        </footer>
+      </section>
+    </div>
+  );
+}
+
+function formatDateTime(value) {
+  if (!value) return "Just now";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Just now";
+  return date.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+}
+
+function elementById(id) {
+  if (!id || typeof document === "undefined") return null;
+  return document.getElementById(id) || document.getElementById(`builder-${id}`);
 }

@@ -34,6 +34,15 @@ export const uploadBuilderAsset = (file) => {
 export const getWebsiteQueries = () =>
   client.get("/website/queries").then((response) => response.data);
 
+export const updateWebsiteQueryStatus = (queryId, payload) =>
+  client.patch(`/website/queries/${queryId}/status`, payload).then((response) => response.data);
+
+export const getWebsiteVersions = () =>
+  client.get("/website/versions").then((response) => response.data);
+
+export const getWebsiteTestimonials = (status = "live") =>
+  client.get("/website/testimonials", { params: { status } }).then((response) => response.data);
+
 export const submitWebsiteQuery = (schoolId, payload) =>
   axios.post(`${BASE_URL}/public/sites/${schoolId}/queries`, payload).then((response) => response.data);
 
