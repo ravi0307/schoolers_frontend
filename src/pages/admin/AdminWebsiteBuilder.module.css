@@ -283,9 +283,10 @@
 .properties :global(.btn.ghost),
 .contentPanel :global(.btn.ghost),
 .drawer :global(.btn.ghost),
-.modal :global(.btn.ghost) {
+.modal :global(.btn.ghost),
+.headerActions :global(.btn.ghost) {
   border-color: var(--color-border);
-  background: transparent;
+  background: var(--color-neutral-50);
   color: var(--color-text);
 }
 
@@ -293,7 +294,8 @@
 .properties :global(.btn.ghost):hover,
 .contentPanel :global(.btn.ghost):hover,
 .drawer :global(.btn.ghost):hover,
-.modal :global(.btn.ghost):hover {
+.modal :global(.btn.ghost):hover,
+.headerActions :global(.btn.ghost):hover {
   border-color: var(--color-primary);
   background: var(--color-neutral-100);
   color: var(--color-primary);
