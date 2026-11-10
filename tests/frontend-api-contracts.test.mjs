@@ -245,12 +245,17 @@ test("admin website builder saves and publishes the canvas through the API", () 
 
 test("student records capture photo, identity numbers, and documents in the roster workflow", () => {
   const students = source("src/pages/admin/AdminStudents.jsx");
-  assert.match(students, /ImageUpload/);
-  assert.match(students, /DocumentUpload/);
-  assert.match(students, /aadhaar_number/);
-  assert.match(students, /birth_certificate_number/);
-  assert.match(students, /photo_url/);
-  assert.match(students, /documents/);
+  const drawers = [
+    source("src/components/admin/StudentEditDrawer.jsx"),
+    source("src/components/admin/StudentAddDrawer.jsx"),
+  ].join("\n");
+  // DocumentUpload and ImageUpload are used in the roster page flow (add/edit drawers)
+  assert.match(drawers, /DocumentUpload/);
+  assert.match(drawers, /ImageUpload/);
+  assert.match(drawers, /aadhaar_number/);
+  assert.match(drawers, /birth_certificate_number/);
+  assert.match(drawers, /photo_url/);
+  assert.match(drawers, /documents/);
   // Uploads need the school id from the authenticated admin — the page must
   // pull the current user from AuthContext (regression: missing useAuth
   // caused a blank screen at /admin/students).
@@ -672,7 +677,6 @@ test("pagination caps every list at 25 records per page", () => {
   ]);
 
   const paginatedPages = [
-    "src/pages/admin/AdminStudents.jsx",
     "src/pages/admin/AdminStaff.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
@@ -699,6 +703,17 @@ test("pagination caps every list at 25 records per page", () => {
       /<Pagination \{\.\.\./,
     ]);
   }
+
+  // AdminStudents renders its own directory pager (10/20/50 rows, page numbers,
+  // "Showing … of … students") because the list exposes per-row attendance.
+  assertContains("src/pages/admin/AdminStudents.jsx", [
+    /usePagination\(/,
+    /pager\.pageItems\.map/,
+    /<option value="10">10<\/option>/,
+    /<option value="20">20<\/option>/,
+    /<option value="50">50<\/option>/,
+    /Showing \{students\.length \? pager\.start \+ 1 : 0\}–\{pager\.end\} of \{pager\.total\} students/,
+  ]);
 
   // AdminLeave renders its own pager (page numbers + rows-per-page selector)
   // for the Pending and History lists, but keeps the same 25-record ceiling.

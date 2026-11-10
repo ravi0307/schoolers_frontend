@@ -1,45 +1,111 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
-import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import { Spinner, ErrorBanner, Empty, Pill, initials } from "../../components/ui/Primitives";
-import Pagination, { usePagination } from "../../components/ui/Pagination";
+import { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
-import ImageUpload from "../../components/ui/ImageUpload";
-import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
 import DatePicker from "../../components/ui/DatePicker";
-import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
+import { resolveMediaUrl } from "../../api/client";
 import styles from "./AdminStudents.module.css";
+import StudentViewDrawer from "../../components/admin/StudentViewDrawer";
+import StudentEditDrawer from "../../components/admin/StudentEditDrawer";
+import StudentAddDrawer from "../../components/admin/StudentAddDrawer";
 
-function getValue(obj, keys) {
-  for (const key of keys) {
-    const value = obj?.[key];
-    if (value !== null && value !== undefined && value !== "") return value;
-  }
-  return "";
-}
+const STATUS_OPTIONS = [
+  { value: "", label: "All Status" },
+  { value: "active", label: "Active" },
+  { value: "inactive", label: "Inactive" },
+];
+
+const GENDER_OPTIONS = [
+  { value: "", label: "All Genders" },
+  { value: "Male", label: "Male" },
+  { value: "Female", label: "Female" },
+  { value: "Other", label: "Other" },
+];
+
+const EMPTY_STUDENTS = [];
 
 export default function AdminStudents() {
   const { user } = useAuth();
+  const _schoolId = user?.schoolId;
   const [search, setSearch] = useState("");
   const [classFilter, setClassFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [genderFilter, setGenderFilter] = useState("");
+  const [attendanceDate, setAttendanceDate] = useState("");
+  const [applied, setApplied] = useState({
+    search: "",
+    classId: "",
+    status: "",
+    gender: "",
+    attendanceDate: "",
+  });
+  const [pageSize, setPageSize] = useState(10);
   const [sort, setSort] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
-  const { data, loading, error, refetch } = useApi(() => peopleApi.listStudents({ search: search || undefined }), [search]);
-  const { data: classes } = useApi(() => academicsApi.listClasses(), []);
-  const toast = useToast();
+
+  const [openView, setOpenView] = useState(false);
+  const [openEdit, setOpenEdit] = useState(false);
+  const [openAdd, setOpenAdd] = useState(false);
+  const [viewStudent, setViewStudent] = useState(null);
+  const [editStudent, setEditStudent] = useState(null);
+  const [rowMenu, setRowMenu] = useState(null);
+  const rowMenuRef = useRef(null);
+
+  const [classes, setClasses] = useState([]);
+  const [summary, setSummary] = useState(null);
+  const { data, loading, error, refetch } = useApi(
+    () => peopleApi.listStudents({
+      search: applied.search || undefined,
+      class_id: applied.classId || undefined,
+      attendance_date: applied.attendanceDate || undefined,
+      // The admin directory shows inactive students too so the Status filter
+      // and "Inactive" badges are meaningful. Other consumers keep the
+      // active-only default.
+      include_inactive: true,
+    }),
+    [applied.search, applied.classId, applied.attendanceDate]
+  );
+
+  const students = data || EMPTY_STUDENTS;
+
+  useEffect(() => {
+    academicsApi.listClasses().then((d) => setClasses(d || [])).catch(() => setClasses([]));
+  }, []);
+
+  useEffect(() => {
+    peopleApi.getStudentsSummary({ date: applied.attendanceDate || undefined }).then(setSummary).catch(() => setSummary(null));
+  }, [applied.attendanceDate]);
+
+  const classNameFor = useCallback((classId) => {
+    if (!classId) return "Unassigned";
+    const c = (classes || []).find((x) => x.class_id === classId);
+    return c ? c.name : "Unassigned";
+  }, [classes]);
+
+  const filteredByStatus = useMemo(() => {
+    if (!applied.status) return students;
+    return students.filter((s) => {
+      const isActive = s.is_active !== false;
+      if (applied.status === "active") return isActive;
+      if (applied.status === "inactive") return !isActive;
+      return true;
+    });
+  }, [students, applied.status]);
+
+  const filteredByGender = useMemo(() => {
+    if (!applied.gender) return filteredByStatus;
+    return filteredByStatus.filter((s) => s.gender === applied.gender);
+  }, [filteredByStatus, applied.gender]);
 
   const sorted = useMemo(() => {
-    const list = (data || []).filter((s) => {
-      if (!classFilter) return true;
-      return String(s.class_id) === classFilter;
-    });
-    return [...list].sort((a, b) => {
+    return [...filteredByGender].sort((a, b) => {
       let av, bv;
       switch (sort) {
         case "admission_no":
@@ -47,12 +113,11 @@ export default function AdminStudents() {
         case "roll_number":
           av = a.roll_number || ""; bv = b.roll_number || ""; break;
         case "class": {
-          const ac = (classes || []).find((c) => c.class_id === a.class_id)?.name || "Unassigned";
-          const bc = (classes || []).find((c) => c.class_id === b.class_id)?.name || "Unassigned";
-          av = ac; bv = bc; break;
+          av = classNameFor(a.class_id); bv = classNameFor(b.class_id); break;
         }
-        case "status":
-          av = a.present_today ? 1 : 0; bv = b.present_today ? 1 : 0; break;
+        case "status": {
+          av = a.is_active !== false ? 1 : 0; bv = b.is_active !== false ? 1 : 0; break;
+        }
         case "name":
         default:
           av = a.name; bv = b.name; break;
@@ -62,9 +127,13 @@ export default function AdminStudents() {
       }
       return (av > bv ? 1 : av < bv ? -1 : 0) * (sortDir === "asc" ? 1 : -1);
     });
-  }, [data, classes, classFilter, sort, sortDir]);
+  }, [filteredByGender, sort, sortDir, classNameFor]);
 
-  const pager = usePagination(sorted);
+  const pager = usePagination(sorted, pageSize);
+  const pageCount = pager.pageCount;
+  const pageNumbers = pageCount <= 7
+    ? Array.from({ length: pageCount }, (_, i) => i + 1)
+    : [...new Set([1, pageCount, pager.page - 1, pager.page, pager.page + 1].filter((n) => n >= 1 && n <= pageCount))].sort((a, b) => a - b);
 
   function setSortField(field) {
     setSortDir(sort === field && sortDir === "asc" ? "desc" : "asc");
@@ -72,341 +141,189 @@ export default function AdminStudents() {
   }
 
   function sortIconClass(field) {
-    return sort === field ? `sort${sortDir[0].toUpperCase() + sortDir.slice(1)}` : "";
+    if (sort !== field) return "";
+    return sortDir === "asc" ? styles.sortAsc : styles.sortDesc;
   }
 
-  const [formOpen, setFormOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [classId, setClassId] = useState("");
-  const [dateOfBirth, setDateOfBirth] = useState("");
-  const [gender, setGender] = useState("");
-  const [photoUrl, setPhotoUrl] = useState("");
-  const [aadhaarNumber, setAadhaarNumber] = useState("");
-  const [birthCertificateNumber, setBirthCertificateNumber] = useState("");
-  const [documents, setDocuments] = useState([]);
-  const [parentName, setParentName] = useState("");
-  const [parentPhone, setParentPhone] = useState("");
-  const [parentEmail, setParentEmail] = useState("");
-  const [parentAddress, setParentAddress] = useState("");
-  const [parentEmergencyNumber, setParentEmergencyNumber] = useState("");
-  const [formErrors, setFormErrors] = useState({});
-  const [rollNumber, setRollNumber] = useState(null);
-  const [showRollNotice, setShowRollNotice] = useState(false);
+  const handleOpenView = useCallback((student) => {
+    setRowMenu(null);
+    setViewStudent(student);
+    setOpenView(true);
+  }, []);
 
-  const [expandedStudentId, setExpandedStudentId] = useState(null);
-  const [editingStudentId, setEditingStudentId] = useState(null);
-  const [editName, setEditName] = useState("");
-  const [editAdmissionNo, setEditAdmissionNo] = useState("");
-  const [editClassId, setEditClassId] = useState("");
-  const [editDateOfBirth, setEditDateOfBirth] = useState("");
-  const [editGender, setEditGender] = useState("");
-  const [editPhotoUrl, setEditPhotoUrl] = useState("");
-  const [editAadhaarNumber, setEditAadhaarNumber] = useState("");
-  const [editBirthCertificateNumber, setEditBirthCertificateNumber] = useState("");
-  const [editDocuments, setEditDocuments] = useState([]);
-  const [editParentName, setEditParentName] = useState("");
-  const [editParentPhone, setEditParentPhone] = useState("");
-  const [editParentEmail, setEditParentEmail] = useState("");
-  const [editParentAddress, setEditParentAddress] = useState("");
-  const [editParentEmergencyNumber, setEditParentEmergencyNumber] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const handleOpenEdit = useCallback((student) => {
+    setRowMenu(null);
+    setOpenView(false);
+    setViewStudent(null);
+    setEditStudent(student);
+    setOpenEdit(true);
+  }, []);
 
-  function resetForm() {
-    setName("");
-    setClassId("");
-    setDateOfBirth("");
-    setGender("");
-    setPhotoUrl("");
-    setAadhaarNumber("");
-    setBirthCertificateNumber("");
-    setDocuments([]);
-    setParentName("");
-    setParentPhone("");
-    setParentEmail("");
-    setParentAddress("");
-    setParentEmergencyNumber("");
-    setFormErrors({});
-    setRollNumber(null);
-    setShowRollNotice(false);
-    setFormOpen(false);
-    setEditingStudentId(null);
-  }
-
-  async function submit(e) {
-    e.preventDefault();
-    const errors = {};
-    const nameTrimmed = name.trim();
-    if (!nameTrimmed) {
-      errors.name = "Full name is required";
-    } else if (nameTrimmed.length < 2) {
-      errors.name = "Name must be at least 2 characters";
-    }
-    if (!classId) {
-      errors.classId = "Please select a class";
-    }
-    if (dateOfBirth) {
-      const dob = new Date(dateOfBirth);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (dob > today) {
-        errors.dateOfBirth = "Date of birth cannot be in the future";
-      }
-    }
-    if (parentEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail.trim())) {
-      errors.parentEmail = "Invalid email address";
-    }
-    if (parentPhone) {
-      const digits = parentPhone.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) {
-        errors.parentPhone = "Phone must have 10 to 15 digits";
-      }
-    }
-    if (parentEmergencyNumber) {
-      const digits = parentEmergencyNumber.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) {
-        errors.parentEmergencyNumber = "Emergency number must have 10 to 15 digits";
-      }
-    }
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-    setFormErrors({});
-    setShowRollNotice(true);
-    setSubmitting(true);
-    try {
-      const result = await peopleApi.createStudent({
-        name: nameTrimmed,
-        class_id: Number(classId),
-        date_of_birth: dateOfBirth || null,
-        gender: gender || null,
-        photo_url: photoUrl || null,
-        aadhaar_number: aadhaarNumber || null,
-        birth_certificate_number: birthCertificateNumber || null,
-        documents: documents.length ? documents : null,
-        parent_name: parentName || null,
-        parent_phone: parentPhone || null,
-        parent_email: parentEmail || null,
-        parent_address: parentAddress || null,
-        parent_emergency_number: parentEmergencyNumber || null,
-      });
-      setRollNumber(result.roll_number || null);
-      toast(nameTrimmed + " added — Roll No: " + (result.roll_number || "generated"));
-      resetForm();
-      refetch();
-    } catch (err) {
-      setShowRollNotice(false);
-      toast(apiErrorMessage(err));
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  async function updateStudent(id) {
-    const errors = {};
-    const editNameTrimmed = editName.trim();
-    if (!editNameTrimmed) {
-      errors.name = "Student name is required";
-    } else if (editNameTrimmed.length < 2) {
-      errors.name = "Name must be at least 2 characters";
-    }
-    if (!editClassId) {
-      errors.classId = "Please select a class";
-    }
-    if (editDateOfBirth) {
-      const dob = new Date(editDateOfBirth);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (dob > today) {
-        errors.dateOfBirth = "Date of birth cannot be in the future";
-      }
-    }
-    if (editParentEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(editParentEmail.trim())) {
-      errors.parentEmail = "Invalid email address";
-    }
-    if (editParentPhone) {
-      const digits = editParentPhone.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) {
-        errors.parentPhone = "Phone must have 10 to 15 digits";
-      }
-    }
-    if (Object.keys(errors).length > 0) {
-      setFormErrors(errors);
-      return;
-    }
-    setFormErrors({});
-    const payload = {
-      name: editNameTrimmed,
-      admission_no: editAdmissionNo.trim(),
-      class_id: Number(editClassId),
-      date_of_birth: editDateOfBirth || null,
-      gender: editGender || null,
-      photo_url: editPhotoUrl || "",
-      aadhaar_number: editAadhaarNumber || "",
-      birth_certificate_number: editBirthCertificateNumber || "",
-      documents: editDocuments.length ? editDocuments : [],
-      parent_name: editParentName || null,
-      parent_phone: editParentPhone || null,
-      parent_email: editParentEmail || null,
-      parent_address: editParentAddress || null,
-      parent_emergency_number: editParentEmergencyNumber || null,
+  useEffect(() => {
+    if (!rowMenu) return undefined;
+    const onDocumentMouseDown = (event) => {
+      if (rowMenuRef.current?.contains(event.target)) return;
+      if (event.target.closest?.("[data-row-menu-trigger]")) return;
+      setRowMenu(null);
     };
-    try {
-      await peopleApi.updateStudent(id, payload);
-      toast("Student updated — Roll number unchanged");
-      setEditingStudentId(null);
-      refetch();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setRowMenu(null);
+    };
+    document.addEventListener("mousedown", onDocumentMouseDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onDocumentMouseDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [rowMenu]);
 
-  async function remove(id) {
-    try {
-      await peopleApi.deleteStudent(id);
-      toast("Student removed");
-      if (expandedStudentId === id) setExpandedStudentId(null);
-      refetch();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
+  useLayoutEffect(() => {
+    const el = rowMenuRef.current;
+    if (!el || !rowMenu) return;
+    el.style.top = `${rowMenu.top}px`;
+    el.style.left = `${rowMenu.left}px`;
+  }, [rowMenu]);
 
-  function toggleExpanded(id) {
-    setExpandedStudentId((current) => (current === id ? null : id));
-  }
+  const toggleRowMenu = useCallback((event, student) => {
+    event.stopPropagation();
+    const rect = event.currentTarget.getBoundingClientRect();
+    setRowMenu((current) => {
+      if (current?.student.student_id === student.student_id) return null;
+      return {
+        student,
+        top: Math.min(rect.bottom + 4, window.innerHeight - 120),
+        left: Math.max(8, rect.right - 176),
+      };
+    });
+  }, []);
+
+  const handleCloseView = useCallback(() => {
+    setOpenView(false);
+    setViewStudent(null);
+  }, []);
+
+  const handleCloseEdit = useCallback(() => {
+    setOpenEdit(false);
+    setEditStudent(null);
+  }, []);
+
+  const handleOpenAdd = useCallback(() => {
+    setOpenAdd(true);
+  }, []);
+
+  const handleCloseAdd = useCallback(() => {
+    setOpenAdd(false);
+  }, []);
+
+  const handleSaved = useCallback(() => {
+    refetch();
+    peopleApi
+      .getStudentsSummary({ date: applied.attendanceDate || undefined })
+      .then(setSummary)
+      .catch(() => setSummary(null));
+  }, [refetch, applied.attendanceDate]);
+
+  const handleClearFilters = useCallback(() => {
+    setSearch("");
+    setClassFilter("");
+    setStatusFilter("");
+    setGenderFilter("");
+    setAttendanceDate("");
+    setApplied({ search: "", classId: "", status: "", gender: "", attendanceDate: "" });
+    pager.setPage(1);
+  }, [pager]);
+
+  const handleApplyFilters = useCallback(() => {
+    setApplied({
+      search: search.trim(),
+      classId: classFilter,
+      status: statusFilter,
+      gender: genderFilter,
+      attendanceDate,
+    });
+    pager.setPage(1);
+  }, [search, classFilter, statusFilter, genderFilter, attendanceDate, pager]);
+
+  const attendanceLabel = (status) => {
+    if (status === "present") return "Present";
+    if (status === "absent") return "Absent";
+    return "Not Marked";
+  };
+
+  const attendanceTone = (status) => {
+    if (status === "present") return "ok";
+    if (status === "absent") return "warn";
+    return "mute";
+  };
+
+  const statusTone = (isActive) => (isActive !== false ? "ok" : "mute");
+  const statusLabel = (isActive) => (isActive !== false ? "Active" : "Inactive");
 
   return (
     <AdminShell>
       <PageHeader
-        title="Student List"
-        subtitle="School-wide roster"
-        action={!formOpen && (
-          <button className="btn gold" type="button" onClick={() => setFormOpen(true)}>+ Add Student</button>
-        )}
+        title="Student Management"
+        subtitle="Manage student records, admissions, class assignments and attendance."
+        action={
+          <button className="btn gold" type="button" onClick={handleOpenAdd}>
+            + Add Student
+          </button>
+        }
       />
 
-      {formOpen && (
-        <form className={`card white ${styles.formCard}`} onSubmit={submit}>
-          {rollNumber && (
-            <div className="field span-2">
-              <span className={styles.rollNumberBadge}>
-                Roll No: {rollNumber}
-              </span>
-            </div>
-          )}
-          {showRollNotice && !rollNumber && (
-            <div className="field span-2">
-              <span className={styles.rollNotice}>
-                Roll number will be generated automatically after enrollment.
-              </span>
-            </div>
-          )}
-          <div className="grid2 form-grid">
-            <div className="field">
-              <label>Full name</label>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Aisha Verma"
-              />
-              {formErrors.name && <span className={styles.errorText}>{formErrors.name}</span>}
-            </div>
-            <div className="field">
-              <label>Class</label>
-              <Select value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class">
-                <option value="">Select a class</option>
-                {(classes || []).map((c) => (
-                  <option key={c.class_id} value={c.class_id}>{c.name}</option>
-                ))}
-              </Select>
-              {formErrors.classId && <span className={styles.errorText}>{formErrors.classId}</span>}
-            </div>
-            <div className="field">
-              <label>Date of birth</label>
-              <DatePicker type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} aria-label="Date of birth" />
-              {formErrors.dateOfBirth && <span className={styles.errorText}>{formErrors.dateOfBirth}</span>}
-            </div>
-            <div className="field">
-              <label>Gender</label>
-              <Select value={gender} onChange={(e) => setGender(e.target.value)} aria-label="Gender">
-                <option value="">Select gender</option>
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
-              </Select>
-            </div>
-            <div className="span-2">
-              <ImageUpload
-                label="Image (passport size)"
-                hint="Recent passport-size photo. JPEG, PNG, GIF, WebP, or SVG up to 5 MB."
-                value={photoUrl}
-                onChange={setPhotoUrl}
-                onError={toast}
-                schoolId={user?.schoolId}
-              />
-            </div>
-            <div className="field">
-              <label>Aadhaar card number</label>
-              <input value={aadhaarNumber} onChange={(e) => setAadhaarNumber(e.target.value)} maxLength="20" placeholder="12-digit Aadhaar number" />
-            </div>
-            <div className="field">
-              <label>Birth certificate number</label>
-              <input value={birthCertificateNumber} onChange={(e) => setBirthCertificateNumber(e.target.value)} maxLength="40" placeholder="Birth certificate number" />
-            </div>
-            <div className="span-2">
-              <DocumentUpload
-                label="Documents"
-                value={documents}
-                onChange={setDocuments}
-                onError={toast}
-                schoolId={user?.schoolId}
-              />
-            </div>
-            <div className="field">
-              <label>Parent name</label>
-              <input value={parentName} onChange={(e) => setParentName(e.target.value)} placeholder="e.g. Anvi Swaminathan" />
-            </div>
-            <div className="field">
-              <label>Parent phone</label>
-              <input value={parentPhone} onChange={(e) => setParentPhone(e.target.value)} placeholder="e.g. 98xxxx0000" />
-              {formErrors.parentPhone && <span className={styles.errorText}>{formErrors.parentPhone}</span>}
-            </div>
-            <div className="field">
-              <label>Parent email</label>
-              <input type="email" value={parentEmail} onChange={(e) => setParentEmail(e.target.value)} placeholder="parent@example.com" />
-              {formErrors.parentEmail && <span className={styles.errorText}>{formErrors.parentEmail}</span>}
-            </div>
-            <div className="field">
-              <label>Parent emergency number</label>
-              <input value={parentEmergencyNumber} onChange={(e) => setParentEmergencyNumber(e.target.value)} placeholder="e.g. 98xxxx0000" />
-              {formErrors.parentEmergencyNumber && <span className={styles.errorText}>{formErrors.parentEmergencyNumber}</span>}
-            </div>
-            <div className="field span-2">
-              <label>Parent address</label>
-              <textarea rows={3} value={parentAddress} onChange={(e) => setParentAddress(e.target.value)} placeholder="Parent address" />
-            </div>
-            <div className="cta-row">
-              <button className="btn primary" type="submit" disabled={submitting}>
-                {submitting ? "Adding..." : "Add Student"}
-              </button>
-              <button className="btn ghost" type="button" onClick={resetForm}>Cancel</button>
-            </div>
+      {/* Summary cards */}
+      <div className={styles.summaryGrid}>
+        <div className={styles.summaryCard}>
+          <div className={`${styles.cardIcon} ${styles.total}`}>
+            <span aria-hidden="true">👥</span>
           </div>
-        </form>
-      )}
-
-      <div className={styles.filterBar}>
-        <div className="field">
-          <FormField label="Search by name or admission no.">
-            <input
-              placeholder="Search by name or admission no."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </FormField>
+          <div className={styles.cardContent}>
+            <div className={styles.cardLabel}>Total Students</div>
+            <div className={styles.cardValue}>{summary?.total_students ?? (loading ? "–" : students.length)}</div>
+          </div>
         </div>
-        <div className="field">
+        <div className={styles.summaryCard}>
+          <div className={`${styles.cardIcon} ${styles.active}`}>
+            <span aria-hidden="true">🎓</span>
+          </div>
+          <div className={styles.cardContent}>
+            <div className={styles.cardLabel}>Active Students</div>
+            <div className={styles.cardValue}>{summary?.active_students ?? (loading ? "–" : students.length)}</div>
+          </div>
+        </div>
+        <div className={styles.summaryCard}>
+          <div className={`${styles.cardIcon} ${styles.present}`}>
+            <span aria-hidden="true">✓</span>
+          </div>
+          <div className={styles.cardContent}>
+            <div className={styles.cardLabel}>Present Today</div>
+            <div className={styles.cardValue}>{summary?.present_today ?? (loading ? "–" : 0)}</div>
+          </div>
+        </div>
+        <div className={styles.summaryCard}>
+          <div className={`${styles.cardIcon} ${styles.absent}`}>
+            <span aria-hidden="true">✗</span>
+          </div>
+          <div className={styles.cardContent}>
+            <div className={styles.cardLabel}>Absent Today</div>
+            <div className={styles.cardValue}>{summary?.absent_today ?? (loading ? "–" : 0)}</div>
+          </div>
+        </div>
+      </div>
+
+      {/* Search & filter toolbar */}
+      <div className={styles.filterBar}>
+        <div className={`${styles.filterField} ${styles.searchField}`}>
+          <label className={styles.filterLabel}>Search</label>
+          <input
+            className={styles.filterInput}
+            placeholder="Name, admission no. or roll no."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") handleApplyFilters(); }}
+          />
+        </div>
+        <div className={styles.filterField}>
           <FormField label="Class">
             <Select
               value={classFilter}
@@ -420,265 +337,251 @@ export default function AdminStudents() {
             </Select>
           </FormField>
         </div>
+        <div className={styles.filterField}>
+          <label className={styles.filterLabel}>Status</label>
+          <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+            {STATUS_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </Select>
+        </div>
+        <div className={styles.filterField}>
+          <label className={styles.filterLabel}>Gender</label>
+          <Select value={genderFilter} onChange={(e) => setGenderFilter(e.target.value)} aria-label="Filter by gender">
+            {GENDER_OPTIONS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </Select>
+        </div>
+        <div className={styles.filterField}>
+          <label className={styles.filterLabel}>Attendance Date</label>
+          <DatePicker type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} aria-label="Attendance date" />
+        </div>
+        <div className={styles.filterActions}>
+          <button type="button" className={styles.applyButton} onClick={handleApplyFilters}>
+            Apply Filters
+          </button>
+          <button type="button" className={styles.clearButton} onClick={handleClearFilters}>
+            Clear Filters
+          </button>
+        </div>
       </div>
 
-      <div className={styles.studentHeader}>
-        <div className={styles.headerCell} onClick={() => setSortField("name")} role="button" tabIndex={0}>
-          Name <span className={`sortIcon ${sortIconClass("name")}`} aria-hidden="true"></span>
+      {/* Student directory table */}
+      <div className={styles.tableWrap}>
+        <div className={styles.tableHeader}>
+          <h2 className={styles.tableTitle}>Student Directory</h2>
         </div>
-        <div className={styles.headerCell} onClick={() => setSortField("admission_no")} role="button" tabIndex={0}>
-          Admission No <span className={`sortIcon ${sortIconClass("admission_no")}`} aria-hidden="true"></span>
-        </div>
-        <div className={styles.headerCell} onClick={() => setSortField("roll_number")} role="button" tabIndex={0}>
-          Roll No <span className={`sortIcon ${sortIconClass("roll_number")}`} aria-hidden="true"></span>
-        </div>
-        <div className={styles.headerCell} onClick={() => setSortField("class")} role="button" tabIndex={0}>
-          Class <span className={`sortIcon ${sortIconClass("class")}`} aria-hidden="true"></span>
-        </div>
-        <div className={styles.headerCell} onClick={() => setSortField("status")} role="button" tabIndex={0}>
-          Status <span className={`sortIcon ${sortIconClass("status")}`} aria-hidden="true"></span>
-        </div>
-        <div className={styles.headerCell}>Actions</div>
-      </div>
 
-      {loading && <Spinner />}
-      <ErrorBanner message={error} />
-      {!loading && !error && (
-        <div className="card">
-          {data && data.length ? (
-            pager.pageItems.map((s) => {
-              const isExpanded = expandedStudentId === s.student_id;
-              const className = (classes || []).find((c) => c.class_id === s.class_id)?.name || "Unassigned";
-              const studentDOB = getValue(s, ["date_of_birth", "dob"]) || "Not provided";
-              const studentGender = getValue(s, ["gender"]) || "Not provided";
-              const parentNameValue = getValue(s, ["parent_name", "guardian_name"]) || "Not provided";
-              const parentPhoneValue = getValue(s, ["parent_phone", "guardian_phone"]) || "Not provided";
-              const parentEmailValue = getValue(s, ["parent_email", "guardian_email"]) || "Not provided";
-              const parentAddressValue = getValue(s, ["parent_address", "guardian_address"]) || "Not provided";
-              const parentEmergencyValue = getValue(s, ["parent_emergency_number", "guardian_emergency_number"]) || "Not provided";
-
-              return (
-                <div key={s.student_id} className={styles.studentEntry}>
-                  <div
-                    className={`listitem ${styles.studentRow}`}
-                    onClick={() => toggleExpanded(s.student_id)}
-                  >
-                    <div className={styles.studentPrimary}>
-                      <div className="avatar">{initials(s.name)}</div>
-                      <div className={styles.studentName}>
-                        {s.name}
-                      </div>
-                    </div>
-
-                    <div className={styles.studentAdmission}>
-                      {s.admission_no}
-                    </div>
-
-                    <div className={styles.studentAdmission}>
-                      {s.roll_number ? <span>Roll: {s.roll_number}</span> : <span>Roll: —</span>}
-                    </div>
-
-                    <div className={styles.studentAdmission}>{className}</div>
-
-                    <div className={`cta-row ${styles.studentActions}`} onClick={(e) => e.stopPropagation()}>
-                      <Pill tone={s.present_today ? "ok" : "warn"}>{s.present_today ? "Present" : "Absent"}</Pill>
-                      <button
-                        className="btn ghost sm"
-                        onClick={() => {
-                          setEditingStudentId(s.student_id);
-                          setEditName(s.name || "");
-                          setEditAdmissionNo(s.admission_no || "");
-                          setEditClassId(String(s.class_id || ""));
-                          setEditDateOfBirth(getValue(s, ["date_of_birth", "dob"]) || "");
-                          setEditGender(getValue(s, ["gender"]) || "");
-                          setEditPhotoUrl(getValue(s, ["photo_url"]) || "");
-                          setEditAadhaarNumber(getValue(s, ["aadhaar_number"]) || "");
-                          setEditBirthCertificateNumber(getValue(s, ["birth_certificate_number"]) || "");
-                          setEditDocuments(Array.isArray(s.documents) ? s.documents : []);
-                          setEditParentName(getValue(s, ["parent_name", "guardian_name"]) || "");
-                          setEditParentPhone(getValue(s, ["parent_phone", "guardian_phone"]) || "");
-                          setEditParentEmail(getValue(s, ["parent_email", "guardian_email"]) || "");
-                          setEditParentAddress(getValue(s, ["parent_address", "guardian_address"]) || "");
-                          setEditParentEmergencyNumber(getValue(s, ["parent_emergency_number", "guardian_emergency_number"]) || "");
-                        }}
-                      >
-                        Edit
-                      </button>
-                      <button className="btn ghost sm" onClick={() => remove(s.student_id)}>Remove</button>
-                    </div>
-                  </div>
-
-                  {editingStudentId === s.student_id && (
-                    <div className={`card white ${styles.editCard}`}>
-                      {s.roll_number && (
-                        <div className="field span-2">
-                          <label>Roll number (auto-generated, cannot be changed)</label>
-                          <input
-                            value={s.roll_number}
-                            readOnly
-                            className={styles.readonlyField}
-                          />
-                        </div>
-                      )}
-                      <div className="field">
-                        <label>Student name</label>
-                        <input value={editName} onChange={(e) => setEditName(e.target.value)} />
-                        {formErrors.name && <span className={styles.errorText}>{formErrors.name}</span>}
-                      </div>
-                      <div className="field">
-                        <label>Admission no.</label>
-                        <input value={editAdmissionNo} onChange={(e) => setEditAdmissionNo(e.target.value)} />
-                      </div>
-                      <div className="field">
-                        <label>Class</label>
-                        <Select value={editClassId} onChange={(e) => setEditClassId(e.target.value)} aria-label="Class">
-                          <option value="">Select a class</option>
-                          {(classes || []).map((c) => (
-                            <option key={c.class_id} value={c.class_id}>{c.name}</option>
-                          ))}
-                        </Select>
-                        {formErrors.classId && <span className={styles.errorText}>{formErrors.classId}</span>}
-                      </div>
-                      <div className="field">
-                        <label>Date of birth</label>
-                        <DatePicker type="date" value={editDateOfBirth} onChange={(e) => setEditDateOfBirth(e.target.value)} aria-label="Date of birth" />
-                        {formErrors.dateOfBirth && <span className={styles.errorText}>{formErrors.dateOfBirth}</span>}
-                      </div>
-                      <div className="field">
-                        <label>Gender</label>
-                        <Select value={editGender} onChange={(e) => setEditGender(e.target.value)} aria-label="Gender">
-                          <option value="">Select gender</option>
-                          <option value="Male">Male</option>
-                          <option value="Female">Female</option>
-                          <option value="Other">Other</option>
-                        </Select>
-                      </div>
-                      <ImageUpload
-                        label="Photo (passport size)"
-                        value={editPhotoUrl}
-                        onChange={setEditPhotoUrl}
-                        onError={toast}
-                        schoolId={user?.schoolId}
-                      />
-                      <div className="field">
-                        <label>Aadhaar card number</label>
-                        <input value={editAadhaarNumber} onChange={(e) => setEditAadhaarNumber(e.target.value)} />
-                      </div>
-                      <div className="field">
-                        <label>Birth certificate number</label>
-                        <input value={editBirthCertificateNumber} onChange={(e) => setEditBirthCertificateNumber(e.target.value)} />
-                      </div>
-                      <DocumentUpload
-                        label="Documents"
-                        value={editDocuments}
-                        onChange={setEditDocuments}
-                        onError={toast}
-                        schoolId={user?.schoolId}
-                      />
-                      <div className="field">
-                        <label>Parent name</label>
-                        <input value={editParentName} onChange={(e) => setEditParentName(e.target.value)} />
-                      </div>
-                      <div className="field">
-                        <label>Parent phone</label>
-                        <input value={editParentPhone} onChange={(e) => setEditParentPhone(e.target.value)} />
-                        {formErrors.parentPhone && <span className={styles.errorText}>{formErrors.parentPhone}</span>}
-                      </div>
-                      <div className="field">
-                        <label>Parent email</label>
-                        <input type="email" value={editParentEmail} onChange={(e) => setEditParentEmail(e.target.value)} />
-                        {formErrors.parentEmail && <span className={styles.errorText}>{formErrors.parentEmail}</span>}
-                      </div>
-                      <div className="field">
-                        <label>Parent address</label>
-                        <textarea rows={3} value={editParentAddress} onChange={(e) => setEditParentAddress(e.target.value)} />
-                      </div>
-                      <div className="field">
-                        <label>Parent emergency number</label>
-                        <input value={editParentEmergencyNumber} onChange={(e) => setEditParentEmergencyNumber(e.target.value)} />
-                        {formErrors.parentEmergencyNumber && <span className={styles.errorText}>{formErrors.parentEmergencyNumber}</span>}
-                      </div>
-                      <div className="cta-row">
-                        <button className="btn primary sm" onClick={() => updateStudent(s.student_id)}>Save</button>
-                        <button className="btn ghost sm" onClick={() => setEditingStudentId(null)}>Cancel</button>
-                      </div>
-                    </div>
-                  )}
-
-                  {isExpanded && (
-                    <div className={styles.studentDetails}>
-                      <div className={styles.studentsHeading}>Student Details</div>
-                      <div className={styles.detailsGrid}>
-                        {s.photo_url ? (
-                          <div className={`${styles.detailItem} ${styles.detailWide}`}>
-                            <div className={styles.detailLabel}>
-                              Photo
-                            </div>
-                            <a href={resolveMediaUrl(s.photo_url)} target="_blank" rel="noreferrer" className={styles.photoLink}>
-                              <img src={resolveMediaUrl(s.photo_url)} alt={s.name} className={styles.studentPhoto} />
-                            </a>
-                          </div>
-                        ) : null}
-                        {[
-                          ["Name", s.name],
-                          ["Admission No", s.admission_no || "Not provided"],
-                          ["Roll Number", s.roll_number || "Not provided"],
-                          ["Class", className],
-                          ["Status", s.present_today ? "Present" : "Absent"],
-                          ["Date of Birth", studentDOB],
-                          ["Gender", studentGender],
-                          ["Aadhaar Card Number", getValue(s, ["aadhaar_number"]) || "Not provided"],
-                          ["Birth Certificate Number", getValue(s, ["birth_certificate_number"]) || "Not provided"],
-                          ["Parent Name", parentNameValue],
-                          ["Parent Phone", parentPhoneValue],
-                          ["Parent Email", parentEmailValue],
-                          ["Parent Emergency Number", parentEmergencyValue],
-                        ].map(([label, value]) => (
-                          <div key={label} className={styles.detailItem}>
-                            <div className={styles.detailLabel}>
-                              {label}
-                            </div>
-                            <div className={styles.detailValue}>{value}</div>
-                          </div>
-                        ))}
-                        <div className={`${styles.detailItem} ${styles.detailWide}`}>
-                          <div className={styles.detailLabel}>
-                            Documents
-                          </div>
-                          <div className={styles.detailValue}>
-                            {Array.isArray(s.documents) && s.documents.length ? (
-                              s.documents.map((doc) => {
-                                const name = doc.split("/").pop() || doc;
-                                return (
-                                  <div key={doc}>
-                                    <a href={resolveMediaUrl(doc)} target="_blank" rel="noreferrer" className={styles.documentLink}>{name}</a>
-                                  </div>
-                                );
-                              })
+        {loading && <Spinner />}
+        <ErrorBanner message={error} />
+        {!loading && !error && (
+          <>
+            <div className={styles.tableScroll}>
+              <table className={styles.directoryTable}>
+              <colgroup>
+                <col className={styles.colStudent} />
+                <col className={styles.colRoll} />
+                <col className={styles.colClass} />
+                <col className={styles.colGender} />
+                <col className={styles.colParent} />
+                <col className={styles.colContact} />
+                <col className={styles.colAttendance} />
+                <col className={styles.colStatus} />
+                <col className={styles.colActions} />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th onClick={() => setSortField("name")} className={styles.sortable}>
+                    Name <span className={`${styles.sortIcon} ${sortIconClass("name")}`} aria-hidden="true"></span>
+                  </th>
+                  <th onClick={() => setSortField("roll_number")} className={`${styles.sortable} ${styles.rollCell}`}>
+                    Roll Number <span className={`${styles.sortIcon} ${sortIconClass("roll_number")}`} aria-hidden="true"></span>
+                  </th>
+                  <th onClick={() => setSortField("class")} className={`${styles.sortable} ${styles.classCell}`}>
+                    Class <span className={`${styles.sortIcon} ${sortIconClass("class")}`} aria-hidden="true"></span>
+                  </th>
+                  <th onClick={() => setSortField("gender")} className={`${styles.sortable} ${styles.genderCell}`}>
+                    Gender <span className={`${styles.sortIcon} ${sortIconClass("gender")}`} aria-hidden="true"></span>
+                  </th>
+                  <th className={styles.parentCell}>Parent / Guardian</th>
+                  <th className={styles.contactCell}>Contact</th>
+                  <th className={styles.attCell}>Attendance</th>
+                  <th className={styles.statusCell}>Status</th>
+                  <th className={styles.actionsCell}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pager.pageItems.length ? (
+                  pager.pageItems.map((s, index) => {
+                    if (!s) return null;
+                    const isActive = s.is_active !== false;
+                    const att = attendanceLabel(s.attendance_status);
+                    const attTone = attendanceTone(s.attendance_status);
+                    const className = classNameFor(s.class_id);
+                    return (
+                      <tr key={s?.student_id || `row-${index}`} className={styles.studentRow}>
+                        <td className={styles.studentCell}>
+                          <div className={styles.studentAvatar}>
+                            {s.photo_url ? (
+                              <img src={resolveMediaUrl(s.photo_url)} alt={s.name} className={styles.avatarImg} />
                             ) : (
-                              "Not provided"
+                              <div className={styles.avatarCircle}>{initials(s.name)}</div>
                             )}
                           </div>
-                        </div>
-                        <div className={`${styles.detailItem} ${styles.detailWide}`}>
-                          <div className={styles.detailLabel}>
-                            Parent Address
+                          <div className={styles.studentText}>
+                            <div className={styles.studentName}>{s.name}</div>
+                            <div className={styles.studentAdmission}>Adm. No: {s.admission_no}</div>
                           </div>
-                          <div className={styles.detailValue}>{parentAddressValue}</div>
-                        </div>
-                      </div>
-                    </div>
+                        </td>
+                        <td className={styles.rollCell}>{s.roll_number || "—"}</td>
+                        <td className={styles.classCell}>{className}</td>
+                        <td className={styles.genderCell}>{s.gender || "—"}</td>
+                        <td className={styles.parentCell}>{s.parent_name || "Not provided"}</td>
+                        <td className={styles.contactCell}>{s.parent_phone || "—"}</td>
+                        <td className={styles.attCell}>
+                          <Pill tone={attTone}>{att}</Pill>
+                        </td>
+                        <td className={styles.statusCell}>
+                          <Pill tone={statusTone(isActive)}>{statusLabel(isActive)}</Pill>
+                        </td>
+                        <td className={styles.actionsCell}>
+                          <div className={styles.actionGroup}>
+                            <button type="button" className={styles.iconButton} aria-label={`View student ${s.name}`} title="View student" onClick={() => handleOpenView(s)}>
+                              👁
+                            </button>
+                            <button type="button" className={styles.iconButton} aria-label={`Edit student ${s.name}`} title="Edit student" onClick={() => handleOpenEdit(s)}>
+                              ✎
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.iconButton}
+                              aria-label={`More actions ${s.name}`}
+                              aria-haspopup="menu"
+                              aria-expanded={rowMenu?.student.student_id === s.student_id}
+                              title="More actions"
+                              data-row-menu-trigger
+                              onClick={(event) => toggleRowMenu(event, s)}
+                            >
+                              ⋮
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                ) : (
+                  <tr>
+                    <td colSpan={9}><Empty>No students match.</Empty></td>
+                  </tr>
+                )}
+              </tbody>
+              </table>
+            </div>
+
+            <div className={styles.paginationRow}>
+              <div className={styles.paginationInfo}>
+                Showing {students.length ? pager.start + 1 : 0}–{pager.end} of {pager.total} students
+              </div>
+              <div className={styles.paginationControls}>
+                <label className={styles.pageSizeLabel}>Rows per page:</label>
+                <select
+                  value={pager.pageSize}
+                  onChange={(e) => { setPageSize(Number(e.target.value)); }}
+                  className={styles.pageSizeSelect}
+                  aria-label="Rows per page"
+                >
+                  <option value={10}>10</option>
+                  <option value={20}>20</option>
+                  <option value={50}>50</option>
+                </select>
+                <div className={styles.pageButtons}>
+                  <button
+                    type="button"
+                    className={styles.pageButton}
+                    disabled={pager.page <= 1}
+                    onClick={() => pager.setPage(pager.page - 1)}
+                    aria-label="Previous page"
+                  >
+                    ‹
+                  </button>
+                  {pageNumbers.map((n) => {
+                    const prev = pageNumbers[pageNumbers.indexOf(n) - 1];
+                    return (
+                      <span key={n} className="pager-num-wrap">
+                        {prev && n - prev > 1 && <span className={styles.pagerEllipsis}>…</span>}
+                        <button
+                          type="button"
+                          className={`${styles.pageButton} ${pager.page === n ? styles.pageButtonActive : ""}`}
+                          aria-current={pager.page === n ? "page" : undefined}
+                          onClick={() => pager.setPage(n)}
+                        >
+                          {n}
+                        </button>
+                      </span>
+                    );
+                  })}
+                  {pageCount > 1 && (
+                    <button
+                      type="button"
+                      className={styles.pageButton}
+                      disabled={pager.page >= pageCount}
+                      onClick={() => pager.setPage(pager.page + 1)}
+                      aria-label="Next page"
+                    >
+                      ›
+                    </button>
                   )}
                 </div>
-              );
-            })
-          ) : (
-            <Empty>No students match.</Empty>
-          )}
-          <Pagination {...pager} />
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+
+      {rowMenu && (
+        <div
+          ref={rowMenuRef}
+          className={styles.rowMenu}
+          role="menu"
+          aria-label={`Actions for ${rowMenu.student.name}`}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.rowMenuItem}
+            onClick={() => handleOpenView(rowMenu.student)}
+          >
+            View details
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.rowMenuItem}
+            onClick={() => handleOpenEdit(rowMenu.student)}
+          >
+            Edit student
+          </button>
         </div>
       )}
 
+      <StudentViewDrawer
+        student={viewStudent}
+        onClose={handleCloseView}
+        onEdit={handleOpenEdit}
+        open={openView}
+      />
+      <StudentEditDrawer
+        student={editStudent}
+        onClose={handleCloseEdit}
+        onSaved={handleSaved}
+        open={openEdit}
+      />
+      <StudentAddDrawer
+        onClose={handleCloseAdd}
+        onSaved={handleSaved}
+        open={openAdd}
+      />
     </AdminShell>
   );
 }

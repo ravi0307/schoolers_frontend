@@ -12,8 +12,8 @@ test("students page renders a class filter next to the search box", () => {
   assert.match(component, /<option value="">All classes<\/option>/);
 });
 
-test("students page renders sortable headers for Name, Admission No, Roll No, Class, and Status", () => {
-  for (const field of ["name", "admission_no", "roll_number", "class", "status"]) {
+test("students page renders sortable headers for Name, Roll No, Class, and Gender", () => {
+  for (const field of ["name", "roll_number", "class", "gender"]) {
     assert.match(component, new RegExp(`setSortField\\("${field}"\\)`), `sortable header for ${field} is missing`);
   }
   assert.match(component, /sortIconClass\(/);
@@ -22,7 +22,8 @@ test("students page renders sortable headers for Name, Admission No, Roll No, Cl
 });
 
 test("students page renders a Class column on each roster row", () => {
-  assert.match(component, /<div className=\{styles\.studentAdmission\}>{className}<\/div>/);
+  assert.match(component, /classNameFor\(s\.class_id\)/);
+  assert.match(component, /<td className=\{styles\.classCell\}>\{className\}<\/td>/);
 });
 
 test("students page header styles use tokens and hide the header on mobile", () => {
@@ -37,7 +38,8 @@ test("students page header styles use tokens and hide the header on mobile", () 
 
 test("students page keeps existing pinned contracts intact", () => {
   assert.match(component, /usePagination\(/);
-  assert.match(component, /<Pagination \{\.\.\.pager\} \/>/);
+  assert.match(component, /pager\.pageItems\.map/);
+  assert.match(component, /Showing \{students\.length \? pager\.start \+ 1 : 0\}–\{pager\.end\} of \{pager\.total\} students/);
   assert.match(component, /peopleApi\.listStudents/);
   assert.match(component, /academicsApi\.listClasses/);
   assert.match(component, /<Empty>No students match.<\/Empty>/);
