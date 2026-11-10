@@ -21,7 +21,6 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
-import Modal from "../../components/ui/Modal";
 import { apiErrorMessage } from "../../api/client";
 import {
   isValidPhone,
@@ -336,6 +335,22 @@ export default function AdminStaff() {
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [drawerOpen, closeDrawer]);
+
+  // Escape closes the add/edit drawer and the page scroll stays locked while
+  // either the details drawer or the staff form is open.
+  useEffect(() => {
+    if (!formOpen) return undefined;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") resetForm();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [formOpen]);
+
   useEffect(() => {
     if (!drawerOpen || !drawerStaffId) return;
     let cancelled = false;
@@ -656,208 +671,231 @@ export default function AdminStaff() {
         }
       />
 
-      {/* Add / Edit Staff Modal */}
+      {/* Add / Edit Staff Drawer */}
       {formOpen && (
-        <Modal
-          onClose={resetForm}
-          titleId="staff-modal-title"
-          panelClassName={styles.staffModal}
-        >
-          <div className={styles.modalHeader}>
-            <h2 id="staff-modal-title" className={styles.modalTitle}>
-              {editingId ? "Edit Staff" : "Add Staff"}
-            </h2>
-            <button
-              className="btn ghost sm"
-              type="button"
-              onClick={resetForm}
-              aria-label="Close"
-            >
-              <XIcon size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <form className={styles.staffForm} onSubmit={submitForm}>
-            <div className="grid2 form-grid">
-              <div className="field">
-                <label>Full name <span className={styles.required}>*</span></label>
-                <input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Aanya Sen"
-                />
+        <>
+          <div
+            className={styles.drawerBackdrop}
+            onClick={resetForm}
+            aria-hidden="true"
+          />
+          <aside
+            className={`${styles.drawer} ${styles.formDrawer}`}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="staff-form-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className={`${styles.drawerTop} ${styles.formDrawerTop}`}>
+              <div className={styles.formHeading}>
+                <h2 id="staff-form-title" className={styles.drawerTitle}>
+                  {editingId ? "Edit Staff" : "Add Staff"}
+                </h2>
+                <p className={styles.formSubtitle}>
+                  {editingId
+                    ? "Update this staff member's details."
+                    : "Add a new staff member to your school."}
+                </p>
               </div>
-              <div className="field">
-                <label>Role / Title <span className={styles.required}>*</span></label>
-                <Select
-                  required
-                  value={roleCategory}
-                  onChange={(e) => {
-                    setRoleCategory(e.target.value);
-                    if (e.target.value !== "Other staff") setCustomRoleTitle("");
-                  }}
-                  aria-label="Role / Title"
-                >
-                  <option value="">Select role</option>
-                  <option value="Teacher">Teacher</option>
-                  <option value="Pilot">Pilot</option>
-                  <option value="Office Assistant">Office Assistant</option>
-                  <option value="Other staff">Other staff</option>
-                  {canAssignSubAdmin || roleCategory === "Sub-Admin" ? (
-                    <option value="Sub-Admin">Sub-Admin</option>
-                  ) : null}
-                </Select>
-              </div>
-              {roleCategory === "Other staff" ? (
-                <div className="field span-2">
-                  <label>Staff title <span className={styles.required}>*</span></label>
-                  <input
-                    required
-                    value={customRoleTitle}
-                    onChange={(e) => setCustomRoleTitle(e.target.value)}
-                    placeholder="e.g. Admin Assistant"
-                  />
-                </div>
-              ) : null}
-              {roleCategory === "Pilot" ? (
-                <div className="field span-2">
-                  <label>Driving License <span className={styles.required}>*</span></label>
-                  <input
-                    required
-                    value={drivingLicense}
-                    onChange={(e) => setDrivingLicense(e.target.value)}
-                    placeholder="Enter driving license number"
-                  />
-                </div>
-              ) : null}
-              <div className="field">
-                <label>Phone <span className={styles.required}>*</span></label>
-                <input
-                  required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. 98xxxx0000"
-                  inputMode="numeric"
-                  maxLength={15}
-                />
-              </div>
-              <div className="field">
-                <label>Email ID <span className={styles.required}>*</span></label>
-                <input
-                  required
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@example.com"
-                />
-              </div>
-              <div className="field">
-                <label>Date of birth <span className={styles.required}>*</span></label>
-                <DatePicker
-                  required
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  aria-label="Date of birth"
-                />
-              </div>
-              <div className="field">
-                <label>Marital status <span className={styles.required}>*</span></label>
-                <Select
-                  required
-                  value={maritalStatus}
-                  onChange={(e) => setMaritalStatus(e.target.value)}
-                  aria-label="Marital status"
-                >
-                  <option value="">Select marital status</option>
-                  <option value="Single">Single</option>
-                  <option value="Married">Married</option>
-                  <option value="Divorced">Divorced</option>
-                  <option value="Widowed">Widowed</option>
-                </Select>
-              </div>
-              <div className="field">
-                <label>Gender <span className={styles.required}>*</span></label>
-                <Select
-                  required
-                  value={gender}
-                  onChange={(e) => setGender(e.target.value)}
-                  aria-label="Gender"
-                >
-                  <option value="">Select gender</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </Select>
-              </div>
-              <div className="field">
-                <label>Aadhaar card number <span className={styles.required}>*</span></label>
-                <input
-                  required
-                  value={aadhaarNumber}
-                  onChange={(e) => setAadhaarNumber(e.target.value)}
-                  placeholder="XXXX XXXX XXXX"
-                  inputMode="numeric"
-                  maxLength={14}
-                />
-              </div>
-              <div className="field">
-                <label>Present address <span className={styles.required}>*</span></label>
-                <textarea
-                  required
-                  value={presentAddress}
-                  onChange={(e) => setPresentAddress(e.target.value)}
-                  rows={3}
-                  placeholder="Current residential address"
-                />
-              </div>
-              <div className="field">
-                <label>Permanent address <span className={styles.required}>*</span></label>
-                <textarea
-                  required
-                  value={permanentAddress}
-                  onChange={(e) => setPermanentAddress(e.target.value)}
-                  rows={3}
-                  placeholder="Permanent address"
-                />
-              </div>
-              <div className="field">
-                <label>Emergency contact number <span className={styles.required}>*</span></label>
-                <input
-                  required
-                  value={emergencyContact}
-                  onChange={(e) => setEmergencyContact(e.target.value)}
-                  placeholder="e.g. 98xxxx0000"
-                  inputMode="numeric"
-                  maxLength={15}
-                />
-              </div>
-            </div>
-            <div className="cta-row">
               <button
-                className="btn ghost"
+                className={styles.closeButton}
                 type="button"
                 onClick={resetForm}
-                disabled={formSubmitting}
+                aria-label="Close staff form"
               >
-                Cancel
-              </button>
-              <button
-                className={`btn primary ${styles.saveBtn}`}
-                type="submit"
-                disabled={formSubmitting}
-              >
-                {formSubmitting
-                  ? editingId
-                    ? "Saving…"
-                    : "Adding…"
-                  : editingId
-                    ? "Save Changes"
-                    : "Add Staff"}
+                <XIcon size={18} aria-hidden="true" />
               </button>
             </div>
-          </form>
-        </Modal>
+
+            <form className={styles.staffForm} onSubmit={submitForm}>
+              <div className={styles.formDrawerBody}>
+                <div className="grid2 form-grid">
+                  <div className="field">
+                    <label>Full name <span className={styles.required}>*</span></label>
+                    <input
+                      required
+                      autoFocus
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Aanya Sen"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Role / Title <span className={styles.required}>*</span></label>
+                    <Select
+                      required
+                      value={roleCategory}
+                      onChange={(e) => {
+                        setRoleCategory(e.target.value);
+                        if (e.target.value !== "Other staff") setCustomRoleTitle("");
+                      }}
+                      aria-label="Role / Title"
+                    >
+                      <option value="">Select role</option>
+                      <option value="Teacher">Teacher</option>
+                      <option value="Pilot">Pilot</option>
+                      <option value="Office Assistant">Office Assistant</option>
+                      <option value="Other staff">Other staff</option>
+                      {canAssignSubAdmin || roleCategory === "Sub-Admin" ? (
+                        <option value="Sub-Admin">Sub-Admin</option>
+                      ) : null}
+                    </Select>
+                  </div>
+                  {roleCategory === "Other staff" ? (
+                    <div className="field span-2">
+                      <label>Staff title <span className={styles.required}>*</span></label>
+                      <input
+                        required
+                        value={customRoleTitle}
+                        onChange={(e) => setCustomRoleTitle(e.target.value)}
+                        placeholder="e.g. Admin Assistant"
+                      />
+                    </div>
+                  ) : null}
+                  {roleCategory === "Pilot" ? (
+                    <div className="field span-2">
+                      <label>Driving License <span className={styles.required}>*</span></label>
+                      <input
+                        required
+                        value={drivingLicense}
+                        onChange={(e) => setDrivingLicense(e.target.value)}
+                        placeholder="Enter driving license number"
+                      />
+                    </div>
+                  ) : null}
+                  <div className="field">
+                    <label>Phone <span className={styles.required}>*</span></label>
+                    <input
+                      required
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="e.g. 98xxxx0000"
+                      inputMode="numeric"
+                      maxLength={15}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Email ID <span className={styles.required}>*</span></label>
+                    <input
+                      required
+                      type="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="name@example.com"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Date of birth <span className={styles.required}>*</span></label>
+                    <DatePicker
+                      required
+                      type="date"
+                      value={dateOfBirth}
+                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      aria-label="Date of birth"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Marital status <span className={styles.required}>*</span></label>
+                    <Select
+                      required
+                      value={maritalStatus}
+                      onChange={(e) => setMaritalStatus(e.target.value)}
+                      aria-label="Marital status"
+                    >
+                      <option value="">Select marital status</option>
+                      <option value="Single">Single</option>
+                      <option value="Married">Married</option>
+                      <option value="Divorced">Divorced</option>
+                      <option value="Widowed">Widowed</option>
+                    </Select>
+                  </div>
+                  <div className="field">
+                    <label>Gender <span className={styles.required}>*</span></label>
+                    <Select
+                      required
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value)}
+                      aria-label="Gender"
+                    >
+                      <option value="">Select gender</option>
+                      <option value="Male">Male</option>
+                      <option value="Female">Female</option>
+                      <option value="Other">Other</option>
+                    </Select>
+                  </div>
+                  <div className="field">
+                    <label>Aadhaar card number <span className={styles.required}>*</span></label>
+                    <input
+                      required
+                      value={aadhaarNumber}
+                      onChange={(e) => setAadhaarNumber(e.target.value)}
+                      placeholder="XXXX XXXX XXXX"
+                      inputMode="numeric"
+                      maxLength={14}
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Present address <span className={styles.required}>*</span></label>
+                    <textarea
+                      required
+                      value={presentAddress}
+                      onChange={(e) => setPresentAddress(e.target.value)}
+                      rows={3}
+                      placeholder="Current residential address"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Permanent address <span className={styles.required}>*</span></label>
+                    <textarea
+                      required
+                      value={permanentAddress}
+                      onChange={(e) => setPermanentAddress(e.target.value)}
+                      rows={3}
+                      placeholder="Permanent address"
+                    />
+                  </div>
+                  <div className="field">
+                    <label>Emergency contact number <span className={styles.required}>*</span></label>
+                    <input
+                      required
+                      value={emergencyContact}
+                      onChange={(e) => setEmergencyContact(e.target.value)}
+                      placeholder="e.g. 98xxxx0000"
+                      inputMode="numeric"
+                      maxLength={15}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className={styles.formDrawerFooter}>
+                <div className="cta-row">
+                  <button
+                    className={`btn ${styles.cancelButton}`}
+                    type="button"
+                    onClick={resetForm}
+                    disabled={formSubmitting}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    className={`btn primary ${styles.saveBtn}`}
+                    type="submit"
+                    disabled={formSubmitting}
+                  >
+                    {formSubmitting
+                      ? editingId
+                        ? "Saving…"
+                        : "Adding…"
+                      : editingId
+                        ? "Save Changes"
+                        : "Add Staff"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </aside>
+        </>
       )}
 
       {loading && <Spinner />}
