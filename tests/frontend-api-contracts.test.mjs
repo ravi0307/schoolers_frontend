@@ -642,7 +642,7 @@ test("teacher timetable is read-only while admin keeps write controls", () => {
     /timetableApi\.createWeekPeriod/,
     /timetableApi\.updateEntry/,
     /timetableApi\.deleteEntry/,
-    /openEditor\(/,
+    /openCell\(/,
   ]);
 });
 

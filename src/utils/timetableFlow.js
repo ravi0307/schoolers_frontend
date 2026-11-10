@@ -271,13 +271,28 @@ export function buildCreatePeriodPayload({
   subjectId,
   teacherId,
   day,
+  periodId,
 }) {
-  return {
+  const payload = {
     period_time: `${displayTime(start)} - ${displayTime(end)}`,
     subject_id: subjectId ? Number(subjectId) : null,
     teacher_id: teacherId ? Number(teacherId) : null,
     day_of_week: day || null,
   };
+  // Reusing a row keeps every class on the same period numbers; omitting it
+  // creates a genuinely new period template (the "Add Period" action).
+  if (periodId) payload.period_id = Number(periodId);
+  return payload;
+}
+
+/** Resolve an entry's times to "HH:MM" inputs, falling back to its period. */
+export function resolveEntryTimes(entry, periodById) {
+  const period = periodById?.get?.(String(entry.period_id));
+  const fallback = period?.period_time ? period.period_time.split(" - ") : [];
+  return [
+    entry.period_start_time ? toTimeInput(entry.period_start_time) : toTimeInput(fallback[0] || ""),
+    entry.period_end_time ? toTimeInput(entry.period_end_time) : toTimeInput(fallback[1] || ""),
+  ];
 }
 
 export function buildUpdateEntryPayload({
@@ -286,9 +301,12 @@ export function buildUpdateEntryPayload({
   subjectId,
   teacherId,
 }) {
+  // An empty selection is sent as an explicit null: the API treats null as
+  // "unassign" (a break, or a lesson without a teacher yet), while an absent
+  // key would mean "leave it alone".
   return {
-    subject_id: Number(subjectId),
-    teacher_id: Number(teacherId),
+    subject_id: subjectId ? Number(subjectId) : null,
+    teacher_id: teacherId ? Number(teacherId) : null,
     period_start_time: start,
     period_end_time: end,
   };

@@ -19,6 +19,14 @@ export const classTimetableDay = (classId, day) =>
     .then((r) => r.data);
 export const createWeekPeriod = (classId, data) =>
   client.post(`/timetable/class/${classId}/period`, data).then((r) => r.data);
+/** Remove every entry for one class while keeping the shared period rows. */
+export const clearClassSchedule = (classId) =>
+  client.delete(`/timetable/class/${classId}/schedule`).then((r) => r.data);
+/** Copy a source class's weekly template onto this class, skipping filled slots. */
+export const copyClassSchedule = (classId, sourceClassId) =>
+  client
+    .post(`/timetable/class/${classId}/copy-from/${sourceClassId}`)
+    .then((r) => r.data);
 export const updateEntry = (entryId, data) =>
   client.patch(`/timetable/entry/${entryId}`, data).then((r) => r.data);
 export const clearOverride = (entryId) =>
