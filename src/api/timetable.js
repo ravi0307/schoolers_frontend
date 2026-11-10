@@ -9,6 +9,14 @@ export const classTimetableWeek = (classId, weekStart) =>
   client
     .get(`/timetable/class/${classId}/week`, { params: weekStart ? { week_start: weekStart } : {} })
     .then((r) => r.data);
+/**
+ * The effective schedule for one date. Closures empty `active_entries` while
+ * keeping `regular_entries`, and academic events are reported separately.
+ */
+export const classTimetableDay = (classId, day) =>
+  client
+    .get(`/timetable/class/${classId}/day`, { params: { day } })
+    .then((r) => r.data);
 export const createWeekPeriod = (classId, data) =>
   client.post(`/timetable/class/${classId}/period`, data).then((r) => r.data);
 export const updateEntry = (entryId, data) =>

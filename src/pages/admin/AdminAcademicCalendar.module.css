@@ -1,0 +1,298 @@
+/* School calendar: holidays (closures) and academic events on one month grid.
+   Holidays are read live from /holidays — nothing is copied into
+   academic_events, so editing or deleting a holiday updates this view with no
+   extra bookkeeping. */
+
+.calendarCard {
+  margin-bottom: 1rem;
+}
+
+.calendarTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.calendarCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.calendarTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.calendarHint {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.calendarNav {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.monthNav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.monthNav:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.monthTitle {
+  margin: 0;
+  min-width: 9rem;
+  text-align: center;
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.weekdays,
+.grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+.weekday {
+  padding: var(--space-2) var(--space-1);
+  text-align: center;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.grid {
+  border-top: var(--border-width-thin) solid var(--color-border);
+  border-left: var(--border-width-thin) solid var(--color-border);
+}
+
+.cell {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1875rem;
+  min-height: 5.25rem;
+  padding: var(--space-2);
+  border-right: var(--border-width-thin) solid var(--color-border);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  background: var(--color-neutral-0);
+  overflow: hidden;
+}
+
+.cellOut {
+  background: var(--color-neutral-50);
+}
+
+.cellOut .dayNumber {
+  color: var(--color-text-subtle);
+}
+
+.cellWeekend {
+  background: var(--color-neutral-50);
+}
+
+.cellHoliday {
+  background: color-mix(in srgb, var(--color-accent) 28%, white);
+}
+
+.cellToday .dayNumber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.5rem;
+  height: 1.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-neutral-0);
+}
+
+.dayNumber {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.holidayChip {
+  display: block;
+  padding: var(--border-width-thin) var(--space-1);
+  border-radius: var(--radius-sm);
+  background: var(--color-primary);
+  color: var(--color-neutral-0);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.holidayChip:hover {
+  background: var(--color-secondary);
+  text-decoration: underline;
+}
+
+.eventChip {
+  display: block;
+  padding: var(--border-width-thin) var(--space-1);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-left: 0.1875rem solid var(--color-journey-accent);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-control);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.moreChip {
+  font-size: 0.625rem;
+  color: var(--color-text-muted);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width-thin) solid var(--color-border);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.legendSwatch {
+  display: inline-block;
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: var(--radius-sm);
+  border: var(--border-width-thin) solid var(--color-border);
+}
+
+.legendHoliday {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.legendEvent {
+  background: var(--color-neutral-0);
+  border-left: 0.1875rem solid var(--color-journey-accent);
+}
+
+.legendToday {
+  background: var(--color-surface-raised);
+  border-radius: var(--radius-full);
+}
+
+.closureRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding: var(--space-3) 0;
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.closureRow:last-of-type {
+  border-bottom: 0;
+}
+
+.closureCopy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.closureName {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.closureMeta {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.closureBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-primary);
+  color: var(--color-neutral-0);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.closureLink {
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-primary);
+}
+
+.closureEmpty {
+  padding: var(--space-4) 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-body);
+}
+
+@media (max-width: 48rem) {
+  .cell {
+    min-height: 4.25rem;
+    padding: var(--space-1);
+  }
+
+  .eventChip,
+  .holidayChip {
+    font-size: 0.5625rem;
+  }
+}
+
+@media (max-width: 42rem) {
+  .weekday {
+    font-size: 0.625rem;
+    padding: var(--space-1) 0;
+  }
+
+  .cell {
+    min-height: 3.5rem;
+  }
+
+  .calendarTitle {
+    font-size: var(--font-size-md);
+  }
+}

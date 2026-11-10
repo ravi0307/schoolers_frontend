@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
@@ -8,11 +10,28 @@ import PageHeader from "../../components/ui/PageHeader";
 import DatePicker from "../../components/ui/DatePicker";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage } from "../../api/client";
+import {
+  buildMonthGrid,
+  formatHolidaySpan,
+  groupHolidayRows,
+  groupsOverlappingYear,
+  holidayDateMap,
+  monthTitle,
+  shiftMonth,
+  todayIso,
+} from "../../utils/holidayRange";
+import styles from "./AdminAcademicCalendar.module.css";
 
 /**
- * Academic calendar: years, periods (terms), and dated non-closure events
- * (exam windows, revision weeks, result dates). Holidays stay on their own
- * page; closures and periods are different facts.
+ * Academic calendar: years, periods (terms), dated academic events (exam
+ * windows, revision weeks, result dates) and — read live from /holidays — the
+ * school's closure dates.
+ *
+ * Holidays are deliberately not copied into `academic_events`. A holiday is a
+ * closure owned by the Holidays page, and a dated academic event is a piece of
+ * school scheduling; writing one into the other would let them drift apart and
+ * would double-render after every edit. The calendar is a single view over both
+ * sources so a closure and an examination can never silently contradict.
  */
 
 const EMPTY_YEAR = { name: "", start_date: "", end_date: "" };
@@ -43,6 +62,9 @@ export default function AdminAcademicCalendar() {
     () => academicsApi.listAcademicEvents(openYear || undefined),
     [openYear]
   );
+  // Closures are read live. Editing one in Holidays is visible here on the next
+  // fetch with no copy to keep in sync.
+  const holidaysApi = useApi(() => academicsApi.listHolidays(), []);
 
   async function run(action, message) {
     setBusy(true);
@@ -63,6 +85,60 @@ export default function AdminAcademicCalendar() {
 
   const yearList = years.data || [];
   const openYearRow = yearList.find((y) => y.year_id === Number(openYear));
+
+  const today = todayIso();
+  const initial = new Date();
+  const [calYear, setCalYear] = useState(initial.getFullYear());
+  const [calMonth, setCalMonth] = useState(initial.getMonth());
+
+  // The calendar follows the year the admin opened (or the active year when
+  // none is open) so the month grid and the events list describe the same span.
+  const calendarYear =
+    openYearRow || yearList.find((y) => y.is_active) || yearList[0] || null;
+
+  const holidayGroups = useMemo(
+    () => groupsOverlappingYear(groupHolidayRows(holidaysApi.data), calendarYear),
+    [holidaysApi.data, calendarYear]
+  );
+  const holidayMap = useMemo(() => holidayDateMap(holidayGroups), [holidayGroups]);
+
+  const calendarEvents = useMemo(() => {
+    const rows = events.data || [];
+    if (!calendarYear) return rows;
+    return rows.filter(
+      (ev) => ev.start_date <= calendarYear.end_date && ev.end_date >= calendarYear.start_date
+    );
+  }, [events.data, calendarYear]);
+
+  const calendarCells = useMemo(
+    () => buildMonthGrid(calYear, calMonth, today),
+    [calYear, calMonth, today]
+  );
+
+  // Land on today when it falls inside the year, otherwise on the year's start,
+  // so opening a different year never leaves the grid on an unrelated month.
+  useEffect(() => {
+    if (!calendarYear) return;
+    const focus =
+      today >= calendarYear.start_date && today <= calendarYear.end_date
+        ? today
+        : calendarYear.start_date;
+    setCalYear(Number(focus.slice(0, 4)));
+    setCalMonth(Number(focus.slice(5, 7)) - 1);
+  }, [calendarYear?.year_id, calendarYear?.start_date, calendarYear?.end_date, today]);
+
+  function shiftCalendar(offset) {
+    const next = shiftMonth(calYear, calMonth, offset);
+    setCalYear(next.year);
+    setCalMonth(next.monthIndex);
+  }
+
+  function eventsOn(iso) {
+    return calendarEvents.filter((ev) => ev.start_date <= iso && ev.end_date >= iso);
+  }
+
+  const yearEventCount = calendarEvents.length;
+  const yearHolidayDays = holidayGroups.reduce((sum, group) => sum + group.days, 0);
 
   return (
     <AdminShell>
@@ -131,6 +207,125 @@ export default function AdminAcademicCalendar() {
                 >
                   {y.is_active ? "Deactivate" : "Activate"}
                 </button>
+              </div>
+            ))}
+          </div>
+
+          <div className={`card ${styles.calendarCard}`}>
+            <div className={styles.calendarTop}>
+              <div className={styles.calendarCopy}>
+                <h2 className={styles.calendarTitle}>
+                  School calendar{calendarYear ? ` · ${calendarYear.name}` : ""}
+                </h2>
+                <span className={styles.calendarHint}>
+                  {holidayGroups.length} closures ({yearHolidayDays} days off) and {yearEventCount}{" "}
+                  {yearEventCount === 1 ? "academic event" : "academic events"} in this year.
+                </span>
+              </div>
+              <div className={styles.calendarNav}>
+                <button
+                  className={styles.monthNav}
+                  type="button"
+                  onClick={() => shiftCalendar(-1)}
+                  aria-label="Previous month"
+                >
+                  <ChevronLeft size={18} aria-hidden="true" />
+                </button>
+                <h3 className={styles.monthTitle}>{monthTitle(calYear, calMonth)}</h3>
+                <button
+                  className={styles.monthNav}
+                  type="button"
+                  onClick={() => shiftCalendar(1)}
+                  aria-label="Next month"
+                >
+                  <ChevronRight size={18} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {holidaysApi.loading && <Spinner />}
+            <ErrorBanner message={holidaysApi.error} />
+
+            <div className={styles.weekdays} aria-hidden="true">
+              {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
+                <span key={day} className={styles.weekday}>{day}</span>
+              ))}
+            </div>
+            <div className={styles.grid}>
+              {calendarCells.map((cell) => {
+                const holiday = holidayMap.get(cell.iso);
+                const dayEvents = eventsOn(cell.iso);
+                const classes = [
+                  styles.cell,
+                  cell.inMonth ? "" : styles.cellOut,
+                  cell.isWeekend ? styles.cellWeekend : "",
+                  cell.isToday ? styles.cellToday : "",
+                  holiday ? styles.cellHoliday : "",
+                ].filter(Boolean).join(" ");
+                return (
+                  <div key={cell.iso} className={classes}>
+                    <span className={styles.dayNumber}>{cell.day}</span>
+                    {holiday && (
+                      <Link
+                        to="/admin/holidays"
+                        className={styles.holidayChip}
+                        title={`Holiday · ${formatHolidaySpan(holiday.start, holiday.end)}. Managed in Holidays.`}
+                      >
+                        {holiday.occasion}
+                      </Link>
+                    )}
+                    {dayEvents.slice(0, 2).map((ev) => (
+                      <span key={ev.event_id} className={styles.eventChip} title={ev.title}>
+                        {ev.title}
+                      </span>
+                    ))}
+                    {dayEvents.length > 2 && (
+                      <span className={styles.moreChip}>+{dayEvents.length - 2} more</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className={styles.legend}>
+              <span className={styles.legendItem}>
+                <span className={`${styles.legendSwatch} ${styles.legendHoliday}`} />
+                School holiday (closure)
+              </span>
+              <span className={styles.legendItem}>
+                <span className={`${styles.legendSwatch} ${styles.legendEvent}`} />
+                Academic event (exam, results, meeting)
+              </span>
+              <span className={styles.legendItem}>
+                <span className={`${styles.legendSwatch} ${styles.legendToday}`} />
+                Today
+              </span>
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="section-label">
+              School closures{calendarYear ? ` in ${calendarYear.name}` : ""}
+            </div>
+            <p className={styles.calendarHint}>
+              Read-only here. Holidays are created and edited on the{" "}
+              <Link to="/admin/holidays" className={styles.closureLink}>Holidays</Link> page and
+              update this calendar automatically. Examinations and academic events are never
+              modified by a holiday.
+            </p>
+            {!holidayGroups.length && (
+              <div className={styles.closureEmpty}>No school closures recorded for this year.</div>
+            )}
+            {holidayGroups.map((group) => (
+              <div key={group.anchor_id} className={styles.closureRow}>
+                <div className={styles.closureCopy}>
+                  <span className={styles.closureName}>{group.occasion}</span>
+                  <span className={styles.closureMeta}>
+                    {formatHolidaySpan(group.start, group.end)} · {group.days}{" "}
+                    {group.days === 1 ? "day" : "days"}
+                  </span>
+                </div>
+                <span className={styles.closureBadge}>Holiday</span>
               </div>
             ))}
           </div>

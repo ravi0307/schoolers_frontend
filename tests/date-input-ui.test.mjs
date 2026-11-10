@@ -91,6 +91,7 @@ test("all application date and month callsites use the shared DatePicker", () =>
     "src/pages/admin/AdminStudents.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminHolidays.jsx",
+    "src/pages/admin/AdminAcademicCalendar.jsx",
     "src/pages/admin/AdminStaff.jsx",
     "src/pages/admin/AdminTripHistory.jsx",
     "src/pages/parent/ParentLeave.jsx",
@@ -103,7 +104,7 @@ test("all application date and month callsites use the shared DatePicker", () =>
     assert.doesNotMatch(src, /<input\b[^>]*type="(?:date|month)"/, `${file} still renders a native date/month input`);
     count += (src.match(/<DatePicker\b/g) || []).length;
   }
-  assert.equal(count, 16, "the audited application callsite count changed unexpectedly");
+  assert.equal(count, 20, "the audited application callsite count changed unexpectedly");
 });
 
 test("week jump date input stays labelled and disables while busy", () => {
@@ -119,6 +120,7 @@ test("every date input has an accessible label", () => {
     "src/pages/admin/AdminStudents.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminHolidays.jsx",
+    "src/pages/admin/AdminAcademicCalendar.jsx",
     "src/pages/admin/AdminStaff.jsx",
     "src/pages/admin/AdminTripHistory.jsx",
     "src/pages/parent/ParentLeave.jsx",
@@ -152,6 +154,7 @@ const callsites = [
   "src/pages/admin/AdminStudents.jsx",
   "src/pages/admin/AdminTeachers.jsx",
   "src/pages/admin/AdminHolidays.jsx",
+  "src/pages/admin/AdminAcademicCalendar.jsx",
   "src/pages/admin/AdminStaff.jsx",
   "src/pages/admin/AdminTripHistory.jsx",
   "src/pages/parent/ParentLeave.jsx",
@@ -166,5 +169,5 @@ test("all application date and month callsites use the shared DatePicker", () =>
     assert.doesNotMatch(src, /<input\b[^>]*type="(?:date|month)"/, `${file} still renders a native date/month input`);
     count += (src.match(/<DatePicker\b/g) || []).length;
   }
-  assert.equal(count, 16, "the audited application callsite count changed unexpectedly");
+  assert.equal(count, 20, "the audited application callsite count changed unexpectedly");
 });

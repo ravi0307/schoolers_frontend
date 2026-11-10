@@ -664,6 +664,67 @@ select option:disabled,
   font-weight: 800;
   color: var(--red-pen);
 }
+.timetable-day-note { font-weight: 600; }
+
+/* A closure is layered over the weekly template: the column is marked closed
+   and the template's periods are paused, never deleted. */
+.timetable-closed-block {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px dashed var(--red-pen);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+}
+.timetable-closed-title {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--red-pen);
+}
+.timetable-closed-name {
+  font-size: var(--font-size-meta);
+  font-weight: 700;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.timetable-closure-notice {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--red-pen);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  background: var(--red-pen-light);
+}
+.timetable-closure-title {
+  font-size: var(--font-size-meta);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--red-pen);
+}
+.timetable-closure-dates {
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  color: var(--ink);
+}
+.timetable-closure-hint {
+  font-size: var(--font-size-meta);
+  color: var(--ink-soft);
+}
+.timetable-preview-closed {
+  font-size: 10px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--red-pen);
+}
 
 /* The per-class summary cards use their own table styles, whose rules are more
    specific than the .data-table ones above — match them here so a holiday
