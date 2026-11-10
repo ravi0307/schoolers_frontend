@@ -17,7 +17,30 @@ export const childrenOfParent = (parentId) =>
   client.get(`/parents/${parentId}/children`).then((r) => r.data);
 export const myChildren = () => client.get("/parents/me/children").then((r) => r.data);
 
-export const listStudents = (params) => client.get("/students", { params }).then((r) => r.data);
+// Paginated student list. Returns the `{ students, total, page, page_size }` envelope.
+export const listStudentsPage = (params) =>
+  client.get("/students", { params }).then((r) => r.data);
+
+// Backwards-compatible helper: returns a flat array of every student matching the
+// filters, walking the paginated endpoint when a school has more than one page.
+export const listStudents = async (params = {}) => {
+  const pageSize = 100;
+  let page = 1;
+  let students = [];
+  let total = Infinity;
+  while (students.length < total) {
+    const data = await listStudentsPage({ ...params, page, page_size: pageSize });
+    if (Array.isArray(data)) return data;
+    const batch = data?.students || [];
+    students = students.concat(batch);
+    total = typeof data?.total === "number" ? data.total : students.length;
+    if (!batch.length) break;
+    page += 1;
+    if (page > 1000) break; // defensive guard against a misbehaving server
+  }
+  return students;
+};
+export const getStudentsSummary = (params) => client.get("/students/summary", { params }).then((r) => r.data);
 export const createStudent = (data) => client.post("/students", data).then((r) => r.data);
 export const updateStudent = (id, data) => client.patch(`/students/${id}`, data).then((r) => r.data);
 export const deleteStudent = (id) => client.delete(`/students/${id}`);
