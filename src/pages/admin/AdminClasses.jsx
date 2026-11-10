@@ -52,15 +52,6 @@ import {
 
 const today = new Date().toISOString().slice(0, 10);
 
-const STATUS_COLORS = {
-  Active: { bg: "#dff3ec", text: "#176b49", border: "#a8d9bd" },
-  Inactive: { bg: "#f7e3e1", text: "#9e302c", border: "#e5b3ad" },
-};
-
-function statusStyle(status) {
-  return STATUS_COLORS[status] || STATUS_COLORS.Active;
-}
-
 function getPersonValue(person, keys) {
   for (const key of keys) {
     const value = person?.[key];
@@ -319,28 +310,24 @@ export default function AdminClasses() {
       value: totalClasses,
       label: "All classes in your school",
       icon: Layout,
-      color: "#104863",
     },
     {
       title: "Total Students",
       value: totalStudents,
       label: "Students enrolled across classes",
       icon: Users,
-      color: "#176b49",
     },
     {
       title: "Classes With Teachers",
       value: classesWithTeacher,
       label: "Have an assigned class teacher",
       icon: CheckCircle,
-      color: "#155e75",
     },
     {
       title: "Classes Without Teachers",
       value: classesWithoutTeacher,
       label: "Awaiting teacher assignment",
       icon: AlertCircle,
-      color: "#8a5a00",
     },
   ];
 
@@ -619,7 +606,6 @@ export default function AdminClasses() {
                     const classId = cls.class_id;
                     const teacher = (teachers || []).find((t) => t.staff_id === cls.class_teacher_id);
                     const isActive = cls.is_active !== false;
-                    const st = statusStyle(isActive ? "Active" : "Inactive");
                     const avatarText = initials(cls.name);
                     const classStudents = studentsByClass[classId] || [];
                     const studentCount = classStudents.length;

@@ -15,5 +15,10 @@ export const classSummary = (class_id, date) =>
 export const getStaffAttendance = (date) =>
   client.get("/attendance/staff", { params: { date_from: date, date_to: date } }).then((r) => r.data);
 
+// Wider window for the staff details drawer so it can show real history
+// instead of a single day relabelled as a history table.
+export const getStaffAttendanceRange = (dateFrom, dateTo) =>
+  client.get("/attendance/staff", { params: { date_from: dateFrom, date_to: dateTo } }).then((r) => r.data);
+
 export const markStaffAttendance = (date, entries) =>
   client.post("/attendance/staff/mark", { date, entries }).then((r) => r.data);

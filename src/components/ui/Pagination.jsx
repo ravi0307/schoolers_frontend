@@ -55,6 +55,7 @@ export default function Pagination({
   pageSizeOptions,
   onPageSizeChange,
   alwaysShow = false,
+  label = "",
 }) {
   if (!total) return null;
   if (!alwaysShow && (!pageSizeOptions || pageSizeOptions.length === 0) && (total <= pageSize || pageCount <= 1)) {
@@ -66,7 +67,7 @@ export default function Pagination({
   return (
     <div className={`pager ${className}`.trim()}>
       <span className="pager-info">
-        Showing {start + 1}–{end} of {total}
+        Showing {start + 1}–{end} of {total}{label ? ` ${label}` : ""}
       </span>
       <div className="pager-controls">
         {pageSizeOptions?.length > 0 && onPageSizeChange && (
