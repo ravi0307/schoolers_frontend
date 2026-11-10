@@ -126,7 +126,8 @@ test("create forms render directly below the page header", () => {
 
   const staff = read("src/pages/admin/AdminStaff.jsx");
   assert.match(staff, /setFormOpen\(true\)/);
-  assert.match(staff, /\{formOpen && \(\s*<Modal/);
+  assert.match(staff, /\{formOpen && \(\s*<>/);
+  assert.match(staff, /styles\.formDrawer/);
 
   const subjects = read("src/pages/admin/AdminSubjects.jsx");
   assert.match(subjects, /setFormOpen\(true\)/);

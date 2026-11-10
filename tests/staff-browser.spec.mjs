@@ -158,13 +158,23 @@ test.describe("Staff Directory browser tests", () => {
         await expect(page.getByText(/Showing 1–10 of \d+ staff members/)).toBeVisible();
       }
 
-      // --- Add Staff form opens in a modal ---
+      // --- Add Staff opens in a side drawer ---
       await page.getByRole("button", { name: /Add Staff/ }).click();
       await expect(page.getByRole("heading", { name: "Add Staff" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Close staff form/ })).toBeVisible();
       await page.waitForTimeout(400);
-      await page.screenshot({ path: path.join(RESULTS_DIR, "staff-add-modal.png") });
-      await page.getByRole("button", { name: "Cancel" }).click();
+      await page.screenshot({ path: path.join(RESULTS_DIR, "staff-add-drawer.png") });
+      await page.getByRole("button", { name: /Close staff form/ }).click();
       await expect(page.getByRole("heading", { name: "Add Staff" })).toBeHidden();
+
+      // --- Edit Staff uses the same drawer, prefilled and Escape-closable ---
+      await page.getByRole("button", { name: /^Edit / }).first().click();
+      await expect(page.getByRole("heading", { name: "Edit Staff" })).toBeVisible();
+      await expect(page.locator('input[placeholder="e.g. Aanya Sen"]')).not.toHaveValue("");
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(RESULTS_DIR, "staff-edit-drawer.png") });
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("heading", { name: "Edit Staff" })).toBeHidden();
 
       assert.deepEqual(errors, [], "no browser errors during the staff workflow");
       await context.close();
@@ -187,6 +197,12 @@ test.describe("Staff Directory browser tests", () => {
         path: path.join(RESULTS_DIR, "staff-mobile.png"),
         fullPage: true,
       });
+
+      await page.getByRole("button", { name: /Add Staff/ }).click();
+      await expect(page.getByRole("heading", { name: "Add Staff" })).toBeVisible();
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: path.join(RESULTS_DIR, "staff-mobile-add-drawer.png") });
+      await page.getByRole("button", { name: /Close staff form/ }).click();
 
       await page.getByRole("button", { name: /View details for/ }).first().click();
       await expect(page.getByRole("heading", { name: "Staff Details" })).toBeVisible();
