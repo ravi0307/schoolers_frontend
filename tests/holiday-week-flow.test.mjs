@@ -281,23 +281,27 @@ test("admin holidays page is routed and linked", () => {
 });
 
 test("both timetables default to the current week and navigate weeks", () => {
-  for (const page of [
-    "src/pages/admin/AdminTimetable.jsx",
-    "src/pages/teacher/TeacherTimetable.jsx",
-  ]) {
-    assertContains(page, [
-      /useState\(\(\) => startOfWeekIso\(\)\)/,
-      /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/,
-      /mergeWeekColumns\(buildWeekColumns\(weekStart\), week\)/,
-      /<WeekSelector weekStart=\{weekStart\} onChange=\{setWeekStart\}/,
-    ]);
-  }
+  assertContains("src/pages/admin/AdminTimetable.jsx", [
+    /useState\(\(\) => startOfWeekIso\(\)\)/,
+    /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/,
+    /mergeWeekColumns\(buildWeekColumns\(weekStart\), week\)/,
+    /shiftWeekIso\(weekStart, -1\)/,
+    /shiftWeekIso\(weekStart, 1\)/,
+    /changeWeek\(startOfWeekIso\(\)\)/,
+  ]);
+  assertContains("src/pages/teacher/TeacherTimetable.jsx", [
+    /useState\(\(\) => startOfWeekIso\(\)\)/,
+    /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/,
+    /mergeWeekColumns\(buildWeekColumns\(weekStart\), week\)/,
+    /<WeekSelector weekStart=\{weekStart\} onChange=\{setWeekStart\}/,
+  ]);
 });
 
 test("both timetables mark holiday columns in red", () => {
   const admin = source("src/pages/admin/AdminTimetable.jsx");
   const teacher = source("src/pages/teacher/TeacherTimetable.jsx");
-  assert.match(admin, /timetable-day-cell\$\{column\.isHoliday \? " timetable-day-holiday" : ""\}/);
+  assert.match(admin, /column\.isHoliday \? styles\.dayHeadHoliday : ""/);
+  assert.match(admin, /styles\.slotHoliday/);
   assert.match(teacher, /className=\{column\.isHoliday \? "timetable-day-holiday" : undefined\}/);
   assertContains("src/components/ui/TimetableWeekHeader.jsx", [
     /className=\{column\.isHoliday \? "timetable-day-holiday" : undefined\}/,
@@ -308,6 +312,9 @@ test("both timetables mark holiday columns in red", () => {
   const css = source("src/styles/global.css");
   assert.match(css, /\.timetable-day-holiday[^}]*var\(--red-pen\)/);
   assert.match(css, /\.timetable-day-holiday[^}]*var\(--red-pen-light\)/);
+  const adminCss = source("src/pages/admin/AdminTimetable.module.css");
+  assert.match(adminCss, /\.dayHeadHoliday\s*\{[^}]*var\(--red-pen-light/);
+  assert.match(adminCss, /\.slotHoliday\s*\{[^}]*var\(--red-pen-light/);
 });
 
 test("week selector offers previous, next, and back-to-this-week", () => {
@@ -323,17 +330,20 @@ test("week selector offers previous, next, and back-to-this-week", () => {
   ]);
 });
 
-test("class timetable summaries stay scrollable and pluralize period counts", () => {
+test("class cards summarise each class without miniature timetables", () => {
   const page = source("src/pages/admin/AdminTimetable.jsx");
-  const css = source("src/styles/global.css");
+  const css = source("src/pages/admin/AdminTimetable.module.css");
   assertContains("src/pages/admin/AdminTimetable.jsx", [
-    /timetable-summary-scroll/,
-    /scope="col"/,
-    /periodCount === 1 \? "period" : "periods"/,
-    /variant="outline"[\s\S]*?className="timetable-class-card-action"/,
+    /styles\.classRail/,
+    /counts\.scheduled/,
+    /counts\.empty/,
+    /scheduled\}/,
+    /No class teacher assigned/,
+    /styles\.classCardSelected/,
   ]);
-  assert.match(css, /grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 31rem\), 1fr\)\)/);
-  assert.doesNotMatch(page, /Weekly timetable summary — select a class to manage periods/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?grid-template-columns/);
+  assert.match(css, /\.classCardSelected/);
+  assert.doesNotMatch(page, /timetable-preview/);
 });
 
 test("teacher timetable stays read-only with the week view", () => {
@@ -359,15 +369,14 @@ test("teacher timetable stays read-only with the week view", () => {
  * note landed under Thu 1 Oct, so the holiday appeared to fall on two days.
  */
 
-test("admin timetable body opens with a corner cell for the header caption", () => {
+test("admin timetable header and body agree on the leading period and time columns", () => {
   const admin = source("src/pages/admin/AdminTimetable.jsx");
-  assert.match(
-    admin,
-    /<tr>\s*\{?\/\*[^*]*\*\/\}?\s*<td className="timetable-week-corner"\s*\/>\s*\{weekColumns\.map/,
-    "admin timetable body must render timetable-week-corner before the day cells"
-  );
-  assert.match(admin, /TimetableWeekHeader columns=\{weekColumns\}/);
-  assert.match(admin, /weekColumns\.map\(\(column\) => \{[\s\S]*?<td/);
+  assert.match(admin, /<th scope="col" className=\{styles\.periodHead\}>/);
+  assert.match(admin, /<th scope="col" className=\{styles\.timeHead\}>/);
+  assert.match(admin, /<th scope="row" className=\{styles\.periodCell\}>/);
+  assert.match(admin, /<td className=\{styles\.timeCell\}>/);
+  assert.match(admin, /visibleColumns\.map\(\(column\) => \{[\s\S]*?<th/);
+  assert.doesNotMatch(admin, /TimetableWeekHeader/);
 });
 
 test("teacher timetable body opens with the same corner cell", () => {
@@ -443,18 +452,20 @@ test("a holiday note renders in the same column as its header flag", () => {
  * which left the arrows near-white on the light page background.
  */
 
-test("week selector lives in the page title row and is available before a class is picked", () => {
+test("week controls live in the page header and work before a class is picked", () => {
   const admin = source("src/pages/admin/AdminTimetable.jsx");
-  const titleRow = admin.slice(admin.indexOf("scr-title-row"), admin.indexOf("scr-title-row") + 600);
-  assert.match(titleRow, /<WeekSelector weekStart=\{weekStart\}/, "selector must sit in the title row");
-  // No longer conditional on a class selection.
-  const selectorCount = (admin.match(/<WeekSelector/g) || []).length;
-  assert.equal(selectorCount, 1, "exactly one WeekSelector on the page");
-  const selectedBlock = admin.slice(
-    admin.indexOf("selected-timetable-label"),
-    admin.indexOf("selected-timetable-label") + 400
+  const controls = admin.slice(
+    admin.indexOf("const headerControls"),
+    admin.indexOf("const headerControls") + 3200
   );
-  assert.ok(!selectedBlock.includes("WeekSelector"), "the per-class label must not carry a second selector");
+  assert.match(controls, /aria-label="Previous week"/, "week navigation must sit in the header");
+  assert.match(controls, /aria-label="Next week"/);
+  assert.match(controls, /aria-label="Jump to week"/);
+  assert.match(controls, /formatWeekRange\(weekStart\)/);
+  assert.match(admin, /action=\{headerControls\}/);
+  // Week navigation is never gated on a class; only Add Period needs one.
+  assert.match(controls, /disabled=\{!selectedClassId\}/);
+  assert.doesNotMatch(admin, /<WeekSelector/);
 });
 
 test("week selector buttons are legible on the light page background", () => {
