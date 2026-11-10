@@ -29,7 +29,7 @@ test("shared action rows place their buttons at the right edge", () => {
 test("shared and responsive page action groups default to right alignment", () => {
   assert.match(read("src/components/ui/FormActions.jsx"), /align = "end"/);
   assert.match(read("src/components/ui/FormActions.module.css"), /\.end\s*\{[^}]*justify-content:\s*flex-end/s);
-  assert.match(read("src/pages/admin/AdminStudents.module.css"), /\.studentActions\s*\{[^}]*justify-content:\s*flex-end/s);
+  assert.match(read("src/pages/admin/AdminStudents.module.css"), /\.actionGroup\s*\{[^}]*justify-content:\s*flex-end/s);
   assert.match(read("src/pages/admin/AdminStaff.module.css"), /\.staffActions\s*\{[^}]*justify-content:\s*flex-end/s);
   assert.match(read("src/pages/admin/AdminRoutes.module.css"), /\.back\s*\{[^}]*justify-self:\s*end/s);
 });
@@ -105,11 +105,8 @@ test("create forms render directly below the page header", () => {
   for (const file of [
     "src/pages/admin/AdminBroadcast.jsx",
     "src/pages/teacher/TeacherBroadcast.jsx",
-    "src/pages/admin/AdminStudents.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
-    "src/pages/admin/AdminSubjects.jsx",
-    "src/pages/admin/AdminStaff.jsx",
     "src/pages/master/MasterSchools.jsx",
   ]) {
     const src = read(file);
@@ -119,6 +116,21 @@ test("create forms render directly below the page header", () => {
       `${file} should render its create form immediately below the page header`
     );
   }
+
+  // Student, Staff, and Subject open their create form in an overlay (a
+  // drawer or a modal) driven from the same header action slot, so the form
+  // is still reachable from the header without an inline duplicate.
+  const students = read("src/pages/admin/AdminStudents.jsx");
+  assert.match(students, /onClick=\{handleOpenAdd\}/);
+  assert.match(students, /<StudentAddDrawer[\s\S]*?open=\{openAdd\}/);
+
+  const staff = read("src/pages/admin/AdminStaff.jsx");
+  assert.match(staff, /setFormOpen\(true\)/);
+  assert.match(staff, /\{formOpen && \(\s*<Modal/);
+
+  const subjects = read("src/pages/admin/AdminSubjects.jsx");
+  assert.match(subjects, /setFormOpen\(true\)/);
+  assert.match(subjects, /\{formOpen && \(\s*<Modal/);
 });
 
 test("route create form opens inside the route card below its head", () => {
@@ -155,16 +167,18 @@ test("gallery form state stays in sync in both controlled and uncontrolled modes
 
 test("header actions hide while their own form is open", () => {
   // Avoids showing the Add button twice (header plus an open form below it).
+  // Student and Staff open an overlay instead, so there is no inline second
+  // button and the header action can stay put.
   for (const file of [
     "src/pages/admin/AdminBroadcast.jsx",
     "src/pages/teacher/TeacherBroadcast.jsx",
-    "src/pages/admin/AdminStudents.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
-    "src/pages/admin/AdminSubjects.jsx",
-    "src/pages/admin/AdminStaff.jsx",
     "src/pages/master/MasterSchools.jsx",
   ]) {
     assert.match(read(file), /action=\{!formOpen && \(/, `${file} should hide its header action while the form is open`);
   }
+  assert.doesNotMatch(read("src/pages/admin/AdminStudents.jsx"), /action=\{!formOpen && \(/);
+  assert.doesNotMatch(read("src/pages/admin/AdminStaff.jsx"), /action=\{!formOpen && \(/);
+  assert.doesNotMatch(read("src/pages/admin/AdminSubjects.jsx"), /action=\{!formOpen && \(/);
 });

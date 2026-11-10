@@ -49,7 +49,7 @@ test("admin staff page can read and mark staff attendance", () => {
   assert.match(page, /import \* as attendanceApi/);
   assert.match(page, /attendanceApi\s*\.\s*getStaffAttendance\s*\(/);
   assert.match(page, /attendanceApi\s*\.\s*markStaffAttendance\s*\(/);
-  assert.match(page, /toggleAttendance/);
+  assert.match(page, /toggleDrawerAttendance/);
 });
 
 test("staff attendance defaults to Present and toggles both ways", () => {
@@ -59,11 +59,11 @@ test("staff attendance defaults to Present and toggles both ways", () => {
     /if \(!seeded\[id\]\) seeded\[id\] = "Present"/,
     "staff with no row today must default to Present"
   );
-  assert.match(
-    page,
-    /statuses\[staffId\] === "Present" \? "Absent" : "Present"/,
-    "the toggle must flip Present <-> Absent"
-  );
+  // Each row exposes an explicit Present and Absent button, so both states
+  // stay reachable and the saved status is never inferred from a single
+  // binary toggle.
+  assert.match(page, /toggleDrawerAttendance\("Present", staffId\)/);
+  assert.match(page, /toggleDrawerAttendance\("Absent", staffId\)/);
 });
 
 test("staff attendance default is not silently persisted as a record", () => {
@@ -81,7 +81,8 @@ test("staff attendance default is not silently persisted as a record", () => {
 test("a staff attendance toggle is rendered for every staff row", () => {
   const page = source(ADMIN_STAFF);
   assert.match(page, /aria-pressed=\{status === "Present"\}/);
-  assert.match(page, /toggleAttendance/);
+  assert.match(page, /aria-pressed=\{status === "Absent"\}/);
+  assert.match(page, /toggleDrawerAttendance/);
 });
 
 test("toggling staff attendance cannot expand the staff detail row", () => {

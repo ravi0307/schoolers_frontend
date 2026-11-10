@@ -79,17 +79,18 @@ test("the staff form recognizes and round-trips the Sub-Admin label", () => {
 test("sub-admin rows hide edit and remove from non-admin sessions", () => {
   assert.match(
     adminStaff,
-    /const canManageRow =\s*canAssignSubAdmin \|\| person\.role_category !== "Sub-Admin"/
+    /const canManageRow = \(person\) =>\s*canAssignSubAdmin \|\| person\.role_category !== "Sub-Admin"/
   );
-  // Both actions render only inside the gate. (`.*?` spans the `=>` inside
-  // the onClick handler — `[^>]*` would stop at the arrow's `>`.)
+  // Both icon actions render only inside the gate. The gate wraps a fragment
+  // whose handlers call startEdit/remove for that row.
   assert.match(
     adminStaff,
-    /\{canManageRow \? \(\s*<>\s*<button.*?startEdit\(person\)\}>Edit<\/button>\s*<button.*?remove\(staffId\)\}>Remove<\/button>/
+    /\{canManageRow\(person\) \? \(\s*<>[\s\S]*?startEdit\(person\)[\s\S]*?setRemoveId\(staffId\)[\s\S]*?<\/>\s*\) : null\}/
   );
   // Attendance toggles stay outside the gate: marking staff present is an
   // ordinary school operation for both admin tiers.
-  assert.match(adminStaff, /onClick=\{\(\) => toggleAttendance\(staffId\)\}/);
+  assert.match(adminStaff, /toggleDrawerAttendance\("Present", staffId\)/);
+  assert.match(adminStaff, /toggleDrawerAttendance\("Absent", staffId\)/);
 });
 
 test("admin-equivalent display gates admit the sub-admin tier", () => {

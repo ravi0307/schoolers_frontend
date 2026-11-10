@@ -20,7 +20,6 @@ import {
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
-import FormField from "../../components/ui/FormField";
 import DatePicker from "../../components/ui/DatePicker";
 import Modal from "../../components/ui/Modal";
 import { apiErrorMessage } from "../../api/client";
@@ -43,35 +42,87 @@ import {
   CheckCircle,
   XCircle,
   Clock,
-  ChevronRight,
   FileText,
-  Download as DownloadIcon,
+  User as UserIcon,
+  Briefcase,
+  Phone,
+  MapPin,
+  Mail,
+  AlertCircle,
 } from "lucide-react";
 
 const today = new Date().toISOString().slice(0, 10);
 
-const ROLE_COLORS = {
-  Teacher: { bg: "#dceef2", text: "#155e75", border: "#9cc3d3" },
-  Pilot: { bg: "#edeaf7", text: "#5b3a9c", border: "#c7b6e8" },
-  "Office Assistant": { bg: "#dff3ec", text: "#176b49", border: "#a8d9bd" },
-  "Sub-Admin": { bg: "#fdeece", text: "#8a5a00", border: "#e2c48e" },
-  default: { bg: "#eaf1f4", text: "#536a77", border: "#bacbd3" },
+const ROLE_TONE = {
+  Teacher: "roleTeacher",
+  Pilot: "rolePilot",
+  "Office Assistant": "roleOffice",
+  "Sub-Admin": "roleSubAdmin",
 };
 
-const ATTENDANCE_STYLES = {
-  Present: { bg: "#dff3ec", text: "#176b49", border: "#a8d9bd", icon: CheckCircle },
-  Absent: { bg: "#f7e3e1", text: "#9e302c", border: "#e5b3ad", icon: XCircle },
-  "Not Marked": { bg: "#fffbeb", text: "#8a5a00", border: "#e2c48e", icon: Clock },
-  "On leave": { bg: "#f3e8ff", text: "#7c3aed", border: "#d8b4fe", icon: Clock },
-  "Half day": { bg: "#fffbeb", text: "#8a5a00", border: "#e2c48e", icon: Clock },
+const ATTENDANCE_TONE = {
+  Present: "attendancePresent",
+  Absent: "attendanceAbsent",
+  "On leave": "attendanceLeave",
+  "Half day": "attendanceHalf",
+  "Not Marked": "attendanceNotMarked",
 };
 
-function roleStyle(role) {
-  return ROLE_COLORS[role] || ROLE_COLORS.default;
+const ATTENDANCE_ICON = {
+  Present: CheckCircle,
+  Absent: XCircle,
+  "On leave": Clock,
+  "Half day": Clock,
+  "Not Marked": Clock,
+};
+
+function roleClass(role) {
+  return styles[ROLE_TONE[role]] || styles.roleOther;
 }
 
-function attendanceStyle(status) {
-  return ATTENDANCE_STYLES[status] || ATTENDANCE_STYLES["Not Marked"];
+function attendanceClass(status) {
+  return styles[ATTENDANCE_TONE[status]] || styles.attendanceNotMarked;
+}
+
+function attendanceIcon(status) {
+  return ATTENDANCE_ICON[status] || Clock;
+}
+
+function formatDateShort(iso) {
+  if (!iso) return "";
+  const date = new Date(iso + "T00:00:00");
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleDateString(undefined, {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function DetailRow({ label, value, children }) {
+  const empty = value === null || value === undefined || value === "";
+  return (
+    <div className={styles.detailRow}>
+      <span className={styles.detailLabel}>{label}</span>
+      <span className={`${styles.detailValue} ${empty && !children ? styles.detailEmpty : ""}`}>
+        {children || (empty ? "Not provided" : value)}
+      </span>
+    </div>
+  );
+}
+
+function DetailCard({ icon: Icon, title, children }) {
+  return (
+    <section className={styles.detailCard}>
+      <h3 className={styles.detailCardTitle}>
+        <span className={styles.detailCardIcon}>
+          <Icon size={16} aria-hidden="true" />
+        </span>
+        {title}
+      </h3>
+      <div className={styles.detailList}>{children}</div>
+    </section>
+  );
 }
 
 function formatDateReadable(iso) {
@@ -83,6 +134,14 @@ function formatDateReadable(iso) {
     day: "numeric",
     year: "numeric",
   });
+}
+
+function isoDaysAgo(iso, days) {
+  if (!iso) return "";
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
 }
 
 function getStaffValue(person, keys) {
@@ -125,7 +184,6 @@ export default function AdminStaff() {
   const { user } = useAuth();
   const canAssignSubAdmin = user?.role === "admin";
 
-  const [attendanceDate, setAttendanceDate] = useState(today);
   const [statuses, setStatuses] = useState({});
   const [saved, setSaved] = useState({});
   const [savingId, setSavingId] = useState(null);
@@ -134,6 +192,13 @@ export default function AdminStaff() {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("");
   const [attendanceFilter, setAttendanceFilter] = useState("");
+  const [attendanceDate, setAttendanceDate] = useState(today);
+  const [applied, setApplied] = useState({
+    search: "",
+    role: "",
+    attendance: "",
+    date: today,
+  });
   const [pageSize, setPageSize] = useState(10);
 
   // Drawer state
@@ -165,20 +230,14 @@ export default function AdminStaff() {
   // Remove dialog state
   const [removeOpen, setRemoveOpen] = useState(false);
   const [removeId, setRemoveId] = useState(null);
-  const [removeSubmitting, setRemoveSubmitting] = useState(false);
 
   const allStaff = (data || []).map(normalizeStaffPerson);
 
   // Fetch attendance for the selected date
-  const { data: attendanceData } = useApi(
-    () => attendanceApi.getStaffAttendance(attendanceDate),
-    [attendanceDate]
-  );
-
   useEffect(() => {
     let cancelled = false;
     attendanceApi
-      .getStaffAttendance(attendanceDate)
+      .getStaffAttendance(applied.date)
       .then((rows) => {
         if (cancelled) return;
         const seeded = {};
@@ -198,7 +257,7 @@ export default function AdminStaff() {
     return () => {
       cancelled = true;
     };
-  }, [attendanceDate, allStaff.length]);
+  }, [applied.date, allStaff.length]);
 
   // Summary counts from actual attendance records
   const totalStaff = allStaff.length;
@@ -211,41 +270,38 @@ export default function AdminStaff() {
   }, [saved]);
   const notMarkedCount = totalStaff - recordedCount;
 
-  // Drawer staff attendance summary (from historical records)
+  // Drawer staff attendance summary (last 30 days ending on the applied date)
   const drawerStaffStatus = useMemo(() => {
     return statuses[drawerStaffId] || "Present";
   }, [statuses, drawerStaffId]);
-  const drawerAttStyle = useMemo(() => {
-    return attendanceStyle(drawerStaffStatus);
-  }, [drawerStaffStatus]);
   const drawerPresentDays = useMemo(() => {
     return (drawerAttendance || []).filter((r) => r.status === "Present").length;
   }, [drawerAttendance]);
   const drawerAbsentDays = useMemo(() => {
     return (drawerAttendance || []).filter((r) => r.status === "Absent").length;
   }, [drawerAttendance]);
-  const drawerNotMarkedDays = useMemo(() => {
-    return (drawerAttendance || []).filter((r) => r.status === "Not Marked").length;
+  const drawerRecordedDays = useMemo(() => {
+    return new Set((drawerAttendance || []).map((r) => r.date)).size;
   }, [drawerAttendance]);
 
   // Filter staff
   const filteredData = useMemo(() => {
     return allStaff.filter((person) => {
-      const q = search.trim().toLowerCase();
+      const q = applied.search.toLowerCase();
       const matchesSearch =
         !q ||
         `${person.name || ""} ${person.role_title || ""} ${person.email || ""} ${person.staff_id || person.id}`.toLowerCase().includes(q);
 
       const matchesRole =
-        !roleFilter || person.role_category === roleFilter || person.role_title === roleFilter;
+        !applied.role || person.role_category === applied.role || person.role_title === applied.role;
 
       const status = statuses[person.staff_id || person.id] || "Present";
       const matchesAttendance =
-        !attendanceFilter || status === attendanceFilter;
+        !applied.attendance || status === applied.attendance;
 
       return matchesSearch && matchesRole && matchesAttendance;
     });
-  }, [allStaff, search, roleFilter, attendanceFilter, statuses]);
+  }, [allStaff, applied, statuses]);
 
   const pager = usePagination(filteredData, pageSize);
 
@@ -287,7 +343,7 @@ export default function AdminStaff() {
       try {
         const [staffRes, attRes] = await Promise.all([
           peopleApi.listStaff().then((list) => list.find((s) => (s.staff_id || s.id) === drawerStaffId)),
-          attendanceApi.getStaffAttendance(attendanceDate),
+          attendanceApi.getStaffAttendanceRange(isoDaysAgo(applied.date, 29), applied.date),
         ]);
         if (cancelled) return;
         const staff = staffRes ? normalizeStaffPerson(staffRes) : null;
@@ -303,24 +359,25 @@ export default function AdminStaff() {
     }
     load();
     return () => { cancelled = true; };
-  }, [drawerOpen, drawerStaffId, attendanceDate]);
+  }, [drawerOpen, drawerStaffId, applied.date]);
 
-  async function toggleDrawerAttendance(status) {
-    if (!drawerStaffId) return;
-    const previous = statuses[drawerStaffId];
-    setStatuses((cur) => ({ ...cur, [drawerStaffId]: status }));
-    setSavingId(drawerStaffId);
+  async function toggleDrawerAttendance(status, staffId = drawerStaffId) {
+    if (!staffId) return;
+    const previous = statuses[staffId];
+    setStatuses((cur) => ({ ...cur, [staffId]: status }));
+    setSavingId(staffId);
     try {
-      await attendanceApi.markStaffAttendance(attendanceDate, [
-        { staff_id: drawerStaffId, status },
+      await attendanceApi.markStaffAttendance(applied.date, [
+        { staff_id: staffId, status },
       ]);
-      setSaved((cur) => ({ ...cur, [drawerStaffId]: status }));
-      // Refresh drawer attendance rows
-      const rows = await attendanceApi.getStaffAttendance(attendanceDate);
-      setDrawerAttendance((rows || []).filter((r) => r.staff_id === drawerStaffId));
+      setSaved((cur) => ({ ...cur, [staffId]: status }));
+      if (staffId === drawerStaffId) {
+        const rows = await attendanceApi.getStaffAttendanceRange(isoDaysAgo(applied.date, 29), applied.date);
+        setDrawerAttendance((rows || []).filter((r) => r.staff_id === staffId));
+      }
       toast(`Attendance marked as ${status}`);
     } catch (err) {
-      setStatuses((cur) => ({ ...cur, [drawerStaffId]: previous }));
+      setStatuses((cur) => ({ ...cur, [staffId]: previous }));
       toast(apiErrorMessage(err));
     } finally {
       setSavingId(null);
@@ -449,36 +506,14 @@ export default function AdminStaff() {
 
   async function removeStaff() {
     if (!removeId) return;
-    setRemoveSubmitting(true);
     try {
       await peopleApi.deleteStaff(removeId);
       toast("Staff removed");
-      setExpandedId((current) => (current === removeId ? null : current));
       setRemoveOpen(false);
       setRemoveId(null);
       refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
-    } finally {
-      setRemoveSubmitting(false);
-    }
-  }
-
-  async function toggleAttendance(staffId) {
-    const next = statuses[staffId] === "Present" ? "Absent" : "Present";
-    const previous = statuses[staffId];
-    setStatuses((cur) => ({ ...cur, [staffId]: next }));
-    setSavingId(staffId);
-    try {
-      await attendanceApi.markStaffAttendance(attendanceDate, [
-        { staff_id: staffId, status: next },
-      ]);
-      setSaved((cur) => ({ ...cur, [staffId]: next }));
-    } catch (err) {
-      setStatuses((cur) => ({ ...cur, [staffId]: previous }));
-      toast(apiErrorMessage(err));
-    } finally {
-      setSavingId(null);
     }
   }
 
@@ -486,7 +521,7 @@ export default function AdminStaff() {
     if (!allStaff.length) return;
     if (
       !window.confirm(
-        `Mark all ${allStaff.length} staff members as Present for ${formatDateReadable(attendanceDate)}? This cannot be undone.`
+        `Mark all ${allStaff.length} staff members as Present for ${formatDateReadable(applied.date)}? This cannot be undone.`
       )
     ) {
       return;
@@ -497,7 +532,7 @@ export default function AdminStaff() {
     }));
     setMarkingAll(true);
     try {
-      await attendanceApi.markStaffAttendance(attendanceDate, entries);
+      await attendanceApi.markStaffAttendance(applied.date, entries);
       setStatuses(
         (cur) => ({ ...cur, ...Object.fromEntries(entries.map((e) => [e.staff_id, "Present"])) })
       );
@@ -512,8 +547,6 @@ export default function AdminStaff() {
     }
   }
 
-  let expandedId = null;
-
   const canManageRow = (person) =>
     canAssignSubAdmin || person.role_category !== "Sub-Admin";
 
@@ -525,37 +558,62 @@ export default function AdminStaff() {
     </span>
   );
 
-  const currentDateDisplay = formatDateReadable(attendanceDate);
+  const currentDateDisplay = formatDateReadable(applied.date);
+
+  // Draft filter values are committed by Apply Filters so typing a search
+  // does not reshuffle the table on every keystroke.
+  function applyFilters() {
+    setApplied({
+      search: search.trim().toLowerCase(),
+      role: roleFilter,
+      attendance: attendanceFilter,
+      date: attendanceDate,
+    });
+    pager.setPage(1);
+  }
+
+  function clearFilters() {
+    setSearch("");
+    setRoleFilter("");
+    setAttendanceFilter("");
+    setAttendanceDate(today);
+    setApplied({ search: "", role: "", attendance: "", date: today });
+    pager.setPage(1);
+  }
 
   // Summary cards
   const summaryCards = [
     {
+      key: "total",
+      tone: "summaryTotal",
       title: "Total Staff",
       value: totalStaff,
       label: "Active staff members",
       icon: Users,
-      color: "#104863",
     },
     {
+      key: "present",
+      tone: "summaryPresent",
       title: "Present",
       value: presentCount,
       label: "Marked present today",
       icon: CheckCircle,
-      color: "#176b49",
     },
     {
+      key: "absent",
+      tone: "summaryAbsent",
       title: "Absent",
       value: absentCount,
       label: "Marked absent today",
       icon: XCircle,
-      color: "#9e302c",
     },
     {
+      key: "notMarked",
+      tone: "summaryNotMarked",
       title: "Not Marked",
       value: notMarkedCount,
       label: "Attendance not recorded",
       icon: Clock,
-      color: "#8a5a00",
     },
   ];
 
@@ -575,25 +633,26 @@ export default function AdminStaff() {
       <PageHeader
         title="Staff Directory"
         subtitle="Manage staff members, their roles and daily attendance."
+        icon={<Users size={22} aria-hidden="true" />}
         badge={staffCountBadge}
         action={
-          <>
+          <div className={styles.headerActions}>
             <span className={styles.headerDate}>
               <Calendar size={14} aria-hidden="true" />
               {currentDateDisplay}
             </span>
             <button
-              className={`btn primary ${styles.addStaffBtn}`}
+              className={styles.addStaffBtn}
               type="button"
               onClick={() => {
                 resetForm();
                 setFormOpen(true);
               }}
             >
-              <Plus size={14} aria-hidden="true" />
-              <span>+ Add Staff</span>
+              <Plus size={16} aria-hidden="true" />
+              <span>Add Staff</span>
             </button>
-          </>
+          </div>
         }
       />
 
@@ -617,9 +676,9 @@ export default function AdminStaff() {
               <XIcon size={16} aria-hidden="true" />
             </button>
           </div>
-          <form className={`${styles.staffForm} card`} onSubmit={submitForm}>
-            <div className={styles.formGrid}>
-              <div className={styles.field}>
+          <form className={styles.staffForm} onSubmit={submitForm}>
+            <div className="grid2 form-grid">
+              <div className="field">
                 <label>Full name <span className={styles.required}>*</span></label>
                 <input
                   required
@@ -628,7 +687,7 @@ export default function AdminStaff() {
                   placeholder="e.g. Aanya Sen"
                 />
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Role / Title <span className={styles.required}>*</span></label>
                 <Select
                   required
@@ -650,7 +709,7 @@ export default function AdminStaff() {
                 </Select>
               </div>
               {roleCategory === "Other staff" ? (
-                <div className={`${styles.field} ${styles.fieldSpan2}`}>
+                <div className="field span-2">
                   <label>Staff title <span className={styles.required}>*</span></label>
                   <input
                     required
@@ -661,7 +720,7 @@ export default function AdminStaff() {
                 </div>
               ) : null}
               {roleCategory === "Pilot" ? (
-                <div className={`${styles.field} ${styles.fieldSpan2}`}>
+                <div className="field span-2">
                   <label>Driving License <span className={styles.required}>*</span></label>
                   <input
                     required
@@ -671,7 +730,7 @@ export default function AdminStaff() {
                   />
                 </div>
               ) : null}
-              <div className={styles.field}>
+              <div className="field">
                 <label>Phone <span className={styles.required}>*</span></label>
                 <input
                   required
@@ -682,7 +741,7 @@ export default function AdminStaff() {
                   maxLength={15}
                 />
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Email ID <span className={styles.required}>*</span></label>
                 <input
                   required
@@ -692,7 +751,7 @@ export default function AdminStaff() {
                   placeholder="name@example.com"
                 />
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Date of birth <span className={styles.required}>*</span></label>
                 <DatePicker
                   required
@@ -702,7 +761,7 @@ export default function AdminStaff() {
                   aria-label="Date of birth"
                 />
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Marital status <span className={styles.required}>*</span></label>
                 <Select
                   required
@@ -717,7 +776,7 @@ export default function AdminStaff() {
                   <option value="Widowed">Widowed</option>
                 </Select>
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Gender <span className={styles.required}>*</span></label>
                 <Select
                   required
@@ -731,7 +790,7 @@ export default function AdminStaff() {
                   <option value="Other">Other</option>
                 </Select>
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Aadhaar card number <span className={styles.required}>*</span></label>
                 <input
                   required
@@ -742,7 +801,7 @@ export default function AdminStaff() {
                   maxLength={14}
                 />
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Present address <span className={styles.required}>*</span></label>
                 <textarea
                   required
@@ -752,7 +811,7 @@ export default function AdminStaff() {
                   placeholder="Current residential address"
                 />
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Permanent address <span className={styles.required}>*</span></label>
                 <textarea
                   required
@@ -762,7 +821,7 @@ export default function AdminStaff() {
                   placeholder="Permanent address"
                 />
               </div>
-              <div className={styles.field}>
+              <div className="field">
                 <label>Emergency contact number <span className={styles.required}>*</span></label>
                 <input
                   required
@@ -774,7 +833,7 @@ export default function AdminStaff() {
                 />
               </div>
             </div>
-            <div className={styles.ctaRow}>
+            <div className="cta-row">
               <button
                 className="btn ghost"
                 type="button"
@@ -809,105 +868,80 @@ export default function AdminStaff() {
           {/* Summary Cards */}
           <div className={styles.summaryGrid}>
             {summaryCards.map((card) => (
-              <div
-                key={card.title}
-                className={`${styles.summaryCard} ${styles[`summary${card.title.replace(/\s/g, "")}`]}`}
-              >
+              <div key={card.key} className={`${styles.summaryCard} ${styles[card.tone]}`}>
                 <div className={styles.summaryIconWrap}>
-                  <card.icon size={20} aria-hidden="true" />
+                  <card.icon size={22} aria-hidden="true" />
                 </div>
-                <div className={styles.summaryValue}>{card.value}</div>
-                <div className={styles.summaryTitle}>{card.title}</div>
-                <div className={styles.summaryLabel}>{card.label}</div>
+                <div className={styles.summaryContent}>
+                  <div className={styles.summaryValue}>{card.value}</div>
+                  <div className={styles.summaryTitle}>{card.title}</div>
+                  <div className={styles.summaryLabel}>{card.label}</div>
+                </div>
               </div>
             ))}
           </div>
 
           {/* Filter Toolbar */}
-          <div className={styles.filterToolbar}>
-            <div className={`${styles.filterGroup} ${styles.searchGroup}`}>
-              <FormField label="Search Staff">
-                <div className={styles.searchInputWrap}>
-                  <SearchIcon size={16} aria-hidden="true" />
-                  <input
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder="Search by staff name, ID or email…"
-                    aria-label="Search by staff name"
-                  />
-                </div>
-              </FormField>
+          <div className={styles.filterBar}>
+            <div className={`${styles.filterField} ${styles.searchField}`}>
+              <label className={styles.filterLabel} htmlFor="staff-search">Search Staff</label>
+              <div className={styles.searchWrap}>
+                <SearchIcon size={16} className={styles.searchIcon} aria-hidden="true" />
+                <input
+                  id="staff-search"
+                  className={styles.searchInput}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") applyFilters(); }}
+                  placeholder="Search by staff name, ID or email…"
+                />
+              </div>
             </div>
-            <div className={styles.filterGroup}>
-              <FormField label="Role">
-                <Select
-                  value={roleFilter}
-                  onChange={(e) => setRoleFilter(e.target.value)}
-                  aria-label="Role"
-                >
-                  <option value="">All Roles</option>
-                  {roleOptions.map((r) => (
-                    <option key={r} value={r}>
-                      {r}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="staff-role">Role</label>
+              <Select
+                id="staff-role"
+                value={roleFilter}
+                onChange={(e) => setRoleFilter(e.target.value)}
+                aria-label="Role"
+              >
+                <option value="">All Roles</option>
+                {roleOptions.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </Select>
             </div>
-            <div className={styles.filterGroup}>
-              <FormField label="Attendance Status">
-                <Select
-                  value={attendanceFilter}
-                  onChange={(e) => setAttendanceFilter(e.target.value)}
-                  aria-label="Attendance Status"
-                >
-                  <option value="">All Status</option>
-                  {attendanceStatusOptions.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
-                    </option>
-                  ))}
-                </Select>
-              </FormField>
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="staff-attendance">Attendance Status</label>
+              <Select
+                id="staff-attendance"
+                value={attendanceFilter}
+                onChange={(e) => setAttendanceFilter(e.target.value)}
+                aria-label="Attendance Status"
+              >
+                <option value="">All Status</option>
+                {attendanceStatusOptions.map((s) => (
+                  <option key={s} value={s}>{s}</option>
+                ))}
+              </Select>
             </div>
-            <div className={`${styles.filterGroup} ${styles.dateGroup}`}>
-              <FormField label="Attendance Date">
-                <div className={styles.dateInputWrap}>
-                  <Calendar size={16} aria-hidden="true" />
-                  <DatePicker
-                    value={attendanceDate}
-                    onChange={(e) => setAttendanceDate(e.target.value)}
-                    aria-label="Attendance date"
-                    className={styles.datePickerInput}
-                  />
-                </div>
-              </FormField>
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="staff-attendance-date">Attendance Date</label>
+              <DatePicker
+                id="staff-attendance-date"
+                value={attendanceDate}
+                onChange={(e) => setAttendanceDate(e.target.value)}
+                aria-label="Attendance date"
+                className={styles.dateInput}
+              />
             </div>
             <div className={styles.filterActions}>
-              <button
-                className={`btn primary sm ${styles.applyFilters}`}
-                type="button"
-                onClick={() => {
-                  pager.setPage(1);
-                  toast("Filters applied");
-                }}
-              >
+              <button className={styles.applyButton} type="button" onClick={applyFilters}>
                 <FilterIcon size={14} aria-hidden="true" />
-                <span>Apply Filters</span>
+                Apply Filters
               </button>
-              <button
-                className="btn ghost sm"
-                type="button"
-                onClick={() => {
-                  setSearch("");
-                  setRoleFilter("");
-                  setAttendanceFilter("");
-                  setAttendanceDate(today);
-                  pager.setPage(1);
-                  toast("Filters cleared");
-                }}
-              >
-                <span>Clear Filters</span>
+              <button className={styles.clearButton} type="button" onClick={clearFilters}>
+                Clear Filters
               </button>
             </div>
           </div>
@@ -915,19 +949,16 @@ export default function AdminStaff() {
           {/* Staff Directory Table */}
           <div className={styles.tableCard}>
             <div className={styles.tableHeader}>
-              <div className={styles.tableTitle}>
-                <Users size={16} aria-hidden="true" />
-                <span>Staff Members ({filteredData.length})</span>
-              </div>
+              <h2 className={styles.tableTitle}>
+                <Users size={18} aria-hidden="true" />
+                Staff Members ({filteredData.length})
+              </h2>
               {filteredData.length > 0 && (
                 <button
-                  className={`btn primary sm ${styles.markAllPresentBtn}`}
+                  className={styles.markAllButton}
                   type="button"
                   onClick={markAllPresent}
-                  disabled={
-                    markingAll ||
-                    (absentCount === 0 && notMarkedCount === 0)
-                  }
+                  disabled={markingAll || (absentCount === 0 && notMarkedCount === 0)}
                 >
                   {markingAll ? "Saving…" : (
                     <>
@@ -940,145 +971,137 @@ export default function AdminStaff() {
             </div>
 
             {filteredData.length ? (
-              <table className={styles.staffTable}>
-                <thead>
-                  <tr>
-                    <th className={styles.colStaffMember}>Staff Member</th>
-                    <th className={styles.colRole}>Role</th>
-                    <th className={styles.colAttendance}>Attendance</th>
-                    <th className={styles.colContact}>Contact</th>
-                    <th className={styles.colActions}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pager.pageItems.map((person) => {
-                    const staffId = person.staff_id || person.id;
-                    const status = statuses[staffId] || "Present";
-                    const attStyle = attendanceStyle(status);
-                    const roleSt = roleStyle(person.role_title || person.role_category || "Other staff");
-                    const emailValue = person.email || "";
-                    const avatarText = initials(person.name);
+              <div className={styles.tableScroll}>
+                <table className={styles.staffTable}>
+                  <thead>
+                    <tr>
+                      <th className={styles.colStaffMember}>Staff Member</th>
+                      <th className={styles.colRole}>Role</th>
+                      <th className={styles.colAttendance}>Attendance</th>
+                      <th className={styles.colContact}>Contact</th>
+                      <th className={styles.colActions}>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pager.pageItems.map((person) => {
+                      const staffId = person.staff_id || person.id;
+                      const status = statuses[staffId] || "Present";
+                      const roleLabel = person.role_title || person.role_category || "Other staff";
+                      const emailValue = person.email || "";
 
-                    return (
-                      <tr key={staffId} className={styles.staffRow}>
-                        <td className={styles.colStaffMemberCell}>
-                          <div className={styles.staffMemberWrap}>
-                            <div className={styles.avatar}>{avatarText}</div>
-                            <div className={styles.staffInfo}>
-                              <div className={styles.staffName}>{person.name}</div>
-                              <div className={styles.staffId}>STAFF${String(staffId).padStart(3, "0")}</div>
+                      return (
+                        <tr key={staffId} className={styles.staffRow}>
+                          <td className={styles.colStaffMember}>
+                            <div className={styles.staffMemberWrap}>
+                              <div className={styles.avatar}>{initials(person.name)}</div>
+                              <div className={styles.staffInfo}>
+                                <div className={styles.staffName}>{person.name}</div>
+                                <div className={styles.staffId}>STAFF{String(staffId).padStart(3, "0")}</div>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className={styles.colRoleCell}>
-                          <span
-                            className={styles.roleBadge}
-                            style={{
-                              backgroundColor: roleSt.bg,
-                              color: roleSt.text,
-                              borderColor: roleSt.border,
-                            }}
-                          >
-                            {person.role_title || person.role_category || "Other staff"}
-                          </span>
-                        </td>
-                        <td className={styles.colAttendanceCell}>
-                          <div className={styles.attendanceCellWrap}>
-                            <span className={styles.attendanceBadge}>
-                              <attStyle.icon size={12} aria-hidden="true" />
-                              {status}
+                          </td>
+                          <td className={styles.colRole}>
+                            <span className={`${styles.roleBadge} ${roleClass(roleLabel)}`}>
+                              {roleLabel}
                             </span>
-                            <div className={styles.attendanceControls}>
-                              <button
-                                className={`btn ghost sm ${styles.attendanceBtn} ${status === "Present" ? styles.attendanceBtnActive : ""}`}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleDrawerAttendance("Present");
-                                }}
-                                disabled={savingId === staffId}
-                                title="Mark present"
-                                aria-pressed={status === "Present"}
-                              >
-                                <CheckCircle size={12} aria-hidden="true" />
-                                Present
-                              </button>
-                              <button
-                                className={`btn ghost sm ${styles.attendanceBtn} ${status === "Absent" ? styles.attendanceBtnActive : ""}`}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleDrawerAttendance("Absent");
-                                }}
-                                disabled={savingId === staffId}
-                                title="Mark absent"
-                                aria-pressed={status === "Absent"}
-                              >
-                                <XCircle size={12} aria-hidden="true" />
-                                Absent
-                              </button>
+                          </td>
+                          <td className={styles.colAttendance}>
+                            <div className={styles.attendanceCellWrap}>
+                              <div className={styles.attendanceControls} role="group" aria-label={`Attendance for ${person.name}`}>
+                                <button
+                                  className={`${styles.attendanceToggle} ${status === "Present" ? styles.attendanceTogglePresent : ""}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleDrawerAttendance("Present", staffId);
+                                  }}
+                                  disabled={savingId === staffId}
+                                  title="Mark present"
+                                  aria-pressed={status === "Present"}
+                                >
+                                  <CheckCircle size={12} aria-hidden="true" />
+                                  Present
+                                </button>
+                                <button
+                                  className={`${styles.attendanceToggle} ${status === "Absent" ? styles.attendanceToggleAbsent : ""}`}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    toggleDrawerAttendance("Absent", staffId);
+                                  }}
+                                  disabled={savingId === staffId}
+                                  title="Mark absent"
+                                  aria-pressed={status === "Absent"}
+                                >
+                                  <XCircle size={12} aria-hidden="true" />
+                                  Absent
+                                </button>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                        <td className={styles.colContactCell}>
-                          {emailValue ? (
-                            <a href={`mailto:${emailValue}`} className={styles.contactLink}>
-                              {emailValue}
-                            </a>
-                          ) : (
-                            <span className={styles.contactNotProvided}>Not provided</span>
-                          )}
-                        </td>
-                        <td className={styles.colActionsCell}>
-                          <div className={styles.actionsWrap}>
-                            <button
-                              className="btn ghost sm"
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openDrawer(staffId);
-                              }}
-                              title="View Details"
-                              aria-label={`View details for ${person.name}`}
-                            >
-                              <EyeIcon size={14} aria-hidden="true" />
-                            </button>
-                            {canManageRow(person) ? (
-                              <>
-                                <button
-                                  className="btn ghost sm"
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    startEdit(person);
-                                  }}
-                                  title="Edit"
-                                  aria-label={`Edit ${person.name}`}
-                                >
-                                  <EditIcon size={14} aria-hidden="true" />
-                                </button>
-                                <button
-                                  className={`btn ghost sm ${styles.removeBtn}`}
-                                  type="button"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    setRemoveId(staffId);
-                                    setRemoveOpen(true);
-                                  }}
-                                  title="Remove"
-                                  aria-label={`Remove ${person.name}`}
-                                >
-                                  <TrashIcon size={14} aria-hidden="true" />
-                                </button>
-                              </>
-                            ) : null}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          </td>
+                          <td className={`${styles.colContact} ${styles.contactCell}`}>
+                            {emailValue ? (
+                              <a href={`mailto:${emailValue}`} className={styles.contactLink}>
+                                <Mail size={14} aria-hidden="true" />
+                                {emailValue}
+                              </a>
+                            ) : (
+                              <span className={styles.contactNotProvided}>
+                                <span aria-hidden="true">—</span> Not provided
+                              </span>
+                            )}
+                          </td>
+                          <td className={styles.colActions}>
+                            <div className={styles.staffActions}>
+                              <button
+                                className={styles.iconButton}
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  openDrawer(staffId);
+                                }}
+                                title="View details"
+                                aria-label={`View details for ${person.name}`}
+                              >
+                                <EyeIcon size={15} aria-hidden="true" />
+                              </button>
+                              {canManageRow(person) ? (
+                                <>
+                                  <button
+                                    className={styles.iconButton}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      startEdit(person);
+                                    }}
+                                    title="Edit"
+                                    aria-label={`Edit ${person.name}`}
+                                  >
+                                    <EditIcon size={15} aria-hidden="true" />
+                                  </button>
+                                  <button
+                                    className={`${styles.iconButton} ${styles.removeButton}`}
+                                    type="button"
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      setRemoveId(staffId);
+                                      setRemoveOpen(true);
+                                    }}
+                                    title="Remove"
+                                    aria-label={`Remove ${person.name}`}
+                                  >
+                                    <TrashIcon size={15} aria-hidden="true" />
+                                  </button>
+                                </>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             ) : (
               <div className={styles.emptyState}>
                 <Empty>No staff members match your search or filters.</Empty>
@@ -1086,10 +1109,10 @@ export default function AdminStaff() {
             )}
 
             {/* Pagination Footer */}
-            <Pagination
-              {...pager}
+            <Pagination {...pager}
               pageSize={pageSize}
-              pageSizeOptions={[5, 10, 20]}
+              pageSizeOptions={[10, 20, 50]}
+              label="staff members"
               onPageSizeChange={(size) => {
                 setPageSize(size);
                 pager.setPage(1);
@@ -1120,313 +1143,185 @@ export default function AdminStaff() {
             onClick={closeDrawer}
             aria-hidden="true"
           />
-          <div
-            className={`${styles.drawerPanel} ${drawerLoading ? styles.drawerLoading : ""}`}
+          <aside
+            className={styles.drawer}
             role="dialog"
             aria-modal="true"
-            aria-labelledby="drawer-title"
+            aria-labelledby="staff-drawer-title"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className={styles.drawerHeader}>
-              <div className={styles.drawerHeaderTop}>
-                <span className={styles.drawerHeaderTitle}>Staff Details</span>
-                <button
-                  className="btn ghost sm"
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    closeDrawer();
-                  }}
-                  aria-label="Close"
-                >
-                  <XIcon size={16} aria-hidden="true" />
-                </button>
-              </div>
-                <div className={styles.drawerAvatarWrap}>
-                  <div className={styles.drawerAvatar}>
-                    {drawerStaff ? initials(drawerStaff.name) : "?"}
-                  </div>
-                </div>
-                <div className={styles.drawerInfo}>
-                  <h2 id="drawer-title" className={styles.drawerName}>
-                    {drawerStaff ? drawerStaff.name : "Loading…"}
-                  </h2>
-                  <div className={styles.drawerStaffId}>
-                    STAFF{String(drawerStaffId).padStart(3, "0")}
-                  </div>
-                  <div className={styles.drawerRoleBadge}>
-                    <span
-                      className={styles.roleBadge}
-                      style={{
-                        backgroundColor: roleStyle(
-                          drawerStaff?.role_title ||
-                          drawerStaff?.role_category ||
-                          "Other staff"
-                        ).bg,
-                        color: roleStyle(
-                          drawerStaff?.role_title ||
-                          drawerStaff?.role_category ||
-                          "Other staff"
-                        ).text,
-                        borderColor: roleStyle(
-                          drawerStaff?.role_title ||
-                          drawerStaff?.role_category ||
-                          "Other staff"
-                        ).border,
-                      }}
-                    >
-                      {drawerStaff
-                        ? drawerStaff.role_title ||
-                          drawerStaff.role_category ||
-                          "Other staff"
-                        : ""}
-                    </span>
-                    <span
-                      className={styles.employmentStatus}
-                      style={{
-                        backgroundColor:
-                          drawerStaff?.is_active === false
-                            ? "#f7e3e1"
-                            : "#dff3ec",
-                        color:
-                          drawerStaff?.is_active === false
-                            ? "#9e302c"
-                            : "#176b49",
-                        borderColor:
-                          drawerStaff?.is_active === false
-                            ? "#e5b3ad"
-                            : "#a8d9bd",
-                      }}
-                    >
-                      {drawerStaff?.is_active === false ? "Inactive" : "Active"}
-                    </span>
-                  </div>
-                  {canManageRow(
-                    drawerStaff || { role_category: "Other staff" }
-                  ) && (
-                    <button
-                      className={`btn ghost sm ${styles.editDrawerBtn}`}
-                      type="button"
-                      onClick={() => {
-                        setDrawerOpen(false);
-                        if (drawerStaff) startEdit(drawerStaff);
-                      }}
-                      title="Edit staff"
-                      aria-label="Edit staff"
-                    >
-                      <EditIcon size={14} aria-hidden="true" />
-                      Edit
-                    </button>
-                  )}
-                </div>
-              </div>
-
-            <div className={styles.drawerTabs}>
+            <div className={styles.drawerTop}>
+              <h2 id="staff-drawer-title" className={styles.drawerTitle}>Staff Details</h2>
               <button
-                className={styles.drawerTabBtn + (drawerTab === "profile" ? " " + styles.drawerTabActive : "")}
+                className={styles.closeButton}
                 type="button"
-                onClick={() => setDrawerTab("profile")}
-                role="tab"
-                aria-selected={drawerTab === "profile"}
+                onClick={closeDrawer}
+                aria-label="Close staff details"
               >
-                <Users size={14} aria-hidden="true" />
-                Profile
-              </button>
-              <button
-                className={styles.drawerTabBtn + (drawerTab === "attendance" ? " " + styles.drawerTabActive : "")}
-                type="button"
-                onClick={() => setDrawerTab("attendance")}
-                role="tab"
-                aria-selected={drawerTab === "attendance"}
-              >
-                <Clock size={14} aria-hidden="true" />
-                Attendance
-              </button>
-              <button
-                className={styles.drawerTabBtn + (drawerTab === "documents" ? " " + styles.drawerTabActive : "")}
-                type="button"
-                onClick={() => setDrawerTab("documents")}
-                role="tab"
-                aria-selected={drawerTab === "documents"}
-              >
-                <FileText size={14} aria-hidden="true" />
-                Documents
+                <XIcon size={18} aria-hidden="true" />
               </button>
             </div>
 
-            <div className={styles.drawerContent}>
+            <div className={styles.drawerIdentity}>
+              <div className={styles.drawerAvatar}>
+                {drawerStaff ? initials(drawerStaff.name) : "…"}
+              </div>
+              <div className={styles.drawerIdentityText}>
+                <h3 className={styles.drawerName}>
+                  {drawerStaff ? drawerStaff.name : "Loading…"}
+                </h3>
+                <div className={styles.drawerStaffId}>
+                  STAFF{String(drawerStaffId).padStart(3, "0")}
+                </div>
+                {drawerStaff && (
+                  <div className={styles.drawerBadges}>
+                    <span className={`${styles.roleBadge} ${roleClass(drawerStaff.role_title || drawerStaff.role_category)}`}>
+                      {drawerStaff.role_title || drawerStaff.role_category || "Other staff"}
+                    </span>
+                    <span className={`${styles.employmentStatus} ${drawerStaff.is_active === false ? styles.employmentInactive : styles.employmentActive}`}>
+                      {drawerStaff.is_active === false ? "Inactive" : "Active"}
+                    </span>
+                  </div>
+                )}
+              </div>
+              {canManageRow(drawerStaff || { role_category: "Other staff" }) && (
+                <button
+                  className={styles.editButton}
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    if (drawerStaff) startEdit(drawerStaff);
+                  }}
+                  aria-label="Edit staff"
+                >
+                  <EditIcon size={14} aria-hidden="true" />
+                  Edit
+                </button>
+              )}
+            </div>
+
+            <div className={styles.drawerTabs} role="tablist" aria-label="Staff details sections">
+              {[
+                { id: "profile", label: "Profile", icon: UserIcon },
+                { id: "attendance", label: "Attendance", icon: Clock },
+                { id: "documents", label: "Documents", icon: FileText },
+              ].map((tab) => (
+                <button
+                  key={tab.id}
+                  className={`${styles.drawerTab} ${drawerTab === tab.id ? styles.drawerTabActive : ""}`}
+                  type="button"
+                  onClick={() => setDrawerTab(tab.id)}
+                  role="tab"
+                  aria-selected={drawerTab === tab.id}
+                >
+                  <tab.icon size={15} aria-hidden="true" />
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            <div className={styles.drawerBody}>
               {drawerLoading ? (
                 <div className={styles.drawerLoadingState}>
                   <Spinner label="Loading staff details…" />
                 </div>
               ) : drawerTab === "profile" ? (
-                <div className={styles.drawerSection}>
-                  <h3 className={styles.drawerSectionTitle}>Profile</h3>
+                <div className={styles.detailStack}>
+                  <DetailCard icon={UserIcon} title="Personal Information">
+                    <DetailRow label="Full Name" value={drawerStaff?.name} />
+                    <DetailRow label="Date of Birth" value={formatDateShort(drawerStaff?.date_of_birth)} />
+                    <DetailRow label="Gender" value={drawerStaff?.gender} />
+                    <DetailRow label="Marital Status" value={drawerStaff?.marital_status} />
+                    <DetailRow label="Aadhaar Number" value={drawerStaff?.aadhaar_number} />
+                  </DetailCard>
 
-                  {/* Personal Information */}
-                  <div className={styles.drawerSectionCard}>
-                    <h4 className={styles.drawerSectionCardTitle}>Personal Information</h4>
-                    <div className={styles.drawerSectionCardGrid}>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Full Name</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.name || "Not provided"}
-                        </span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Date of Birth</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.date_of_birth || "Not provided"}
-                        </span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Gender</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.gender || "Not provided"}
-                        </span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Marital Status</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.marital_status || "Not provided"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  <DetailCard icon={Briefcase} title="Employment Information">
+                    <DetailRow label="Staff ID" value={`STAFF${String(drawerStaffId).padStart(3, "0")}`} />
+                    <DetailRow label="Role / Designation" value={drawerStaff?.role_title || drawerStaff?.role_category} />
+                    <DetailRow label="Joining Date" value={null} />
+                    <DetailRow label="Employment Status">
+                      <span className={`${styles.employmentStatus} ${drawerStaff?.is_active === false ? styles.employmentInactive : styles.employmentActive}`}>
+                        {drawerStaff?.is_active === false ? "Inactive" : "Active"}
+                      </span>
+                    </DetailRow>
+                    {drawerStaff?.driving_license ? (
+                      <DetailRow label="Driving License" value={drawerStaff.driving_license} />
+                    ) : null}
+                  </DetailCard>
 
-                  {/* Employment Information */}
-                  <div className={styles.drawerSectionCard}>
-                    <h4 className={styles.drawerSectionCardTitle}>Employment Information</h4>
-                    <div className={styles.drawerSectionCardGrid}>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Staff ID</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          STAFF{String(drawerStaffId).padStart(3, "0")}
-                        </span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Role / Designation</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.role_title || drawerStaff?.role_category || "Not provided"}
-                        </span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Joining Date</span>
-                        <span className={styles.drawerCardFieldValue}>Not provided</span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Employment Status</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.is_active === false ? "Inactive" : "Active"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  <DetailCard icon={Phone} title="Contact Information">
+                    <DetailRow label="Phone Number" value={drawerStaff?.phone} />
+                    <DetailRow label="Email Address" value={drawerStaff?.email} />
+                  </DetailCard>
 
-                  {/* Contact Information */}
-                  <div className={styles.drawerSectionCard}>
-                    <h4 className={styles.drawerSectionCardTitle}>Contact Information</h4>
-                    <div className={styles.drawerSectionCardGrid}>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Phone Number</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.phone || "Not provided"}
-                        </span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Email Address</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.email || "Not provided"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  <DetailCard icon={MapPin} title="Address Information">
+                    <DetailRow label="Present Address" value={drawerStaff?.present_address} />
+                    <DetailRow label="Permanent Address" value={drawerStaff?.permanent_address} />
+                  </DetailCard>
 
-                  {/* Address Information */}
-                  <div className={styles.drawerSectionCard}>
-                    <h4 className={styles.drawerSectionCardTitle}>Address Information</h4>
-                    <div className={styles.drawerSectionCardGrid}>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Present Address</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.present_address || "Not provided"}
-                        </span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Permanent Address</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.permanent_address || "Not provided"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Emergency Contact */}
-                  <div className={styles.drawerSectionCard}>
-                    <h4 className={styles.drawerSectionCardTitle}>Emergency Contact</h4>
-                    <div className={styles.drawerSectionCardGrid}>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Contact Person</span>
-                        <span className={styles.drawerCardFieldValue}>Not provided</span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Relationship</span>
-                        <span className={styles.drawerCardFieldValue}>Not provided</span>
-                      </div>
-                      <div className={styles.drawerCardFieldRow}>
-                        <span className={styles.drawerCardFieldLabel}>Phone Number</span>
-                        <span className={styles.drawerCardFieldValue}>
-                          {drawerStaff?.emergency_contact || "Not provided"}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                  <DetailCard icon={AlertCircle} title="Emergency Contact">
+                    <DetailRow label="Phone Number" value={drawerStaff?.emergency_contact} />
+                  </DetailCard>
                 </div>
               ) : drawerTab === "attendance" ? (
-                <div className={styles.drawerSection}>
-                  <h3 className={styles.drawerSectionTitle}>Attendance</h3>
-                  <div className={styles.drawerAttendanceSummary}>
-                    <span className={styles.drawerAttLabel}>Present</span>
-                    <span className={styles.drawerAttValue}>{drawerPresentDays}</span>
-                    <span className={styles.drawerAttLabel}>Absent</span>
-                    <span className={styles.drawerAttValue}>{drawerAbsentDays}</span>
-                    <span className={styles.drawerAttLabel}>Not Marked</span>
-                    <span className={styles.drawerAttValue}>{drawerNotMarkedDays}</span>
-                    <span className={styles.drawerAttLabel}>Current Status</span>
-                    <span
-                      className={styles.drawerAttBadge}
-                      style={{
-                        backgroundColor: drawerAttStyle.bg,
-                        color: drawerAttStyle.text,
-                        borderColor: drawerAttStyle.border,
-                      }}
-                    >
-                      <drawerAttStyle.icon size={12} aria-hidden="true" />
-                      {drawerStaffStatus}
-                    </span>
+                <div className={styles.detailStack}>
+                  <div className={styles.attendanceStats}>
+                    <div className={styles.attendanceStat}>
+                      <span className={`${styles.attendanceStatValue} ${styles.statPresent}`}>{drawerPresentDays}</span>
+                      <span className={styles.attendanceStatLabel}>Present</span>
+                    </div>
+                    <div className={styles.attendanceStat}>
+                      <span className={`${styles.attendanceStatValue} ${styles.statAbsent}`}>{drawerAbsentDays}</span>
+                      <span className={styles.attendanceStatLabel}>Absent</span>
+                    </div>
+                    <div className={styles.attendanceStat}>
+                      <span className={styles.attendanceStatValue}>{drawerRecordedDays}</span>
+                      <span className={styles.attendanceStatLabel}>Days recorded</span>
+                    </div>
                   </div>
+
+                  <DetailCard icon={Clock} title="Current Status">
+                    <DetailRow label="Attendance Date" value={formatDateReadable(applied.date)} />
+                    <div className={styles.currentStatusRow}>
+                      <span className={styles.detailLabel}>Status</span>
+                      <span className={`${styles.attendanceBadge} ${attendanceClass(drawerStaffStatus)}`}>
+                        {(() => {
+                          const StatusIcon = attendanceIcon(drawerStaffStatus);
+                          return <StatusIcon size={12} aria-hidden="true" />;
+                        })()}
+                        {drawerStaffStatus}
+                      </span>
+                    </div>
+                  </DetailCard>
+
                   <div className={styles.drawerAttendanceControls}>
                     <button
-                      className={`btn primary sm ${styles.drawerAttBtn}`}
+                      className={`${styles.drawerAttButton} ${styles.drawerAttButtonPresent}`}
                       type="button"
                       onClick={() => toggleDrawerAttendance("Present")}
                       disabled={savingId === drawerStaffId}
                     >
-                      <CheckCircle size={14} aria-hidden="true" />
+                      <CheckCircle size={15} aria-hidden="true" />
                       Mark Present
                     </button>
                     <button
-                      className={`btn ghost sm ${styles.drawerAttBtn} ${styles.drawerAttBtnDanger}`}
+                      className={`${styles.drawerAttButton} ${styles.drawerAttButtonAbsent}`}
                       type="button"
                       onClick={() => toggleDrawerAttendance("Absent")}
                       disabled={savingId === drawerStaffId}
                     >
-                      <XCircle size={14} aria-hidden="true" />
+                      <XCircle size={15} aria-hidden="true" />
                       Mark Absent
                     </button>
                   </div>
-                  <div className={styles.drawerAttendanceHistory}>
-                    <h4 className={styles.drawerHistoryTitle}>Attendance History</h4>
+
+                  <section className={styles.detailCard}>
+                    <h3 className={styles.detailCardTitle}>
+                      <span className={styles.detailCardIcon}>
+                        <Calendar size={16} aria-hidden="true" />
+                      </span>
+                      Last 30 Days
+                    </h3>
                     {drawerAttendance.length > 0 ? (
                       <table className={styles.drawerHistoryTable}>
                         <thead>
@@ -1436,45 +1331,41 @@ export default function AdminStaff() {
                           </tr>
                         </thead>
                         <tbody>
-                          {drawerAttendance.map((row) => {
-                            const rowStyle = attendanceStyle(row.status);
-                            return (
-                              <tr key={row.attendance_id}>
-                                <td>{formatDateReadable(row.date)}</td>
-                                <td>
-                                  <span
-                                    className={styles.attendanceBadge}
-                                    style={{
-                                      backgroundColor: rowStyle.bg,
-                                      color: rowStyle.text,
-                                      borderColor: rowStyle.border,
-                                    }}
-                                  >
-                                    {row.status}
-                                  </span>
-                                </td>
-                              </tr>
-                            );
-                          })}
+                          {drawerAttendance
+                            .slice()
+                            .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+                            .map((row) => {
+                              const RowIcon = attendanceIcon(row.status);
+                              return (
+                                <tr key={row.attendance_id || `${row.staff_id}-${row.date}`}>
+                                  <td>{formatDateReadable(row.date)}</td>
+                                  <td>
+                                    <span className={`${styles.attendanceBadge} ${attendanceClass(row.status)}`}>
+                                      <RowIcon size={12} aria-hidden="true" />
+                                      {row.status}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
                         </tbody>
                       </table>
                     ) : (
-                      <div className={styles.drawerEmpty}>
-                        <Empty>No attendance history recorded.</Empty>
-                      </div>
+                      <p className={styles.detailEmpty}>No attendance recorded in the last 30 days.</p>
                     )}
-                  </div>
+                  </section>
                 </div>
               ) : (
-                <div className={styles.drawerSection}>
-                  <h3 className={styles.drawerSectionTitle}>Documents</h3>
-                  <div className={styles.drawerEmpty}>
-                    <Empty>No documents available for this staff member.</Empty>
-                  </div>
+                <div className={styles.drawerEmptyCard}>
+                  <span className={styles.drawerEmptyIcon}>
+                    <FileText size={22} aria-hidden="true" />
+                  </span>
+                  <h3>No documents on file</h3>
+                  <p>Documents uploaded for this staff member will appear here.</p>
                 </div>
               )}
             </div>
-          </div>
+          </aside>
         </>
       )}
     </AdminShell>

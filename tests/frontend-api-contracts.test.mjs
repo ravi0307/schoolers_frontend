@@ -709,9 +709,9 @@ test("pagination caps every list at 25 records per page", () => {
   assertContains("src/pages/admin/AdminStudents.jsx", [
     /usePagination\(/,
     /pager\.pageItems\.map/,
-    /<option value="10">10<\/option>/,
-    /<option value="20">20<\/option>/,
-    /<option value="50">50<\/option>/,
+    /<option value=\{10\}>10<\/option>/,
+    /<option value=\{20\}>20<\/option>/,
+    /<option value=\{50\}>50<\/option>/,
     /Showing \{students\.length \? pager\.start \+ 1 : 0\}–\{pager\.end\} of \{pager\.total\} students/,
   ]);
 
@@ -2132,16 +2132,21 @@ test("shared form grids and table scroll hosts shrink safely on narrow viewports
   assert.match(css, /\.form-grid \{ gap: 12px 16px; \}/);
   assert.match(css, /\.form-grid \.field \{ margin-bottom: 0; \}/);
   assert.match(css, /\.form-grid > \.span-2, \.form-grid > \.cta-row \{ grid-column: 1 \/ -1; \}/);
-  for (const file of [
-    "src/pages/admin/AdminStaff.jsx",
-    "src/pages/admin/AdminStudents.jsx",
-  ]) {
-    assert.match(
-      source(file),
-      /className="grid2 form-grid"/,
-      `${file} should lay its create form out in two columns`
-    );
-  }
+  // The staff modal rides the shared grid2 stack; the student drawer ships its
+  // own two-column form grid that collapses to one column on a phone.
+  assert.match(
+    source("src/pages/admin/AdminStaff.jsx"),
+    /className="grid2 form-grid"/,
+    "AdminStaff.jsx should lay its create form out in two columns"
+  );
+  assert.match(
+    source("src/components/admin/StudentAddDrawer.jsx"),
+    /className=\{styles\.formGrid\}/,
+    "StudentAddDrawer.jsx should lay its create form out in two columns"
+  );
+  const studentDrawerCss = source("src/components/admin/StudentAddDrawer.module.css");
+  assert.match(studentDrawerCss, /\.formGrid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
+  assert.match(studentDrawerCss, /@media[\s\S]*?\.formGrid \{[^}]*grid-template-columns: 1fr/s);
   const layout = source("src/components/layout/WebLayout.module.css");
   assert.match(layout, /@media \(max-width: 1023px\)[\s\S]*?\.content\s*\{[^}]*overflow-x:\s*clip/s);
 });
@@ -2174,25 +2179,28 @@ test("Add Staff and Add Student pair fields into two-column rows without holes",
   );
   const lastStaffField = staff.slice(0, staff.indexOf("cta-row")).lastIndexOf("Emergency contact number");
   assert.ok(lastStaffField > staff.indexOf("Permanent address"), `${staffFile}: Emergency contact should close the field rows`);
-  assert.match(staff, /<div className="cta-row">[\s\S]*?Add Staff[\s\S]*?Cancel/);
+  assert.match(staff, /<div className="cta-row">[\s\S]*?Cancel[\s\S]*?Add Staff/);
 
-  const { body: student, file: studentFile } = formBody("src/pages/admin/AdminStudents.jsx");
-  assert.match(student, /<div className="span-2">\s*<ImageUpload/, `${studentFile}: photo upload should span both columns`);
-  assert.match(student, /<div className="span-2">\s*<DocumentUpload/, `${studentFile}: document upload should span both columns`);
+  // The student create form lives in the add drawer's own two-column grid.
+  const studentFile = "src/components/admin/StudentAddDrawer.jsx";
+  const student = source(studentFile);
+  const studentForm = student.match(
+    /<div className=\{styles\.formGrid\}>([\s\S]*?)<\/div>\s*<div className=\{styles\.ctaRow\}>/
+  );
+  assert.ok(studentForm, `${studentFile} should wrap its create form in the two-column grid`);
+  const studentBody = studentForm[1];
+  assert.match(studentBody, /\{styles\.field\} span-2`\}>\s*<ImageUpload/, `${studentFile}: photo upload should span both columns`);
+  assert.match(studentBody, /\{styles\.field\} span-2[^`]*`\}>\s*<DocumentUpload/, `${studentFile}: document upload should span both columns`);
   assert.match(
-    student,
-    /<div className="field span-2">\s*<label>Parent address<\/label>/,
+    studentBody,
+    /\{styles\.field\} span-2 full-width`\}>\s*<label>Address<\/label>/,
     `${studentFile}: the parent address textarea should span both columns`
   );
   assert.ok(
-    student.indexOf("Parent emergency number") < student.indexOf("Parent address"),
+    studentBody.indexOf("Emergency number") < studentBody.indexOf("<label>Address</label>"),
     `${studentFile}: email/emergency should pair before the full-width address row`
   );
-  assert.ok(
-    student.indexOf("Parent address") < student.indexOf("cta-row"),
-    `${studentFile}: the address row should close the field rows`
-  );
-  assert.match(student, /<div className="cta-row">[\s\S]*?Add Student[\s\S]*?Cancel/);
+  assert.match(student, /\{styles\.ctaRow\}[\s\S]*?Cancel[\s\S]*?Add Student/);
 });
 
 test("the profile page lays its cards out in a grid, not one tall stack", () => {
