@@ -1,5 +1,23 @@
-import { useCallback, useMemo, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle,
+  BookOpen,
+  CalendarClock,
+  CalendarDays,
+  CalendarX2,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  ClipboardCopy,
+  Download,
+  Eraser,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
@@ -7,361 +25,663 @@ import * as timetableApi from "../../api/timetable";
 import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
 import { ErrorBanner } from "../../components/ui/Primitives";
-import DurationSelect from "../../components/ui/DurationSelect";
-import WeekSelector from "../../components/ui/WeekSelector";
-import Select from "../../components/ui/Select";
-import Button from "../../components/ui/Button";
-import Card from "../../components/ui/Card";
-import DataTable from "../../components/ui/DataTable";
-import EmptyState from "../../components/ui/EmptyState";
-import LoadingState from "../../components/ui/LoadingState";
+import Modal from "../../components/ui/Modal";
 import PageHeader from "../../components/ui/PageHeader";
-import TimetableWeekHeader from "../../components/ui/TimetableWeekHeader";
+import Select from "../../components/ui/Select";
+import LoadingState from "../../components/ui/LoadingState";
+import EmptyState from "../../components/ui/EmptyState";
+import DatePicker from "../../components/ui/DatePicker";
 import { apiErrorMessage } from "../../api/client";
 import {
-  TIMETABLE_DAYS as DAYS,
-  toTimeInput,
-  displayTime,
+  TIMETABLE_DAYS,
   buildCreatePeriodPayload,
   buildUpdateEntryPayload,
-  startOfWeekIso,
   buildWeekColumns,
-  mergeWeekColumns,
-  holidayNamesByWeekday,
+  displayTime,
   formatHolidayDate,
+  formatWeekRange,
+  isValidTimeRange,
+  mergeWeekColumns,
+  resolveEntryTimes,
+  shiftWeekIso,
+  startOfWeekIso,
+  toIsoDate,
+  toTimeInput,
 } from "../../utils/timetableFlow";
+import {
+  buildTimetablePdfModel,
+  downloadTimetablePdf,
+} from "../../utils/timetablePdf";
+import styles from "./AdminTimetable.module.css";
 
-// Add an integer number of hours and minutes to an "HH:MM" string and return
-// the result as a zero-padded "HH:MM" string. Rolls past midnight (capped at
-// 23:59). Returns "" when the input is invalid.
-function addDurationToTime(start, hours, minutes) {
-  if (!start || !/^\d{1,2}:\d{2}$/.test(start)) return "";
-  const [sh, sm] = start.split(":").map(Number);
-  if (!Number.isFinite(sh) || !Number.isFinite(sm)) return "";
-  const total = (sh * 60 + sm) + (Number(hours) || 0) * 60 + (Number(minutes) || 0);
-  const wrapped = ((total % (24 * 60)) + 24 * 60) % (24 * 60);
-  const eh = Math.floor(wrapped / 60);
-  const em = wrapped % 60;
-  return `${String(eh).padStart(2, "0")}:${String(em).padStart(2, "0")}`;
+const TONE_COUNT = 10;
+const EMPTY_DRAWER = {
+  mode: "create",
+  entry: null,
+  day: "Mon",
+  periodId: "",
+  start: "",
+  end: "",
+  subjectId: "",
+  teacherId: "",
+};
+
+const EVENT_LABELS = {
+  exam_period: "Exam period",
+  revision: "Revision",
+  result_date: "Results",
+  other: "Event",
+};
+
+/** A stable pastel tone per subject, so a colour never moves between weeks. */
+function subjectTone(subjectId) {
+  const numeric = Number(subjectId);
+  const index = Number.isFinite(numeric) && numeric > 0 ? numeric % TONE_COUNT : 0;
+  return styles[`tone${index}`];
 }
 
-// Compute the difference between two "HH:MM" times as { hours, minutes }.
-// Used to populate the duration dropdowns when the edit form is opened with
-// an existing start/end pair.
-function timeDifference(start, end) {
-  if (!start || !end) return { hours: "0", minutes: "0" };
-  const [sh, sm] = start.split(":").map(Number);
-  const [eh, em] = end.split(":").map(Number);
-  if (![sh, sm, eh, em].every(Number.isFinite)) return { hours: "0", minutes: "0" };
-  let mins = (eh * 60 + em) - (sh * 60 + sm);
-  if (mins < 0) mins += 24 * 60;
-  return { hours: String(Math.floor(mins / 60)), minutes: String(mins % 60) };
+function shortClock(value) {
+  const text = String(value || "");
+  return /^\d{2}:\d{2}/.test(text) ? text.slice(0, 5) : text;
+}
+
+function cellRange(start, end) {
+  const left = shortClock(toTimeInput(start) || start);
+  const right = shortClock(toTimeInput(end) || end);
+  return left && right ? `${left} – ${right}` : left || right || "";
+}
+
+function periodRange(periodTime) {
+  const [start = "", end = ""] = String(periodTime || "").split(" - ");
+  return [toTimeInput(start), toTimeInput(end)];
+}
+
+function addMinutesToTime(start, minutes) {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(start || "");
+  if (!match) return "";
+  const total = Math.min(
+    Number(match[1]) * 60 + Number(match[2]) + minutes,
+    23 * 60 + 59,
+  );
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
+}
+
+function buildPeriodRows(periods, entries) {
+  const rows = new Map();
+  for (const period of periods || []) {
+    rows.set(String(period.period_id), {
+      period_id: period.period_id,
+      period_no: period.period_no,
+      period_time: period.period_time,
+    });
+  }
+  // An entry can outlive a deleted/renamed period row; keep its slot visible
+  // rather than quietly dropping a real lesson from the grid.
+  for (const entry of entries || []) {
+    const key = String(entry.period_id);
+    if (rows.has(key)) continue;
+    const [start, end] = resolveEntryTimes(entry, new Map());
+    rows.set(key, {
+      period_id: entry.period_id,
+      period_no: null,
+      period_time: start && end ? `${displayTime(start)} - ${displayTime(end)}` : "",
+    });
+  }
+  return [...rows.values()].sort(
+    (a, b) =>
+      (a.period_no ?? Number.MAX_SAFE_INTEGER) -
+        (b.period_no ?? Number.MAX_SAFE_INTEGER) ||
+      Number(a.period_id) - Number(b.period_id),
+  );
+}
+
+function buildEventDateMap(events) {
+  const map = new Map();
+  for (const event of events || []) {
+    if (!event?.start_date || !event?.end_date) continue;
+    const cursor = new Date(`${event.start_date}T12:00:00`);
+    const end = new Date(`${event.end_date}T12:00:00`);
+    if (Number.isNaN(cursor.getTime()) || Number.isNaN(end.getTime())) continue;
+    while (cursor <= end) {
+      map.set(toIsoDate(cursor), event);
+      cursor.setDate(cursor.getDate() + 1);
+    }
+  }
+  return map;
+}
+
+/**
+ * A destructive confirmation with visible, light-surface buttons.
+ *
+ * The shared ConfirmDialog styles its Cancel with `.btn.ghost`, which the
+ * portal themes light-on-dark for the sidebar; inside a light dialog that
+ * renders white on white. Modal still owns Escape, focus trapping and the
+ * backdrop click, so only the panel and its buttons live here.
+ */
+function ConfirmAction({
+  open,
+  title,
+  message,
+  confirmLabel = "Confirm",
+  busy = false,
+  onConfirm,
+  onCancel,
+}) {
+  if (!open) return null;
+  return (
+    <Modal
+      onClose={onCancel}
+      titleId="timetable-confirm-title"
+      overlayClassName="confirm-overlay"
+      panelClassName={styles.confirmPanel}
+    >
+      <div className={styles.confirmTitle} id="timetable-confirm-title">
+        {title}
+      </div>
+      <p className={styles.confirmMessage}>{message}</p>
+      <div className={styles.confirmActions}>
+        <button
+          className={styles.secondaryButton}
+          type="button"
+          onClick={onCancel}
+          disabled={busy}
+        >
+          Cancel
+        </button>
+        <button
+          className={styles.dangerButton}
+          type="button"
+          onClick={onConfirm}
+          disabled={busy}
+        >
+          {confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
 }
 
 export default function AdminTimetable() {
+  const toast = useToast();
   const { data: classes, loading: classesLoading, error: classesError } = useApi(
     () => academicsApi.listClasses(),
-    []
+    [],
   );
+  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: periods, refetch: refetchPeriods } = useApi(
+    () => academicsApi.listPeriods(),
+    [],
+  );
+  const { data: teachers } = useApi(() => peopleApi.listTeachers(), []);
+  const { data: years } = useApi(() => academicsApi.listAcademicYears(), []);
+
   const [selectedClassId, setSelectedClassId] = useState("");
-  const [viewingEntry, setViewingEntry] = useState(null);
-  const [editingEntry, setEditingEntry] = useState(null);
-  const [editSubjectId, setEditSubjectId] = useState("");
-  const [editTeacherId, setEditTeacherId] = useState("");
-  const [editStartTime, setEditStartTime] = useState("");
-  const [editDurationHours, setEditDurationHours] = useState("1");
-  const [editDurationMinutes, setEditDurationMinutes] = useState("0");
-  const [newStartTime, setNewStartTime] = useState("");
-  const [newDurationHours, setNewDurationHours] = useState("1");
-  const [newDurationMinutes, setNewDurationMinutes] = useState("0");
-  const [newSubjectId, setNewSubjectId] = useState("");
-  const [newTeacherId, setNewTeacherId] = useState("");
-  const [newDayOfWeek, setNewDayOfWeek] = useState("");
-  const [addingPeriod, setAddingPeriod] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const [showAddPeriod, setShowAddPeriod] = useState(false);
-  // Defaults to the week containing today; the admin can page to any week.
+  const [classSearch, setClassSearch] = useState("");
   const [weekStart, setWeekStart] = useState(() => startOfWeekIso());
-  const toast = useToast();
-  // The week endpoint returns the recurring entries plus each day's date and
-  // holiday flag, which is what the grid header needs.
-  const { data: week, loading, error, refetch: refetchWeek } = useApi(
+  const [academicYearId, setAcademicYearId] = useState("");
+  const [mobileDay, setMobileDay] = useState("");
+  const [drawer, setDrawer] = useState(null);
+  const [formError, setFormError] = useState("");
+  const [submitAttempted, setSubmitAttempted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [clearing, setClearing] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copySourceId, setCopySourceId] = useState("");
+  const [copying, setCopying] = useState(false);
+  const [busyAction, setBusyAction] = useState("");
+
+  const today = toIsoDate(new Date());
+
+  useEffect(() => {
+    if (academicYearId) return;
+    const active = (years || []).find((year) => year.is_active) || (years || [])[0];
+    if (active) setAcademicYearId(String(active.year_id));
+  }, [years, academicYearId]);
+
+  useEffect(() => {
+    if (!(classes || []).length) return;
+    if (
+      !selectedClassId ||
+      !(classes || []).some((item) => String(item.class_id) === selectedClassId)
+    ) {
+      setSelectedClassId(String(classes[0].class_id));
+    }
+  }, [classes, selectedClassId]);
+
+  const { data: events } = useApi(
+    () =>
+      academicYearId
+        ? academicsApi.listAcademicEvents(academicYearId).catch(() => [])
+        : Promise.resolve([]),
+    [academicYearId],
+  );
+
+  const {
+    data: week,
+    loading: weekLoading,
+    error: weekError,
+    refetch: refetchWeek,
+  } = useApi(
     () =>
       selectedClassId
         ? timetableApi.classTimetableWeek(selectedClassId, weekStart)
         : Promise.resolve(null),
-    [selectedClassId, weekStart]
+    [selectedClassId, weekStart],
   );
-  const entries = useMemo(
-    () => (week?.days || []).flatMap((day) => day.entries || []),
-    [week]
-  );
-  const weekColumns = useMemo(
-    () => mergeWeekColumns(buildWeekColumns(weekStart), week),
-    [weekStart, week]
-  );
-  const { data: holidays } = useApi(() => academicsApi.listHolidays(), []);
-  // Dates in the displayed week that are school closures. The recurring template
-  // is untouched by a holiday; these columns simply pause it for the day.
-  const weekHolidays = useMemo(
-    () => weekColumns.filter((column) => column.isHoliday),
-    [weekColumns]
-  );
-  // The class-picker summary has no week endpoint, so resolve the selected
-  // week's holidays from the list directly, keyed by weekday to match its
-  // column headers. Without this it would either lose the red marking or
-  // highlight a weekday for a holiday that is not on that week's date.
-  const holidayByWeekday = useMemo(
-    () => holidayNamesByWeekday(holidays || [], weekStart),
-    [holidays, weekStart]
-  );
-  // The summary headers are weekday names only, so a red column gave no way to
-  // tell which date the holiday actually falls on. Pair each weekday with its
-  // real date for the selected week and show both.
-  const summaryColumns = useMemo(
-    () => buildWeekColumns(weekStart).map((column) => ({
-      day: column.day,
-      date: column.date,
-      holiday: holidayByWeekday[column.day] || null,
-    })),
-    [weekStart, holidayByWeekday]
-  );
+
   const {
     data: classTimetables,
     loading: classTimetablesLoading,
     error: classTimetablesError,
+    refetch: refetchClassTimetables,
   } = useApi(
-    () => Promise.all((classes || []).map(async (item) => ({
-      classId: item.class_id,
-      entries: await timetableApi.classTimetable(item.class_id),
-    }))),
-    [classes]
+    () =>
+      Promise.all(
+        (classes || []).map(async (item) => ({
+          classId: item.class_id,
+          entries: await timetableApi.classTimetable(item.class_id),
+        })),
+      ),
+    [classes],
   );
-  const classTimetableById = useMemo(
-    () => new Map((classTimetables || []).map((record) => [String(record.classId), record])),
-    [classTimetables]
-  );
-  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
-  const { data: periods, refetch: refetchPeriods } = useApi(() => academicsApi.listPeriods(), []);
-  const { data: teachers } = useApi(() => peopleApi.listTeachers(), []);
 
-  const subjectNames = useMemo(
-    () => new Map((subjects || []).map((item) => [String(item.subject_id), item.name])),
-    [subjects]
+  const refreshWeek = useCallback(() => {
+    refetchWeek();
+    refetchClassTimetables();
+    refetchPeriods();
+  }, [refetchWeek, refetchClassTimetables, refetchPeriods]);
+
+  const selectedClass = useMemo(
+    () =>
+      (classes || []).find(
+        (item) => String(item.class_id) === String(selectedClassId),
+      ) || null,
+    [classes, selectedClassId],
   );
-  const activeSubjects = useMemo(
-    () => (subjects || []).filter((s) => s.is_active !== false),
-    [subjects]
-  );
-  const teacherNames = useMemo(
-    () => new Map((teachers || []).map((item) => [String(item.teacher_id), item.name])),
-    [teachers]
+  const className = selectedClass?.name || "Class";
+
+  const entries = useMemo(
+    () => (week?.days || []).flatMap((day) => day.entries || []),
+    [week],
   );
   const periodById = useMemo(
     () => new Map((periods || []).map((item) => [String(item.period_id), item])),
-    [periods]
+    [periods],
+  );
+  const teacherById = useMemo(
+    () => new Map((teachers || []).map((item) => [String(item.teacher_id), item.name])),
+    [teachers],
+  );
+  const subjectById = useMemo(
+    () => new Map((subjects || []).map((item) => [String(item.subject_id), item])),
+    [subjects],
   );
 
-  // End time is always start time + the chosen duration — derived, not state.
-  const newEndTime = useMemo(
-    () => addDurationToTime(newStartTime, newDurationHours, newDurationMinutes),
-    [newStartTime, newDurationHours, newDurationMinutes]
+  const subjectName = useCallback(
+    (id) => subjectById.get(String(id))?.name || `Subject #${id}`,
+    [subjectById],
   );
-  const editEndTime = useMemo(() => {
-    if (!editingEntry) return "";
-    const fallbackStart = editingEntry.period_start_time || "";
-    return addDurationToTime(editStartTime || fallbackStart, editDurationHours, editDurationMinutes);
-  }, [editingEntry, editStartTime, editDurationHours, editDurationMinutes]);
+  const teacherName = useCallback(
+    (id) => teacherById.get(String(id)) || `Teacher #${id}`,
+    [teacherById],
+  );
 
-  // Build an index of busy teacher/time/day slots across all classes so we
-  // can hide teachers who are already booked in the dropdown. We also build a
-  // class-level index so the form can detect "this class already has a period
-  // at that time on that day" — without that, two overlapping periods could
-  // be created for the same class.
-  const { teacherBusyIndex, classBusyIndex } = useMemo(() => {
-    const teacherBusy = new Map(); // key = `${teacherId}|${dayOfWeek}` -> [startMin, endMin]
-    const classBusy = new Map();   // key = `${classId}|${dayOfWeek}` -> [startMin, endMin]
-    const push = (map, key, start, end) => {
-      if (!key || !start || !end) return;
-      const [sh, sm] = start.split(":").map(Number);
-      const [eh, em] = end.split(":").map(Number);
-      if (!Number.isFinite(sh) || !Number.isFinite(eh)) return;
-      if (!map.has(key)) map.set(key, []);
-      map.get(key).push([sh * 60 + sm, eh * 60 + em]);
+  const weekColumns = useMemo(
+    () => mergeWeekColumns(buildWeekColumns(weekStart), week),
+    [weekStart, week],
+  );
+  const hasSunday = useMemo(
+    () => entries.some((entry) => entry.day_of_week === "Sun"),
+    [entries],
+  );
+  const visibleColumns = useMemo(
+    () => weekColumns.filter((column) => column.day !== "Sun" || hasSunday),
+    [weekColumns, hasSunday],
+  );
+
+  const periodRows = useMemo(
+    () => buildPeriodRows(periods, entries),
+    [periods, entries],
+  );
+  const entryByCell = useMemo(() => {
+    const map = new Map();
+    for (const entry of entries) {
+      map.set(`${entry.day_of_week}|${entry.period_id}`, entry);
+    }
+    return map;
+  }, [entries]);
+
+  const classTimetableById = useMemo(
+    () =>
+      new Map(
+        (classTimetables || []).map((record) => [
+          String(record.classId),
+          record.entries || [],
+        ]),
+      ),
+    [classTimetables],
+  );
+
+  const eventByDate = useMemo(() => buildEventDateMap(events), [events]);
+
+  useEffect(() => {
+    if (!visibleColumns.length) return;
+    if (mobileDay && visibleColumns.some((column) => column.day === mobileDay)) return;
+    const todayColumn = visibleColumns.find((column) => column.date === today);
+    setMobileDay(todayColumn?.day || visibleColumns[0].day);
+  }, [visibleColumns, mobileDay, today]);
+
+  const filteredClasses = useMemo(() => {
+    const query = classSearch.trim().toLowerCase();
+    if (!query) return classes || [];
+    return (classes || []).filter((item) =>
+      String(item.name || "").toLowerCase().includes(query),
+    );
+  }, [classes, classSearch]);
+
+  const dayCountFor = useCallback(
+    (classEntries) =>
+      (classEntries || []).some((entry) => entry.day_of_week === "Sun") ? 7 : 6,
+    [],
+  );
+
+  const classSummary = useCallback(
+    (classEntries) => {
+      const scheduled = (classEntries || []).length;
+      const slots = periodRows.length * dayCountFor(classEntries);
+      return { scheduled, empty: Math.max(0, slots - scheduled) };
+    },
+    [periodRows.length, dayCountFor],
+  );
+
+  const usedSubjects = useMemo(() => {
+    const ids = new Set(
+      entries.map((entry) => entry.subject_id).filter((id) => id != null),
+    );
+    return (subjects || [])
+      .filter((subject) => ids.has(subject.subject_id))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [entries, subjects]);
+
+  const summary = useMemo(() => {
+    const scheduled = entries.length;
+    const slots = periodRows.length * visibleColumns.length;
+    const withoutSubject = entries.filter((entry) => entry.subject_id == null).length;
+    return {
+      scheduled,
+      unassigned: Math.max(0, slots - scheduled) + withoutSubject,
+      subjects: usedSubjects.length,
+      teachers: new Set(
+        entries.map((entry) => entry.teacher_id).filter((id) => id != null),
+      ).size,
     };
-    const resolveTimes = (entry) => {
-      if (entry.period_start_time && entry.period_end_time) {
-        return [entry.period_start_time, entry.period_end_time];
+  }, [entries, periodRows.length, visibleColumns.length, usedSubjects.length]);
+
+  const teacherBusy = useMemo(() => {
+    const map = new Map();
+    for (const record of classTimetables || []) {
+      for (const entry of record.entries || []) {
+        if (!entry.teacher_id) continue;
+        const [start, end] = resolveEntryTimes(entry, periodById);
+        if (!start || !end) continue;
+        const key = `${entry.teacher_id}|${entry.day_of_week}`;
+        if (!map.has(key)) map.set(key, []);
+        map.get(key).push({ entryId: entry.entry_id, start, end });
       }
-      const period = periodById.get(String(entry.period_id));
-      if (period?.period_time) {
-        const [s, e] = period.period_time.split(" - ");
-        return [toTimeInput(s), toTimeInput(e)];
-      }
-      return [null, null];
-    };
-    (classTimetables || []).forEach((record) => {
-      (record.entries || []).forEach((entry) => {
-        const [s, e] = resolveTimes(entry);
-        // Prefer the entry's own class_id; fall back to the record's classId
-        // (which we set when we issued the request for that class).
-        const classId = entry.class_id ?? record.classId;
-        if (entry.teacher_id) {
-          push(teacherBusy, `${entry.teacher_id}|${entry.day_of_week}`, s, e);
-        }
-        if (classId != null) {
-          push(classBusy, `${classId}|${entry.day_of_week}`, s, e);
-        }
-      });
-    });
-    return { teacherBusyIndex: teacherBusy, classBusyIndex: classBusy };
+    }
+    return map;
   }, [classTimetables, periodById]);
 
-  // Subject index: subject -> set of teachers already teaching it for this school.
-  // Teachers with no entry teaching a given subject are still "valid" — we only
-  // block by time/day, not by subject assignment.
-  const teacherIsBusy = useCallback((teacherId, day, start, end) => {
-    if (!day || !start || !end) return false;
-    const [sh, sm] = start.split(":").map(Number);
-    const [eh, em] = end.split(":").map(Number);
-    if (!Number.isFinite(sh) || !Number.isFinite(eh)) return false;
-    const startMin = sh * 60 + sm;
-    const endMin = eh * 60 + em;
-    if (endMin <= startMin) return false;
-    // When "All days" is selected, a teacher is busy if they're booked in ANY day at this time.
-    const slots = [];
-    if (day === "ALL") {
-      for (const [key, ranges] of teacherBusyIndex.entries()) {
-        const [tid] = key.split("|");
-        if (String(tid) !== String(teacherId)) continue;
-        ranges.forEach((r) => slots.push(r));
-      }
-    } else {
-      (teacherBusyIndex.get(`${teacherId}|${day}`) || []).forEach((r) => slots.push(r));
-    }
-    return slots.some(([bs, be]) => startMin < be && endMin > bs);
-  }, [teacherBusyIndex]);
-
-  // Returns the first day (and the conflicting entry) on which the chosen
-  // class already has a period overlapping the given start/end times. Used
-  // to block the form and produce a popup with a specific day.
-  function classConflict(classId, day, start, end, ignoreEntryId) {
-    if (!classId || !start || !end) return null;
-    const daysToCheck = !day || day === "ALL"
-      ? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-      : [day];
-    const [sh, sm] = start.split(":").map(Number);
-    const [eh, em] = end.split(":").map(Number);
-    if (![sh, sm, eh, em].every(Number.isFinite)) return null;
-    const startMin = sh * 60 + sm;
-    const endMin = eh * 60 + em;
-    if (endMin <= startMin) return null;
-    for (const d of daysToCheck) {
-      const slots = classBusyIndex.get(`${classId}|${d}`) || [];
-      if (!slots.some(([bs, be]) => startMin < be && endMin > bs)) continue;
-      // Found a conflict on this day — locate the offending entry for a
-      // friendlier popup.
-      const record = (classTimetables || []).find(
-        (rec) => String(rec.classId) === String(classId)
+  const isTeacherBusy = useCallback(
+    (teacherId, day, start, end, ignoreEntryId) => {
+      if (!teacherId || !day || !start || !end) return false;
+      const slots = teacherBusy.get(`${teacherId}|${day}`) || [];
+      return slots.some(
+        (slot) =>
+          String(slot.entryId) !== String(ignoreEntryId || "") &&
+          slot.start < end &&
+          start < slot.end,
       );
-      const conflictingEntry = (record?.entries || []).find((entry) => {
-        if (ignoreEntryId && String(entry.entry_id) === String(ignoreEntryId)) return false;
-        if (entry.day_of_week !== d) return false;
-        const [s, e] = entry.period_start_time && entry.period_end_time
-          ? [entry.period_start_time, entry.period_end_time]
-          : (() => {
-              const period = periodById.get(String(entry.period_id));
-              if (period?.period_time) {
-                const [a, b] = period.period_time.split(" - ");
-                return [toTimeInput(a), toTimeInput(b)];
-              }
-              return [null, null];
-            })();
-        if (!s || !e) return false;
-        const [ssh, ssm] = s.split(":").map(Number);
-        const [eeh, eem] = e.split(":").map(Number);
-        return startMin < eeh * 60 + eem && endMin > ssh * 60 + ssm;
+    },
+    [teacherBusy],
+  );
+
+  const findClassConflict = useCallback(
+    (day, start, end, ignoreEntryId) => {
+      if (!day || !start || !end) return null;
+      const classEntries =
+        classTimetableById.get(String(selectedClassId)) || entries;
+      for (const entry of classEntries) {
+        if (entry.day_of_week !== day) continue;
+        if (String(entry.entry_id) === String(ignoreEntryId || "")) continue;
+        const [entryStart, entryEnd] = resolveEntryTimes(entry, periodById);
+        if (!entryStart || !entryEnd) continue;
+        if (start < entryEnd && end > entryStart) return entry;
+      }
+      return null;
+    },
+    [classTimetableById, selectedClassId, entries, periodById],
+  );
+
+  const selectedDayColumn = visibleColumns.find((column) => column.day === mobileDay);
+  const selectedDayHoliday = selectedDayColumn?.isHoliday
+    ? selectedDayColumn.holidayName || "Holiday"
+    : null;
+
+  const subjectOptions = useMemo(() => {
+    const assigned = new Set(
+      entries.map((entry) => entry.subject_id).filter((id) => id != null),
+    );
+    return (subjects || [])
+      .filter(
+        (subject) =>
+          subject.is_active !== false || assigned.has(subject.subject_id),
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [subjects, entries]);
+
+  function selectClass(classId) {
+    setSelectedClassId(String(classId));
+    setDrawer(null);
+    setFormError("");
+    setSubmitAttempted(false);
+  }
+
+  function changeWeek(nextWeek) {
+    setWeekStart(nextWeek);
+    setDrawer(null);
+    setFormError("");
+  }
+
+  function openCell(column, row) {
+    const entry = entryByCell.get(`${column.day}|${row.period_id}`);
+    setFormError("");
+    setSubmitAttempted(false);
+    if (entry) {
+      const [start, end] = resolveEntryTimes(entry, periodById);
+      setDrawer({
+        mode: "edit",
+        entry,
+        day: entry.day_of_week,
+        periodId: entry.period_id,
+        start,
+        end,
+        subjectId: entry.subject_id != null ? String(entry.subject_id) : "",
+        teacherId: entry.teacher_id != null ? String(entry.teacher_id) : "",
       });
-      return { day: d, entry: conflictingEntry };
+      return;
     }
-    return null;
-  }
-
-  const availableTeachersForNew = useMemo(() => {
-    return (teachers || []).map((teacher) => ({
-      ...teacher,
-      busy: teacherIsBusy(teacher.teacher_id, newDayOfWeek, newStartTime, newEndTime),
-    }));
-  }, [teachers, newDayOfWeek, newStartTime, newEndTime, teacherIsBusy]);
-
-  const availableTeachersForEdit = useMemo(() => {
-    if (!editingEntry) return [];
-    const effectiveStart = editStartTime || editingEntry.period_start_time || "";
-    const effectiveEnd = editEndTime || editingEntry.period_end_time || "";
-    return (teachers || []).map((teacher) => {
-      // For edit, the current entry is being updated — don't flag its own
-      // teacher as busy just because of itself.
-      const isSelf = String(teacher.teacher_id) === String(editingEntry.teacher_id);
-      if (isSelf) return { ...teacher, busy: false };
-      return {
-        ...teacher,
-        busy: teacherIsBusy(teacher.teacher_id, editingEntry.day_of_week, effectiveStart, effectiveEnd),
-      };
+    const [start, end] = periodRange(row.period_time);
+    setDrawer({
+      ...EMPTY_DRAWER,
+      mode: "create",
+      day: column.day,
+      periodId: row.period_id,
+      start,
+      end,
     });
-  }, [teachers, editingEntry, editStartTime, editEndTime, teacherIsBusy]);
-
-  function openViewer(entry) {
-    setViewingEntry(entry);
-    setEditingEntry(null);
   }
 
-  function closeViewer() {
-    setViewingEntry(null);
+  function openNewPeriod() {
+    const lastRow = periodRows[periodRows.length - 1];
+    const [lastStart, lastEnd] = lastRow
+      ? periodRange(lastRow.period_time)
+      : ["09:00", "09:45"];
+    const start = lastEnd || lastStart || "09:00";
+    const end = addMinutesToTime(start, 45);
+    const fallbackDay =
+      visibleColumns.find((column) => column.date === today)?.day ||
+      visibleColumns[0]?.day ||
+      "Mon";
+    setFormError("");
+    setSubmitAttempted(false);
+    setDrawer({
+      ...EMPTY_DRAWER,
+      mode: "new",
+      day: mobileDay || fallbackDay,
+      periodId: "",
+      start,
+      end: end || "09:45",
+    });
   }
 
-  function openEditor(entry) {
-    const period = periodById.get(String(entry.period_id));
-    setViewingEntry(null);
-    setEditingEntry(entry);
-    setEditSubjectId(entry.subject_id ? String(entry.subject_id) : "");
-    setEditTeacherId(entry.teacher_id ? String(entry.teacher_id) : "");
-    const [start = "", end = ""] = entry.period_start_time && entry.period_end_time
-      ? [entry.period_start_time, entry.period_end_time]
-      : (period?.period_time || "").split(" - ");
-    const startInput = toTimeInput(start);
-    const endInput = toTimeInput(end);
-    setEditStartTime(startInput);
-    const { hours, minutes } = timeDifference(startInput, endInput);
-    setEditDurationHours(hours || "1");
-    setEditDurationMinutes(minutes || "0");
+  function closeDrawer() {
+    if (saving) return;
+    setDrawer(null);
+    setFormError("");
+    setSubmitAttempted(false);
   }
 
-  function closeEditor() {
-    setEditingEntry(null);
-    setEditSubjectId("");
-    setEditTeacherId("");
-    setEditStartTime("");
-    setEditDurationHours("1");
-    setEditDurationMinutes("0");
+  function updateDrawer(patch) {
+    setDrawer((current) => (current ? { ...current, ...patch } : current));
   }
 
-  async function removeEntry() {
-    const target = editingEntry || viewingEntry;
-    if (!target || removing) return;
-    if (!window.confirm("Remove this period? This cannot be undone.")) return;
+  useEffect(() => {
+    if (!drawer) return undefined;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (!saving) setDrawer(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [drawer, saving]);
+
+  const drawerPeriod = periodRows.find(
+    (row) => String(row.period_id) === String(drawer?.periodId),
+  );
+  const teacherChoices = (teachers || []).map((teacher) => ({
+    ...teacher,
+    busy: drawer
+      ? isTeacherBusy(
+          teacher.teacher_id,
+          drawer.day,
+          drawer.start,
+          drawer.end,
+          drawer.entry?.entry_id,
+        )
+      : false,
+  }));
+
+  const timeProblem = drawer
+    ? !drawer.start || !drawer.end
+      ? "Set a start and end time"
+      : isValidTimeRange(drawer.start, drawer.end)
+        ? ""
+        : "The end time must be later than the start time"
+    : "";
+  const dayProblem = drawer && !drawer.day ? "Choose a day" : "";
+  const showTimeProblem = (submitAttempted || drawer?.start || drawer?.end) && timeProblem;
+  const showDayProblem = submitAttempted && dayProblem;
+
+  async function saveDrawer(event) {
+    event.preventDefault();
+    if (!drawer || saving) return;
+    setSubmitAttempted(true);
+    setFormError("");
+    if (dayProblem || timeProblem) return;
+
+    const conflict = findClassConflict(
+      drawer.day,
+      drawer.start,
+      drawer.end,
+      drawer.entry?.entry_id,
+    );
+    if (conflict) {
+      const [start, end] = resolveEntryTimes(conflict, periodById);
+      setFormError(
+        `This class already has ${conflict.subject_id ? subjectName(conflict.subject_id) : "a period"} on ${drawer.day} from ${displayTime(start)} to ${displayTime(end)}. Choose a different time.`,
+      );
+      return;
+    }
+    if (
+      drawer.teacherId &&
+      isTeacherBusy(
+        drawer.teacherId,
+        drawer.day,
+        drawer.start,
+        drawer.end,
+        drawer.entry?.entry_id,
+      )
+    ) {
+      setFormError(
+        `${teacherName(drawer.teacherId)} is already teaching another class at this time on ${drawer.day}. Choose a different teacher or time.`,
+      );
+      return;
+    }
+
+    setSaving(true);
+    try {
+      if (drawer.mode === "edit" && drawer.entry) {
+        await timetableApi.updateEntry(
+          drawer.entry.entry_id,
+          buildUpdateEntryPayload({
+            start: drawer.start,
+            end: drawer.end,
+            subjectId: drawer.subjectId,
+            teacherId: drawer.teacherId,
+          }),
+        );
+        toast("Timetable period updated");
+      } else {
+        await timetableApi.createWeekPeriod(
+          selectedClassId,
+          buildCreatePeriodPayload({
+            start: drawer.start,
+            end: drawer.end,
+            subjectId: drawer.subjectId,
+            teacherId: drawer.teacherId,
+            day: drawer.day,
+            periodId: drawer.mode === "create" ? drawer.periodId : null,
+          }),
+        );
+        toast(drawer.mode === "new" ? "New period added" : "Period scheduled");
+      }
+      setDrawer(null);
+      setSubmitAttempted(false);
+      refreshWeek();
+    } catch (err) {
+      setFormError(apiErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!deleteTarget || removing) return;
     setRemoving(true);
     try {
-      await timetableApi.deleteEntry(target.entry_id);
+      await timetableApi.deleteEntry(deleteTarget.entry_id);
       toast("Period removed");
-      setEditingEntry(null);
-      setViewingEntry(null);
-      setEditSubjectId("");
-      setEditTeacherId("");
-      setEditStartTime("");
-      setEditDurationHours("1");
-      setEditDurationMinutes("0");
-      refetchWeek();
+      setDeleteTarget(null);
+      setDrawer(null);
+      refreshWeek();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
@@ -369,629 +689,969 @@ export default function AdminTimetable() {
     }
   }
 
-  // Resolve a timetable entry's start/end times to normalized "HH:MM" keys for
-  // the weekly summary. Newer entries carry period_start_time/period_end_time
-  // (SQL time values that can include seconds); legacy entries leave those null
-  // and reference a period whose period_time holds the schedule. Every time is
-  // passed through toTimeInput so both representations dedupe to the same key.
-  function summaryEntryTimes(entry) {
-    if (entry.period_start_time && entry.period_end_time) {
-      return [toTimeInput(entry.period_start_time), toTimeInput(entry.period_end_time)];
+  async function confirmClear() {
+    if (clearing || !selectedClassId) return;
+    setClearing(true);
+    try {
+      const result = await timetableApi.clearClassSchedule(selectedClassId);
+      toast(
+        `${result.deleted} ${result.deleted === 1 ? "period" : "periods"} cleared from ${className}`,
+      );
+      setClearOpen(false);
+      setDrawer(null);
+      refreshWeek();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setClearing(false);
     }
-    const period = periodById.get(String(entry.period_id));
-    if (period?.period_time) {
-      const [start, end] = period.period_time.split(" - ");
-      return [toTimeInput(start), toTimeInput(end)];
-    }
-    return [null, null];
   }
 
-  async function addPeriod(event) {
-    event.preventDefault();
-    if (!selectedClassId || !newStartTime || !newEndTime) {
-      toast("Select a class, start time, and a duration");
-      return;
-    }
-    const totalMinutes = (Number(newDurationHours) || 0) * 60 + (Number(newDurationMinutes) || 0);
-    if (totalMinutes <= 0) {
-      toast("Duration must be at least 1 minute");
-      return;
-    }
-    // 1) Class-level conflict — a class cannot have two periods at the same
-    //    time on the same day. We surface this first because it is the more
-    //    user-visible problem ("why is this slot even suggested?") and the
-    //    teacher conflict depends on the user having picked one.
-    const clsConflict = classConflict(selectedClassId, newDayOfWeek, newStartTime, newEndTime);
-    if (clsConflict) {
-      const subjectLabel = clsConflict.entry?.subject_id
-        ? subjectNames.get(String(clsConflict.entry.subject_id)) || "another subject"
-        : "another period";
-      const teacherLabel = clsConflict.entry?.teacher_id
-        ? teacherNames.get(String(clsConflict.entry.teacher_id)) || "another teacher"
-        : "";
-      const dayLabel = newDayOfWeek || "any day";
-      const detail = teacherLabel ? ` with ${teacherLabel}` : "";
-      toast(
-        `This class already has ${subjectLabel}${detail} on ${clsConflict.day} at an overlapping time. Pick a different time slot for ${dayLabel}.`
-      );
-      return;
-    }
-    // 2) Teacher-level conflict — a teacher cannot be in two places at once.
-    const selectedTeacher = availableTeachersForNew.find(t => String(t.teacher_id) === String(newTeacherId));
-    if (newTeacherId && selectedTeacher?.busy) {
-      const dayLabel = newDayOfWeek || "any day";
-      toast(
-        `${selectedTeacher.name} is already teaching another class at this time on ${dayLabel}. Pick a different teacher or change the time slot.`
-      );
-      return;
-    }
-    setAddingPeriod(true);
+  async function confirmCopy() {
+    if (!copySourceId || copying || !selectedClassId) return;
+    setCopying(true);
     try {
-      await timetableApi.createWeekPeriod(
+      const result = await timetableApi.copyClassSchedule(
         selectedClassId,
-        buildCreatePeriodPayload({
-          start: newStartTime,
-          end: newEndTime,
-          subjectId: newSubjectId,
-          teacherId: newTeacherId,
-          day: newDayOfWeek,
-        })
+        copySourceId,
       );
-      setNewStartTime("");
-      setNewDurationHours("1");
-      setNewDurationMinutes("0");
-      setNewSubjectId("");
-      setNewTeacherId("");
-      setNewDayOfWeek("");
-      setShowAddPeriod(false);
-      toast("New weekly period added");
-      refetchWeek();
-      refetchPeriods();
+      const sourceName =
+        (classes || []).find(
+          (item) => String(item.class_id) === String(copySourceId),
+        )?.name || "the source class";
+      const parts = [
+        `${result.copied} ${result.copied === 1 ? "period" : "periods"} copied from ${sourceName}`,
+      ];
+      if (result.skipped_existing) {
+        parts.push(`${result.skipped_existing} already filled`);
+      }
+      if (result.skipped_conflicts) {
+        parts.push(`${result.skipped_conflicts} skipped for a time clash`);
+      }
+      if (result.teacher_cleared) {
+        parts.push(`${result.teacher_cleared} teacher slots left open`);
+      }
+      toast(parts.join(" · "));
+      setCopyOpen(false);
+      setCopySourceId("");
+      refreshWeek();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      setAddingPeriod(false);
+      setCopying(false);
     }
   }
 
-  async function saveEntry(event) {
-    event.preventDefault();
-    if (!editingEntry) return;
-    if (!editSubjectId || !editTeacherId || !editStartTime || !editEndTime) {
-      toast("Select a subject, teacher, start time, and duration");
-      return;
-    }
-    const totalMinutes = (Number(editDurationHours) || 0) * 60 + (Number(editDurationMinutes) || 0);
-    if (totalMinutes <= 0) {
-      toast("Duration must be at least 1 minute");
-      return;
-    }
-    // Class conflict: ignore the entry being edited so the form doesn't
-    // conflict with itself when the user is just adjusting other fields.
-    const clsConflict = classConflict(
-      editingEntry.class_id,
-      editingEntry.day_of_week,
-      editStartTime,
-      editEndTime,
-      editingEntry.entry_id
-    );
-    if (clsConflict) {
-      const subjectLabel = clsConflict.entry?.subject_id
-        ? subjectNames.get(String(clsConflict.entry.subject_id)) || "another subject"
-        : "another period";
-      const teacherLabel = clsConflict.entry?.teacher_id
-        ? teacherNames.get(String(clsConflict.entry.teacher_id)) || "another teacher"
-        : "";
-      const detail = teacherLabel ? ` with ${teacherLabel}` : "";
-      toast(
-        `This class already has ${subjectLabel}${detail} on ${clsConflict.day} at an overlapping time. Pick a different time slot.`
-      );
-      return;
-    }
-    const selectedTeacher = availableTeachersForEdit.find(t => String(t.teacher_id) === String(editTeacherId));
-    if (selectedTeacher?.busy) {
-      toast(
-        `${selectedTeacher.name} is already teaching another class at this time on ${editingEntry.day_of_week}. Pick a different teacher or change the time slot.`
-      );
-      return;
-    }
-    setSaving(true);
+  async function printTimetable() {
+    setBusyAction("print");
     try {
-      await timetableApi.updateEntry(
-        editingEntry.entry_id,
-        buildUpdateEntryPayload({
-          start: editStartTime,
-          end: editEndTime,
-          subjectId: editSubjectId,
-          teacherId: editTeacherId,
-        })
-      );
-      toast("Timetable entry updated");
-      closeEditor();
-      refetchWeek();
-    } catch (err) {
-      toast(apiErrorMessage(err));
+      if (typeof window !== "undefined" && typeof window.print === "function") {
+        window.print();
+      } else {
+        toast("Printing is not available in this browser");
+      }
     } finally {
-      setSaving(false);
+      setBusyAction("");
     }
   }
+
+  async function exportPdf() {
+    setBusyAction("pdf");
+    try {
+      const model = buildTimetablePdfModel({
+        className,
+        weekLabel: formatWeekRange(weekStart),
+        weekStart,
+        columns: visibleColumns,
+        rows: periodRows,
+        entryAt: (periodId, day) => entryByCell.get(`${day}|${periodId}`),
+        subjectName,
+        teacherName,
+      });
+      await downloadTimetablePdf(model);
+    } catch {
+      toast("Could not export the timetable PDF");
+    } finally {
+      setBusyAction("");
+    }
+  }
+
+  const headerControls = (
+    <div className={styles.headerControls}>
+      <label className={styles.yearPicker}>
+        <span>Academic Year</span>
+        <Select
+          value={academicYearId}
+          onChange={(event) => setAcademicYearId(event.target.value)}
+          aria-label="Academic year"
+          disabled={!(years || []).length}
+        >
+          {!(years || []).length && <option value="">No academic years</option>}
+          {(years || []).map((year) => (
+            <option key={year.year_id} value={year.year_id}>
+              {year.name}
+            </option>
+          ))}
+        </Select>
+      </label>
+      <div className={styles.weekNav} role="group" aria-label="Timetable week">
+        <button
+          className={styles.weekButton}
+          type="button"
+          onClick={() => changeWeek(shiftWeekIso(weekStart, -1))}
+          aria-label="Previous week"
+        >
+          <ChevronLeft size={16} aria-hidden="true" />
+          <span>Previous Week</span>
+        </button>
+        <button
+          className={`${styles.weekButton} ${weekStart === startOfWeekIso() ? styles.weekButtonActive : ""}`}
+          type="button"
+          onClick={() => changeWeek(startOfWeekIso())}
+          aria-pressed={weekStart === startOfWeekIso()}
+        >
+          <CalendarDays size={16} aria-hidden="true" />
+          <span>Current Week</span>
+        </button>
+        <button
+          className={styles.weekButton}
+          type="button"
+          onClick={() => changeWeek(shiftWeekIso(weekStart, 1))}
+          aria-label="Next week"
+        >
+          <span>Next Week</span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </div>
+      <div className={styles.weekRangeBlock}>
+        <DatePicker
+          className={styles.weekPicker}
+          type="date"
+          value={weekStart}
+          onChange={(event) => {
+            if (event.target.value) changeWeek(startOfWeekIso(event.target.value));
+          }}
+          aria-label="Jump to week"
+        />
+        <span className={styles.weekRange}>{formatWeekRange(weekStart)}</span>
+      </div>
+      <button
+        className={styles.primaryButton}
+        type="button"
+        onClick={openNewPeriod}
+        disabled={!selectedClassId}
+      >
+        <Plus size={16} aria-hidden="true" />
+        Add Period
+      </button>
+    </div>
+  );
 
   return (
     <AdminShell>
       <PageHeader
-        className="scr-title-row"
         title="Manage Timetable"
-        subtitle="View the weekly schedule for each class"
-        action={<WeekSelector weekStart={weekStart} onChange={setWeekStart} busy={loading} />}
+        subtitle="Manage weekly class schedules, subjects and periods."
+        action={headerControls}
       />
 
-      <div className="section-label">Classes</div>
-      <div className="section-sub">Weekly timetable summary — choose a class to manage its periods</div>
-      {classesLoading || classTimetablesLoading ? (
-        <LoadingState />
-      ) : (
-        <div className="timetable-class-grid">
-          {(classes || []).map((item) => {
-            const timetable = classTimetableById.get(String(item.class_id));
-            const timetableEntries = (timetable?.entries || []).filter(Boolean);
-            // Build unique time slots from entries
-            const timeSlots = [...new Set(
-              timetableEntries.map((e) => summaryEntryTimes(e)[0])
-            )].filter(Boolean).sort();
-            // Build a lookup map: `${day}|${startTime}` -> entry
-            const entryMap = new Map();
-            timetableEntries.forEach((entry) => {
-              const [start] = summaryEntryTimes(entry);
-              if (start) entryMap.set(`${entry.day_of_week}|${start}`, entry);
-            });
-            const selected = String(selectedClassId) === String(item.class_id);
-            const periodCount = timetableEntries.length;
-            const selectClass = () => {
-              setSelectedClassId(String(item.class_id));
-              closeEditor();
-              closeViewer();
-            };
-            return (
-              <article
-                className={`timetable-class-card${selected ? " selected" : ""}`}
-                key={item.class_id}
-              >
-                <div className="timetable-class-card-heading">
-                  <span className="timetable-class-card-title">{item.name}</span>
-                  <span className="timetable-class-card-meta">
-                    {periodCount} {periodCount === 1 ? "period" : "periods"} scheduled
-                  </span>
-                </div>
-                <div className="timetable-class-preview">
-                  {timeSlots.length ? (
-                    <div className="timetable-weekly-summary-card">
-                      <span className="timetable-weekly-summary-title">Weekly summary</span>
-                      <DataTable
-                        label={`${item.name} weekly timetable summary`}
-                        className="timetable-summary-scroll"
-                      >
-                        <table className="timetable-preview-table">
-                        <thead>
-                          <tr>
-                            <th className="time-col-header" scope="col">Time</th>
-                            {summaryColumns.map(({ day, date, holiday }) => (
-                              <th
-                                key={day}
-                                className={holiday ? "timetable-day-holiday" : undefined}
-                                scope="col"
-                                title={
-                                  holiday
-                                    ? `${holiday} - ${formatHolidayDate(date)}`
-                                    : formatHolidayDate(date)
-                                }
-                              >
-                                <span className="timetable-preview-day">{day}</span>
-                                <span className="timetable-preview-date">
-                                  {formatHolidayDate(date)}
-                                </span>
-                                {holiday ? (
-                                  <span className="timetable-preview-holiday">
-                                    {holiday}
-                                  </span>
-                                ) : null}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {timeSlots.map((start) => (
-                            <tr key={start}>
-                              <td className="time-cell">{displayTime(start)}</td>
-                              {summaryColumns.map(({ day, holiday }) => {
-                                const entry = entryMap.get(`${day}|${start}`);
-                                // A closure pauses the weekly template; only an
-                                // explicit "extra class" entry still runs.
-                                const showsHere = entry && (!holiday || entry.is_holiday_override);
-                                return (
-                                  <td
-                                    key={day}
-                                    className={`${showsHere ? "active-cell" : ""}${holiday ? " timetable-day-holiday" : ""}`}
-                                  >
-                                    {showsHere
-                                      ? (subjectNames.get(String(entry.subject_id)) || "Unassigned")
-                                      : holiday
-                                        ? <span className="timetable-preview-closed">Closed</span>
-                                        : ""}
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                        </table>
-                      </DataTable>
-                    </div>
-                  ) : (
-                    <span className="timetable-preview-empty">No entries yet</span>
-                  )}
-                </div>
-                <Button
-                  variant="outline"
-                  className="timetable-class-card-action"
-                  type="button"
-                  onClick={selectClass}
-                  aria-pressed={selected}
-                >
-                  {selected ? "Selected" : "View timetable"}
-                  {!selected && <ArrowRight aria-hidden="true" size={16} />}
-                </Button>
-              </article>
-            );
-          })}
-        </div>
-      )}
-      {!classesLoading && !classTimetablesLoading && !(classes || []).length && (
-        <EmptyState>No classes available.</EmptyState>
-      )}
-      {selectedClassId && (
-        <div className="selected-timetable-label">
-          <span>
-            Managing timetable for{" "}
-            {(classes || []).find((item) => String(item.class_id) === String(selectedClassId))?.name}
-          </span>
-        </div>
-      )}
-
-      <ErrorBanner message={classesError || classTimetablesError || error} />
-      {!classesLoading && !classesError && selectedClassId && !loading && !error && (
-        <Card className="card white timetable-table-shell">
-          {weekHolidays.length > 0 && (
-            <div className="timetable-closure-notice" role="status">
-              <span className="timetable-closure-title">
-                School closed {weekHolidays.length === 1 ? "on" : "on these dates"}:
-              </span>
-              <span className="timetable-closure-dates">
-                {weekHolidays
-                  .map((column) => `${column.day} ${formatHolidayDate(column.date)} — ${column.holidayName || "Holiday"}`)
-                  .join(" · ")}
-              </span>
-              <span className="timetable-closure-hint">
-                Regular weekly periods are paused for these dates. The template is unchanged and resumes
-                automatically once the holiday is edited or removed.
-              </span>
-            </div>
-          )}
-          <DataTable label="Class timetable" className="table-scroll timetable-table-scroll">
-          {entries?.length ? (
-            <table className="data-table">
-              <TimetableWeekHeader columns={weekColumns} weekStart={weekStart} caption="Period" />
-              <tbody>
-                <tr>
-                  {/* The header leads with a caption column, so the body needs a
-                      matching corner cell. Without it every day cell renders one
-                      column to the left and a holiday note appears under the
-                      previous day. */}
-                  <td className="timetable-week-corner" />
-                  {weekColumns.map((column) => {
-                    // On a closure the template still exists but is not active.
-                    // Only entries explicitly marked as holiday overrides (an
-                    // extra class) run, so nothing is ever deleted to represent
-                    // a holiday.
-                    const activeEntries = column.entries.filter(
-                      (entry) => !column.isHoliday || entry.is_holiday_override
-                    );
-                    const pausedCount = column.entries.length - activeEntries.length;
-                    return (
-                      <td
-                        key={column.day}
-                        className={`timetable-day-cell${column.isHoliday ? " timetable-day-holiday" : ""}`}
-                      >
-                        {column.isHoliday && (
-                          <div className="timetable-closed-block">
-                            <span className="timetable-closed-title">School Closed</span>
-                            <span className="timetable-closed-name">
-                              {column.holidayName || "Holiday"}
-                            </span>
-                          </div>
-                        )}
-                        {activeEntries.map((entry) => (
-                          <button
-                            key={entry.entry_id}
-                            className="pill info timetable-entry-button"
-                            type="button"
-                            onClick={() => openViewer(entry)}
-                            title={
-                              column.isHoliday
-                                ? "Extra class held during a school holiday"
-                                : "Click to view timetable entry"
-                            }
-                          >
-                            <span className="entry-subject">{entry.subject_id ? (subjectNames.get(String(entry.subject_id)) || `Subject #${entry.subject_id}`) : "Unassigned"}</span>
-                            <span className="entry-time">
-                              {entry.period_start_time
-                                ? displayTime(entry.period_start_time)
-                                : periodById.get(String(entry.period_id))?.period_time?.split(" - ")[0] || ""}
-                            </span>
-                          </button>
-                        ))}
-                        {pausedCount > 0 && (
-                          <span className="timetable-day-note">
-                            {pausedCount} regular {pausedCount === 1 ? "period" : "periods"} paused
-                          </span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              </tbody>
-            </table>
-          ) : (
-            <EmptyState>No timetable entries for this class.</EmptyState>
-          )}
-          </DataTable>
-        </Card>
-      )}
-
-      {selectedClassId && !viewingEntry && !editingEntry && !showAddPeriod && (
-        <div className="add-period-toolbar">
-          <button
-            className="btn primary"
-            type="button"
-            onClick={() => setShowAddPeriod(true)}
-            title="Add period for the week"
-          >
-            + Add period for the week
-          </button>
-        </div>
-      )}
-
-      {selectedClassId && showAddPeriod && (
-        <form className="card white timetable-form" onSubmit={addPeriod}>
-          <div className="grid4">
-            <div className="field">
-              <label>Days</label>
-              <Select value={newDayOfWeek} onChange={(event) => setNewDayOfWeek(event.target.value)} aria-label="Days">
-                <option value="">All days</option>
-                {DAYS.map((day) => <option key={day} value={day}>{day}</option>)}
-              </Select>
-            </div>
-            <div className="field">
-              <label>Start time</label>
-              <input type="time" value={newStartTime} onChange={(event) => setNewStartTime(event.target.value)} />
-            </div>
-            <DurationSelect
-              label="Duration"
-              hours={newDurationHours}
-              minutes={newDurationMinutes}
-              onHoursChange={setNewDurationHours}
-              onMinutesChange={setNewDurationMinutes}
+      <section className={styles.classSection} aria-label="Select class">
+        <div className={styles.classSectionHead}>
+          <div>
+            <h2 className={styles.sectionTitle}>Select Class</h2>
+            <p className={styles.sectionHint}>
+              Choose a class to load its weekly schedule.
+            </p>
+          </div>
+          <label className={styles.searchBox}>
+            <Search size={15} aria-hidden="true" />
+            <span className="sr-only">Search classes</span>
+            <input
+              value={classSearch}
+              onChange={(event) => setClassSearch(event.target.value)}
+              placeholder="Search class by name…"
+              aria-label="Search classes"
             />
-            <div className="field">
-              <label>End time</label>
-              <input
-                type="time"
-                value={newEndTime}
-                readOnly
-                tabIndex={-1}
-                className="calculated-time"
-              />
+          </label>
+        </div>
+
+        <ErrorBanner message={classesError || classTimetablesError} />
+        {classesLoading || classTimetablesLoading ? (
+          <LoadingState label="Loading classes…" />
+        ) : !(classes || []).length ? (
+          <EmptyState>No classes available. Create a class first.</EmptyState>
+        ) : !filteredClasses.length ? (
+          <EmptyState>No classes match “{classSearch}”.</EmptyState>
+        ) : (
+          <div className={styles.classRail}>
+            {filteredClasses.map((item) => {
+              const classEntries = classTimetableById.get(String(item.class_id)) || [];
+              const counts = classSummary(classEntries);
+              const selected = String(selectedClassId) === String(item.class_id);
+              const teacher = teacherById.get(String(item.class_teacher_staff_id));
+              return (
+                <button
+                  key={item.class_id}
+                  className={`${styles.classCard} ${selected ? styles.classCardSelected : ""}`}
+                  type="button"
+                  onClick={() => selectClass(item.class_id)}
+                  aria-pressed={selected}
+                  aria-label={`${item.name}, ${counts.scheduled} periods scheduled, ${counts.empty} empty`}
+                >
+                  <span className={styles.classCardTop}>
+                    <span className={styles.classIcon} aria-hidden="true">
+                      <Users size={17} />
+                    </span>
+                    <span className={styles.classCardName}>{item.name}</span>
+                    {selected && (
+                      <span className={styles.selectedTick} aria-hidden="true">
+                        <Check size={13} />
+                      </span>
+                    )}
+                  </span>
+                  <span className={styles.classTeacher}>
+                    {teacher ? `Class Teacher: ${teacher}` : "No class teacher assigned"}
+                  </span>
+                  <span className={styles.classCounts}>
+                    <span className={styles.classCount}>
+                      <CalendarClock size={13} aria-hidden="true" />
+                      {counts.scheduled} scheduled
+                    </span>
+                    <span className={styles.classCountMuted}>
+                      <CalendarX2 size={13} aria-hidden="true" />
+                      {counts.empty} empty
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <ErrorBanner message={weekError} />
+
+      {!selectedClassId ? (
+        <EmptyState>Select a class to manage its timetable.</EmptyState>
+      ) : (
+        <section className={styles.timetableCard} aria-label={`Timetable for ${className}`}>
+          <div className={`${styles.timetableHead} ${styles.noPrint}`}>
+            <div className={styles.timetableHeading}>
+              <span className={styles.timetableIcon} aria-hidden="true">
+                <CalendarClock size={19} />
+              </span>
+              <div>
+                <h2 className={styles.timetableTitle}>Timetable – {className}</h2>
+                <p className={styles.timetableSub}>
+                  {formatWeekRange(weekStart)}
+                  {selectedClass?.class_teacher_staff_id
+                    ? ` · Class teacher: ${teacherName(selectedClass.class_teacher_staff_id)}`
+                    : ""}
+                </p>
+              </div>
             </div>
-            <div className="field">
-              <label>Subject</label>
-              <Select value={newSubjectId} onChange={(event) => setNewSubjectId(event.target.value)} aria-label="Subject">
-                <option value="">Select subject</option>
-                {activeSubjects.map((subject) => (
-                  <option key={subject.subject_id} value={subject.subject_id}>{subject.name}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="field">
-              <label>Teacher</label>
-              <Select value={newTeacherId} onChange={(event) => setNewTeacherId(event.target.value)} aria-label="Teacher">
-                <option value="">Select teacher</option>
-                {availableTeachersForNew.map((teacher) => (
-                  <option key={teacher.teacher_id} value={teacher.teacher_id} disabled={teacher.busy}>
-                    {teacher.name}{teacher.busy ? " (busy)" : ""}
-                  </option>
-                ))}
-              </Select>
-              {newTeacherId && availableTeachersForNew.find(t => String(t.teacher_id) === String(newTeacherId))?.busy && (
-                <span className="field-error">This teacher already has a class at this time</span>
-              )}
-            </div>
-            <div className="add-period-actions">
-              <button className="btn primary" type="submit" disabled={addingPeriod}>
-                {addingPeriod ? "Adding..." : "Add period"}
+            <div className={styles.timetableActions}>
+              <button
+                className={styles.secondaryButton}
+                type="button"
+                onClick={() => {
+                  setCopySourceId("");
+                  setCopyOpen(true);
+                }}
+                disabled={!(classes || []).some(
+                  (item) => String(item.class_id) !== String(selectedClassId),
+                )}
+                title="Copy a weekly template from another class"
+              >
+                <ClipboardCopy size={15} aria-hidden="true" />
+                Copy from class
               </button>
               <button
-                className="btn ghost"
+                className={styles.secondaryButton}
                 type="button"
-                disabled={addingPeriod}
-                onClick={() => {
-                  setShowAddPeriod(false);
-                  setNewStartTime("");
-                  setNewDurationHours("1");
-                  setNewDurationMinutes("0");
-                  setNewSubjectId("");
-                  setNewTeacherId("");
-                  setNewDayOfWeek("");
-                }}
+                onClick={() => setClearOpen(true)}
+                disabled={!entries.length}
               >
-                Cancel
+                <Eraser size={15} aria-hidden="true" />
+                Clear schedule
+              </button>
+              <button
+                className={styles.secondaryButton}
+                type="button"
+                onClick={printTimetable}
+                disabled={busyAction === "print"}
+              >
+                <Printer size={15} aria-hidden="true" />
+                Print
+              </button>
+              <button
+                className={styles.secondaryButton}
+                type="button"
+                onClick={exportPdf}
+                disabled={busyAction === "pdf"}
+              >
+                <Download size={15} aria-hidden="true" />
+                Export PDF
               </button>
             </div>
           </div>
-        </form>
-      )}
 
-      {viewingEntry && !editingEntry && (
-        <div className="card white timetable-form">
-          <div className="section-label">Period details</div>
-          <div className="grid3">
-            <div className="field">
-              <label>Day</label>
-              <input type="text" value={viewingEntry.day_of_week || ""} readOnly />
-            </div>
-            <div className="field">
-              <label>Start time</label>
-              <input
-                type="text"
-                value={
-                  viewingEntry.period_start_time
-                    ? displayTime(viewingEntry.period_start_time)
-                    : periodById.get(String(viewingEntry.period_id))?.period_time?.split(" - ")[0] || ""
-                }
-                readOnly
-              />
-            </div>
-            <div className="field">
-              <label>End time</label>
-              <input
-                type="text"
-                value={
-                  viewingEntry.period_end_time
-                    ? displayTime(viewingEntry.period_end_time)
-                    : periodById.get(String(viewingEntry.period_id))?.period_time?.split(" - ")[1] || ""
-                }
-                readOnly
-              />
-            </div>
-            <div className="field">
-              <label>Subject</label>
-              <input
-                type="text"
-                value={
-                  viewingEntry.subject_id
-                    ? subjectNames.get(String(viewingEntry.subject_id)) || `Subject #${viewingEntry.subject_id}`
-                    : "Unassigned"
-                }
-                readOnly
-              />
-            </div>
-            <div className="field">
-              <label>Teacher</label>
-              <input
-                type="text"
-                value={
-                  viewingEntry.teacher_id
-                    ? teacherNames.get(String(viewingEntry.teacher_id)) || `Teacher #${viewingEntry.teacher_id}`
-                    : "Unassigned"
-                }
-                readOnly
-              />
-            </div>
-            <div className="field">
-              <label>Class</label>
-              <input
-                type="text"
-                value={
-                  (classes || []).find((c) => String(c.class_id) === String(viewingEntry.class_id))?.name ||
-                  `Class #${viewingEntry.class_id}`
-                }
-                readOnly
-              />
+          <div className={styles.legendRow}>
+            <span className={styles.legendLabel}>Subject colours:</span>
+            <div className={styles.legendItems}>
+              {usedSubjects.map((subject) => (
+                <span
+                  key={subject.subject_id}
+                  className={`${styles.legendChip} ${subjectTone(subject.subject_id)}`}
+                >
+                  <span className={styles.legendSwatch} aria-hidden="true" />
+                  {subject.name}
+                </span>
+              ))}
+              <span className={`${styles.legendChip} ${styles.legendEmpty}`}>
+                <span className={styles.legendSwatch} aria-hidden="true" />
+                Empty
+              </span>
             </div>
           </div>
-          <div className="cta-row">
-            <button className="btn primary" type="button" onClick={() => openEditor(viewingEntry)}>
-              Edit
-            </button>
+
+          {weekLoading && !week ? (
+            <LoadingState label="Loading timetable…" />
+          ) : !periodRows.length ? (
+            <EmptyState>
+              No periods defined yet. Use Add Period to create the first one.
+            </EmptyState>
+          ) : (
+            <div className={styles.printArea}>
+              <div className={styles.printHeader}>
+                <strong>
+                  Timetable – {className}
+                </strong>
+                <span>{formatWeekRange(weekStart)}</span>
+              </div>
+              {visibleColumns.some((column) => column.isHoliday) && (
+                <div className={styles.holidayNotice} role="status">
+                  <AlertTriangle size={16} aria-hidden="true" />
+                  <span>
+                    School closed{" "}
+                    {visibleColumns
+                      .filter((column) => column.isHoliday)
+                      .map(
+                        (column) =>
+                          `${column.day} ${formatHolidayDate(column.date)} (${column.holidayName || "Holiday"})`,
+                      )
+                      .join(" · ")}
+                    . Regular periods are paused for those dates; the weekly
+                    template stays intact.
+                  </span>
+                </div>
+              )}
+
+              <div className={styles.desktopGrid}>
+                <div className={styles.tableWrap}>
+                  <table className={styles.grid}>
+                    <thead>
+                      <tr>
+                        <th scope="col" className={styles.periodHead}>
+                          Period
+                        </th>
+                        <th scope="col" className={styles.timeHead}>
+                          Time
+                        </th>
+                        {visibleColumns.map((column) => {
+                          const event = eventByDate.get(column.date);
+                          return (
+                            <th
+                              key={column.day}
+                              scope="col"
+                              className={[
+                                styles.dayHead,
+                                column.date === today ? styles.dayHeadToday : "",
+                                column.isHoliday ? styles.dayHeadHoliday : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
+                            >
+                              <span className={styles.dayName}>{column.day}</span>
+                              <span className={styles.dayDate}>
+                                {formatHolidayDate(column.date)}
+                              </span>
+                              {column.date === today && (
+                                <span className={styles.todayChip}>Today</span>
+                              )}
+                              {column.isHoliday && (
+                                <span className={styles.holidayChip}>
+                                  {column.holidayName || "Holiday"}
+                                </span>
+                              )}
+                              {event && !column.isHoliday && (
+                                <span className={styles.eventChip} title={event.title}>
+                                  {EVENT_LABELS[event.event_type] || "Event"}
+                                </span>
+                              )}
+                            </th>
+                          );
+                        })}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {periodRows.map((row) => (
+                        <tr key={row.period_id}>
+                          <th scope="row" className={styles.periodCell}>
+                            <span className={styles.periodNo}>
+                              {row.period_no != null ? `P${row.period_no}` : "P–"}
+                            </span>
+                          </th>
+                          <td className={styles.timeCell}>
+                            <span className={styles.timeValue}>
+                              {row.period_time || "—"}
+                            </span>
+                          </td>
+                          {visibleColumns.map((column) => {
+                            const entry = entryByCell.get(
+                              `${column.day}|${row.period_id}`,
+                            );
+                            const isToday = column.date === today;
+                            const paused =
+                              entry && column.isHoliday && !entry.is_holiday_override;
+                            if (!entry) {
+                              return (
+                                <td
+                                  key={column.day}
+                                  className={`${styles.slotCell} ${column.isHoliday ? styles.slotHoliday : ""} ${isToday ? styles.slotToday : ""}`}
+                                >
+                                  <button
+                                    className={styles.emptySlot}
+                                    type="button"
+                                    onClick={() => openCell(column, row)}
+                                    aria-label={`Add a period on ${column.day} at ${row.period_time}`}
+                                  >
+                                    {column.isHoliday ? (
+                                      <span className={styles.closedLabel}>
+                                        School closed
+                                      </span>
+                                    ) : (
+                                      <>
+                                        <Plus size={13} aria-hidden="true" />
+                                        <span>Empty</span>
+                                      </>
+                                    )}
+                                  </button>
+                                </td>
+                              );
+                            }
+                            const [entryStart, entryEnd] = resolveEntryTimes(
+                              entry,
+                              periodById,
+                            );
+                            return (
+                              <td
+                                key={column.day}
+                                className={`${styles.slotCell} ${column.isHoliday ? styles.slotHoliday : ""} ${isToday ? styles.slotToday : ""}`}
+                              >
+                                <button
+                                  className={[
+                                    styles.lesson,
+                                    subjectTone(entry.subject_id),
+                                    paused ? styles.lessonPaused : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                  type="button"
+                                  onClick={() => openCell(column, row)}
+                                  aria-label={`Edit ${entry.subject_id ? subjectName(entry.subject_id) : "unassigned period"} on ${column.day} at ${row.period_time}`}
+                                  title={`${entry.subject_id ? subjectName(entry.subject_id) : "Unassigned"}${entry.teacher_id ? ` · ${teacherName(entry.teacher_id)}` : ""}`}
+                                >
+                                  <span className={styles.lessonSubject}>
+                                    {entry.subject_id
+                                      ? subjectName(entry.subject_id)
+                                      : "Unassigned"}
+                                  </span>
+                                  <span className={styles.lessonTime}>
+                                    {cellRange(entryStart, entryEnd)}
+                                  </span>
+                                  {entry.teacher_id && (
+                                    <span className={styles.lessonTeacher}>
+                                      {teacherName(entry.teacher_id)}
+                                    </span>
+                                  )}
+                                  {paused && (
+                                    <span className={styles.pausedTag}>Paused</span>
+                                  )}
+                                  {entry.is_holiday_override && column.isHoliday && (
+                                    <span className={styles.overrideTag}>Extra class</span>
+                                  )}
+                                </button>
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className={styles.mobileGrid}>
+                <div
+                  className={styles.mobileDayPicker}
+                  role="group"
+                  aria-label="Choose a day"
+                >
+                  {visibleColumns.map((column) => (
+                    <button
+                      key={column.day}
+                      type="button"
+                      className={[
+                        styles.mobileDayButton,
+                        mobileDay === column.day ? styles.mobileDayButtonActive : "",
+                        column.isHoliday ? styles.mobileDayButtonHoliday : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      onClick={() => setMobileDay(column.day)}
+                      aria-pressed={mobileDay === column.day}
+                    >
+                      <span>{column.day}</span>
+                      <small>{formatHolidayDate(column.date).replace(/ \d{4}$/, "")}</small>
+                    </button>
+                  ))}
+                </div>
+                {selectedDayHoliday && (
+                  <div className={styles.mobileHoliday} role="status">
+                    <AlertTriangle size={15} aria-hidden="true" />
+                    School closed — {selectedDayHoliday}
+                  </div>
+                )}
+                <div className={styles.mobilePeriods}>
+                  {periodRows.map((row) => {
+                    const column =
+                      selectedDayColumn || visibleColumns[0] || { day: mobileDay };
+                    const entry = entryByCell.get(`${column.day}|${row.period_id}`);
+                    const paused =
+                      entry && column.isHoliday && !entry.is_holiday_override;
+                    const [mobileStart, mobileEnd] = entry
+                      ? resolveEntryTimes(entry, periodById)
+                      : [];
+                    return (
+                      <button
+                        key={row.period_id}
+                        type="button"
+                        className={`${styles.mobilePeriodCard} ${entry ? subjectTone(entry.subject_id) : styles.mobilePeriodEmpty} ${paused ? styles.lessonPaused : ""}`}
+                        onClick={() => openCell(column, row)}
+                      >
+                        <span className={styles.mobilePeriodMeta}>
+                          <span className={styles.mobilePeriodNo}>
+                            {row.period_no != null ? `P${row.period_no}` : "Period"}
+                          </span>
+                          <span className={styles.mobilePeriodTime}>
+                            {row.period_time || "—"}
+                          </span>
+                        </span>
+                        {entry ? (
+                          <>
+                            <span className={styles.mobileSubject}>
+                              {entry.subject_id
+                                ? subjectName(entry.subject_id)
+                                : "Unassigned"}
+                            </span>
+                            <span className={styles.mobileDetail}>
+                              {cellRange(mobileStart, mobileEnd)}
+                              {entry.teacher_id
+                                ? ` · ${teacherName(entry.teacher_id)}`
+                                : ""}
+                            </span>
+                            {paused && (
+                              <span className={styles.pausedTag}>Paused for holiday</span>
+                            )}
+                          </>
+                        ) : (
+                          <span className={styles.mobileEmptyLabel}>
+                            {column.isHoliday ? "School closed" : "+ Add period"}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className={`${styles.summaryStrip} ${styles.noPrint}`}>
+            <div className={styles.summaryItem}>
+              <span className={`${styles.summaryIcon} ${styles.summaryScheduled}`}>
+                <CalendarClock size={17} aria-hidden="true" />
+              </span>
+              <span>
+                <small>Total Scheduled</small>
+                <strong>{summary.scheduled} periods</strong>
+              </span>
+            </div>
+            <div className={styles.summaryItem}>
+              <span className={`${styles.summaryIcon} ${styles.summaryUnassigned}`}>
+                <CalendarX2 size={17} aria-hidden="true" />
+              </span>
+              <span>
+                <small>Unassigned</small>
+                <strong>{summary.unassigned} periods</strong>
+              </span>
+            </div>
+            <div className={styles.summaryItem}>
+              <span className={`${styles.summaryIcon} ${styles.summarySubjects}`}>
+                <BookOpen size={17} aria-hidden="true" />
+              </span>
+              <span>
+                <small>Subjects</small>
+                <strong>{summary.subjects}</strong>
+              </span>
+            </div>
+            <div className={styles.summaryItem}>
+              <span className={`${styles.summaryIcon} ${styles.summaryTeachers}`}>
+                <Users size={17} aria-hidden="true" />
+              </span>
+              <span>
+                <small>Teachers</small>
+                <strong>{summary.teachers}</strong>
+              </span>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {drawer && (
+        <>
+          <div
+            className={styles.drawerBackdrop}
+            onClick={closeDrawer}
+            aria-hidden="true"
+          />
+          <aside
+            className={styles.drawer}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="timetable-drawer-title"
+          >
+            <div className={styles.drawerTop}>
+              <div>
+                <h2 id="timetable-drawer-title" className={styles.drawerTitle}>
+                  {drawer.mode === "edit" ? "Edit Period" : "Add Period"}
+                </h2>
+                <p className={styles.drawerSubtitle}>
+                  {className} · {drawer.day}
+                  {drawer.mode === "edit" ? " · weekly template" : ""}
+                </p>
+              </div>
+              <button
+                className={styles.drawerClose}
+                type="button"
+                onClick={closeDrawer}
+                aria-label="Close period form"
+                disabled={saving}
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <form className={styles.drawerForm} onSubmit={saveDrawer}>
+              <div className={styles.drawerBody}>
+                <div className="field">
+                  <label htmlFor="tt-class">Class</label>
+                  <input id="tt-class" type="text" value={className} readOnly />
+                </div>
+
+                <div className={styles.drawerRow}>
+                  <div className="field">
+                    <label htmlFor="tt-day">
+                      Day {drawer.mode === "new" && <span className={styles.required}>*</span>}
+                    </label>
+                    <Select
+                      id="tt-day"
+                      value={drawer.day}
+                      onChange={(event) => updateDrawer({ day: event.target.value })}
+                      disabled={drawer.mode !== "new"}
+                      aria-label="Day"
+                      aria-invalid={Boolean(showDayProblem)}
+                    >
+                      {TIMETABLE_DAYS.map((day) => (
+                        <option key={day} value={day}>
+                          {day}
+                        </option>
+                      ))}
+                    </Select>
+                    {showDayProblem && (
+                      <span className={styles.fieldError} role="alert">
+                        {dayProblem}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="field">
+                    <label>Period</label>
+                    <input
+                      type="text"
+                      value={
+                        drawer.mode === "new"
+                          ? "New period"
+                          : drawerPeriod
+                            ? `P${drawerPeriod.period_no ?? "–"}`
+                            : "—"
+                      }
+                      readOnly
+                      title={drawerPeriod?.period_time || undefined}
+                    />
+                  </div>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="tt-subject">Subject</label>
+                  <Select
+                    id="tt-subject"
+                    value={drawer.subjectId}
+                    onChange={(event) =>
+                      updateDrawer({ subjectId: event.target.value })
+                    }
+                    aria-label="Subject"
+                  >
+                    <option value="">Unassigned / Break</option>
+                    {subjectOptions.map((subject) => (
+                      <option key={subject.subject_id} value={subject.subject_id}>
+                        {subject.name}
+                        {subject.is_active === false ? " (inactive)" : ""}
+                      </option>
+                    ))}
+                  </Select>
+                  <span className={styles.fieldHint}>
+                    Leave blank for a break or a slot that is not a lesson.
+                  </span>
+                </div>
+
+                <div className="field">
+                  <label htmlFor="tt-teacher">Teacher</label>
+                  <Select
+                    id="tt-teacher"
+                    value={drawer.teacherId}
+                    onChange={(event) =>
+                      updateDrawer({ teacherId: event.target.value })
+                    }
+                    aria-label="Teacher"
+                  >
+                    <option value="">Unassigned</option>
+                    {teacherChoices.map((teacher) => (
+                      <option
+                        key={teacher.teacher_id}
+                        value={teacher.teacher_id}
+                        disabled={teacher.busy}
+                      >
+                        {teacher.name}
+                        {teacher.busy ? " (busy at this time)" : ""}
+                      </option>
+                    ))}
+                  </Select>
+                  {drawer.teacherId &&
+                    teacherChoices.find(
+                      (teacher) =>
+                        String(teacher.teacher_id) === String(drawer.teacherId),
+                    )?.busy && (
+                      <span className={styles.fieldError} role="alert">
+                        This teacher already has a class at this time.
+                      </span>
+                    )}
+                </div>
+
+                <div className={styles.drawerRow}>
+                  <div className="field">
+                    <label htmlFor="tt-start">
+                      Start Time{" "}
+                      {drawer.mode !== "create" && (
+                        <span className={styles.required}>*</span>
+                      )}
+                    </label>
+                    <input
+                      id="tt-start"
+                      type="time"
+                      value={drawer.start}
+                      onChange={(event) =>
+                        updateDrawer({ start: event.target.value })
+                      }
+                      readOnly={drawer.mode === "create"}
+                      aria-invalid={Boolean(showTimeProblem)}
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor="tt-end">
+                      End Time{" "}
+                      {drawer.mode !== "create" && (
+                        <span className={styles.required}>*</span>
+                      )}
+                    </label>
+                    <input
+                      id="tt-end"
+                      type="time"
+                      value={drawer.end}
+                      onChange={(event) =>
+                        updateDrawer({ end: event.target.value })
+                      }
+                      readOnly={drawer.mode === "create"}
+                      aria-invalid={Boolean(showTimeProblem)}
+                    />
+                  </div>
+                </div>
+                {showTimeProblem && (
+                  <span className={styles.fieldError} role="alert">
+                    {timeProblem}
+                  </span>
+                )}
+                {drawer.mode === "create" && (
+                  <p className={styles.drawerNote}>
+                    This cell uses the shared period row. Its time is fixed so
+                    every class stays aligned; edit the period to adjust it.
+                  </p>
+                )}
+                {drawer.mode === "new" && (
+                  <p className={styles.drawerNote}>
+                    A new period row is created and added to {drawer.day}. Other
+                    days stay empty until you schedule them.
+                  </p>
+                )}
+
+                {formError && (
+                  <div className={styles.formError} role="alert">
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>{formError}</span>
+                  </div>
+                )}
+              </div>
+
+              <div className={styles.drawerFooter}>
+                <div>
+                  {drawer.mode === "edit" && (
+                    <button
+                      className={`btn danger ${styles.drawerDelete}`}
+                      type="button"
+                      onClick={() => setDeleteTarget(drawer.entry)}
+                      disabled={saving || removing}
+                    >
+                      <Trash2 size={15} aria-hidden="true" />
+                      Delete
+                    </button>
+                  )}
+                </div>
+                <div className={styles.footerActions}>
+                  <button
+                    className={styles.secondaryButton}
+                    type="button"
+                    onClick={closeDrawer}
+                    disabled={saving}
+                  >
+                    Cancel
+                  </button>
+                  <button className="btn primary" type="submit" disabled={saving}>
+                    {saving
+                      ? "Saving…"
+                      : drawer.mode === "edit"
+                        ? "Save Changes"
+                        : "Add Period"}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </aside>
+        </>
+      )}
+
+      <ConfirmAction
+        open={Boolean(deleteTarget)}
+        title="Delete this period?"
+        message={
+          deleteTarget
+            ? `This removes ${deleteTarget.subject_id ? subjectName(deleteTarget.subject_id) : "the unassigned period"} on ${deleteTarget.day_of_week} from ${className}. Other periods are not affected.`
+            : ""
+        }
+        confirmLabel={removing ? "Deleting…" : "Delete period"}
+        busy={removing}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmAction
+        open={clearOpen}
+        title="Clear the weekly schedule?"
+        message={`This removes all ${entries.length} scheduled periods from ${className}. Shared period rows and other classes are not affected.`}
+        confirmLabel={clearing ? "Clearing…" : "Clear schedule"}
+        busy={clearing}
+        onConfirm={confirmClear}
+        onCancel={() => setClearOpen(false)}
+      />
+
+      {copyOpen && (
+        <Modal
+          onClose={() => {
+            if (!copying) setCopyOpen(false);
+          }}
+          titleId="copy-title"
+          overlayClassName="confirm-overlay"
+          panelClassName={styles.modalCard}
+        >
+          <div className={styles.modalHead}>
+            <h2 id="copy-title" className={styles.drawerTitle}>
+              Copy timetable from another class
+            </h2>
             <button
-              className="btn danger"
+              className={styles.drawerClose}
               type="button"
-              onClick={removeEntry}
-              disabled={removing}
+              onClick={() => setCopyOpen(false)}
+              aria-label="Close copy dialog"
+              disabled={copying}
             >
-              {removing ? "Removing..." : "Remove"}
-            </button>
-            <button className="btn ghost" type="button" onClick={closeViewer} disabled={removing}>
-              Close
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
-        </div>
-      )}
-
-      {editingEntry && (
-        <form className="card white timetable-form" onSubmit={saveEntry}>
-          <div className="section-label">Edit timetable entry</div>
-          <div className="grid3">
-            <div className="field">
-              <label>Day</label>
-              <input type="text" value={editingEntry.day_of_week || ""} readOnly />
-            </div>
-            <div className="field">
-              <label>Start time</label>
-              <input type="time" value={editStartTime} onChange={(event) => setEditStartTime(event.target.value)} />
-            </div>
-            <DurationSelect
-              label="Duration"
-              hours={editDurationHours}
-              minutes={editDurationMinutes}
-              onHoursChange={setEditDurationHours}
-              onMinutesChange={setEditDurationMinutes}
-            />
-            <div className="field">
-              <label>End time</label>
-              <input
-                type="time"
-                value={editEndTime}
-                readOnly
-                tabIndex={-1}
-                className="calculated-time"
-              />
-            </div>
-            <div className="field">
-              <label>Subject</label>
-              <Select value={editSubjectId} onChange={(event) => setEditSubjectId(event.target.value)} aria-label="Subject">
-                <option value="">Select subject</option>
-                {activeSubjects.map((subject) => (
-                  <option key={subject.subject_id} value={subject.subject_id}>{subject.name}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="field">
-              <label>Teacher</label>
-              <Select value={editTeacherId} onChange={(event) => setEditTeacherId(event.target.value)} aria-label="Teacher">
-                <option value="">Select teacher</option>
-                {availableTeachersForEdit.map((teacher) => (
-                  <option key={teacher.teacher_id} value={teacher.teacher_id} disabled={teacher.busy}>
-                    {teacher.name}{teacher.busy ? " (busy)" : ""}
+          <p className={styles.modalText}>
+            Copies the source class's subjects and times into empty slots in{" "}
+            <strong>{className}</strong>. Filled slots stay as they are. A
+            teacher who is already booked at that time is left unassigned so
+            the copy never creates a clash.
+          </p>
+          <div className="field">
+            <label htmlFor="copy-source">Copy from</label>
+            <Select
+              id="copy-source"
+              value={copySourceId}
+              onChange={(event) => setCopySourceId(event.target.value)}
+              aria-label="Source class"
+            >
+              <option value="">Select a class</option>
+              {(classes || [])
+                .filter(
+                  (item) => String(item.class_id) !== String(selectedClassId),
+                )
+                .map((item) => (
+                  <option key={item.class_id} value={item.class_id}>
+                    {item.name}
                   </option>
                 ))}
-              </Select>
-              {editTeacherId && availableTeachersForEdit.find(t => String(t.teacher_id) === String(editTeacherId))?.busy && (
-                <span className="field-error">This teacher already has a class at this time</span>
-              )}
-            </div>
+            </Select>
           </div>
-          <div className="cta-row">
-            <button className="btn primary" type="submit" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button>
+          <div className={styles.modalActions}>
             <button
-              className="btn danger"
+              className={styles.secondaryButton}
               type="button"
-              onClick={removeEntry}
-              disabled={removing || saving}
+              onClick={() => setCopyOpen(false)}
+              disabled={copying}
             >
-              {removing ? "Removing..." : "Remove"}
+              Cancel
             </button>
-            <button className="btn ghost" type="button" onClick={closeEditor} disabled={saving || removing}>Cancel</button>
+            <button
+              className="btn primary"
+              type="button"
+              onClick={confirmCopy}
+              disabled={copying || !copySourceId}
+            >
+              {copying ? "Copying…" : "Copy timetable"}
+            </button>
           </div>
-        </form>
+        </Modal>
       )}
     </AdminShell>
   );
