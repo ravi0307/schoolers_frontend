@@ -14,7 +14,10 @@ export const listPeriods = () => client.get("/periods").then((r) => r.data);
 export const updatePeriod = (id, period_time) =>
   client.patch(`/periods/${id}`, { period_time }).then((r) => r.data);
 
-export const listHolidays = () => client.get("/holidays").then((r) => r.data);
+export const listHolidays = (params = {}) =>
+  client.get("/holidays", { params }).then((r) => r.data);
+export const holidayConflicts = (params) =>
+  client.get("/holidays/conflicts", { params }).then((r) => r.data);
 export const createHoliday = (data) => client.post("/holidays", data).then((r) => r.data);
 export const updateHoliday = (id, data) => client.patch(`/holidays/${id}`, data).then((r) => r.data);
 export const deleteHoliday = (id) => client.delete(`/holidays/${id}`);

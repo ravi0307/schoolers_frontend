@@ -102,6 +102,12 @@ export default function AdminTimetable() {
     [weekStart, week]
   );
   const { data: holidays } = useApi(() => academicsApi.listHolidays(), []);
+  // Dates in the displayed week that are school closures. The recurring template
+  // is untouched by a holiday; these columns simply pause it for the day.
+  const weekHolidays = useMemo(
+    () => weekColumns.filter((column) => column.isHoliday),
+    [weekColumns]
+  );
   // The class-picker summary has no week endpoint, so resolve the selected
   // week's holidays from the list directly, keyed by weekday to match its
   // column headers. Without this it would either lose the red marking or
@@ -598,14 +604,19 @@ export default function AdminTimetable() {
                               <td className="time-cell">{displayTime(start)}</td>
                               {summaryColumns.map(({ day, holiday }) => {
                                 const entry = entryMap.get(`${day}|${start}`);
+                                // A closure pauses the weekly template; only an
+                                // explicit "extra class" entry still runs.
+                                const showsHere = entry && (!holiday || entry.is_holiday_override);
                                 return (
                                   <td
                                     key={day}
-                                    className={`${entry ? "active-cell" : ""}${holiday ? " timetable-day-holiday" : ""}`}
+                                    className={`${showsHere ? "active-cell" : ""}${holiday ? " timetable-day-holiday" : ""}`}
                                   >
-                                    {entry
+                                    {showsHere
                                       ? (subjectNames.get(String(entry.subject_id)) || "Unassigned")
-                                      : ""}
+                                      : holiday
+                                        ? <span className="timetable-preview-closed">Closed</span>
+                                        : ""}
                                   </td>
                                 );
                               })}
@@ -649,6 +660,22 @@ export default function AdminTimetable() {
       <ErrorBanner message={classesError || classTimetablesError || error} />
       {!classesLoading && !classesError && selectedClassId && !loading && !error && (
         <Card className="card white timetable-table-shell">
+          {weekHolidays.length > 0 && (
+            <div className="timetable-closure-notice" role="status">
+              <span className="timetable-closure-title">
+                School closed {weekHolidays.length === 1 ? "on" : "on these dates"}:
+              </span>
+              <span className="timetable-closure-dates">
+                {weekHolidays
+                  .map((column) => `${column.day} ${formatHolidayDate(column.date)} — ${column.holidayName || "Holiday"}`)
+                  .join(" · ")}
+              </span>
+              <span className="timetable-closure-hint">
+                Regular weekly periods are paused for these dates. The template is unchanged and resumes
+                automatically once the holiday is edited or removed.
+              </span>
+            </div>
+          )}
           <DataTable label="Class timetable" className="table-scroll timetable-table-scroll">
           {entries?.length ? (
             <table className="data-table">
@@ -660,34 +687,56 @@ export default function AdminTimetable() {
                       column to the left and a holiday note appears under the
                       previous day. */}
                   <td className="timetable-week-corner" />
-                  {weekColumns.map((column) => (
-                    <td
-                      key={column.day}
-                      className={`timetable-day-cell${column.isHoliday ? " timetable-day-holiday" : ""}`}
-                    >
-                      {column.entries.map((entry) => (
-                        <button
-                          key={entry.entry_id}
-                          className="pill info timetable-entry-button"
-                          type="button"
-                          onClick={() => openViewer(entry)}
-                          title="Click to view timetable entry"
-                        >
-                          <span className="entry-subject">{entry.subject_id ? (subjectNames.get(String(entry.subject_id)) || `Subject #${entry.subject_id}`) : "Unassigned"}</span>
-                          <span className="entry-time">
-                            {entry.period_start_time
-                              ? displayTime(entry.period_start_time)
-                              : periodById.get(String(entry.period_id))?.period_time?.split(" - ")[0] || ""}
+                  {weekColumns.map((column) => {
+                    // On a closure the template still exists but is not active.
+                    // Only entries explicitly marked as holiday overrides (an
+                    // extra class) run, so nothing is ever deleted to represent
+                    // a holiday.
+                    const activeEntries = column.entries.filter(
+                      (entry) => !column.isHoliday || entry.is_holiday_override
+                    );
+                    const pausedCount = column.entries.length - activeEntries.length;
+                    return (
+                      <td
+                        key={column.day}
+                        className={`timetable-day-cell${column.isHoliday ? " timetable-day-holiday" : ""}`}
+                      >
+                        {column.isHoliday && (
+                          <div className="timetable-closed-block">
+                            <span className="timetable-closed-title">School Closed</span>
+                            <span className="timetable-closed-name">
+                              {column.holidayName || "Holiday"}
+                            </span>
+                          </div>
+                        )}
+                        {activeEntries.map((entry) => (
+                          <button
+                            key={entry.entry_id}
+                            className="pill info timetable-entry-button"
+                            type="button"
+                            onClick={() => openViewer(entry)}
+                            title={
+                              column.isHoliday
+                                ? "Extra class held during a school holiday"
+                                : "Click to view timetable entry"
+                            }
+                          >
+                            <span className="entry-subject">{entry.subject_id ? (subjectNames.get(String(entry.subject_id)) || `Subject #${entry.subject_id}`) : "Unassigned"}</span>
+                            <span className="entry-time">
+                              {entry.period_start_time
+                                ? displayTime(entry.period_start_time)
+                                : periodById.get(String(entry.period_id))?.period_time?.split(" - ")[0] || ""}
+                            </span>
+                          </button>
+                        ))}
+                        {pausedCount > 0 && (
+                          <span className="timetable-day-note">
+                            {pausedCount} regular {pausedCount === 1 ? "period" : "periods"} paused
                           </span>
-                        </button>
-                      ))}
-                      {column.isHoliday && (
-                        <span className="timetable-day-note">
-                          {column.holidayName || "Holiday"}
-                        </span>
-                      )}
-                    </td>
-                  ))}
+                        )}
+                      </td>
+                    );
+                  })}
                 </tr>
               </tbody>
             </table>

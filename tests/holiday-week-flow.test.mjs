@@ -188,9 +188,12 @@ test("formatHolidayDate renders a stable label for the table", () => {
   assert.equal(formatHolidayDate("nonsense"), "nonsense");
 });
 
-test("academics client exposes holiday CRUD", () => {
+test("academics client exposes holiday CRUD and conflict review", () => {
   assertContains("src/api/academics.js", [
-    /export const listHolidays = \(\) => client\.get\("\/holidays"\)/,
+    /export const listHolidays = \(params = \{\}\) =>/,
+    /client\.get\("\/holidays", \{ params \}\)/,
+    /export const holidayConflicts = \(params\) =>/,
+    /client\.get\("\/holidays\/conflicts", \{ params \}\)/,
     /export const createHoliday = \(data\) => client\.post\("\/holidays", data\)/,
     /export const updateHoliday = \(id, data\) => client\.patch\(`\/holidays\/\$\{id\}`, data\)/,
     /export const deleteHoliday = \(id\) => client\.delete\(`\/holidays\/\$\{id\}`\)/,
@@ -205,67 +208,66 @@ test("timetable client can fetch a single week", () => {
   ]);
 });
 
-test("admin holidays page is a two-column Occasion/Date table with add/update/remove", () => {
+test("admin holidays page is a calendar/list dashboard over grouped holiday spans", () => {
   const page = source("src/pages/admin/AdminHolidays.jsx");
   assertContains("src/pages/admin/AdminHolidays.jsx", [
     /academicsApi\.listHolidays\(\)/,
     /academicsApi\.createHoliday\(/,
     /academicsApi\.updateHoliday\(/,
     /academicsApi\.deleteHoliday\(/,
-    /<th>Occasion<\/th>/,
-    /<th>Date<\/th>/,
-    /Add holiday/,
-    /Update/,
-    /Remove/,
-    // Rows are grouped into spans, so the table renders a span label rather
-    // than one raw API date.
+    /Calendar View/,
+    /List View/,
     /groupHolidayRows\(holidays\)/,
-    /formatHolidaySpan\(row\.start, row\.end\)/,
+    /formatHolidaySpan\(group\.start, group\.end\)/,
+    /AcademicsApi|holidayStatus/,
   ]);
-  // The old recurring-weekday form must be gone.
+  // The old recurring-weekday form must be gone, and the old inline row edit
+  // has been replaced by a drawer.
   for (const forbidden of [
     "holiday-toggle",
     "createHolidays",
     "selectedHolidayDays",
     "day_of_week",
+    "editingId",
   ]) {
     assert.ok(!page.includes(forbidden), `holidays page must not contain ${forbidden}`);
   }
 });
 
-test("holiday edits are sent as a partial update, not the whole row", () => {
-  // Sending an unchanged date back would collide with the row's own date on the
-  // server's duplicate-date check, so only changed fields may be sent.
+test("holiday edits submit the complete span so the server rewrites the range", () => {
+  // A range edit is addressed to the span's anchor row; the server replaces the
+  // whole group, so the request carries the new start and end together.
   const page = source("src/pages/admin/AdminHolidays.jsx");
-  assert.match(page, /if \(occasion !== current\.occasion\) payload\.occasion = occasion/);
-  assert.match(page, /if \(draft\.holiday_date !== current\.start\)/);
-  assert.match(page, /if \(draft\.end_date && draft\.end_date !== current\.end\)/);
+  assert.match(page, /academicsApi\.updateHoliday\(editing\.anchor_id, \{/);
+  assert.match(page, /holiday_date: draft\.holiday_date/);
+  assert.match(page, /end_date: draft\.end_date/);
+  assert.match(page, /category: draft\.category/);
+  assert.match(page, /description: draft\.description\.trim\(\)/);
 });
 
-test("the holidays form offers an optional last date alongside the first", () => {
+test("the holiday drawer requires both dates and previews the inclusive span", () => {
   const page = source("src/pages/admin/AdminHolidays.jsx");
   assertContains("src/pages/admin/AdminHolidays.jsx", [
-    /First date/,
-    /Last date \(optional\)/,
+    /Start Date/,
+    /End Date/,
     /<DatePicker[\s\S]*type="date"/,
-    /end_date/,
+    /cannot be earlier than the start date/,
+    /both dates included/,
   ]);
-  // The end field must not allow a day before the start, and the draft must
-  // start empty so a one-day holiday needs no second field.
-  assert.match(page, /end_date: ""/);
-  assert.match(page, /if \(end_date && end_date < holiday_date\)/);
+  // The end field must not allow a day before the start.
+  assert.match(page, /min=\{draft\.holiday_date \|\| undefined\}/);
 });
 
 test("a holiday span reports its length so the admin can see what is covered", () => {
   const page = source("src/pages/admin/AdminHolidays.jsx");
   assertContains("src/pages/admin/AdminHolidays.jsx", [
     /rangeLength\(draft\.holiday_date, draft\.end_date\)/,
-    /formatHolidayLength\(addLength\)/,
-    /formatHolidayLength\(row\.days\)/,
+    /Duration: \{formatHolidayLength\(duration\)\}/,
+    /formatHolidayLength\(group\.days\)/,
   ]);
-  // Removing a multi-day break deletes every day of it, so the confirmation has
-  // to say how many, or one click silently closes five school days.
-  assert.match(page, /Remove all \$\{formatHolidayLength\(confirming\.days\)\}/);
+  // Deleting a multi-day break removes every day of it, so the confirmation has
+  // to spell out the full span.
+  assert.match(page, /formatHolidaySpan\(confirming\.start, confirming\.end\)/);
 });
 
 test("admin holidays page is routed and linked", () => {
@@ -365,7 +367,7 @@ test("admin timetable body opens with a corner cell for the header caption", () 
     "admin timetable body must render timetable-week-corner before the day cells"
   );
   assert.match(admin, /TimetableWeekHeader columns=\{weekColumns\}/);
-  assert.match(admin, /weekColumns\.map\(\(column\) => \(\s*<td/);
+  assert.match(admin, /weekColumns\.map\(\(column\) => \{[\s\S]*?<td/);
 });
 
 test("teacher timetable body opens with the same corner cell", () => {
