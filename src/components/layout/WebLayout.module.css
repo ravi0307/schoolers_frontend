@@ -6,35 +6,254 @@
   background: var(--color-background);
 }
 
+/* ===== Sidebar shell ===== */
 .sidebar {
   z-index: var(--z-sidebar);
+  display: flex;
   width: var(--sidebar-width);
-  flex-basis: var(--sidebar-width);
-}
-
-.shell .sidebar .sidebarHead {
-  position: sticky;
-  top: calc(-1 * var(--space-6));
-  z-index: 2;
-  margin: calc(-1 * var(--space-6)) calc(-1 * var(--space-4)) var(--space-4);
-  padding: var(--space-6) var(--space-4) var(--space-3);
+  height: 100vh;
+  height: 100dvh;
+  flex: 0 0 var(--sidebar-width);
+  flex-direction: column;
+  overflow: hidden;
+  padding: var(--space-4) var(--space-3) var(--space-3);
   background: var(--color-primary);
+  color: var(--color-text-on-dark);
+  transition: width var(--transition-normal), flex-basis var(--transition-normal);
 }
 
-.sidebar nav a,
-.profileLink,
-.signout {
-  min-height: 2.75rem;
+.sidebarCollapsed {
+  width: var(--sidebar-collapsed-width);
+  flex-basis: var(--sidebar-collapsed-width);
+  padding-inline: var(--space-2);
 }
 
-.sidebar :focus-visible,
-.mobileHeader :focus-visible {
-  outline-color: var(--color-focus-on-dark);
+.content {
+  min-width: 0;
+  flex: 1;
 }
 
-.shell .sidebar nav a {
+/* ===== Branding ===== */
+.sidebarHead {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding: 0 var(--space-1) var(--space-3);
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+}
+
+.brandRow {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.product {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-on-dark);
+  font-size: 1.0625rem;
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: -0.01em;
+  line-height: var(--line-height-tight);
+}
+
+.productIcon {
+  width: 1.375rem;
+  height: 1.375rem;
+  flex: none;
+  color: var(--color-accent);
+}
+
+.productName {
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.collapseButton {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted-on-dark);
+  cursor: pointer;
   transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.collapseButton:hover {
+  background: rgb(255 255 255 / 10%);
+  color: var(--color-text-on-dark);
+}
+
+.collapseButton:focus-visible {
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: 2px;
+}
+
+.schoolCard {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-radius: var(--radius-md);
+  background: rgb(255 255 255 / 7%);
+}
+
+.schoolAvatar {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-background);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
+}
+
+.schoolAvatar img {
+  width: 100%;
+  height: 100%;
+  padding: 2px;
+  background: var(--color-neutral-0);
+  object-fit: contain;
+}
+
+.schoolMeta {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  line-height: var(--line-height-tight);
+}
+
+.schoolName {
+  overflow: hidden;
+  color: var(--color-text-on-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.schoolRole {
+  margin-top: 2px;
+  color: var(--color-text-muted-on-dark);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.portalOnly {
+  margin: 0;
+  padding: 0 var(--space-1);
+  color: var(--color-text-muted-on-dark);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* ===== Navigation ===== */
+.navScroll {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-1) var(--space-2);
+  scrollbar-color: rgb(255 255 255 / 24%) transparent;
+  scrollbar-width: thin;
+}
+
+.navScroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.navScroll::-webkit-scrollbar-thumb {
+  border-radius: var(--radius-full);
+  background: rgb(255 255 255 / 22%);
+}
+
+.navSection {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid rgb(255 255 255 / 12%);
+}
+
+.navSectionLabel {
+  margin: 0 0 var(--space-1) var(--space-2);
+  color: rgb(194 211 220 / 78%);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.09em;
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+}
+
+.navLink {
+  display: flex;
+  width: 100%;
+  min-height: 2.5rem;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted-on-dark);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-control);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.navLink:hover {
+  background: rgb(255 255 255 / 8%);
+  color: var(--color-text-on-dark);
+}
+
+.navLink:focus-visible {
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: -2px;
+}
+
+.navLink.navLinkActive {
+  background: var(--color-accent);
+  color: var(--color-background);
+  font-weight: var(--font-weight-bold);
+}
+
+.navLabel {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .navIcon {
@@ -43,50 +262,28 @@
   flex: none;
 }
 
-/* Collapsible nav groups (e.g. Academics): the toggle and the child links
-   share the top-level link geometry so spacing, radius and the active state
-   stay identical across the sidebar. */
 .navGroup {
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 1px;
 }
 
 .navGroupToggle {
-  display: flex;
-  min-height: 2.75rem;
   width: 100%;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-muted-on-dark);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-  text-align: left;
-  cursor: pointer;
-  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
-.navGroupToggle:hover {
-  background: var(--color-ghost-surface-on-dark);
-  color: var(--color-text-on-dark);
-}
-
-.navGroupToggle span {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+.navGroupActive,
+.navGroupActive:hover {
+  background: rgb(139 224 233 / 14%);
+  color: var(--color-accent);
 }
 
 .navChevron {
   width: 1rem;
   height: 1rem;
   flex: none;
+  opacity: 0.9;
   transition: transform var(--transition-fast);
 }
 
@@ -98,45 +295,191 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 1px;
+  margin-bottom: var(--space-1);
   padding-left: var(--space-3);
 }
 
-.navGroupItems a {
-  padding-left: calc(var(--space-3) + 0.5rem);
+.navChildLink {
+  min-height: 2.25rem;
+  font-size: var(--font-size-xs);
 }
 
+/* ===== Footer (profile + sign out) ===== */
 .footer {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: var(--space-1);
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-border-on-dark);
+  margin-top: var(--space-2);
+  padding: var(--space-3) var(--space-1) 0;
+  border-top: 1px solid rgb(255 255 255 / 12%);
 }
 
-.footer .profileLink { margin-top: 0; }
-.footer .signout {
+.footer .profileLink {
+  margin-top: 0;
+}
+
+.signout {
   display: flex;
   width: 100%;
+  min-height: 2.5rem;
   align-items: center;
   gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: var(--radius-sm);
   background: transparent;
+  color: var(--color-text-muted-on-dark);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-control);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+}
+
+.signout:hover {
+  background: rgb(255 255 255 / 8%);
+  color: var(--color-text-on-dark);
+}
+
+.signout:focus-visible {
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: 2px;
+}
+
+/* ===== Collapsed rail ===== */
+.sidebarCollapsed .brandRow {
+  flex-direction: column;
+  gap: var(--space-1);
+  justify-content: center;
+}
+
+.sidebarCollapsed .navSection {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+}
+
+.sidebarCollapsed .collapseButton {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.sidebarCollapsed .collapseButton svg {
+  width: 1.875rem;
+  height: 1.875rem;
+}
+
+.sidebarCollapsed .navSectionLabel,
+.sidebarCollapsed .navLabel,
+.sidebarCollapsed .navChevron,
+.sidebarCollapsed .portalOnly,
+.sidebarCollapsed .product,
+.sidebarCollapsed .schoolMeta {
+  display: none;
+}
+
+.sidebarCollapsed .schoolCard {
+  justify-content: center;
+  padding: 0;
+  background: transparent;
+}
+
+.sidebarCollapsed .navLink {
+  justify-content: center;
+  gap: 0;
+  padding-inline: 0;
+}
+
+/* The rail carries the icon alone, so it needs more visual weight than a
+   labelled row to stay legible against the navy surface. */
+.sidebarCollapsed .navIcon {
+  width: 1.875rem;
+  height: 1.875rem;
+}
+
+.sidebarCollapsed .navGroupItems {
+  padding-left: 0;
+}
+
+.sidebarCollapsed .footer {
+  padding-inline: 0;
+}
+
+/* Tooltip + flyout are fixed to the viewport so the rail's scroll container
+   cannot clip them. */
+.tooltip {
+  position: fixed;
+  left: calc(var(--sidebar-collapsed-width) + var(--space-2));
+  z-index: var(--z-drawer);
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius-sm);
+  background: #0b2b3d;
+  box-shadow: var(--shadow-md);
+  color: var(--color-text-on-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  pointer-events: none;
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.flyout {
+  position: fixed;
+  z-index: var(--z-drawer);
+  min-width: 13rem;
+  max-height: min(24rem, calc(100dvh - 1rem));
+  overflow-y: auto;
+  padding: var(--space-2);
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text-on-dark);
+}
+
+.flyoutTitle {
+  margin: 0;
+  padding: 0.375rem var(--space-3) var(--space-2);
+  color: rgb(194 211 220 / 78%);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-bold);
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+}
+
+.flyout .navLink {
+  min-height: 2.5rem;
+}
+
+/* ===== Mobile ===== */
+.mobileHeader {
+  display: none;
+}
+
+.backdrop {
+  display: none;
+}
+
+.drawerClose {
+  display: none;
+}
+
+.menuButton,
+.drawerClose {
+  place-items: center;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-on-dark);
   cursor: pointer;
 }
 
-.mobileHeader { display: none; }
-.backdrop { display: none; }
-.drawerClose { display: none; }
-.mobileSignout { display: none; }
-.tabIcon {
-  width: 1.25rem;
-  height: 1.25rem;
-}
-
-.content {
-  min-width: 0;
-  flex: 1;
+.mobileHeader :focus-visible,
+.sidebar :focus-visible {
+  outline-color: var(--color-focus-on-dark);
 }
 
 @media (max-width: 1023px) {
@@ -173,35 +516,19 @@
     font-size: var(--font-size-xs);
   }
 
-  .mobileHeader .mobileSignout {
-    display: inline-flex;
-    min-height: 2.75rem;
-    flex: none;
-    align-items: center;
-    gap: var(--space-2);
-    border-color: var(--color-border-on-dark);
-    color: var(--color-text-on-dark);
-    white-space: nowrap;
-  }
-
-  .mobileSignout svg { width: 1rem; height: 1rem; }
-
   .menuButton,
   .drawerClose {
     display: inline-grid;
     width: 2.75rem;
     height: 2.75rem;
     flex: none;
-    place-items: center;
-    border: 1px solid var(--color-border-on-dark);
-    border-radius: var(--radius-md);
-    background: transparent;
-    color: var(--color-text-on-dark);
-    cursor: pointer;
   }
 
   .menuButton svg,
-  .drawerClose svg { width: 1.25rem; height: 1.25rem; }
+  .drawerClose svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
 
   .sidebar {
     position: fixed;
@@ -211,38 +538,49 @@
     height: 100vh;
     height: 100dvh;
     max-height: 100dvh;
-    overflow-x: hidden;
-    overflow-y: auto;
-    padding-top: calc(var(--space-4) + env(safe-area-inset-top));
-    padding-bottom: calc(var(--space-4) + env(safe-area-inset-bottom));
+    padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-3)
+      calc(var(--space-4) + env(safe-area-inset-bottom));
     box-shadow: var(--shadow-lg);
     transform: translateX(-105%);
     transition: transform var(--transition-normal), visibility var(--transition-normal);
     visibility: hidden;
   }
 
-  .shell .sidebar nav a,
-  .shell .sidebar .profileLink,
-  .shell .sidebar .signout { min-height: 2.75rem; }
-
   .sidebar.sidebarOpen {
     transform: translateX(0);
     visibility: visible;
   }
 
-  .shell .sidebar .sidebarHead {
-    top: calc(-1 * var(--space-4) - env(safe-area-inset-top));
-    margin-top: calc(-1 * var(--space-4) - env(safe-area-inset-top));
-    padding-top: calc(var(--space-4) + env(safe-area-inset-top));
+  .sidebarHead {
+    position: relative;
+    margin-bottom: var(--space-2);
+    padding: 0 var(--space-1) var(--space-2);
+  }
+
+  .schoolCard {
+    padding-right: 2.75rem;
   }
 
   .drawerClose {
     position: absolute;
-    top: var(--space-3);
-    right: var(--space-3);
+    top: calc(-1 * var(--space-2));
+    right: 0;
+    z-index: 2;
   }
 
-  .shell .sidebar .sidebarHead { padding-right: calc(var(--space-8) + var(--space-3)); }
+  .navLink {
+    min-height: 2.75rem;
+  }
+
+  .navChildLink {
+    min-height: 2.5rem;
+    font-size: var(--font-size-sm);
+  }
+
+  .signout {
+    min-height: 2.75rem;
+    margin-bottom: env(safe-area-inset-bottom);
+  }
 
   .backdrop {
     position: fixed;
@@ -266,6 +604,23 @@
 }
 
 @media (min-width: 1024px) {
-  .sidebar { position: sticky; }
-  .content { max-height: 100dvh; overflow: auto; }
+  .sidebar {
+    position: sticky;
+    top: 0;
+  }
+
+  .content {
+    max-height: 100dvh;
+    overflow: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .navChevron,
+  .navLink,
+  .collapseButton,
+  .signout {
+    transition: none;
+  }
 }

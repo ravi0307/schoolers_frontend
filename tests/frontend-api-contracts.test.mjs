@@ -1014,17 +1014,17 @@ const ADMIN_NAV = [
   "/admin/vehicle-monitoring",
   "/admin/routes",
   "/admin/trips",
-  "/admin/broadcast",
   "/admin/leave",
-  "/admin/gallery",
-  "/admin/notifications",
-  "/admin/support",
-  "/admin/staff",
-  "/admin/subjects",
-  "/admin/classes",
-  "/admin/students",
-  "/admin/timetable",
   "/admin/holidays",
+  "/admin/timetable",
+  "/admin/broadcast",
+  "/admin/notifications",
+  "/admin/gallery",
+  "/admin/support",
+  "/admin/students",
+  "/admin/classes",
+  "/admin/subjects",
+  "/admin/staff",
   "/admin/academic-calendar",
   "/admin/exam-settings",
   "/admin/examinations",
@@ -1035,14 +1035,14 @@ const ADMIN_NAV = [
   "/admin/reports",
   "/admin/build-your-site",
 ];
-// "Set up" is a real sequence: each entry feeds the one below it.
-const SET_UP_SEQUENCE = [
-  "/admin/staff",
-  "/admin/subjects",
-  "/admin/classes",
-  "/admin/students",
-  "/admin/timetable",
-  "/admin/holidays",
+// Section order is part of the information architecture: operations, then
+// communication, then people, then money, then the public site.
+const ADMIN_SECTIONS = [
+  "School Operations",
+  "Communication",
+  "People & Learning",
+  "Finance & Insights",
+  "Website",
 ];
 // The other portals keep a flat nav, so they must stay group-free.
 const FLAT_NAV_SHELLS = [
@@ -1065,14 +1065,42 @@ test("admin sidebar is ordered by dependency, not alphabetically", () => {
   );
 });
 
-test("admin setup links keep their prerequisite sequence", () => {
-  const labels = [...source(ADMIN_SHELL).matchAll(/to:\s*"([^"]+)".*?label:\s*"([^"]+)"/g)].map(
-    ([, to, label]) => ({ to, label })
+test("admin sidebar sections keep the redesigned operational grouping", () => {
+  const shell = source(ADMIN_SHELL);
+  let cursor = -1;
+  for (const section of ADMIN_SECTIONS) {
+    const at = shell.indexOf(`section: "${section}"`);
+    assert.ok(at > cursor, `${section} must appear once and in order`);
+    cursor = at;
+  }
+  // Staff sits inside People & Learning, between Subjects and Academics.
+  const people = shell.slice(
+    shell.indexOf('section: "People & Learning"'),
+    shell.indexOf('section: "Finance & Insights"'),
   );
-  const setup = labels
-    .filter((i) => SET_UP_SEQUENCE.includes(i.to))
-    .map((i) => i.to);
-  assert.deepEqual(setup, SET_UP_SEQUENCE, "'Set up' must read Staff -> Timetable -> Holidays");
+  assert.ok(people.includes('label: "Staff"'), "Staff moved into People & Learning");
+  assert.ok(
+    people.indexOf('label: "Subjects"') < people.indexOf('label: "Staff"') &&
+      people.indexOf('label: "Staff"') < people.indexOf('label: "Academics"'),
+    "People & Learning keeps Students, Classes, Subjects, Staff, Academics order",
+  );
+  // Academics children keep their pedagogical order.
+  const academic = shell.indexOf('label: "Academics"');
+  const academicBlock = shell.slice(academic);
+  const order = [
+    "/admin/academic-calendar",
+    "/admin/exam-settings",
+    "/admin/examinations",
+    "/admin/marks-entry",
+    "/admin/exam-results",
+    "/admin/promotion",
+  ];
+  let academicCursor = -1;
+  for (const to of order) {
+    const at = academicBlock.indexOf(`to: "${to}"`);
+    assert.ok(at > academicCursor, `${to} must stay in academic order`);
+    academicCursor = at;
+  }
 });
 
 test("every admin sidebar link resolves to a real route", () => {
@@ -1084,16 +1112,20 @@ test("every admin sidebar link resolves to a real route", () => {
   }
 });
 
-test("admin sidebar keeps its dependency order without non-clickable group headings", () => {
+test("admin sidebar renders labelled sections and grouped links, not bare headings", () => {
   const shell = source(ADMIN_SHELL);
   const layout = source("src/components/layout/WebLayout.jsx");
   assert.deepEqual(navOrder(ADMIN_SHELL), ADMIN_NAV);
+  // Sections are presentation wrappers, never clickable destinations.
+  assert.match(shell, /section:\s*"/);
   assert.doesNotMatch(shell, /group:\s*"/);
-  // Nav entries render through the shared shell; groups are collapsible
-  // <button> toggles (never plain non-clickable headings).
-  assert.match(layout, /navItems\.map\(\(item\) =>/);
+  // The shared shell renders every entry, labels section headings as groups,
+  // and makes expandable parents real buttons.
+  assert.match(layout, /navItems\.map\(renderEntry\)/);
   assert.match(layout, /item\.items/);
-  assert.match(layout, /aria-expanded=\{expanded\}/);
+  assert.match(layout, /role="group" aria-label=\{entry\.section\}/);
+  assert.match(layout, /<p className=\{styles\.navSectionLabel\}>\{entry\.section\}<\/p>/);
+  assert.match(layout, /aria-expanded=\{compact \? flyout\?\.label === item\.label : expanded\}/);
   assert.doesNotMatch(layout, /sidebar-group|item\.group/);
   assert.doesNotMatch(source("src/styles/layout.css"), /sidebar-group/);
 });
@@ -1144,8 +1176,43 @@ test("parent vehicle status reads only the server-scoped selected-child response
 test("the sidebar header shows the caller's school name and logo", () => {
   const layout = source("src/components/layout/WebLayout.jsx");
   assert.match(layout, /user\?\.schoolName/, "the header must read the school name off the session");
-  assert.match(layout, /className="school-name"/, "the school name must be rendered");
-  assert.match(layout, /className="school-logo"/, "the school logo must be rendered");
+  assert.match(layout, /\{styles\.schoolName\}>\{schoolName\}/, "the school name must be rendered");
+  assert.match(layout, /<img[\s\S]{0,120}src=\{schoolLogo\}/, "the school logo must be rendered");
+  assert.match(layout, /className=\{styles\.schoolAvatar\}/, "the logo needs its branded frame");
+});
+
+test("a missing or broken logo falls back to a monogram", () => {
+  const layout = source("src/components/layout/WebLayout.jsx");
+  // Both schools have logo_url = NULL today, so the monogram is the normal
+  // path, not an edge case.
+  assert.match(layout, /initials \|\| <GraduationCap/, "the monogram must render when there is no logo");
+  assert.match(layout, /onError=\{\(\) => setSchoolLogoFailed\(true\)\}/, "a 404 or stale file must not leave a broken image icon");
+  assert.match(layout, /schoolLogo && !schoolLogoFailed/);
+});
+
+test("a user with no school keeps the product brand", () => {
+  // Master has no school of its own; /auth/me returns nulls for it.
+  const layout = source("src/components/layout/WebLayout.jsx");
+  assert.match(layout, /\{schoolName \? \(/);
+  assert.match(layout, /\{styles\.portalOnly\}>\{portalLabel\}/, "master shows its portal label");
+  assert.match(layout, /styles\.productName\}>Schoolers</, "master must fall back to the product brand");
+});
+
+test("the header is pinned so it survives a long nav", () => {
+  const css = source("src/components/layout/WebLayout.module.css");
+  const head = /\.sidebarHead\s*\{([^}]*)\}/.exec(css);
+  assert.ok(head, "there is no .sidebarHead rule");
+  assert.match(head[1], /flex:\s*none/, "the school header must not scroll with the nav");
+  // The header is transparent over the sidebar's own navy surface, which is
+  // what keeps branding and nav visually continuous.
+  assert.match(css, /\.sidebar\s*\{[\s\S]*?background:\s*var\(--color-primary\)/);
+  // The nav owns the scroll container, so long menus cannot push the branding
+  // or the footer off-screen, and the page itself never scrolls sideways.
+  const nav = /\.navScroll\s*\{([^}]*)\}/.exec(css);
+  assert.ok(nav, "there is no .navScroll rule");
+  assert.match(nav[1], /overflow-y:\s*auto/);
+  assert.match(nav[1], /min-height:\s*0/);
+  assert.match(css, /\.sidebar\s*\{[\s\S]*?height:\s*100dvh/);
 });
 
 test("the school logo goes through resolveMediaUrl", () => {
@@ -1156,37 +1223,6 @@ test("the school logo goes through resolveMediaUrl", () => {
   const layout = source("src/components/layout/WebLayout.jsx");
   assert.match(layout, /import \{ resolveMediaUrl \} from "\.\.\/\.\.\/api\/client"/);
   assert.match(layout, /resolveMediaUrl\(user\?\.schoolLogoUrl\)/);
-});
-
-test("a missing or broken logo falls back to a monogram", () => {
-  const layout = source("src/components/layout/WebLayout.jsx");
-  // Both schools have logo_url = NULL today, so the monogram is the normal
-  // path, not an edge case.
-  assert.match(layout, /className="school-monogram"/);
-  assert.match(layout, /onError=/, "a 404 or stale file must not leave a broken image icon");
-  // A school name is still shown when there is no logo at all.
-  assert.match(layout, /hidden=\{!!schoolLogo && !schoolLogoFailed\}/);
-});
-
-test("a user with no school keeps the product brand", () => {
-  // Master has no school of its own; /auth/me returns nulls for it.
-  const layout = source("src/components/layout/WebLayout.jsx");
-  assert.match(layout, /\{schoolName \? \(/);
-  assert.match(layout, /<b>Schoolers<\/b>/, "master must fall back to the product brand");
-});
-
-test("the header is pinned so it survives a long nav", () => {
-  const css = source("src/components/layout/WebLayout.module.css");
-  const head = /\.shell \.sidebar \.sidebarHead\s*\{([^}]*)\}/.exec(css);
-  assert.ok(head, "there is no .sidebar-head rule");
-  assert.match(head[1], /position:\s*sticky/, "the school header must be sticky");
-  assert.match(
-    css,
-    /@media \(max-width: 1023px\)[\s\S]*?\.sidebar\s*\{[^}]*overflow-y:\s*auto/
-  );
-  assert.match(head[1], /background:\s*var\(--color-primary\)/);
-  assert.match(head[1], /z-index:\s*2/);
-  assert.match(head[1], /top:\s*calc\(-1 \* var\(--space-6\)\)/);
 });
 
 test("all five role shells share the branding header", () => {
@@ -2069,7 +2105,7 @@ test("the profile link sits above Sign Out in both layouts", () => {
     );
     // Compare rendered positions, not the first textual hit: a comment
     // mentioning Sign Out would otherwise decide the order.
-    const signOutAt = /<span>Sign Out<\/span>/.exec(text)?.index ?? -1;
+    const signOutAt = /<span[^>]*>\s*Sign Out\s*<\/span>/.exec(text)?.index ?? -1;
     assert.ok(profileAt !== -1 && signOutAt !== -1, `${layout} is missing a footer control`);
     assert.ok(
       profileAt < signOutAt,
@@ -2260,33 +2296,11 @@ test("attendance and pay are two separate sections side by side", () => {
   assert.doesNotMatch(component, /attendanceDays|profile-avatar/);
 });
 
-test("the sidebar greets the signed-in user by first name", () => {
-  // Under the school name, above the portal label: the greeting belongs to the
-  // person, so it must not be pushed below the nav or sit above the branding.
+test("the sidebar does not spend vertical space on a greeting", () => {
+  // The branding block is intentionally compact: product mark, school card and
+  // portal label only, so the navigation gets the height.
   const layout = source("src/components/layout/WebLayout.jsx");
-  assert.match(layout, /Welcome \{firstName\}/);
-  const schoolAt = /className="school-name"/.exec(layout).index;
-  const welcomeAt = /className="sidebar-welcome"/.exec(layout).index;
-  const portalAt = /className="portal-label"/.exec(layout).index;
-  assert.ok(schoolAt < welcomeAt, "the greeting must sit under the school name");
-  assert.ok(welcomeAt < portalAt, "the greeting must sit above the portal label");
-});
-
-test("the greeting takes the first name only, never the whole string", () => {
-  // "Ravi Tejaswi" must greet as "Ravi", not print the full name in the narrow
-  // sidebar column.
-  assertContains("src/components/layout/WebLayout.jsx", [
-    /\.split\(\/\\s\+\/\)\[0\]/,
-  ]);
-});
-
-test("the greeting falls back to the username rather than rendering blank", () => {
-  // display_name arrives from /auth/me, which runs after first paint, and a
-  // failed call must still leave a greeting rather than an empty gap.
-  assertContains("src/components/layout/WebLayout.jsx", [
-    /user\?\.displayName \|\| user\?\.name \|\| user\?\.username/,
-    /\{firstName &&/,
-  ]);
+  assert.doesNotMatch(layout, /Welcome \{firstName\}|styles\.welcome/);
 });
 
 test("the session caches display_name from /auth/me", () => {

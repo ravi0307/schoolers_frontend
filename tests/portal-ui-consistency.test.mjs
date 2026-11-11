@@ -59,7 +59,38 @@ test("admin and parent trip history sidebar entries open registered pages", () =
   assert.match(app, /path="trips" element=\{<ParentTripHistory \/>\}/);
 });
 
-test("admin academics sidebar group is ordered, collapsible, and collapsed by default", () => {
+test("admin sidebar sections are ordered and Staff lives under People & Learning", () => {
+  const shell = read("src/components/layout/AdminShell.jsx");
+  const order = [
+    'section: "School Operations"',
+    'section: "Communication"',
+    'section: "People & Learning"',
+    'section: "Finance & Insights"',
+    'section: "Website"',
+  ];
+  let cursor = -1;
+  for (const marker of order) {
+    const index = shell.indexOf(marker);
+    assert.ok(index > cursor, `${marker} must appear once and in order`);
+    cursor = index;
+  }
+
+  // Staff sits inside People & Learning, between Subjects and Academics.
+  const people = shell.slice(
+    shell.indexOf('section: "People & Learning"'),
+    shell.indexOf('section: "Finance & Insights"'),
+  );
+  assert.ok(people.includes('label: "Staff"'), "Staff moved into People & Learning");
+  assert.ok(
+    people.indexOf('label: "Subjects"') < people.indexOf('label: "Staff"') &&
+      people.indexOf('label: "Staff"') < people.indexOf('label: "Academics"'),
+    "People & Learning keeps Students, Classes, Subjects, Staff, Academics order",
+  );
+  // Exactly one Staff entry in the whole configuration.
+  assert.equal(shell.split('label: "Staff"').length - 1, 1, "Staff appears once");
+});
+
+test("admin academics sidebar group is ordered, collapsible and opens for the active child", () => {
   const shell = read("src/components/layout/AdminShell.jsx");
   const layout = read("src/components/layout/WebLayout.jsx");
   const css = read("src/components/layout/WebLayout.module.css");
@@ -83,21 +114,45 @@ test("admin academics sidebar group is ordered, collapsible, and collapsed by de
     assert.equal(count, 1, `${to} should appear exactly once`);
   }
 
-  // Collapsed by default: open state starts empty and gates child rendering.
-  assert.match(layout, /const \[openGroups, setOpenGroups\] = useState\(\{\}\)/);
+  // Active child auto-expands its group on mount and on later navigation,
+  // while a manual toggle can still close it.
+  assert.match(layout, /function openGroupsFor\(navItems, pathname\)/);
+  assert.match(layout, /function isChildActive\(item, pathname\)/);
+  assert.match(layout, /useState\(\(\) =>\s*openGroupsFor\(navItems, location\.pathname\),?\s*\)/);
   assert.match(layout, /const expanded = !!openGroups\[item\.label\]/);
-  assert.match(layout, /\{expanded && \(/);
-  // Toggle semantics: aria wiring and chevron; children never auto-expand
-  // from the active route (default-collapsed must survive navigation).
-  assert.match(layout, /aria-expanded=\{expanded\}/);
-  assert.match(layout, /aria-controls=\{groupId\}/);
+  assert.match(layout, /\{!compact && expanded && \(/);
+  assert.match(layout, /aria-expanded=\{compact \? flyout\?\.label === item\.label : expanded\}/);
+  assert.match(layout, /aria-controls=\{compact \? undefined : groupId\}/);
   assert.match(layout, /ChevronDown/);
-  assert.doesNotMatch(layout, /childActive/);
 
-  // Group header + child styles reuse the sidebar token set.
-  for (const cls of ["navGroup", "navGroupToggle", "navGroupItems", "navChevron"]) {
+  // Group + section styles reuse the sidebar token set.
+  for (const cls of ["navSection", "navSectionLabel", "navGroup", "navGroupToggle", "navGroupItems", "navChevron"]) {
     assert.ok(css.includes(`.${cls}`), `missing .${cls} style`);
   }
+  assert.match(css, /\.navLink\.navLinkActive\s*\{[\s\S]*?background:\s*var\(--color-accent\)/);
+});
+
+test("the desktop sidebar collapses to an icon rail with tooltips and a flyout", () => {
+  const layout = read("src/components/layout/WebLayout.jsx");
+  const css = read("src/components/layout/WebLayout.module.css");
+
+  // Preference is persisted, and the rail is desktop-only.
+  assert.match(layout, /const COLLAPSED_KEY = "schoolers\.sidebar\.collapsed"/);
+  assert.match(layout, /useState\(readCollapsedPreference\)/);
+  assert.match(layout, /window\.localStorage\.setItem\(COLLAPSED_KEY, collapsed \? "1" : "0"\)/);
+  assert.match(layout, /const compact = collapsible && collapsed && !isMobile/);
+  assert.match(layout, /aria-label=\{collapsed \? "Expand sidebar" : "Collapse sidebar"\}/);
+
+  // Icon-only rail keeps labels at hand through aria-label + tooltip, and the
+  // nested group opens as a fixed flyout instead of inline children.
+  assert.match(layout, /aria-label=\{compact \? item\.label : undefined\}/);
+  assert.match(layout, /className=\{styles\.tooltip\}/);
+  assert.match(layout, /className=\{styles\.flyout\}/);
+  assert.match(layout, /data-nav-flyout-trigger/);
+  assert.match(css, /\.sidebarCollapsed\s*\{[\s\S]*?width:\s*var\(--sidebar-collapsed-width\)/);
+  assert.match(css, /\.sidebarCollapsed \.navLabel[\s\S]*?display:\s*none/);
+  assert.match(css, /\.tooltip\s*\{[\s\S]*?position:\s*fixed/);
+  assert.match(css, /\.flyout\s*\{[\s\S]*?position:\s*fixed/);
 });
 
 test("staff navigation and profile/sign-out use the shared shell configuration", () => {
@@ -108,8 +163,8 @@ test("staff navigation and profile/sign-out use the shared shell configuration",
   assert.match(shell, /<WebLayout navItems=\{NAV\} portalLabel="STAFF PORTAL">/);
   const layout = read("src/components/layout/WebLayout.jsx");
   assert.match(layout, /staff:\s*"\/staff\/profile"/);
-  assert.match(layout, /<span>My Profile<\/span>/);
-  assert.match(layout, /<span>Sign Out<\/span>/);
+  assert.match(layout, /<span className=\{styles\.navLabel\}>My Profile<\/span>/);
+  assert.match(layout, /<span className=\{styles\.navLabel\}>Sign Out<\/span>/);
 });
 
 test("staff and parent screens use semantic shared page headers", () => {

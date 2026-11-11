@@ -39,6 +39,13 @@ export function isFeatureEnabled(features, requirement) {
 export function filterNavByFeatures(navItems, features) {
   const visible = [];
   for (const item of navItems) {
+    if (item.section) {
+      // A section is a presentation-only wrapper; filter its entries with the
+      // same rules and drop the heading when nothing inside survives.
+      const items = filterNavByFeatures(item.items || [], features);
+      if (items.length) visible.push({ ...item, items });
+      continue;
+    }
     if (item.items) {
       const children = item.items.filter((child) =>
         isFeatureEnabled(features, NAV_FEATURES[child.to])
