@@ -6,12 +6,12 @@
 }
 
 .pageHeader {
-  align-items: baseline;
+  align-items: flex-start;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--space-3) var(--space-4);
   justify-content: space-between;
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--space-1);
   min-width: 0;
 }
 
@@ -24,7 +24,7 @@
 
 .pageHeader :global(.scr-title) {
   font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-semibold);
+  font-weight: var(--font-weight-bold);
   letter-spacing: normal;
   margin: 0;
   white-space: nowrap;
@@ -42,7 +42,7 @@
 .headerActions {
   align-items: center;
   display: flex;
-  gap: var(--space-3);
+  gap: var(--space-2);
   flex-wrap: wrap;
   min-width: 0;
 }
@@ -53,10 +53,55 @@
 }
 
 .tabs {
-  border-bottom: var(--border-width-thin) solid var(--color-border);
-  display: flex;
-  gap: 0;
+  align-items: center;
+  background: var(--color-surface-raised);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-sm);
+  display: inline-flex;
+  gap: var(--space-1);
+  max-width: 100%;
   min-width: 0;
+  overflow-x: auto;
+  padding: var(--space-1);
+  scrollbar-width: thin;
+  width: fit-content;
+}
+
+.tabButton {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  gap: var(--space-2);
+  line-height: var(--line-height-control);
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-3);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
+  white-space: nowrap;
+}
+
+.tabButton:hover {
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+
+.tabActive,
+.tabActive:hover {
+  background: var(--color-primary);
+  color: var(--color-text-on-dark);
+}
+
+.tabButton:focus-visible {
+  outline: 0.125rem solid var(--color-focus-on-dark);
+  outline-offset: 0.125rem;
 }
 
 .loadingCard {
@@ -64,7 +109,7 @@
   background: transparent;
   border: 0;
   box-shadow: none;
-  color: var(--color-text-muted);
+  color: var(--color-text-muted-on-dark);
   display: flex;
   font-size: var(--font-size-sm);
   justify-content: center;
@@ -95,7 +140,7 @@
   .headerActions {
     width: 100%;
     flex-direction: column;
-    align-items: flex-start;
+    align-items: stretch;
     gap: var(--space-2);
   }
   .headerActions :global(.week-selector) {
@@ -105,8 +150,12 @@
     width: 100%;
   }
   .tabs {
-    overflow-x: auto;
-    scrollbar-width: thin;
-    padding-bottom: var(--space-1);
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .tabButton {
+    flex: 1 0 auto;
+    justify-content: center;
+    padding-inline: var(--space-2);
   }
 }
