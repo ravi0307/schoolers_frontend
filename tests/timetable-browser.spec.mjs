@@ -208,12 +208,17 @@ test.describe("Manage Timetable", () => {
       ).toContainText("8:00 – 8:45");
       await expect(page.getByText("Ananya Sen").first()).toBeVisible();
 
-      // Legend and computed summary come from the same data as the grid.
-      await expect(page.getByText("Subject Legend:")).toBeVisible();
+      // Legend sits below the grid; KPI cards carry the real week totals.
+      await expect(page.getByText("Subject Colours:")).toBeVisible();
       await expect(page.getByText("Empty", { exact: true }).last()).toBeVisible();
-      await expect(page.getByText("Total Scheduled")).toBeVisible();
-      await expect(page.getByText("45 periods").first()).toBeVisible();
-      await expect(page.getByText("14 periods").first()).toBeVisible();
+      const kpis = page
+        .getByRole("region", { name: "Timetable summary" })
+        .locator("article");
+      await expect(kpis).toHaveCount(4);
+      await expect(kpis.filter({ hasText: "Total Classes" })).toContainText("10");
+      await expect(kpis.filter({ hasText: "Total Periods (Per Week)" })).toContainText("540");
+      await expect(kpis.filter({ hasText: "Scheduled Periods" })).toContainText("450");
+      await expect(kpis.filter({ hasText: "Unassigned Periods" })).toContainText("90");
 
       // Classes / Overview tabs drive the same panel.
       await expect(page.getByRole("tab", { name: "Classes" })).toHaveAttribute(
@@ -225,7 +230,7 @@ test.describe("Manage Timetable", () => {
       // Overview is computed from the same per-class timetables as the rail.
       await page.getByRole("tab", { name: "Overview" }).click();
       await expect(page.getByText("Coverage by class")).toBeVisible();
-      await expect(page.getByText("Scheduled periods")).toBeVisible();
+      await expect(page.getByText("Scheduled periods", { exact: true })).toBeVisible();
       await page
         .getByRole("button", { name: /^Grade 2, \d+ of \d+ periods assigned/ })
         .click();
@@ -261,8 +266,8 @@ test.describe("Manage Timetable", () => {
       await expect(page.getByText(/Regular periods are paused/)).toHaveCount(0);
       await expect(page.getByText(HOLIDAY)).toHaveCount(0);
 
-      // "Current Week" is the real current week, not a hard-coded label.
-      await page.getByRole("button", { name: /Current Week/ }).click();
+      // "Today" is the real current week, not a hard-coded label.
+      await page.getByRole("button", { name: "Today", exact: true }).click();
       await expect(
         page.getByText(formatWeekRangeLabel(startOfWeekIso())).first(),
       ).toBeVisible();
@@ -485,7 +490,8 @@ test.describe("Manage Timetable", () => {
 
       await dayPicker.getByRole("button", { name: /^Tue/ }).click();
       await expect(page.getByText(`School closed — ${HOLIDAY}`)).toBeVisible();
-      await expect(page.getByText("Paused for holiday")).toHaveCount(9);
+      // The shared break is its own band, so only the eight teaching slots pause.
+      await expect(page.getByText("Paused for holiday")).toHaveCount(8);
 
       await dayPicker.getByRole("button", { name: /^Mon/ }).click();
       await expect(page.getByText("Paused for holiday")).toHaveCount(0);

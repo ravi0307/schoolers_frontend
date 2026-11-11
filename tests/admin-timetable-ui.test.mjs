@@ -24,12 +24,36 @@ test("header carries the title, subtitle and week controls", () => {
     page,
     /subtitle="Manage weekly class schedules, subjects and periods\."/,
   );
-  assert.match(page, /Previous Week/);
-  assert.match(page, /Current Week/);
-  assert.match(page, /Next Week/);
+  // One week-navigation control: back/forward arrows around the range pill,
+  // plus Today. The range pill itself is the date picker.
+  assert.match(page, /aria-label="Previous week"/);
+  assert.match(page, /aria-label="Next week"/);
+  assert.match(page, /aria-label="Jump to week"/);
+  assert.match(page, />\s*Today\s*</);
   assert.match(page, /shiftWeekIso\(weekStart, -1\)/);
   assert.match(page, /shiftWeekIso\(weekStart, 1\)/);
+  // The visible range uses the same formatter as the tests and the PDF.
+  assert.match(page, /formatWeekRangeLabel\(weekStart/);
   assert.match(page, /formatWeekRange\(weekStart\)/);
+});
+
+test("four KPI cards report real totals for the selected scope", () => {
+  [/"Total Classes"/, /"Total Periods \(Per Week\)"/, /"Scheduled Periods"/, /"Unassigned Periods"/].forEach(
+    (label) => assert.match(page, label),
+  );
+  // Every number is derived from the loaded week overview, never typed in.
+  assert.match(page, /value: weekOverview\.classes/);
+  assert.match(page, /value: weekOverview\.totalPeriods/);
+  assert.match(page, /value: weekOverview\.scheduled/);
+  assert.match(page, /value: weekOverview\.unassigned/);
+  assert.match(page, /const weekOverview = useMemo/);
+  assert.match(page, /totalPeriods: slots/);
+  assert.match(page, /styles\.kpiRow/);
+  assert.match(page, /styles\.kpiCard/);
+  // The KPI row sits between the header and the class selector.
+  const kpi = page.indexOf("styles.kpiRow");
+  const classes = page.indexOf("styles.classSection", kpi);
+  assert.ok(kpi > 0 && classes > kpi, "KPI cards follow the header and precede the class rail");
 });
 
 test("academic year selector scopes the page and is populated from the API", () => {
@@ -201,17 +225,41 @@ test("mobile uses a day selector and stacked period cards", () => {
   assert.match(page, /styles\.mobileDayButton/);
   assert.match(page, /styles\.mobilePeriodCard/);
   assert.match(page, /styles\.mobileEmptyLabel/);
+  // Breaks stay breaks on the compact view instead of turning into an
+  // unassigned lesson the teacher could accidentally fill.
+  assert.match(page, /styles\.mobileBreak/);
+  assert.match(page, /mobilePeriodLabel/);
   assert.match(styles, /@media \(max-width: 48rem\)/);
   assert.match(styles, /\.mobileGrid\s*\{[\s\S]*display: none;/);
 });
 
-test("the summary strip reports scheduled, unassigned, subjects and teachers", () => {
-  assert.match(page, /Total Scheduled/);
-  assert.match(page, /Unassigned/);
-  assert.match(page, /Subjects/);
-  assert.match(page, /Teachers/);
-  assert.match(page, /summary\.scheduled/);
-  assert.match(page, /summary\.unassigned/);
+test("the subject legend moves below the grid with an Empty chip", () => {
+  // The footer is the legend: every subject that appears in loaded timetables
+  // keeps its stable colour, and Empty shows what a blank cell looks like.
+  const footer = page.indexOf("styles.timetableFooter");
+  const legend = page.indexOf("Subject Colours:", footer);
+  assert.ok(footer > 0 && legend > footer, "legend must render after the timetable grid");
+  assert.match(page, /Subject Colours:/);
+  assert.match(page, /legendSubjects\.map/);
+  assert.match(page, /styles\.legendChip/);
+  assert.match(page, /styles\.legendEmpty/);
+  assert.match(page, />\s*Empty\s*</);
+  assert.match(page, /const legendSubjects = useMemo/);
+  // Only subjects present in the loaded week earn a chip.
+  assert.match(page, /classTimetables/);
+  assert.match(page, /ids\.has\(subject\.subject_id\)/);
+});
+
+test("add period and clear schedule live in the timetable card header", () => {
+  const head = page.indexOf("styles.timetableHead");
+  const actions = page.slice(head, head + 2600);
+  assert.match(actions, /styles\.timetableActions/);
+  assert.match(actions, /onClick=\{openNewPeriod\}/);
+  assert.match(actions, /Add Period/);
+  assert.match(actions, /onClick=\{\(\) => setClearOpen\(true\)\}/);
+  assert.match(actions, /Clear Schedule/);
+  assert.doesNotMatch(actions, /Copy From Class/);
+  assert.doesNotMatch(actions, /Export PDF/);
 });
 
 test("loading, empty and error states are all handled", () => {

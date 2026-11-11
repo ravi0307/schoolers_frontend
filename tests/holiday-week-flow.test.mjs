@@ -464,9 +464,14 @@ test("week controls live in the page header and work before a class is picked", 
   assert.match(controls, /aria-label="Next week"/);
   assert.match(controls, /aria-label="Jump to week"/);
   assert.match(controls, /formatWeekRangeLabel\(weekStart/);
+  assert.match(controls, /aria-label="Academic year"/);
+  assert.match(controls, />\s*Today\s*</);
   assert.match(admin, /action=\{headerControls\}/);
-  // Week navigation is never gated on a class; only Add Period needs one.
-  assert.match(controls, /disabled=\{!selectedClassId\}/);
+  // Week navigation is never gated on a class; Add Period moved into the
+  // timetable card header, where it stays disabled until a class is picked.
+  assert.doesNotMatch(controls, /disabled=\{!selectedClassId\}/);
+  const head = admin.slice(admin.indexOf("styles.timetableHead"));
+  assert.match(head, /onClick=\{openNewPeriod\}[\s\S]*?disabled=\{!selectedClassId\}/);
   assert.doesNotMatch(admin, /<WeekSelector/);
 });
 

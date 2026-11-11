@@ -8,6 +8,7 @@ import {
   CalendarDays,
   CalendarX2,
   Check,
+  Clock,
   ChevronLeft,
   ChevronRight,
   ClipboardCopy,
@@ -17,6 +18,7 @@ import {
   Globe2,
   GraduationCap,
   Languages,
+  Layers,
   Monitor,
   Palette,
   Plus,
@@ -536,28 +538,19 @@ export default function AdminTimetable() {
     [periodRows.length, dayCountFor],
   );
 
-  const usedSubjects = useMemo(() => {
-    const ids = new Set(
-      entries.map((entry) => entry.subject_id).filter((id) => id != null),
-    );
+  /** Subjects that actually appear in the loaded timetables keep their
+      stable colour chip. Test/retired subjects never reach the legend. */
+  const legendSubjects = useMemo(() => {
+    const ids = new Set();
+    for (const record of classTimetables || []) {
+      for (const entry of record.entries || []) {
+        if (entry.subject_id != null) ids.add(entry.subject_id);
+      }
+    }
     return (subjects || [])
       .filter((subject) => ids.has(subject.subject_id))
       .sort((a, b) => a.subject_id - b.subject_id);
-  }, [entries, subjects]);
-
-  const summary = useMemo(() => {
-    const scheduled = entries.length;
-    const slots = periodRows.length * visibleColumns.length;
-    const withoutSubject = entries.filter((entry) => entry.subject_id == null).length;
-    return {
-      scheduled,
-      unassigned: Math.max(0, slots - scheduled) + withoutSubject,
-      subjects: usedSubjects.length,
-      teachers: new Set(
-        entries.map((entry) => entry.teacher_id).filter((id) => id != null),
-      ).size,
-    };
-  }, [entries, periodRows.length, visibleColumns.length, usedSubjects.length]);
+  }, [classTimetables, subjects]);
 
   /** School-wide view built from the same per-class timetables as the rail. */
   const weekOverview = useMemo(() => {
@@ -579,6 +572,7 @@ export default function AdminTimetable() {
     return {
       classes: rows.length,
       periodsPerDay: periodRows.length,
+      totalPeriods: slots,
       scheduled,
       unassigned: Math.max(0, slots - scheduled),
       rows,
@@ -944,90 +938,98 @@ export default function AdminTimetable() {
   const headerControls = (
     <div className={styles.headerControls}>
       <label className={styles.yearPicker}>
-        <span className={styles.controlLabel}>Academic Year</span>
-        <span className={styles.yearSelectWrap}>
-          <GraduationCap
-            className={styles.yearIcon}
-            size={16}
-            aria-hidden="true"
-          />
-          <Select
-            className={styles.yearSelect}
-            value={academicYearId}
-            onChange={(event) => setAcademicYearId(event.target.value)}
-            aria-label="Academic year"
-            disabled={!(years || []).length}
-          >
-            {!(years || []).length && <option value="">No academic years</option>}
-            {(years || []).map((year) => (
-              <option key={year.year_id} value={year.year_id}>
-                {year.name}
-              </option>
-            ))}
-          </Select>
-        </span>
+        <CalendarDays className={styles.yearIcon} size={16} aria-hidden="true" />
+        <span className={styles.yearPrefix}>Academic Year:</span>
+        <Select
+          value={academicYearId}
+          onChange={(event) => setAcademicYearId(event.target.value)}
+          aria-label="Academic year"
+          disabled={!(years || []).length}
+        >
+          {!(years || []).length && <option value="">No academic years</option>}
+          {(years || []).map((year) => (
+            <option key={year.year_id} value={year.year_id}>
+              {year.name}
+            </option>
+          ))}
+        </Select>
       </label>
       <div className={styles.weekNav} role="group" aria-label="Timetable week">
         <button
-          className={styles.weekButton}
+          className={styles.weekArrow}
           type="button"
           onClick={() => changeWeek(shiftWeekIso(weekStart, -1))}
           aria-label="Previous week"
         >
-          <ChevronLeft size={16} aria-hidden="true" />
-          <span>Previous Week</span>
+          <ChevronLeft size={18} aria-hidden="true" />
         </button>
+        <div className={styles.weekPill}>
+          <span className={styles.weekRange}>
+            {formatWeekRangeLabel(weekStart, visibleColumns.length || 6)}
+          </span>
+          {/* The range pill is the week picker: the real date input sits
+              invisibly on top so the visible label can match the design. */}
+          <DatePicker
+            className={styles.weekPicker}
+            type="date"
+            value={weekStart}
+            onChange={(event) => {
+              if (event.target.value) changeWeek(startOfWeekIso(event.target.value));
+            }}
+            aria-label="Jump to week"
+          />
+        </div>
         <button
-          className={`${styles.weekButton} ${weekStart === startOfWeekIso() ? styles.weekButtonActive : ""}`}
-          type="button"
-          onClick={() => changeWeek(startOfWeekIso())}
-          aria-pressed={weekStart === startOfWeekIso()}
-        >
-          <CalendarDays size={16} aria-hidden="true" />
-          <span>Current Week</span>
-        </button>
-        <button
-          className={styles.weekButton}
+          className={styles.weekArrow}
           type="button"
           onClick={() => changeWeek(shiftWeekIso(weekStart, 1))}
           aria-label="Next week"
         >
-          <span>Next Week</span>
-          <ChevronRight size={16} aria-hidden="true" />
+          <ChevronRight size={18} aria-hidden="true" />
         </button>
       </div>
       <button
-        className={styles.primaryButton}
+        className={styles.weekButton}
         type="button"
-        onClick={openNewPeriod}
-        disabled={!selectedClassId}
+        onClick={() => changeWeek(startOfWeekIso())}
+        aria-pressed={weekStart === startOfWeekIso()}
       >
-        <Plus size={16} aria-hidden="true" />
-        Add Period
+        Today
       </button>
-      <div className={styles.weekRangeRow}>
-        <CalendarDays
-          className={styles.weekRangeIcon}
-          size={14}
-          aria-hidden="true"
-        />
-        <span className={styles.weekRange}>
-          {formatWeekRangeLabel(weekStart, visibleColumns.length || 6)}
-        </span>
-        {/* The range line is the week picker: the date input sits invisibly on
-            top so the visible label can match the design. */}
-        <DatePicker
-          className={styles.weekPicker}
-          type="date"
-          value={weekStart}
-          onChange={(event) => {
-            if (event.target.value) changeWeek(startOfWeekIso(event.target.value));
-          }}
-          aria-label="Jump to week"
-        />
-      </div>
     </div>
   );
+
+  const kpiCards = [
+    {
+      key: "classes",
+      label: "Total Classes",
+      value: weekOverview.classes,
+      icon: Users,
+      tone: styles.kpiToneBlue,
+    },
+    {
+      key: "periods",
+      label: "Total Periods (Per Week)",
+      value: weekOverview.totalPeriods,
+      icon: Layers,
+      tone: styles.kpiToneGreen,
+    },
+    {
+      key: "scheduled",
+      label: "Scheduled Periods",
+      value: weekOverview.scheduled,
+      icon: BookOpen,
+      tone: styles.kpiToneTeal,
+    },
+    {
+      key: "unassigned",
+      label: "Unassigned Periods",
+      value: weekOverview.unassigned,
+      icon: Clock,
+      tone: styles.kpiToneRose,
+    },
+  ];
+
 
   return (
     <AdminShell>
@@ -1037,6 +1039,20 @@ export default function AdminTimetable() {
         icon={<CalendarClock size={22} aria-hidden="true" />}
         action={headerControls}
       />
+
+      <section className={styles.kpiRow} aria-label="Timetable summary">
+        {kpiCards.map(({ key, label, value, icon: Icon, tone }) => (
+          <article key={key} className={`${styles.kpiCard} ${tone}`}>
+            <span className={styles.kpiIcon} aria-hidden="true">
+              <Icon size={20} />
+            </span>
+            <span className={styles.kpiText}>
+              <small>{label}</small>
+              <strong>{value}</strong>
+            </span>
+          </article>
+        ))}
+      </section>
 
       <section className={styles.classSection} aria-label="Select class">
         <div className={styles.classToolbar}>
@@ -1282,25 +1298,32 @@ export default function AdminTimetable() {
               <span className={styles.timetableIcon} aria-hidden="true">
                 <GraduationCap size={20} />
               </span>
-              <h2 className={styles.timetableTitle}>Timetable – {className}</h2>
-            </div>
-            <div className={styles.legendRow}>
-              <span className={styles.legendLabel}>Subject Legend:</span>
-              <div className={styles.legendItems}>
-                {usedSubjects.map((subject) => (
-                  <span
-                    key={subject.subject_id}
-                    className={`${styles.legendChip} ${subjectTone(subject.subject_id)}`}
-                  >
-                    <span className={styles.legendSwatch} aria-hidden="true" />
-                    {subject.name}
-                  </span>
-                ))}
-                <span className={`${styles.legendChip} ${styles.legendEmpty}`}>
-                  <span className={styles.legendSwatch} aria-hidden="true" />
-                  Empty
-                </span>
+              <div className={styles.timetableTitleBlock}>
+                <h2 className={styles.timetableTitle}>Timetable – {className}</h2>
+                <p className={styles.timetableWeek}>
+                  Week: {formatWeekRange(weekStart)}
+                </p>
               </div>
+            </div>
+            <div className={styles.timetableActions}>
+              <button
+                className={styles.primaryButton}
+                type="button"
+                onClick={openNewPeriod}
+                disabled={!selectedClassId}
+              >
+                <Plus size={16} aria-hidden="true" />
+                Add Period
+              </button>
+              <button
+                className={`${styles.footerButton} ${styles.clearButton}`}
+                type="button"
+                onClick={() => setClearOpen(true)}
+                disabled={!entries.length}
+              >
+                <Trash2 size={15} aria-hidden="true" />
+                Clear Schedule
+              </button>
             </div>
           </div>
 
@@ -1490,13 +1513,14 @@ export default function AdminTimetable() {
                                       <span className={styles.lessonSubject}>
                                         {subjectLabel}
                                       </span>
-                                      <span className={styles.lessonTime}>
-                                        {cellRange(entryStart, entryEnd)}
-                                      </span>
+                                      {paused ? (
+                                        <span className={styles.pausedTag}>Paused</span>
+                                      ) : (
+                                        <span className={styles.lessonTime}>
+                                          {cellRange(entryStart, entryEnd)}
+                                        </span>
+                                      )}
                                     </span>
-                                    {paused && (
-                                      <span className={styles.pausedTag}>Paused</span>
-                                    )}
                                     {entry.is_holiday_override && column.isHoliday && (
                                       <span className={styles.overrideTag}>Extra class</span>
                                     )}
@@ -1545,6 +1569,14 @@ export default function AdminTimetable() {
                 )}
                 <div className={styles.mobilePeriods}>
                   {periodRows.map((row) => {
+                    if (globalBreakPeriods.has(String(row.period_id))) {
+                      return (
+                        <div key={row.period_id} className={styles.mobileBreak}>
+                          <Coffee size={15} aria-hidden="true" />
+                          {breakLabel(row.period_time)}
+                        </div>
+                      );
+                    }
                     const column =
                       selectedDayColumn || visibleColumns[0] || { day: mobileDay };
                     const entry = entryByCell.get(`${column.day}|${row.period_id}`);
@@ -1553,6 +1585,9 @@ export default function AdminTimetable() {
                     const [mobileStart, mobileEnd] = entry
                       ? resolveEntryTimes(entry, periodById)
                       : [];
+                    const mobilePeriodLabel =
+                      displayPeriodNumber.get(String(row.period_id)) ??
+                      row.period_no;
                     return (
                       <button
                         key={row.period_id}
@@ -1562,7 +1597,9 @@ export default function AdminTimetable() {
                       >
                         <span className={styles.mobilePeriodMeta}>
                           <span className={styles.mobilePeriodNo}>
-                            {row.period_no != null ? `P${row.period_no}` : "Period"}
+                            {mobilePeriodLabel != null
+                              ? `P${mobilePeriodLabel}`
+                              : "Period"}
                           </span>
                           <span className={styles.mobilePeriodTime}>
                             {row.period_time || "—"}
@@ -1599,55 +1636,21 @@ export default function AdminTimetable() {
           )}
 
           <div className={`${styles.timetableFooter} ${styles.noPrint}`}>
-            <div className={styles.summaryStrip}>
-              <div className={styles.summaryItem}>
-                <span className={`${styles.summaryIcon} ${styles.summaryScheduled}`}>
-                  <Users size={18} aria-hidden="true" />
+            <span className={styles.legendLabel}>Subject Colours:</span>
+            <div className={styles.legendItems}>
+              {legendSubjects.map((subject) => (
+                <span
+                  key={subject.subject_id}
+                  className={`${styles.legendChip} ${subjectTone(subject.subject_id)}`}
+                >
+                  <span className={styles.legendSwatch} aria-hidden="true" />
+                  {subject.name}
                 </span>
-                <span>
-                  <small>Total Scheduled</small>
-                  <strong>{summary.scheduled} periods</strong>
-                </span>
-              </div>
-              <div className={styles.summaryItem}>
-                <span className={`${styles.summaryIcon} ${styles.summaryUnassigned}`}>
-                  <CalendarX2 size={18} aria-hidden="true" />
-                </span>
-                <span>
-                  <small>Unassigned</small>
-                  <strong>{summary.unassigned} periods</strong>
-                </span>
-              </div>
-              <div className={styles.summaryItem}>
-                <span className={`${styles.summaryIcon} ${styles.summarySubjects}`}>
-                  <BookOpen size={18} aria-hidden="true" />
-                </span>
-                <span>
-                  <small>Subjects</small>
-                  <strong>{summary.subjects}</strong>
-                </span>
-              </div>
-              <div className={styles.summaryItem}>
-                <span className={`${styles.summaryIcon} ${styles.summaryTeachers}`}>
-                  <Users size={18} aria-hidden="true" />
-                </span>
-                <span>
-                  <small>Teachers</small>
-                  <strong>{summary.teachers}</strong>
-                </span>
-              </div>
-            </div>
-
-            <div className={styles.footerActionGroup}>
-              <button
-                className={`${styles.footerButton} ${styles.clearButton}`}
-                type="button"
-                onClick={() => setClearOpen(true)}
-                disabled={!entries.length}
-              >
-                <Trash2 size={15} aria-hidden="true" />
-                Clear Schedule
-              </button>
+              ))}
+              <span className={`${styles.legendChip} ${styles.legendEmpty}`}>
+                <span className={styles.legendSwatch} aria-hidden="true" />
+                Empty
+              </span>
             </div>
           </div>
         </section>
