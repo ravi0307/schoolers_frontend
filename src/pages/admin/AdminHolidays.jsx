@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarDays,
   CalendarX2,
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -37,6 +38,7 @@ import {
   HOLIDAY_CATEGORIES,
   buildMonthGrid,
   formatHolidayLength,
+  formatHolidayRangeWithDays,
   formatHolidaySpan,
   groupHolidayRows,
   groupsOverlappingYear,
@@ -895,6 +897,11 @@ export default function AdminHolidays() {
                   >
                     {HOLIDAY_CATEGORIES.map((category) => (
                       <option key={category.value} value={category.value}>
+                        {category.emoji ? `${category.emoji} ` : ""}{category.label}
+                      </option>
+                    ))}
+                    {HOLIDAY_CATEGORIES.map((category) => (
+                      <option key={category.value} value={category.value}>
                         {category.label}
                       </option>
                     ))}
@@ -939,13 +946,15 @@ export default function AdminHolidays() {
 
                 {draft.holiday_date && draft.end_date && !draftProblem && (
                   <div className={styles.durationPreview}>
-                    <Clock size={18} aria-hidden="true" />
+                    <div className={styles.durationIconBox}>
+                      <CalendarDays size={20} aria-hidden="true" />
+                    </div>
                     <div>
                       <div className={styles.durationTitle}>
                         Duration: {formatHolidayLength(duration)}
                       </div>
                       <div className={styles.durationRange}>
-                        {formatHolidaySpan(draft.holiday_date, draft.end_date)}
+                        {formatHolidayRangeWithDays(draft.holiday_date, draft.end_date)}
                         <span className={styles.inclusive}> · both dates included</span>
                       </div>
                     </div>
@@ -1083,7 +1092,14 @@ export default function AdminHolidays() {
                     Cancel
                   </button>
                   <button className="btn primary" type="submit" disabled={saveDisabled}>
-                    {busy ? "Saving…" : editing ? "Save Changes" : "Add Holiday"}
+                    {busy ? (
+                      "Saving…"
+                    ) : (
+                      <>
+                        <Check size={16} aria-hidden="true" />
+                        {editing ? "Save Changes" : "Add Holiday"}
+                      </>
+                    )}
                   </button>
                 </div>
               </div>

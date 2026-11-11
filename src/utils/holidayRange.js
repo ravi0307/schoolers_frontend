@@ -107,16 +107,28 @@ export function formatHolidayLength(days) {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
+/** "Mon, 28 Dec 2026 – Sat, 02 Jan 2027" formatted for the duration preview. */
+export function formatHolidayRangeWithDays(startIso, endIso) {
+  const start = parseHolidayDate(startIso);
+  const end = parseHolidayDate(endIso ?? startIso);
+  if (!start || !end) return "";
+  const opts = { weekday: "short", day: "numeric", month: "short", year: "numeric" };
+  if (startIso === endIso || !endIso) {
+    return start.toLocaleDateString("en-GB", opts);
+  }
+  return `${start.toLocaleDateString("en-GB", opts)} – ${end.toLocaleDateString("en-GB", opts)}`;
+}
+
 /* ===== Categories =====
  * Values match the API's Literal. The tone is a CSS-module key; keeping the
  * mapping here means the calendar, the list and the drawer cannot disagree
  * about which category gets which colour or label. */
 export const HOLIDAY_CATEGORIES = [
-  { value: "national", label: "National Holiday", tone: "national" },
-  { value: "religious", label: "Religious Holiday", tone: "religious" },
-  { value: "school_event", label: "School Event", tone: "schoolEvent" },
-  { value: "vacation", label: "Vacation / School Break", tone: "vacation" },
-  { value: "other", label: "Other", tone: "other" },
+  { value: "national", label: "National Holiday", tone: "national", emoji: "🏛️" },
+  { value: "religious", label: "Religious Holiday", tone: "religious", emoji: "✨" },
+  { value: "school_event", label: "School Event", tone: "schoolEvent", emoji: "🏫" },
+  { value: "vacation", label: "Vacation / School Break", tone: "vacation", emoji: "🌴" },
+  { value: "other", label: "Other", tone: "other", emoji: "🗓️" },
 ];
 
 const CATEGORY_BY_VALUE = new Map(HOLIDAY_CATEGORIES.map((item) => [item.value, item]));
