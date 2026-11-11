@@ -144,7 +144,7 @@ test("admin trip history exposes paginated summaries and detailed recorded activ
   assert.match(page, /Journey Events \(\{events\.length\}\)/);
   assert.match(styles, /width:\s*min\(32vw,\s*32rem\)/);
   assert.match(styles, /\.detailTab\[aria-selected="true"\]/);
-  assert.match(styles, /\.drawerOverlay\s*\{[^}]*justify-content:\s*flex-end/s);
+  assert.match(styles, /\.drawerOverlay\s*\{[^}]*position:\s*fixed/s);
   assert.match(styles, /\.routeTimeline\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /\.studentTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /@media \(max-width:\s*40rem\)[\s\S]*?\.filterForm\s*\{[^}]*display:\s*none/s);
