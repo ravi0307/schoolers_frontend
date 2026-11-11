@@ -60,6 +60,24 @@ test("the grid is built from the shared period list and real week entries", () =
   assert.match(page, /styles\.lessonTime/);
 });
 
+test("a day-wide break becomes one banded row, not a lesson", () => {
+  // A period is only a break when every loaded class leaves it unassigned.
+  assert.match(page, /const globalBreakPeriods = useMemo/);
+  assert.match(page, /value\.hasEntry && value\.allEmpty/);
+  assert.match(page, /if \(globalBreakPeriods\.has\(String\(row\.period_id\)\)\)/);
+  assert.match(page, /const displayPeriodNumber = useMemo/);
+  assert.match(page, /styles\.breakRow/);
+  assert.match(page, /styles\.breakBand/);
+  assert.match(page, /breakLabel\(row\.period_time\)/);
+  // Breaks are not numbered as teaching periods, so P1…P8 reads continuously.
+  assert.match(page, /displayPeriodNumber\.get\(String\(row\.period_id\)\)/);
+});
+
+test("class cards keep numeric order so Grade 2 precedes Grade 10", () => {
+  assert.match(page, /localeCompare\(String\(b\.name \|\| ""\), undefined, \{/);
+  assert.match(page, /numeric: true/);
+});
+
 test("Sunday only appears when the class actually uses it", () => {
   assert.match(page, /const hasSunday = useMemo/);
   assert.match(page, /column\.day !== "Sun" \|\| hasSunday/);

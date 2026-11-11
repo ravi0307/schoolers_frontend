@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium, expect, test } from "@playwright/test";
 import {
-  formatWeekRange,
+  formatWeekRangeLabel,
   shiftWeekIso,
   startOfWeekIso,
 } from "../src/utils/timetableFlow.js";
@@ -25,7 +25,7 @@ const ADMIN = { username: "blue.horizon", password: "admin123" };
 const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const RESULTS_DIR = path.join(process.cwd(), "test-results", "timetable");
 const PINNED_WEEK = "2026-11-09";
-const PINNED_RANGE = "9 Nov - 15 Nov 2026";
+const PINNED_RANGE = "Mon, 9 Nov 2026 – Sat, 14 Nov 2026";
 const CLASS_ID = 1;
 const CLASS_NAME = "Grade 1";
 const HOLIDAY = "Diwali Balipratipada";
@@ -180,27 +180,36 @@ test.describe("Manage Timetable", () => {
       ).toHaveAttribute("aria-pressed", "true");
       await expect(page.getByText("Class Teacher: Ananya Sen").first()).toBeVisible();
 
-      // Nine period rows, six taught-day columns (Sunday is unused).
+      // Nine period rows (one is the shared short break), six taught-day columns.
       await expect(page.locator("table tbody tr")).toHaveCount(9);
       const dayHeaders = page.locator("table thead th");
       await expect(dayHeaders).toHaveCount(8); // Period + Time + 6 days
-      for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) {
+      for (const day of [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ]) {
         await expect(page.locator("table thead").getByText(day, { exact: true })).toBeVisible();
       }
 
-      // The holiday is named and the template is paused, not deleted.
+      // The holiday is named and the template is paused, not deleted. The
+      // merged break row carries no lesson, so eight lessons are paused.
       await expect(page.getByText(HOLIDAY).first()).toBeVisible();
       await expect(page.getByText(/Regular periods are paused for those dates/)).toBeVisible();
-      await expect(page.getByText("Paused", { exact: true })).toHaveCount(9);
+      await expect(page.getByText("Paused", { exact: true })).toHaveCount(8);
+      await expect(page.getByText("Short Break", { exact: false }).first()).toBeVisible();
 
       // A real lesson cell shows subject, time and teacher.
       await expect(
         cell(page, "Edit", "Mathematics", "Mon", "08:00 AM - 08:45 AM"),
-      ).toContainText("08:00 – 08:45");
+      ).toContainText("8:00 – 8:45");
       await expect(page.getByText("Ananya Sen").first()).toBeVisible();
 
       // Legend and computed summary come from the same data as the grid.
-      await expect(page.getByText("Subject colours:")).toBeVisible();
+      await expect(page.getByText("Subject Legend:")).toBeVisible();
       await expect(page.getByText("Empty", { exact: true }).last()).toBeVisible();
       await expect(page.getByText("Total Scheduled")).toBeVisible();
       await expect(page.getByText("45 periods").first()).toBeVisible();
@@ -226,13 +235,17 @@ test.describe("Manage Timetable", () => {
 
       // Previous week loses the Diwali holiday (it falls on the pinned week only).
       await page.getByRole("button", { name: "Previous week" }).click();
-      await expect(page.getByText(formatWeekRange(shiftWeekIso(PINNED_WEEK, -1))).first()).toBeVisible();
+      await expect(
+        page.getByText(formatWeekRangeLabel(shiftWeekIso(PINNED_WEEK, -1))).first(),
+      ).toBeVisible();
       await expect(page.getByText(/Regular periods are paused/)).toHaveCount(0);
       await expect(page.getByText(HOLIDAY)).toHaveCount(0);
 
       // "Current Week" is the real current week, not a hard-coded label.
       await page.getByRole("button", { name: /Current Week/ }).click();
-      await expect(page.getByText(formatWeekRange(startOfWeekIso())).first()).toBeVisible();
+      await expect(
+        page.getByText(formatWeekRangeLabel(startOfWeekIso())).first(),
+      ).toBeVisible();
 
       // Re-pin and confirm the holiday returns.
       await page.getByLabel("Jump to week").fill(PINNED_WEEK);
@@ -375,7 +388,7 @@ test.describe("Manage Timetable", () => {
     const snapshot = await snapshotClass(context, token);
     try {
       // Copying an identical weekly template skips every filled slot.
-      await page.getByRole("button", { name: /Copy from class/ }).click();
+      await page.getByRole("button", { name: /Copy Timetable/ }).click();
       const copy = page.getByRole("dialog", { name: "Copy timetable from another class" });
       await expect(copy).toBeVisible();
       await chooseSelect(page, "Source class", "Grade 2");
@@ -386,7 +399,7 @@ test.describe("Manage Timetable", () => {
       assert.equal((await classEntries(context, token)).length, snapshot.length);
 
       // Clear is destructive, so it must ask first — and Cancel must be visible.
-      await page.getByRole("button", { name: /Clear schedule/ }).click();
+      await page.getByRole("button", { name: /Clear Schedule/ }).click();
       const clear = page.getByRole("dialog", { name: "Clear the weekly schedule?" });
       await expect(clear).toContainText(
         `This removes all ${snapshot.length} scheduled periods from ${CLASS_NAME}.`,

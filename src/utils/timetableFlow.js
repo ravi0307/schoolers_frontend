@@ -118,6 +118,29 @@ export function formatWeekRange(weekStartIso) {
   return `${start.getDate()} ${monthName(start)} - ${end.getDate()} ${monthName(end)} ${end.getFullYear()}`;
 }
 
+const WEEKDAY_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+/**
+ * Format a readable week range with weekday names.
+ * Example: Mon, 9 Nov 2026 – Sat, 14 Nov 2026
+ *
+ * ``dayCount`` defaults to the six taught days (Mon–Sat); pass 7 when the
+ * selected class also uses Sunday.
+ */
+export function formatWeekRangeLabel(weekStartIso, dayCount = 6) {
+  const [year, month, day] = String(weekStartIso || "").split("-").map(Number);
+
+  if (!year || !month || !day) return "";
+
+  const start = new Date(year, month - 1, day);
+  const span = Math.max(1, Number(dayCount) || 1);
+  const end = new Date(year, month - 1, day + span - 1);
+
+  const weekday = (date) => WEEKDAY_SHORT[(date.getDay() + 6) % 7];
+
+  return `${weekday(start)}, ${start.getDate()} ${MONTH_NAMES[start.getMonth()]} ${start.getFullYear()} – ${weekday(end)}, ${end.getDate()} ${MONTH_NAMES[end.getMonth()]} ${end.getFullYear()}`;
+}
+
 /**
  * Build seven Monday-first columns for the selected week.
  */

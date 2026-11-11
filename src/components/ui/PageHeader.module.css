@@ -40,7 +40,7 @@
   white-space: nowrap;
 }
 .subtitle { margin-bottom: 0; max-width: 65ch; }
-.action { align-self: flex-start; flex: 0 1 auto; min-width: 0; }
+.action { align-self: flex-start; flex: 0 1 auto; margin-left: auto; min-width: 0; }
 
 @media (max-width: 40rem) {
   .header { align-items: flex-start; flex-direction: column; }

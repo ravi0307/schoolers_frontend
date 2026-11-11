@@ -461,7 +461,7 @@ test("week controls live in the page header and work before a class is picked", 
   assert.match(controls, /aria-label="Previous week"/, "week navigation must sit in the header");
   assert.match(controls, /aria-label="Next week"/);
   assert.match(controls, /aria-label="Jump to week"/);
-  assert.match(controls, /formatWeekRange\(weekStart\)/);
+  assert.match(controls, /formatWeekRangeLabel\(weekStart/);
   assert.match(admin, /action=\{headerControls\}/);
   // Week navigation is never gated on a class; only Add Period needs one.
   assert.match(controls, /disabled=\{!selectedClassId\}/);
