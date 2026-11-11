@@ -106,7 +106,8 @@
   --z-modal-album: 110;
   --z-modal-media: 120;
   --sidebar-width: 16.25rem;
-  --sidebar-drawer-width: min(17.5rem, 85vw);
+  --sidebar-collapsed-width: 5rem;
+  --sidebar-drawer-width: min(18.5rem, 88vw);
   --content-padding: clamp(1rem, 3vw, 2.5rem);
   --table-min-width: 38.75rem;
   --filter-col-min: 10rem;

@@ -1,6 +1,21 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ChevronDown, LogOut, Menu, UserRound, X } from "lucide-react";
+import {
+  ChevronDown,
+  GraduationCap,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  UserRound,
+  X,
+} from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { resolveMediaUrl } from "../../api/client";
 import styles from "./WebLayout.module.css";
@@ -20,23 +35,79 @@ const PROFILE_PATH = {
   staff: "/staff/profile",
 };
 
-export default function WebLayout({ navItems, portalLabel, children }) {
+// Desktop rail preference. localStorage is the only persistence the shell has,
+// and a failure to read it must never break navigation.
+const COLLAPSED_KEY = "schoolers.sidebar.collapsed";
+
+function readCollapsedPreference() {
+  try {
+    return window.localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function isChildActive(item, pathname) {
+  return Boolean(
+    item.items?.some(
+      (child) => pathname === child.to || pathname.startsWith(`${child.to}/`),
+    ),
+  );
+}
+
+/** Expandable groups may sit at the top level or inside a section. */
+function collectGroups(navItems) {
+  return navItems
+    .flatMap((entry) => (entry.section ? entry.items : [entry]))
+    .filter((item) => item.items?.length);
+}
+
+function openGroupsFor(navItems, pathname) {
+  const open = {};
+  for (const group of collectGroups(navItems)) {
+    if (isChildActive(group, pathname)) open[group.label] = true;
+  }
+  return open;
+}
+
+function groupIdFor(label) {
+  return `nav-group-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+}
+
+export default function WebLayout({
+  navItems,
+  portalLabel,
+  children,
+  collapsible = false,
+}) {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const profilePath = PROFILE_PATH[user?.role] || "/";
   const parentShellMounted = useContext(PortalShellContext);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  // Nav groups (e.g. Academics) start collapsed and open only on an
-  // explicit toggle; children are siblings of the toggle button so a child
-  // click can never toggle the parent.
-  const [openGroups, setOpenGroups] = useState({});
+  // A group starts open when one of its children is the current route, so a
+  // refresh or deep link never hides the active page. Later route changes
+  // expand the matching group again without closing groups the user opened.
+  const [openGroups, setOpenGroups] = useState(() =>
+    openGroupsFor(navItems, location.pathname),
+  );
+  const [collapsed, setCollapsed] = useState(readCollapsedPreference);
+  const [flyout, setFlyout] = useState(null);
+  const [tooltip, setTooltip] = useState(null);
   const [isMobile, setIsMobile] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches
   );
   const toggleRef = useRef(null);
   const sidebarRef = useRef(null);
+  const flyoutRef = useRef(null);
+  const flyoutTriggerRef = useRef(null);
+  const navRef = useRef(navItems);
+  navRef.current = navItems;
   const [schoolLogoFailed, setSchoolLogoFailed] = useState(false);
+
+  // The rail is desktop-only; on a narrow viewport the drawer is always full.
+  const compact = collapsible && collapsed && !isMobile;
 
   useEffect(() => {
     if (parentShellMounted) return undefined;
@@ -44,6 +115,8 @@ export default function WebLayout({ navItems, portalLabel, children }) {
     const onChange = (event) => {
       setIsMobile(event.matches);
       if (!event.matches) setDrawerOpen(false);
+      setFlyout(null);
+      setTooltip(null);
     };
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
@@ -51,7 +124,31 @@ export default function WebLayout({ navItems, portalLabel, children }) {
 
   useEffect(() => {
     setDrawerOpen(false);
+    setFlyout(null);
+    setTooltip(null);
   }, [location.pathname]);
+
+  useEffect(() => {
+    const activeGroups = collectGroups(navRef.current).filter((group) =>
+      isChildActive(group, location.pathname),
+    );
+    if (!activeGroups.length) return;
+    setOpenGroups((prev) => {
+      if (activeGroups.every((group) => prev[group.label])) return prev;
+      const next = { ...prev };
+      for (const group of activeGroups) next[group.label] = true;
+      return next;
+    });
+  }, [location.pathname, navItems]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(COLLAPSED_KEY, collapsed ? "1" : "0");
+    } catch {
+      // Private mode or a blocked storage API: the rail still works for the
+      // current session, it just will not be remembered.
+    }
+  }, [collapsed]);
 
   useEffect(() => setSchoolLogoFailed(false), [user?.schoolLogoUrl]);
 
@@ -95,6 +192,33 @@ export default function WebLayout({ navItems, portalLabel, children }) {
     };
   }, [drawerOpen, isMobile]);
 
+  // A flyout is a desktop rail affordance. Dismiss it on an outside click or
+  // Escape, and put focus back on its trigger when the keyboard closes it.
+  useEffect(() => {
+    if (!flyout) return undefined;
+    const onPointerDown = (event) => {
+      if (flyoutRef.current?.contains(event.target)) return;
+      if (event.target.closest?.("[data-nav-flyout-trigger]")) return;
+      setFlyout(null);
+    };
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      setFlyout(null);
+      flyoutTriggerRef.current?.focus();
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [flyout]);
+
+  useEffect(() => {
+    if (!flyout) return;
+    flyoutRef.current?.querySelector("a")?.focus();
+  }, [flyout]);
+
   if (parentShellMounted) return children ?? <Outlet />;
 
   // School branding sits above the portal label for every role scoped to a
@@ -105,12 +229,6 @@ export default function WebLayout({ navItems, portalLabel, children }) {
   // server has no /api proxy, so it must be resolved against the API origin
   // or the <img> receives the SPA's index.html and silently fails to decode.
   const schoolLogo = resolveMediaUrl(user?.schoolLogoUrl);
-  // Greeting the user by first name. The full name arrives from /auth/me as
-  // display_name (the login response carries none) and falls back to the
-  // username, so this never renders blank on a fresh session.
-  const firstName = (user?.displayName || user?.name || user?.username || "")
-    .trim()
-    .split(/\s+/)[0];
   const initials = schoolName
     ? schoolName
         .split(/\s+/)
@@ -119,6 +237,127 @@ export default function WebLayout({ navItems, portalLabel, children }) {
         .map((w) => w[0].toUpperCase())
         .join("")
     : "";
+
+  function closeDrawer() {
+    setDrawerOpen(false);
+  }
+
+  function showTooltip(event, label) {
+    if (!compact) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    setTooltip({
+      label,
+      top: Math.max(8, Math.min(rect.top + rect.height / 2, window.innerHeight - 8)),
+    });
+  }
+
+  function hideTooltip() {
+    setTooltip(null);
+  }
+
+  function toggleGroup(item, event) {
+    hideTooltip();
+    if (compact) {
+      const alreadyOpen = flyout?.label === item.label;
+      if (alreadyOpen) {
+        setFlyout(null);
+        return;
+      }
+      flyoutTriggerRef.current = event.currentTarget;
+      const rect = event.currentTarget.getBoundingClientRect();
+      const estimatedHeight = 56 + item.items.length * 40;
+      setFlyout({
+        label: item.label,
+        left: (sidebarRef.current?.getBoundingClientRect().right ?? 0) + 8,
+        top: Math.max(
+          8,
+          Math.min(rect.top, window.innerHeight - estimatedHeight - 8),
+        ),
+        items: item.items,
+      });
+      return;
+    }
+    setOpenGroups((prev) => ({ ...prev, [item.label]: !prev[item.label] }));
+  }
+
+  function renderLink(item, { child = false } = {}) {
+    return (
+      <NavLink
+        key={item.to}
+        to={item.to}
+        onClick={closeDrawer}
+        aria-label={compact ? item.label : undefined}
+        onMouseEnter={(event) => showTooltip(event, item.label)}
+        onMouseLeave={hideTooltip}
+        onFocus={(event) => showTooltip(event, item.label)}
+        onBlur={hideTooltip}
+        className={({ isActive }) =>
+          `${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${
+            isActive ? ` ${styles.navLinkActive} active` : ""
+          }`
+        }
+      >
+        <item.icon className={styles.navIcon} aria-hidden="true" />
+        <span className={styles.navLabel}>{item.label}</span>
+      </NavLink>
+    );
+  }
+
+  function renderGroup(item) {
+    const activeChild = isChildActive(item, location.pathname);
+    const expanded = !!openGroups[item.label];
+    const groupId = groupIdFor(item.label);
+    return (
+      <div key={item.label} className={styles.navGroup}>
+        <button
+          type="button"
+          data-nav-flyout-trigger={compact ? "true" : undefined}
+          className={`${styles.navLink} ${styles.navGroupToggle}${
+            activeChild ? ` ${styles.navGroupActive}` : ""
+          }`}
+          aria-expanded={compact ? flyout?.label === item.label : expanded}
+          aria-controls={compact ? undefined : groupId}
+          aria-haspopup={compact ? "true" : undefined}
+          aria-label={compact ? item.label : undefined}
+          onMouseEnter={(event) => showTooltip(event, item.label)}
+          onMouseLeave={hideTooltip}
+          onFocus={(event) => showTooltip(event, item.label)}
+          onBlur={hideTooltip}
+          onClick={(event) => toggleGroup(item, event)}
+        >
+          <item.icon className={styles.navIcon} aria-hidden="true" />
+          <span className={styles.navLabel}>{item.label}</span>
+          <ChevronDown
+            className={`${styles.navChevron}${
+              expanded && !compact ? ` ${styles.navChevronOpen}` : ""
+            }`}
+            aria-hidden="true"
+          />
+        </button>
+        {!compact && expanded && (
+          <div id={groupId} className={styles.navGroupItems}>
+            {item.items.map((child) => renderLink(child, { child: true }))}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function renderEntry(entry) {
+    if (!entry.section) return renderEntryItem(entry);
+    return (
+      <div key={entry.section} className={styles.navSection} role="group" aria-label={entry.section}>
+        <p className={styles.navSectionLabel}>{entry.section}</p>
+        {entry.items.map(renderEntryItem)}
+      </div>
+    );
+  }
+
+  function renderEntryItem(item) {
+    if (item.items?.length) return renderGroup(item);
+    if (!item.to) return null;
+    return renderLink(item);
+  }
 
   return (
     <PortalShellContext.Provider value>
@@ -145,13 +384,15 @@ export default function WebLayout({ navItems, portalLabel, children }) {
             type="button"
             className={styles.backdrop}
             aria-label="Close navigation menu"
-            onClick={() => setDrawerOpen(false)}
+            onClick={closeDrawer}
           />
         )}
         <aside
           ref={sidebarRef}
           id="portal-sidebar"
-          className={`${styles.sidebar} sidebar ${drawerOpen ? styles.sidebarOpen : ""}`}
+          className={`${styles.sidebar} sidebar${compact ? ` ${styles.sidebarCollapsed}` : ""}${
+            drawerOpen ? ` ${styles.sidebarOpen}` : ""
+          }`}
           aria-label="Primary navigation"
           aria-hidden={isMobile && !drawerOpen}
           aria-modal={isMobile && drawerOpen ? "true" : undefined}
@@ -170,115 +411,115 @@ export default function WebLayout({ navItems, portalLabel, children }) {
             >
               <X aria-hidden="true" />
             </button>
-            <div className="brand">
-              {schoolName ? (
-                <div className="school-brand">
-                  {schoolLogo && !schoolLogoFailed ? (
-                    <img
-                      className="school-logo"
-                      src={schoolLogo}
-                      alt={`${schoolName} logo`}
-                      onError={() => setSchoolLogoFailed(true)}
-                    />
-                  ) : null}
-                  <span className="school-monogram" hidden={!!schoolLogo && !schoolLogoFailed}>{initials}</span>
-                  <span className="school-name">{schoolName}</span>
-                </div>
-              ) : (
-                <b>Schoolers</b>
+            <div className={styles.brandRow}>
+              <div className={styles.product}>
+                <GraduationCap className={styles.productIcon} aria-hidden="true" />
+                <span className={styles.productName}>Schoolers</span>
+              </div>
+              {collapsible && !isMobile && (
+                <button
+                  type="button"
+                  className={styles.collapseButton}
+                  aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  aria-pressed={collapsed}
+                  title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+                  onClick={() => {
+                    setCollapsed((value) => !value);
+                    setFlyout(null);
+                    setTooltip(null);
+                  }}
+                >
+                  {collapsed ? (
+                    <PanelLeftOpen size={18} aria-hidden="true" />
+                  ) : (
+                    <PanelLeftClose size={18} aria-hidden="true" />
+                  )}
+                </button>
               )}
             </div>
-            {firstName && <div className="sidebar-welcome">Welcome {firstName}</div>}
-            <div className="portal-label">{portalLabel}</div>
-          </div>
-          <nav aria-label="Portal">
-            {navItems.map((item) => {
-              if (!item.items?.length) {
-                if (!item.to) return null;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setDrawerOpen(false)}
-                    className={({ isActive }) => (isActive ? "active" : "")}
-                  >
-                    <item.icon className={styles.navIcon} aria-hidden="true" />
-                    <span>{item.label}</span>
-                  </NavLink>
-                );
-              }
-              // Collapsed by default; expands only when the header is
-              // clicked. The active child keeps its highlight whenever the
-              // group is open (fresh state also means a refresh starts
-              // collapsed, per the default-collapsed design).
-              const expanded = !!openGroups[item.label];
-              const groupId = `nav-group-${item.label
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, "-")}`;
-              return (
-                <div key={item.label} className={styles.navGroup}>
-                  <button
-                    type="button"
-                    className={styles.navGroupToggle}
-                    aria-expanded={expanded}
-                    aria-controls={groupId}
-                    onClick={() =>
-                      setOpenGroups((prev) => ({
-                        ...prev,
-                        [item.label]: !expanded,
-                      }))
-                    }
-                  >
-                    <item.icon className={styles.navIcon} aria-hidden="true" />
-                    <span>{item.label}</span>
-                    <ChevronDown
-                      className={`${styles.navChevron}${
-                        expanded ? ` ${styles.navChevronOpen}` : ""
-                      }`}
-                      aria-hidden="true"
+            {schoolName ? (
+              <div className={styles.schoolCard}>
+                <span className={styles.schoolAvatar} aria-hidden="true">
+                  {schoolLogo && !schoolLogoFailed ? (
+                    <img
+                      src={schoolLogo}
+                      alt=""
+                      onError={() => setSchoolLogoFailed(true)}
                     />
-                  </button>
-                  {expanded && (
-                    <div id={groupId} className={styles.navGroupItems}>
-                      {item.items.map((child) => (
-                        <NavLink
-                          key={child.to}
-                          to={child.to}
-                          onClick={() => setDrawerOpen(false)}
-                          className={({ isActive }) => (isActive ? "active" : "")}
-                        >
-                          <child.icon className={styles.navIcon} aria-hidden="true" />
-                          <span>{child.label}</span>
-                        </NavLink>
-                      ))}
-                    </div>
+                  ) : (
+                    initials || <GraduationCap size={18} />
                   )}
-                </div>
-              );
-            })}
+                </span>
+                <span className={styles.schoolMeta}>
+                  <span className={styles.schoolName}>{schoolName}</span>
+                  <span className={styles.schoolRole}>{portalLabel}</span>
+                </span>
+              </div>
+            ) : (
+              <p className={styles.portalOnly}>{portalLabel}</p>
+            )}
+          </div>
+          <nav className={styles.navScroll} aria-label="Portal">
+            {navItems.map(renderEntry)}
           </nav>
           <footer className={styles.footer}>
             <NavLink
               to={profilePath}
-              onClick={() => setDrawerOpen(false)}
-              className={({ isActive }) => `${styles.profileLink} profile-link${isActive ? " active" : ""}`}
+              onClick={closeDrawer}
+              aria-label={compact ? "My Profile" : undefined}
+              onMouseEnter={(event) => showTooltip(event, "My Profile")}
+              onMouseLeave={hideTooltip}
+              onFocus={(event) => showTooltip(event, "My Profile")}
+              onBlur={hideTooltip}
+              className={({ isActive }) =>
+                `${styles.navLink} ${styles.profileLink}${
+                  isActive ? ` ${styles.navLinkActive} active` : ""
+                }`
+              }
             >
               <UserRound className={styles.navIcon} aria-hidden="true" />
-              <span>My Profile</span>
+              <span className={styles.navLabel}>My Profile</span>
             </NavLink>
             <button
               type="button"
               className={`${styles.signout} signout`}
+              aria-label={compact ? "Sign Out" : undefined}
+              onMouseEnter={(event) => showTooltip(event, "Sign Out")}
+              onMouseLeave={hideTooltip}
+              onFocus={(event) => showTooltip(event, "Sign Out")}
+              onBlur={hideTooltip}
               onClick={() => {
                 logout();
                 navigate("/login");
               }}
             >
               <LogOut className={styles.navIcon} aria-hidden="true" />
-              <span>Sign Out</span>
+              <span className={styles.navLabel}>Sign Out</span>
             </button>
           </footer>
+          {compact && tooltip && (
+            <div
+              className={styles.tooltip}
+              style={{ top: `${tooltip.top}px` }}
+              role="tooltip"
+              aria-hidden="true"
+            >
+              {tooltip.label}
+            </div>
+          )}
         </aside>
+        {compact && flyout && (
+          <div
+            ref={flyoutRef}
+            className={styles.flyout}
+            style={{ top: `${flyout.top}px`, left: `${flyout.left}px` }}
+            role="group"
+            aria-label={flyout.label}
+          >
+            <p className={styles.flyoutTitle}>{flyout.label}</p>
+            {flyout.items.map((child) => renderLink(child, { child: true }))}
+          </div>
+        )}
         <main id="main-content" tabIndex={-1} className={`${styles.content} web-content`}>
           {children ?? <Outlet />}
         </main>
