@@ -161,6 +161,41 @@ test("the drawer describes the real model and has no room field", () => {
   assert.doesNotMatch(page, /room_id/);
 });
 
+test("the period drawer makes slot type and required fields explicit", () => {
+  // Slot type is derived from the real model: a subject makes a lesson, an
+  // empty slot is non-teaching, and a globally empty period is a break.
+  assert.match(page, /const drawerSlotType =/);
+  assert.match(page, /drawerIsBreak/);
+  assert.match(page, /globalBreakPeriods\.has\(String\(drawer\.periodId\)\)/);
+  assert.match(page, /styles\.slotBadge/);
+  assert.match(page, /styles\.slotLesson/);
+  assert.match(page, /styles\.slotBreak/);
+  assert.match(page, /styles\.slotNonTeaching/);
+
+  // Lessons require a teacher; break/non-teaching slots disable the field.
+  assert.match(page, /Choose a teacher for this lesson/);
+  assert.match(page, /disabled=\{!drawer\.subjectId\}/);
+  assert.match(page, /No subject — non-teaching slot/);
+  assert.match(page, /Saving removes this lesson/);
+
+  // Required marks and icons are present on every labelled field.
+  assert.match(page, /styles\.requiredMark/);
+  assert.match(page, /styles\.fieldIcon/);
+  assert.match(page, /<GraduationCap size=\{17\}/);
+  assert.match(page, /<ListOrdered size=\{17\}/);
+  assert.match(page, /<UserRound size=\{17\}/);
+
+  // Read-only period label reads P4 (4th Period) for real period numbers.
+  assert.match(page, /function ordinalPeriodLabel\(periodNo\)/);
+  assert.match(page, /ordinalPeriodLabel\(drawerPeriod\?\.period_no\)/);
+
+  // The body scrolls while the footer stays put and clears the mobile safe area.
+  assert.match(styles, /\.drawerBody\s*\{[\s\S]*?overflow-y:\s*auto/);
+  assert.match(styles, /\.drawerFooter\s*\{[\s\S]*?border-top/);
+  assert.match(styles, /env\(safe-area-inset-bottom/);
+  assert.match(styles, /@media \(max-width: 48rem\)\s*\{[\s\S]*?\.drawer\s*\{[\s\S]*?width:\s*100%/);
+});
+
 test("editing reuses the existing entry and never creates a duplicate", () => {
   assert.match(page, /drawer\.mode === "edit" && drawer\.entry/);
   assert.match(page, /timetableApi\.updateEntry\(\s*drawer\.entry\.entry_id,/);

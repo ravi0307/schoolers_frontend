@@ -19,12 +19,14 @@ import {
   GraduationCap,
   Languages,
   Layers,
+  ListOrdered,
   Monitor,
   Palette,
   Plus,
   Printer,
   Search,
   Trash2,
+  UserRound,
   Users,
   X,
 } from "lucide-react";
@@ -83,6 +85,18 @@ const EVENT_LABELS = {
   result_date: "Results",
   other: "Event",
 };
+
+/** "P4 (4th Period)" — descriptive enough to match the design reference. */
+function ordinalPeriodLabel(periodNo) {
+  const number = Number(periodNo);
+  if (!Number.isInteger(number) || number <= 0) return "";
+  const remainder = number % 100;
+  const suffix =
+    remainder >= 11 && remainder <= 13
+      ? "th"
+      : { 1: "st", 2: "nd", 3: "rd" }[number % 10] || "th";
+  return `P${number} (${number}${suffix} Period)`;
+}
 
 /** A stable pastel tone per subject, so a colour never moves between weeks. */
 function subjectTone(subjectId) {
@@ -759,12 +773,52 @@ export default function AdminTimetable() {
   const showTimeProblem = (submitAttempted || drawer?.start || drawer?.end) && timeProblem;
   const showDayProblem = submitAttempted && dayProblem;
 
+  // A lesson needs a subject and a teacher. An empty subject is the existing
+  // model's way of saying "break / non-teaching", and the period list marks a
+  // break when every class leaves that slot empty.
+  const drawerColumn = drawer
+    ? visibleColumns.find((column) => column.day === drawer.day)
+    : null;
+  const drawerIsBreak = Boolean(
+    drawer &&
+      !drawer.subjectId &&
+      drawer.periodId &&
+      globalBreakPeriods.has(String(drawer.periodId)),
+  );
+  const drawerSlotType = !drawer
+    ? ""
+    : drawer.subjectId
+      ? "Lesson"
+      : drawerIsBreak
+        ? "Break"
+        : "Non-teaching";
+  const slotTypeClass = !drawer
+    ? ""
+    : drawer.subjectId
+      ? styles.slotLesson
+      : drawerIsBreak
+        ? styles.slotBreak
+        : styles.slotNonTeaching;
+  const teacherProblem =
+    drawer && drawer.subjectId && !drawer.teacherId
+      ? "Choose a teacher for this lesson"
+      : "";
+  const showTeacherProblem = Boolean(submitAttempted && teacherProblem);
+  const convertingLesson = Boolean(
+    drawer?.mode === "edit" && drawer.entry?.subject_id != null && !drawer.subjectId,
+  );
+  const drawerPeriodLabel =
+    drawer?.mode === "new"
+      ? "New period"
+      : ordinalPeriodLabel(drawerPeriod?.period_no) || "—";
+  const drawerDayLabel = DAY_FULL_NAMES[drawer?.day] || drawer?.day || "";
+
   async function saveDrawer(event) {
     event.preventDefault();
     if (!drawer || saving) return;
     setSubmitAttempted(true);
     setFormError("");
-    if (dayProblem || timeProblem) return;
+    if (dayProblem || timeProblem || teacherProblem) return;
 
     const conflict = findClassConflict(
       drawer.day,
@@ -1670,12 +1724,20 @@ export default function AdminTimetable() {
             aria-labelledby="timetable-drawer-title"
           >
             <div className={styles.drawerTop}>
-              <div>
-                <h2 id="timetable-drawer-title" className={styles.drawerTitle}>
-                  {drawer.mode === "edit" ? "Edit Period" : "Add Period"}
-                </h2>
+              <div className={styles.drawerHeading}>
+                <div className={styles.drawerTitleRow}>
+                  <h2 id="timetable-drawer-title" className={styles.drawerTitle}>
+                    {drawer.mode === "edit" ? "Edit Period" : "Add Period"}
+                  </h2>
+                  <span
+                    className={`${styles.slotBadge} ${slotTypeClass}`}
+                    title="Slot type follows the subject: a subject makes it a lesson"
+                  >
+                    {drawerSlotType}
+                  </span>
+                </div>
                 <p className={styles.drawerSubtitle}>
-                  {className} · {drawer.day}
+                  {className} · {drawerDayLabel} · {drawerPeriodLabel}
                   {drawer.mode === "edit" ? " · weekly template" : ""}
                 </p>
               </div>
@@ -1686,105 +1748,202 @@ export default function AdminTimetable() {
                 aria-label="Close period form"
                 disabled={saving}
               >
-                <X size={18} aria-hidden="true" />
+                <X size={20} aria-hidden="true" />
               </button>
             </div>
 
-            <form className={styles.drawerForm} onSubmit={saveDrawer}>
+            <form className={styles.drawerForm} onSubmit={saveDrawer} noValidate>
               <div className={styles.drawerBody}>
-                <div className="field">
-                  <label htmlFor="tt-class">Class</label>
-                  <input id="tt-class" type="text" value={className} readOnly />
+                <div className={styles.drawerField}>
+                  <label className={styles.fieldLabel} htmlFor="tt-class">
+                    Class <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <div className={`${styles.fieldControl} ${styles.readOnlyControl}`}>
+                    <span className={styles.fieldIcon} aria-hidden="true">
+                      <GraduationCap size={17} />
+                    </span>
+                    <input
+                      id="tt-class"
+                      className={styles.textControl}
+                      type="text"
+                      value={className}
+                      readOnly
+                      aria-readonly="true"
+                    />
+                  </div>
+                  <span className={styles.fieldHint}>
+                    Set by the class you selected on the timetable.
+                  </span>
                 </div>
 
-                <div className={styles.drawerRow}>
-                  <div className="field">
-                    <label htmlFor="tt-day">
-                      Day {drawer.mode === "new" && <span className={styles.required}>*</span>}
-                    </label>
+                <div className={styles.drawerField}>
+                  <label className={styles.fieldLabel} htmlFor="tt-day">
+                    Day <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <div
+                    className={`${styles.fieldControl} ${
+                      drawer.mode !== "new" ? styles.readOnlyControl : ""
+                    }`}
+                  >
+                    <span className={styles.fieldIcon} aria-hidden="true">
+                      <CalendarDays size={17} />
+                    </span>
                     <Select
                       id="tt-day"
+                      className={styles.selectControl}
                       value={drawer.day}
                       onChange={(event) => updateDrawer({ day: event.target.value })}
                       disabled={drawer.mode !== "new"}
                       aria-label="Day"
+                      aria-required="true"
                       aria-invalid={Boolean(showDayProblem)}
                     >
                       {TIMETABLE_DAYS.map((day) => (
                         <option key={day} value={day}>
-                          {day}
+                          {DAY_FULL_NAMES[day] || day}
                         </option>
                       ))}
                     </Select>
-                    {showDayProblem && (
-                      <span className={styles.fieldError} role="alert">
-                        {dayProblem}
-                      </span>
-                    )}
                   </div>
-
-                  <div className="field">
-                    <label>Period</label>
-                    <input
-                      type="text"
-                      value={
-                        drawer.mode === "new"
-                          ? "New period"
-                          : drawerPeriod
-                            ? `P${drawerPeriod.period_no ?? "–"}`
-                            : "—"
-                      }
-                      readOnly
-                      title={drawerPeriod?.period_time || undefined}
-                    />
-                  </div>
+                  <span className={styles.fieldHint}>
+                    {drawer.mode === "new"
+                      ? "The new period is added to this day."
+                      : "The day is fixed for an existing period."}
+                  </span>
+                  {showDayProblem && (
+                    <span className={styles.fieldError} role="alert">
+                      {dayProblem}
+                    </span>
+                  )}
                 </div>
 
-                <div className="field">
-                  <label htmlFor="tt-subject">Subject</label>
-                  <Select
-                    id="tt-subject"
-                    value={drawer.subjectId}
-                    onChange={(event) =>
-                      updateDrawer({ subjectId: event.target.value })
-                    }
-                    aria-label="Subject"
-                  >
-                    <option value="">Unassigned / Break</option>
-                    {subjectOptions.map((subject) => (
-                      <option key={subject.subject_id} value={subject.subject_id}>
-                        {subject.name}
-                        {subject.is_active === false ? " (inactive)" : ""}
-                      </option>
-                    ))}
-                  </Select>
+                <div className={styles.drawerField}>
+                  <label className={styles.fieldLabel} htmlFor="tt-period">
+                    Period Number <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <div className={`${styles.fieldControl} ${styles.readOnlyControl}`}>
+                    <span className={styles.fieldIcon} aria-hidden="true">
+                      <ListOrdered size={17} />
+                    </span>
+                    <input
+                      id="tt-period"
+                      className={styles.textControl}
+                      type="text"
+                      value={drawerPeriodLabel}
+                      readOnly
+                      aria-readonly="true"
+                    />
+                  </div>
                   <span className={styles.fieldHint}>
-                    Leave blank for a break or a slot that is not a lesson.
+                    {drawerPeriod?.period_time
+                      ? `Shared period time: ${drawerPeriod.period_time}`
+                      : "A new period row gets the next free period number."}
                   </span>
                 </div>
 
-                <div className="field">
-                  <label htmlFor="tt-teacher">Teacher</label>
-                  <Select
-                    id="tt-teacher"
-                    value={drawer.teacherId}
-                    onChange={(event) =>
-                      updateDrawer({ teacherId: event.target.value })
-                    }
-                    aria-label="Teacher"
+                <div className={styles.drawerField}>
+                  <label className={styles.fieldLabel} htmlFor="tt-subject">
+                    Subject <span className={styles.requiredMark}>*</span>
+                  </label>
+                  <div className={styles.fieldControl}>
+                    <span className={styles.fieldIcon} aria-hidden="true">
+                      <BookOpen size={17} />
+                    </span>
+                    <Select
+                      id="tt-subject"
+                      className={styles.selectControl}
+                      value={drawer.subjectId}
+                      onChange={(event) => {
+                        const subjectId = event.target.value;
+                        // Clearing the subject is an explicit move to a
+                        // non-teaching slot, so the teacher goes with it.
+                        updateDrawer({
+                          subjectId,
+                          teacherId: subjectId ? drawer.teacherId : "",
+                        });
+                      }}
+                      aria-label="Subject"
+                      aria-required="true"
+                    >
+                      <option value="">No subject — non-teaching slot</option>
+                      {subjectOptions.map((subject) => (
+                        <option key={subject.subject_id} value={subject.subject_id}>
+                          {subject.name}
+                          {subject.is_active === false ? " (inactive)" : ""}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  {drawer.subjectId ? (
+                    <span className={styles.fieldHint}>
+                      A lesson needs both a subject and a teacher.
+                    </span>
+                  ) : (
+                    <span className={styles.fieldHint}>
+                      Leave empty for a break or non-teaching slot; no teacher is
+                      required.
+                    </span>
+                  )}
+                  {convertingLesson && (
+                    <span className={styles.fieldWarning} role="status">
+                      <AlertTriangle size={14} aria-hidden="true" />
+                      Saving removes this lesson and turns the slot into a
+                      non-teaching slot.
+                    </span>
+                  )}
+                </div>
+
+                <div className={styles.drawerField}>
+                  <label className={styles.fieldLabel} htmlFor="tt-teacher">
+                    Teacher
+                    {drawer.subjectId && (
+                      <span className={styles.requiredMark}>*</span>
+                    )}
+                  </label>
+                  <div
+                    className={`${styles.fieldControl} ${
+                      drawer.subjectId ? "" : styles.readOnlyControl
+                    }`}
                   >
-                    <option value="">Unassigned</option>
-                    {teacherChoices.map((teacher) => (
-                      <option
-                        key={teacher.teacher_id}
-                        value={teacher.teacher_id}
-                        disabled={teacher.busy}
-                      >
-                        {teacher.name}
-                        {teacher.busy ? " (busy at this time)" : ""}
+                    <span className={styles.fieldIcon} aria-hidden="true">
+                      <UserRound size={17} />
+                    </span>
+                    <Select
+                      id="tt-teacher"
+                      className={styles.selectControl}
+                      value={drawer.teacherId}
+                      onChange={(event) =>
+                        updateDrawer({ teacherId: event.target.value })
+                      }
+                      disabled={!drawer.subjectId}
+                      aria-label="Teacher"
+                      aria-required={drawer.subjectId ? "true" : "false"}
+                    >
+                      <option value="">
+                        {drawer.subjectId ? "Choose a teacher" : "Not required"}
                       </option>
-                    ))}
-                  </Select>
+                      {teacherChoices.map((teacher) => (
+                        <option
+                          key={teacher.teacher_id}
+                          value={teacher.teacher_id}
+                          disabled={teacher.busy}
+                        >
+                          {teacher.name}
+                          {teacher.busy ? " (busy at this time)" : ""}
+                        </option>
+                      ))}
+                    </Select>
+                  </div>
+                  {!drawer.subjectId && (
+                    <span className={styles.fieldHint}>
+                      Teacher is only required when the slot is a lesson.
+                    </span>
+                  )}
+                  {showTeacherProblem && (
+                    <span className={styles.fieldError} role="alert">
+                      {teacherProblem}
+                    </span>
+                  )}
                   {drawer.teacherId &&
                     teacherChoices.find(
                       (teacher) =>
@@ -1797,41 +1956,55 @@ export default function AdminTimetable() {
                 </div>
 
                 <div className={styles.drawerRow}>
-                  <div className="field">
-                    <label htmlFor="tt-start">
-                      Start Time{" "}
+                  <div className={styles.drawerField}>
+                    <label className={styles.fieldLabel} htmlFor="tt-start">
+                      Start Time
                       {drawer.mode !== "create" && (
-                        <span className={styles.required}>*</span>
+                        <span className={styles.requiredMark}>*</span>
                       )}
                     </label>
-                    <input
-                      id="tt-start"
-                      type="time"
-                      value={drawer.start}
-                      onChange={(event) =>
-                        updateDrawer({ start: event.target.value })
-                      }
-                      readOnly={drawer.mode === "create"}
-                      aria-invalid={Boolean(showTimeProblem)}
-                    />
+                    <div className={styles.fieldControl}>
+                      <span className={styles.fieldIcon} aria-hidden="true">
+                        <Clock size={17} />
+                      </span>
+                      <input
+                        id="tt-start"
+                        className={`${styles.textControl} ${styles.timeControl}`}
+                        type="time"
+                        value={drawer.start}
+                        onChange={(event) =>
+                          updateDrawer({ start: event.target.value })
+                        }
+                        readOnly={drawer.mode === "create"}
+                        aria-invalid={Boolean(showTimeProblem)}
+                        aria-required={drawer.mode !== "create" ? "true" : "false"}
+                      />
+                    </div>
                   </div>
-                  <div className="field">
-                    <label htmlFor="tt-end">
-                      End Time{" "}
+                  <div className={styles.drawerField}>
+                    <label className={styles.fieldLabel} htmlFor="tt-end">
+                      End Time
                       {drawer.mode !== "create" && (
-                        <span className={styles.required}>*</span>
+                        <span className={styles.requiredMark}>*</span>
                       )}
                     </label>
-                    <input
-                      id="tt-end"
-                      type="time"
-                      value={drawer.end}
-                      onChange={(event) =>
-                        updateDrawer({ end: event.target.value })
-                      }
-                      readOnly={drawer.mode === "create"}
-                      aria-invalid={Boolean(showTimeProblem)}
-                    />
+                    <div className={styles.fieldControl}>
+                      <span className={styles.fieldIcon} aria-hidden="true">
+                        <Clock size={17} />
+                      </span>
+                      <input
+                        id="tt-end"
+                        className={`${styles.textControl} ${styles.timeControl}`}
+                        type="time"
+                        value={drawer.end}
+                        onChange={(event) =>
+                          updateDrawer({ end: event.target.value })
+                        }
+                        readOnly={drawer.mode === "create"}
+                        aria-invalid={Boolean(showTimeProblem)}
+                        aria-required={drawer.mode !== "create" ? "true" : "false"}
+                      />
+                    </div>
                   </div>
                 </div>
                 {showTimeProblem && (
@@ -1847,9 +2020,21 @@ export default function AdminTimetable() {
                 )}
                 {drawer.mode === "new" && (
                   <p className={styles.drawerNote}>
-                    A new period row is created and added to {drawer.day}. Other
+                    A new period row is created and added to {drawerDayLabel}. Other
                     days stay empty until you schedule them.
                   </p>
+                )}
+
+                {drawerColumn?.isHoliday && (
+                  <div className={styles.drawerHolidayNote} role="note">
+                    <AlertTriangle size={16} aria-hidden="true" />
+                    <span>
+                      {drawerDayLabel} {formatHolidayDate(drawerColumn.date)} is a
+                      school holiday ({drawerColumn.holidayName || "Holiday"}).
+                      Saving updates the recurring weekly template; no periods are
+                      deleted.
+                    </span>
+                  </div>
                 )}
 
                 {formError && (
@@ -1861,34 +2046,41 @@ export default function AdminTimetable() {
               </div>
 
               <div className={styles.drawerFooter}>
-                <div>
+                <div className={styles.footerDelete}>
                   {drawer.mode === "edit" && (
                     <button
-                      className={`btn danger ${styles.drawerDelete}`}
+                      className={styles.drawerDelete}
                       type="button"
                       onClick={() => setDeleteTarget(drawer.entry)}
                       disabled={saving || removing}
                     >
-                      <Trash2 size={15} aria-hidden="true" />
+                      <Trash2 size={16} aria-hidden="true" />
                       Delete
                     </button>
                   )}
                 </div>
                 <div className={styles.footerActions}>
                   <button
-                    className={styles.secondaryButton}
+                    className={styles.drawerCancel}
                     type="button"
                     onClick={closeDrawer}
                     disabled={saving}
                   >
                     Cancel
                   </button>
-                  <button className="btn primary" type="submit" disabled={saving}>
-                    {saving
-                      ? "Saving…"
-                      : drawer.mode === "edit"
-                        ? "Save Changes"
-                        : "Add Period"}
+                  <button
+                    className={styles.drawerSave}
+                    type="submit"
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      "Saving…"
+                    ) : (
+                      <>
+                        <Check size={17} aria-hidden="true" />
+                        {drawer.mode === "edit" ? "Save Changes" : "Add Period"}
+                      </>
+                    )}
                   </button>
                 </div>
               </div>
