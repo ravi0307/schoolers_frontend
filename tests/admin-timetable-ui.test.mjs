@@ -42,10 +42,40 @@ test("class selector is searchable and shows teacher and slot counts", () => {
   assert.match(page, /academicsApi\.listClasses\(\)/);
   assert.match(page, /placeholder="Search class by name…"/);
   assert.match(page, /aria-label="Search classes"/);
-  assert.match(page, /Class Teacher:/);
+  assert.match(page, /Teacher: /);
   assert.match(page, /No class teacher assigned/);
   assert.match(page, /aria-pressed=\{selected\}/);
   assert.match(page, /styles\.classCardSelected/);
+});
+
+test("class selector has Classes/Overview tabs and a scrollable rail", () => {
+  const css = styles;
+
+  // Tabs swap the rail for a data-driven overview without leaving the panel.
+  assert.match(page, /role="tablist"/);
+  assert.match(page, /role="tab"/);
+  assert.match(page, /aria-selected=\{classTab === "classes"\}/);
+  assert.match(page, /aria-selected=\{classTab === "overview"\}/);
+  assert.match(page, /styles\.classOverview/);
+  assert.match(page, /Coverage by class/);
+  assert.match(page, /weekOverview/);
+  // Overview rows reuse the real class summary and open that class.
+  assert.match(page, /selectClass\(row\.classId\)/);
+
+  // The rail is a carousel: arrows are rendered at both ends and disabled at
+  // the edges instead of disappearing, so the layout never shifts.
+  assert.match(page, /styles\.railArrow/);
+  assert.match(page, /aria-label="Scroll classes left"/);
+  assert.match(page, /aria-label="Scroll classes right"/);
+  assert.match(page, /disabled=\{!railEdges\.left\}/);
+  assert.match(page, /disabled=\{!railEdges\.right\}/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?overflow-x:\s*auto/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?scroll-snap-type:\s*x mandatory/);
+
+  // Page actions live in the selector toolbar, not buried in the footer.
+  assert.match(page, /Copy From Class/);
+  assert.match(page, /Export PDF/);
+  assert.match(page, /styles\.toolButton/);
 });
 
 test("the grid is built from the shared period list and real week entries", () => {

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
+  BarChart3,
   BookOpen,
   Calculator,
   CalendarClock,
@@ -9,7 +10,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Circle,
   ClipboardCopy,
   Coffee,
   FileText,
@@ -126,6 +126,14 @@ const DAY_FULL_NAMES = {
   Sat: "Saturday",
   Sun: "Sunday",
 };
+
+/** Numeric collation keeps Grade 2 before Grade 10. */
+function compareClassNames(a, b) {
+  return String(a.name || "").localeCompare(String(b.name || ""), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
 
 /** One recognisable glyph per subject, falling back to an open book. */
 const SUBJECT_ICON_MATCHERS = [
@@ -277,6 +285,9 @@ export default function AdminTimetable() {
 
   const [selectedClassId, setSelectedClassId] = useState("");
   const [classSearch, setClassSearch] = useState("");
+  const [classTab, setClassTab] = useState("classes");
+  const [railEdges, setRailEdges] = useState({ left: false, right: false });
+  const classRailRef = useRef(null);
   const [weekStart, setWeekStart] = useState(() => startOfWeekIso());
   const [academicYearId, setAcademicYearId] = useState("");
   const [mobileDay, setMobileDay] = useState("");
@@ -472,18 +483,43 @@ export default function AdminTimetable() {
 
   const filteredClasses = useMemo(() => {
     const query = classSearch.trim().toLowerCase();
-    // Numeric collation keeps Grade 2 before Grade 10.
-    const items = [...(classes || [])].sort((a, b) =>
-      String(a.name || "").localeCompare(String(b.name || ""), undefined, {
-        numeric: true,
-        sensitivity: "base",
-      }),
-    );
+    const items = [...(classes || [])].sort(compareClassNames);
     if (!query) return items;
     return items.filter((item) =>
       String(item.name || "").toLowerCase().includes(query),
     );
   }, [classes, classSearch]);
+
+  /** Track whether the class rail has more cards off either edge. */
+  const syncClassRail = useCallback(() => {
+    const rail = classRailRef.current;
+    if (!rail) return;
+    const maxScroll = rail.scrollWidth - rail.clientWidth;
+    const next = {
+      left: rail.scrollLeft > 1,
+      right: maxScroll > 1 && rail.scrollLeft < maxScroll - 1,
+    };
+    setRailEdges((prev) =>
+      prev.left === next.left && prev.right === next.right ? prev : next,
+    );
+  }, []);
+
+  useEffect(() => {
+    if (classTab !== "classes") return;
+    syncClassRail();
+    window.addEventListener("resize", syncClassRail);
+    return () => window.removeEventListener("resize", syncClassRail);
+  }, [classTab, filteredClasses, syncClassRail]);
+
+  const scrollClassRail = useCallback((direction) => {
+    const rail = classRailRef.current;
+    if (!rail) return;
+    const card = rail.querySelector("[data-class-card]");
+    const step = card
+      ? card.getBoundingClientRect().width + 12
+      : Math.round(rail.clientWidth * 0.8);
+    rail.scrollBy({ left: direction * step, behavior: "smooth" });
+  }, []);
 
   const dayCountFor = useCallback(
     (classEntries) =>
@@ -522,6 +558,32 @@ export default function AdminTimetable() {
       ).size,
     };
   }, [entries, periodRows.length, visibleColumns.length, usedSubjects.length]);
+
+  /** School-wide view built from the same per-class timetables as the rail. */
+  const weekOverview = useMemo(() => {
+    const rows = [...(classes || [])].sort(compareClassNames).map((item) => {
+      const classEntries = classTimetableById.get(String(item.class_id)) || [];
+      const counts = classSummary(classEntries);
+      return {
+        classId: item.class_id,
+        name: item.name,
+        teacher: teacherById.get(String(item.class_teacher_staff_id)) || "",
+        ...counts,
+      };
+    });
+    const scheduled = rows.reduce((total, row) => total + row.scheduled, 0);
+    const slots = rows.reduce(
+      (total, row) => total + row.scheduled + row.empty,
+      0,
+    );
+    return {
+      classes: rows.length,
+      periodsPerDay: periodRows.length,
+      scheduled,
+      unassigned: Math.max(0, slots - scheduled),
+      rows,
+    };
+  }, [classes, classTimetableById, classSummary, teacherById, periodRows.length]);
 
   const teacherBusy = useMemo(() => {
     const map = new Map();
@@ -977,70 +1039,234 @@ export default function AdminTimetable() {
       />
 
       <section className={styles.classSection} aria-label="Select class">
-        <div className={styles.classSectionHead}>
-          <h2 className={styles.sectionTitle}>Select Class</h2>
-          <label className={styles.searchBox}>
-            <Search size={15} aria-hidden="true" />
-            <span className="sr-only">Search classes</span>
-            <input
-              value={classSearch}
-              onChange={(event) => setClassSearch(event.target.value)}
-              placeholder="Search class by name…"
-              aria-label="Search classes"
-            />
-          </label>
+        <div className={styles.classToolbar}>
+          <div className={styles.classTabs} role="tablist" aria-label="Class view">
+            <button
+              className={`${styles.classTab} ${classTab === "classes" ? styles.classTabActive : ""}`}
+              type="button"
+              role="tab"
+              aria-selected={classTab === "classes"}
+              onClick={() => setClassTab("classes")}
+            >
+              <Users size={15} aria-hidden="true" />
+              Classes
+            </button>
+            <button
+              className={`${styles.classTab} ${classTab === "overview" ? styles.classTabActive : ""}`}
+              type="button"
+              role="tab"
+              aria-selected={classTab === "overview"}
+              onClick={() => setClassTab("overview")}
+            >
+              <BarChart3 size={15} aria-hidden="true" />
+              Overview
+            </button>
+          </div>
+
+          {classTab === "classes" && (
+            <label className={styles.searchBox}>
+              <Search size={15} aria-hidden="true" />
+              <span className="sr-only">Search classes</span>
+              <input
+                value={classSearch}
+                onChange={(event) => setClassSearch(event.target.value)}
+                placeholder="Search class by name…"
+                aria-label="Search classes"
+              />
+            </label>
+          )}
+
+          <div className={styles.classActions}>
+            <button
+              className={styles.toolButton}
+              type="button"
+              onClick={() => {
+                setCopySourceId("");
+                setCopyOpen(true);
+              }}
+              disabled={
+                !(classes || []).some(
+                  (item) => String(item.class_id) !== String(selectedClassId),
+                )
+              }
+              title="Copy a weekly template from another class"
+            >
+              <ClipboardCopy size={15} aria-hidden="true" />
+              Copy From Class
+            </button>
+            <button
+              className={styles.toolButton}
+              type="button"
+              onClick={exportPdf}
+              disabled={busyAction === "pdf"}
+            >
+              <FileText size={15} aria-hidden="true" />
+              Export PDF
+            </button>
+            <button
+              className={styles.toolButton}
+              type="button"
+              onClick={printTimetable}
+              disabled={busyAction === "print"}
+            >
+              <Printer size={15} aria-hidden="true" />
+              Print
+            </button>
+          </div>
         </div>
 
         <ErrorBanner message={classesError || classTimetablesError} />
-        {classesLoading || classTimetablesLoading ? (
+        {classTab === "overview" ? (
+          <div className={styles.classOverview} role="tabpanel" aria-label="Overview">
+            <div className={styles.overviewStats}>
+              {[
+                {
+                  key: "classes",
+                  label: "Classes",
+                  value: weekOverview.classes,
+                  icon: GraduationCap,
+                  tone: styles.overviewToneTeal,
+                },
+                {
+                  key: "periods",
+                  label: "Periods / day",
+                  value: weekOverview.periodsPerDay,
+                  icon: CalendarClock,
+                  tone: styles.overviewToneViolet,
+                },
+                {
+                  key: "scheduled",
+                  label: "Scheduled periods",
+                  value: weekOverview.scheduled,
+                  icon: BookOpen,
+                  tone: styles.overviewToneGreen,
+                },
+                {
+                  key: "unassigned",
+                  label: "Unassigned periods",
+                  value: weekOverview.unassigned,
+                  icon: CalendarX2,
+                  tone: styles.overviewToneRose,
+                },
+              ].map(({ key, label, value, icon: Icon, tone }) => (
+                <div key={key} className={`${styles.overviewStat} ${tone}`}>
+                  <span className={styles.overviewStatIcon} aria-hidden="true">
+                    <Icon size={18} />
+                  </span>
+                  <span>
+                    <small>{label}</small>
+                    <strong>{value}</strong>
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            <div className={styles.overviewCoverage}>
+              <div className={styles.overviewCoverageHead}>
+                <h3>Coverage by class</h3>
+                <p>Assigned periods in the weekly template. Pick a row to open that class.</p>
+              </div>
+              <ul className={styles.coverageList}>
+                {weekOverview.rows.map((row) => {
+                  const total = row.scheduled + row.empty;
+                  const percent = total
+                    ? Math.round((row.scheduled / total) * 100)
+                    : 0;
+                  return (
+                    <li key={row.classId}>
+                      <button
+                        className={styles.coverageRow}
+                        type="button"
+                        onClick={() => {
+                          selectClass(row.classId);
+                          setClassTab("classes");
+                        }}
+                        aria-label={`${row.name}, ${row.scheduled} of ${total} periods assigned, open class`}
+                      >
+                        <span className={styles.coverageName}>{row.name}</span>
+                        <span className={styles.coverageTeacher}>
+                          {row.teacher || "No class teacher"}
+                        </span>
+                        <span className={styles.coverageBar} aria-hidden="true">
+                          <span
+                            className={styles.coverageFill}
+                            style={{ width: `${percent}%` }}
+                          />
+                        </span>
+                        <span className={styles.coverageValue}>
+                          {row.scheduled} / {total}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+        ) : classesLoading || classTimetablesLoading ? (
           <LoadingState label="Loading classes…" />
         ) : !(classes || []).length ? (
           <EmptyState>No classes available. Create a class first.</EmptyState>
         ) : !filteredClasses.length ? (
           <EmptyState>No classes match “{classSearch}”.</EmptyState>
         ) : (
-          <div className={styles.classRail}>
-            {filteredClasses.map((item) => {
-              const classEntries = classTimetableById.get(String(item.class_id)) || [];
-              const counts = classSummary(classEntries);
-              const selected = String(selectedClassId) === String(item.class_id);
-              const teacher = teacherById.get(String(item.class_teacher_staff_id));
-              return (
-                <button
-                  key={item.class_id}
-                  className={`${styles.classCard} ${selected ? styles.classCardSelected : ""}`}
-                  type="button"
-                  onClick={() => selectClass(item.class_id)}
-                  aria-pressed={selected}
-                  aria-label={`${item.name}, ${counts.scheduled} periods scheduled, ${counts.empty} empty`}
-                >
-                  <span className={styles.classCardTop}>
+          <div className={styles.classRailWrap} role="tabpanel" aria-label="Classes">
+            <button
+              className={`${styles.railArrow} ${styles.railArrowLeft}`}
+              type="button"
+              onClick={() => scrollClassRail(-1)}
+              disabled={!railEdges.left}
+              aria-label="Scroll classes left"
+            >
+              <ChevronLeft size={17} aria-hidden="true" />
+            </button>
+            <div className={styles.classRail} ref={classRailRef} onScroll={syncClassRail}>
+              {filteredClasses.map((item) => {
+                const classEntries = classTimetableById.get(String(item.class_id)) || [];
+                const counts = classSummary(classEntries);
+                const total = counts.scheduled + counts.empty;
+                const selected = String(selectedClassId) === String(item.class_id);
+                const teacher = teacherById.get(String(item.class_teacher_staff_id));
+                return (
+                  <button
+                    key={item.class_id}
+                    className={`${styles.classCard} ${selected ? styles.classCardSelected : ""}`}
+                    type="button"
+                    onClick={() => selectClass(item.class_id)}
+                    aria-pressed={selected}
+                    aria-label={`${item.name}, ${counts.scheduled} periods scheduled, ${counts.empty} empty`}
+                    data-class-card
+                  >
                     <span className={styles.classIcon} aria-hidden="true">
-                      <Users size={17} />
+                      <GraduationCap size={18} />
                     </span>
-                    <span className={styles.classCardName}>{item.name}</span>
+                    <span className={styles.classCardBody}>
+                      <span className={styles.classCardName}>{item.name}</span>
+                      <span className={styles.classTeacher}>
+                        {teacher ? `Teacher: ${teacher}` : "No class teacher assigned"}
+                      </span>
+                      <span className={styles.classCounts}>
+                        <strong>{counts.scheduled}</strong> / {total} periods
+                      </span>
+                    </span>
                     {selected && (
                       <span className={styles.selectedTick} aria-hidden="true">
                         <Check size={13} />
                       </span>
                     )}
-                  </span>
-                  <span className={styles.classTeacher}>
-                    {teacher ? `Class Teacher: ${teacher}` : "No class teacher assigned"}
-                  </span>
-                  <span className={styles.classCounts}>
-                    <span className={styles.classCount}>
-                      <CalendarClock size={13} aria-hidden="true" />
-                      Scheduled: <strong>{counts.scheduled} periods</strong>
-                    </span>
-                    <span className={styles.classCountMuted}>
-                      <Circle size={13} aria-hidden="true" />
-                      Empty: <strong>{counts.empty} periods</strong>
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              className={`${styles.railArrow} ${styles.railArrowRight}`}
+              type="button"
+              onClick={() => scrollClassRail(1)}
+              disabled={!railEdges.right}
+              aria-label="Scroll classes right"
+            >
+              <ChevronRight size={17} aria-hidden="true" />
+            </button>
           </div>
         )}
       </section>
@@ -1413,41 +1639,6 @@ export default function AdminTimetable() {
             </div>
 
             <div className={styles.footerActionGroup}>
-              <button
-                className={styles.footerButton}
-                type="button"
-                onClick={printTimetable}
-                disabled={busyAction === "print"}
-              >
-                <Printer size={15} aria-hidden="true" />
-                Print
-              </button>
-              <button
-                className={styles.footerButton}
-                type="button"
-                onClick={exportPdf}
-                disabled={busyAction === "pdf"}
-              >
-                <FileText size={15} aria-hidden="true" />
-                Export PDF
-              </button>
-              <button
-                className={styles.footerButton}
-                type="button"
-                onClick={() => {
-                  setCopySourceId("");
-                  setCopyOpen(true);
-                }}
-                disabled={
-                  !(classes || []).some(
-                    (item) => String(item.class_id) !== String(selectedClassId),
-                  )
-                }
-                title="Copy a weekly template from another class"
-              >
-                <ClipboardCopy size={15} aria-hidden="true" />
-                Copy Timetable
-              </button>
               <button
                 className={`${styles.footerButton} ${styles.clearButton}`}
                 type="button"

@@ -341,7 +341,9 @@ test("class cards summarise each class without miniature timetables", () => {
     /No class teacher assigned/,
     /styles\.classCardSelected/,
   ]);
-  assert.match(css, /\.classRail\s*\{[\s\S]*?grid-template-columns/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?display:\s*flex/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?overflow-x:\s*auto/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?scroll-snap-type:\s*x mandatory/);
   assert.match(css, /\.classCardSelected/);
   assert.doesNotMatch(page, /timetable-preview/);
 });

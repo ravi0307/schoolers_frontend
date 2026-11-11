@@ -178,7 +178,7 @@ test.describe("Manage Timetable", () => {
       await expect(
         page.getByRole("button", { name: `${CLASS_NAME}, 45 periods scheduled, 9 empty` }),
       ).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByText("Class Teacher: Ananya Sen").first()).toBeVisible();
+      await expect(page.getByText("Teacher: Ananya Sen").first()).toBeVisible();
 
       // Nine period rows (one is the shared short break), six taught-day columns.
       await expect(page.locator("table tbody tr")).toHaveCount(9);
@@ -214,6 +214,26 @@ test.describe("Manage Timetable", () => {
       await expect(page.getByText("Total Scheduled")).toBeVisible();
       await expect(page.getByText("45 periods").first()).toBeVisible();
       await expect(page.getByText("14 periods").first()).toBeVisible();
+
+      // Classes / Overview tabs drive the same panel.
+      await expect(page.getByRole("tab", { name: "Classes" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(page.getByRole("button", { name: "Scroll classes right" })).toBeEnabled();
+
+      // Overview is computed from the same per-class timetables as the rail.
+      await page.getByRole("tab", { name: "Overview" }).click();
+      await expect(page.getByText("Coverage by class")).toBeVisible();
+      await expect(page.getByText("Scheduled periods")).toBeVisible();
+      await page
+        .getByRole("button", { name: /^Grade 2, \d+ of \d+ periods assigned/ })
+        .click();
+      await expect(page.getByRole("tab", { name: "Classes" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(page.getByRole("heading", { name: "Timetable – Grade 2" })).toBeVisible();
 
       assertNoBrowserErrors(errors);
     } finally {
@@ -388,7 +408,7 @@ test.describe("Manage Timetable", () => {
     const snapshot = await snapshotClass(context, token);
     try {
       // Copying an identical weekly template skips every filled slot.
-      await page.getByRole("button", { name: /Copy Timetable/ }).click();
+      await page.getByRole("button", { name: /Copy From Class/ }).click();
       const copy = page.getByRole("dialog", { name: "Copy timetable from another class" });
       await expect(copy).toBeVisible();
       await chooseSelect(page, "Source class", "Grade 2");
