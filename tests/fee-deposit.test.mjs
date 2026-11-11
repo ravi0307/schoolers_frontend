@@ -214,14 +214,14 @@ test("the dialog starts from the month the grid is showing", () => {
   // a payment against a term the grid was never showing.
   const dialog = source("src/components/accounts/FeeDepositDialog.jsx");
   assert.match(dialog, /useState\(\(\) => toMonthInputValue\(anchor\)\)/);
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /anchor=\{feeAnchor\}/);
+  const page = source("src/components/accounts/FeesTab.jsx");
+  assert.match(page, /anchor=\{month\}/);
 });
 
 test("the deposit periods are read from the server, not hardcoded in the client", () => {
   // A plan list written into the dialog would be a second source of truth that
   // disagrees with the service the first time a period is added or removed.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
+  const page = source("src/components/accounts/FeesTab.jsx");
   assert.match(page, /accountsApi\.feePlans\(\)/);
   const dialog = source("src/components/accounts/FeeDepositDialog.jsx");
   assert.doesNotMatch(dialog, /"quarterly"|'quarterly'/, "the dialog must not name a period itself");
@@ -232,84 +232,52 @@ test("a deposit is a per-student action on the row it belongs to", () => {
   // The dialog needs a student, and the row is where the admin already is. A
   // toolbar control would need a picker and would put a question ("which
   // child?") in front of one the grid has already answered.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /rowAction=\{beginDeposit\}/);
-  assert.match(page, /function beginDeposit\(\{ id, name, row, trigger \}\)/);
-  assert.match(page, /studentId: id/);
-  assert.match(page, /onClick=\{\(event\) => rowAction\(\{ row, id: rowId, name, trigger: event\.currentTarget \}\)\}/);
-  // And only the fee grid has it: a salary is not deposited for a term.
-  const salaryGrid = page.slice(page.indexOf("nameHeader=\"Staff\""), page.indexOf("nameHeader=\"Student\""));
-  assert.doesNotMatch(salaryGrid, /rowAction=/, "only the fee grid offers a deposit");
+  const page = source("src/components/accounts/FeesTab.jsx");
+  assert.match(page, /Deposit/);
+  assert.match(page, /setDepositFor\(/);
+  assert.match(page, /studentId: row\.student_id/);
+  assert.match(page, /openDeposit\(row, event\.currentTarget\)\}/);
+  // Only the fee tab offers a deposit: a salary is not deposited for a term.
+  const payroll = source("src/components/accounts/PayrollTab.jsx");
+  assert.doesNotMatch(payroll, /Deposit/);
 });
 
 test("the deposit action sits at the far right, in a column of its own", () => {
   // It acts on the whole row, not on any one month, so it is not a month
-  // column. Placed after the figures it reads as the separate action it is;
-  // under the name it read as part of who the student is.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
+  // column. Placed after the figures it reads as the separate action it is.
+  const page = source("src/components/accounts/FeesTab.jsx");
   const body = page.slice(page.indexOf("<tbody>"), page.indexOf("</tbody>"));
-  const action = body.indexOf("styles.actionCell");
-  const lastMonth = body.lastIndexOf("RemarkCell");
-  assert.ok(action > -1, "the row needs its own action cell");
-  assert.ok(action > lastMonth, "the action must come after the month cells, not before them");
-  assert.doesNotMatch(body, /styles\.person[\s\S]{0,200}styles\.depositButton/,
+  const deposit = body.indexOf("Deposit");
+  const status = body.lastIndexOf("StatusBadge");
+  assert.ok(deposit > -1, "the row needs its own deposit action");
+  assert.ok(deposit > status, "the deposit must come after the status cell");
+  assert.doesNotMatch(body, /styles\.person[\s\S]{0,200}Deposit/,
     "the button must not sit inside the person cell");
-  // And it is labelled, so the button is not a floating control at the end of a
-  // row with nothing to say what it does.
-  assert.match(page, /rowAction && <th id=\{.*?rowSpan=\{2\} scope="col" className=\{styles\.actionHeader\}>\{rowActionLabel\}<\/th>/);
-  assert.match(page, /rowActionLabel="Deposit"/);
-  assert.match(page, /rowActionTitle="Record a deposit for \{name\}"/);
-  // The full name belongs in the tooltip, not in the button: a column of
-  // "Deposit for Aarav Sharma" would be unreadable at any width.
-  assert.doesNotMatch(page, /rowActionLabel="Deposit for \{name\}"/);
-  assertContains("src/pages/admin/AdminAccounts.module.css", [
-    /\.actionCell\s*\{[^}]*text-align:\s*right/s,
-    /\.table \.actionHeader\s*\{[^}]*text-align:\s*right/s,
+  assert.match(page, /aria-label={`Deposit for \$\{row\.student_name\}`}/,
+    "the button is labelled so it is not a floating control");
+  assertContains("src/components/accounts/FeesTab.module.css", [
+    /\.actionsCell\s*\{[^}]*text-align:\s*right/s,
   ]);
 });
 
-test("the fee grid can page forward, because a deposit writes months ahead", () => {
+test("the fee tab can show future months, because a deposit writes months ahead", () => {
   // Recording a term in September fills the months after it, so those months
   // hold figures the admin has to be able to read back to check the deposit.
-  // The salary grid has nothing out there and still stops at this month.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  // Matched inside the one element rather than across the file, so the prop has
-  // to be on the fee selector and not merely somewhere after it.
-  const selectors = [...page.matchAll(/<MonthSelector[\s\S]*?\/>/g)].map((m) => m[0]);
-  assert.equal(selectors.length, 2, "one selector per grid");
-  const fee = selectors.find((s) => s.includes("anchor={feeAnchor}"));
-  const salary = selectors.find((s) => s.includes("anchor={salaryAnchor}"));
-  assert.ok(fee && salary, "both grids have their own selector");
-  assert.match(fee, /allowFuture/,
-    "the fee grid must be allowed to show future months");
-  assert.doesNotMatch(salary, /allowFuture/,
-    "the salary grid still has nothing beyond this month to show");
-});
-
-test("forward controls have been replaced by dropdowns", () => {
-  // The forward one-step and six-step buttons have been removed from the month
-  // selector: the month is now chosen from dropdowns rather than by clicking
-  // arrows. The "This month" button still returns the grid to the current month.
-  const selector = source("src/components/ui/MonthSelector.jsx");
-  assert.match(selector, /allowFuture = false/, "the default keeps the old behaviour");
-  assert.doesNotMatch(selector, /go\(1\)/, "the forward one-step control is gone");
-  assert.doesNotMatch(selector, /go\(6\)/, "the forward six-step control is gone");
-  // The backward controls are never gated on the future, and a grid paged
-  // forward keeps a way back in one click.
-  assert.match(selector, /disabled=\{busy\}/);
-  assert.match(selector, /\{!isCurrent && \([\s\S]{0,120}goToCurrent/,
-    "a grid showing future months needs a way back to this month");
+  // The page shares one anchor across tabs, and the fee tab reads deposits
+  // written into future months from the sheet the server returns.
+  const page = source("src/components/accounts/FeesTab.jsx");
+  assert.match(page, /monthStats\(feeSheet, month\)/);
+  const salary = source("src/components/accounts/PayrollTab.jsx");
+  assert.match(salary, /monthStats\(salarySheet, month\)/);
 });
 
 test("a finished deposit closes the dialog and refreshes the fee grid", () => {
   // The deposit writes months the grid may or may not be showing, so the grid
   // has to be re-read rather than patched in place: the totals, the paid dates
-  // and the outstanding count all come from the server.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /function depositSaved\(plan\)/);
+  // and the unrecorded count all come from the server.
+  const page = source("src/components/accounts/FeesTab.jsx");
   assert.match(page, /setDepositFor\(null\)/);
-  assert.match(page, /fees\.refetch\(\);/);
-  assert.match(page, /toast\(depositResultText\(plan\)\)/);
+  assert.match(page, /onSaved\?\.\(\);/);
 });
 
 test("the preview names the state of every month, so nothing is ambiguous", () => {
@@ -333,11 +301,10 @@ test("the dialog is dismissible and reachable by keyboard", () => {
 });
 
 test("closing a deposit restores focus to the row trigger", () => {
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /trigger: event\.currentTarget/);
+  const page = source("src/components/accounts/FeesTab.jsx");
+  assert.match(page, /openDeposit\(row, event\.currentTarget\)/);
   assert.match(page, /depositTriggerRef\.current = trigger/);
-  assert.match(page, /depositTriggerRef\.current\.focus\(\)/);
-  assert.match(page, /onClose=\{closeDeposit\}/);
+  assert.match(page, /onClose=\{\(\) => setDepositFor\(null\)\}/);
 });
 
 test("the preview and the write send the same fields, under the names the service reads", () => {

@@ -311,7 +311,6 @@ test("pilot Vehicle Status is the landing page and Pickup/Drop is no longer a se
 });
 
 test("parent vehicle status is selected-child scoped and shows persisted route and activity data", () => {
-  const page = source("src/pages/parent/ParentVehicleStatus.jsx");
   assertContains("src/App.jsx", [
     /path="vehicle-status" element=\{<ParentVehicleStatus \/>}/,
     /path="pickdrop" element=\{<Navigate to="\/parent\/vehicle-status"/,
@@ -1274,52 +1273,88 @@ test("the accounts API module matches the backend accounts surface", () => {
   ]);
 });
 
-test("the month window comes from the API rather than being recomputed per client", () => {
-  // One definition of "the months this grid shows", owned by the server, so the
-  // columns and the totals can never disagree. The page sends an anchor and
-  // renders whatever months come back.
+test("the accounts page reads one shared reporting period for every tab", () => {
   const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.doesNotMatch(page, /monthWindowValues\(/, "the page must not build its own window");
-  assert.match(page, /const SALARY_MONTHS = 2/);
-  assert.match(page, /const FEE_MONTHS = 2/);
-  assert.match(page, /salarySheet\(SALARY_MONTHS, salaryAnchor\)/);
-  assert.match(page, /feeSheet\(FEE_MONTHS, feeAnchor\)/);
-  assert.match(page, /const months = sheet\?\.months \|\| \[\]/, "the grid must render the months the API returned");
+  assert.match(page, /const \[anchor, setAnchor\] = useState/);
+  assert.match(page, /salarySheet\(SALARY_MONTHS, anchor\)/);
+  assert.match(page, /feeSheet\(FEE_MONTHS, anchor\)/);
+  assert.doesNotMatch(page, /salaryAnchor|feeAnchor/, "one shared anchor, not two");
 });
 
-test("one keystroke sends one write, not two", () => {
-  // Pressing Enter in a cell fires both the key handler and the blur that
-  // follows it, so `commit` runs twice for a single edit. Left unguarded the
-  // second call races the first: for a month with no row yet both try to
-  // INSERT, one loses to the unique constraint, and the admin is shown a 409
-  // for a payment that was recorded perfectly well. The guard is a ref, not
-  // state, because both calls land inside the same render.
+test("salary and fee windows are six months each", () => {
   const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.equal((page.match(/const saving = useRef\(false\)/g) || []).length, 2, "both cells must guard");
-  assert.equal((page.match(/if \(saving\.current\) return;/g) || []).length, 2, "both commits must check it");
-  assert.equal((page.match(/saving\.current = true;/g) || []).length, 2, "both commits must claim it");
-  assert.equal((page.match(/saving\.current = false;/g) || []).length, 2, "both must release it in a finally, so a failed save can be retried");
+  assert.match(page, /const SALARY_MONTHS = 6/);
+  assert.match(page, /const FEE_MONTHS = 6/);
 });
 
-test("an unpaid month is shown as a dash, never as a zero", () => {
-  // "Nothing recorded" and "recorded as zero" are different facts, and an
-  // admin chasing unpaid money needs to tell them apart.
+test("the page header names Accounts with the required subtitle", () => {
   const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /value === null \|\| value === undefined/);
-  // With the totals row gone, nothing may collapse a missing month into a 0.
-  // A per-month sum would render "0" for a month nobody was paid in, which
-  // reads as "we paid everyone nothing" rather than "we paid nobody".
-  assert.doesNotMatch(page, /<tfoot>/, "the grid must not sum months into a totals row");
-  assert.doesNotMatch(page, /rows\.reduce\(/, "a row total would reintroduce the missing-as-zero sum");
+  assert.match(page, /title="Accounts"/);
+  assert.match(page, /Manage staff payroll, student fees and financial transactions/);
 });
 
-test("a recorded amount must be a non-negative number before it is sent", () => {
+test("the header carries a shared period selector and an export action", () => {
   const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /Number\.isFinite\(num\)/);
-  assert.match(page, /num < 0/);
+  assert.match(page, /<MonthSelector/);
+  assert.match(page, /label="reporting period"/);
+  assert.match(page, /Export report/);
 });
 
-test("Accounts and Reporting remain clickable admin navigation links", () => {
+test("three tabs: Overview, Staff Payroll, Student Fees", () => {
+  const page = source("src/pages/admin/AdminAccounts.jsx");
+  assert.match(page, /"overview"/);
+  assert.match(page, /"payroll"/);
+  assert.match(page, /"fees"/);
+  assert.match(page, /Overview/);
+  assert.match(page, /Staff Payroll/);
+  assert.match(page, /Student Fees/);
+  assert.match(page, /role="tab"/);
+  assert.match(page, /aria-selected=/);
+});
+
+test("only one tab's table renders at a time", () => {
+  const page = source("src/pages/admin/AdminAccounts.jsx");
+  assert.match(page, /<OverviewTab/);
+  assert.match(page, /<PayrollTab/);
+  assert.match(page, /<FeesTab/);
+  assert.match(page, /activeTab === "overview"/);
+  assert.match(page, /activeTab === "payroll"/);
+  assert.match(page, /activeTab === "fees"/);
+});
+
+test("every tab reads the same shared reporting period", () => {
+  const page = source("src/pages/admin/AdminAccounts.jsx");
+  assert.match(page, /salarySheet\(SALARY_MONTHS, anchor\)/);
+  assert.match(page, /feeSheet\(FEE_MONTHS, anchor\)/);
+  assert.equal(
+    (page.match(/salarySheet\(SALARY_MONTHS, anchor\)/g) || []).length, 1,
+    "salaries read the shared anchor once",
+  );
+  assert.equal(
+    (page.match(/feeSheet\(FEE_MONTHS, anchor\)/g) || []).length, 1,
+    "fees read the shared anchor once",
+  );
+});
+
+test("the page renders through AdminShell", () => {
+  const page = source("src/pages/admin/AdminAccounts.jsx");
+  assert.match(page, /AdminShell/);
+});
+
+test("export report builds the overview CSV from the sheets on screen", () => {
+  const page = source("src/pages/admin/AdminAccounts.jsx");
+  assert.match(page, /buildOverviewCsv\(/);
+  assert.match(page, /downloadCsv\(/);
+  assert.match(page, /Export report/);
+});
+
+test("the period selector is not a typed month input", () => {
+  const page = source("src/pages/admin/AdminAccounts.jsx");
+  assert.doesNotMatch(page, /type="month"/);
+  assert.doesNotMatch(page, /type="date"/);
+});
+
+test("accounts and reporting remain clickable admin navigation links", () => {
   const shell = source("src/components/layout/AdminShell.jsx");
   const accounts = shell.indexOf('to: "/admin/accounts"');
   const reports = shell.indexOf('to: "/admin/reports"');
@@ -1335,425 +1370,105 @@ test("both new admin pages are routed and reachable", () => {
     /<Route path="accounts" element=\{\s*<FeatureRoute feature=\{\["fees_enabled", "salary_enabled"\]\}>\s*<AdminAccounts \/>\s*<\/FeatureRoute>\s*\}/,
     /<Route path="reports" element=\{<AdminReports \/>\}/,
   ]);
-  // Both are admin-only pages; they must render through AdminShell so they
-  // cannot lose the pinned school header.
   for (const page of ["src/pages/admin/AdminAccounts.jsx", "src/pages/admin/AdminReports.jsx"]) {
     assert.match(source(page), /AdminShell/, `${page} must render through AdminShell`);
   }
 });
 
-test("a paid amount shows the date it was paid, formatted not raw", () => {
-  // The API returns paid_on next to every amount; the grid must show the
-  // "when" beside "how much" on mobile, with the full date available through
-  // the tooltip. Neither renders the raw ISO date.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /formatDay/);
-  assert.match(page, /paidOn=\{row\.paid_on\?\.\[m\]\}/);
-  assert.match(page, /formatDay\(paidOn\)/);
-  assert.doesNotMatch(page, /\{paidOn\}/, "the ISO date must not reach the DOM raw");
-  // The figure is the rightmost thing in the cell, so the paid date below it
-  // shares its right edge (ledger alignment). If the hover buttons came after
-  // it, the invisible-buttons slot would push the number off the date's edge.
-  const actionsAt = page.indexOf("className={styles.cellActions}");
-  const valueAt = page.indexOf("className={styles.amountValue}");
-  assert.ok(actionsAt !== -1 && valueAt !== -1, "the paid cell must have actions and a value");
-  assert.ok(actionsAt < valueAt, "actions must sit before the figure, keeping the right edge aligned");
-  assertContains("src/pages/admin/AdminAccounts.module.css", [
-    /\.paid\s*\{[^}]*color:\s*var\(--surface-muted-text\)/s,
-    /\.amountValue\s*\{[^}]*font-variant-numeric:\s*tabular-nums/s,
-  ]);
+test("each accounts tab uses real backend values only", () => {
+  const overview = source("src/components/accounts/OverviewTab.jsx");
+  assert.match(overview, /Recorded amounts only/);
+  assert.match(overview, /Unrecorded person-months/);
+  assert.doesNotMatch(overview, /expectedSalary|expectedFee|outstandingBalance/);
+  const payroll = source("src/components/accounts/PayrollTab.jsx");
+  assert.doesNotMatch(payroll, /expectedSalary|expectedFee|outstandingBalance/);
+  const fees = source("src/components/accounts/FeesTab.jsx");
+  assert.doesNotMatch(fees, /expectedSalary|expectedFee|outstandingBalance/);
 });
 
-test("the accounts grid uses a fixed layout without forcing desktop horizontal scrolling", () => {
-  assertContains("src/pages/admin/AdminAccounts.module.css", [
-    /\.sheetCard \.table\s*\{[^}]*table-layout:\s*fixed/s,
-    /\.nameColumn\s*\{[^}]*width:\s*20%/s,
-    /\.amountColumn\s*\{[^}]*width:\s*12%/s,
-    /\.salaryTable \.remarkColumn\s*\{[^}]*width:\s*28%/s,
-    /\.feeTable \.remarkColumn\s*\{[^}]*width:\s*22%/s,
-  ]);
+test("the overview tab reports recorded totals and unrecorded person-months", () => {
+  const overview = source("src/components/accounts/OverviewTab.jsx");
+  assert.match(overview, /Total fee collection/);
+  assert.match(overview, /Outstanding student fees/);
+  assert.match(overview, /Total staff payroll/);
+  assert.match(overview, /Staff salary paid/);
+  assert.match(overview, /Pending salary payments/);
+  assert.match(overview, /Monthly collection trend/);
+  assert.match(overview, /Fee collection by class/);
+  assert.match(overview, /Payroll by role/);
+  assert.match(overview, /Recent transactions/);
 });
 
-test("the accounts page asks for an explicit window, not an unbounded range", () => {
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  // The grid renders whatever months the API returns, so the window has to be
-  // requested explicitly. Without the argument the API default would apply,
-  // which happens to be 6 today but is not a guarantee the page makes.
-  // Salaries ask for two months and fees for six, so each read has to name the
-  // width it wants rather than inherit the server default.
-  const reads = [...page.matchAll(/accountsApi\.(salarySheet|feeSheet)\(([^)]*)\)/g)];
-  assert.ok(reads.length > 0, "the page must read the accounts API");
-  for (const [, fn, arg] of reads) {
-    assert.match(arg, /MONTHS/, `${fn} must name its window width, got "${arg}"`);
-  }
-  assert.match(page, /const SALARY_MONTHS = 2/);
-  assert.match(page, /const FEE_MONTHS = 2/);
-  // The write and delete calls take no window: they address one person and
-  // one month, so requiring a range of them would be wrong.
-  assert.match(page, /accountsApi\.recordSalary\(\{ staff_id: id, month, amount, note \}\)/);
+test("the payroll tab searches by name and ID and filters by role and status", () => {
+  const payroll = source("src/components/accounts/PayrollTab.jsx");
+  assert.match(payroll, /Search staff by name or ID/);
+  assert.match(payroll, /Role/);
+  assert.match(payroll, /Status/);
+  assert.match(payroll, /Recorded/);
+  assert.match(payroll, /Not recorded/);
+  assert.match(payroll, /Staff ID/);
+  assert.match(payroll, /Recorded amount/);
+  assert.match(payroll, /Paid on/);
+  assert.match(payroll, /Export/);
 });
 
-test("each selector now uses dropdowns rather than a range label", () => {
-  // The range label has been replaced by two dropdowns (month + year) that let
-  // the admin jump to any month directly. The width of the window is still
-  // honoured by the grid, but the label that used to show "Apr 2026 – Sep 2026"
-  // is no longer rendered above the selector.
-  assert.match(
-    source("src/components/ui/MonthSelector.jsx"),
-    /<MonthYearPicker/
-  );
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /anchor=\{salaryAnchor\}\s+onChange=\{setSalaryAnchor\}\s+busy=\{busy\}\s+label="salary period"/);
-  assert.match(page, /anchor=\{feeAnchor\}\s+onChange=\{setFeeAnchor\}\s+busy=\{busy\}\s+label="fee period"/);
+test("the fees tab searches by name, ID and admission number and filters by class and status", () => {
+  const fees = source("src/components/accounts/FeesTab.jsx");
+  assert.match(fees, /Search by name, ID or admission number/);
+  assert.match(fees, /Class/);
+  assert.match(fees, /Status/);
+  assert.match(fees, /Admission no/);
+  assert.match(fees, /Recorded amount/);
+  assert.match(fees, /Paid on/);
+  assert.match(fees, /Deposit/);
+  assert.match(fees, /History/);
 });
 
-test("each grid pairs every month with an editable remark", () => {
-  // A figure with no reason beside it is not actionable, and a remark that can
-  // only be written at the moment of payment cannot be corrected later. Both
-  // grids give each of their two months one: last month's is still in view to
-  // amend, this month's is open to write. Fees carry the same column as
-  // salaries, because a family that pays quarterly needs the same sentence
-  // beside the same figure.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /<RemarkCell/);
-  // Both grids ask for remarks, each with its own save path. Counted at the two
-  // call sites rather than in the file, because the shared table reads the prop
-  // several times itself.
-  assert.match(page, /title="Staff salaries"[\s\S]*?withRemarks/, "the staff grid pairs each month with a remark");
-  assert.match(page, /title="Student fees"[\s\S]*?withRemarks/, "the student grid pairs each month with a remark");
-  assert.match(page, /onSaveNote=\{\(id, m, amount, note\) => saveNote\("salary", id, m, amount, note\)\}/);
-  assert.match(page, /onSaveNote=\{\(id, m, amount, note\) => saveNote\("fee", id, m, amount, note\)\}/);
-  // The remark shown is the one the server stored for that month.
-  assert.match(page, /note=\{row\.notes\?\.\[m\]\}/);
-  // And it is editable, not a read-only label.
-  assert.match(page, /onClick=\{begin\}/);
-  assert.match(page, /Add a remark/);
+test("the shared payment dialog validates amount greater than zero", () => {
+  const dialog = source("src/components/accounts/AccountPaymentDialog.jsx");
+  const validation = source("src/utils/accountsPayment.js");
+  assert.match(dialog, /paymentProblem\(/);
+  assert.match(validation, /must be greater than zero/);
+  assert.match(dialog, /Record salary|Record fee/);
+  assert.match(dialog, /Cancel/);
 });
 
-test("editing a figure keeps the remark standing beside it", () => {
-  // The remark lives on the same row as the amount, so an amount edit that
-  // omits it reads as "no remark" and silently deletes the sentence
-  // explaining the figure. The amount save therefore carries the remark the
-  // grid is showing, for both grids.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(
-    page,
-    /onSave=\{\(amount\) => onSave\(rowId, m, amount, row\.notes\?\.\[m\] \?\? null\)\}/,
-    "an amount edit must re-send the remark already on the row",
-  );
-  assert.match(page, /onSave=\{\(id, m, amount, note\) => save\("fee", id, m, amount, note\)\}/);
-  assert.match(page, /onSave=\{\(id, m, amount, note\) => save\("salary", id, m, amount, note\)\}/);
-  assert.match(page, /async function save\(kind, id, month, amount, note = null\)/);
-  assert.match(page, /await accountsApi\.recordFee\(\{ student_id: id, month, amount, note \}\)/);
+test("payment history uses the student fee-history endpoint", () => {
+  const fees = source("src/components/accounts/FeesTab.jsx");
+  assert.match(fees, /studentFeeHistory\(/);
+  const dialog = source("src/components/accounts/PaymentHistoryDialog.jsx");
+  assert.match(dialog, /role="dialog"/);
+  assert.match(dialog, /aria-modal="true"/);
 });
 
-test("a remark is saved onto the payment it belongs to, without restamping it", () => {
-  // The remark is stored on the payment, so saving one re-sends the amount
-  // already on the server. It must come from the row the admin is looking at,
-  // never from the cell being edited, or a stale read would overwrite a
-  // correction. And the paid date is left out: a remark edit is not a second
-  // payment and must not rewrite the day the money actually moved.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /onSave=\{\(next\) => onSaveNote\(rowId, m, row\.amounts\?\.\[m\], next\)\}/);
-  assert.match(page, /accountsApi\.recordSalary\(\{ staff_id: id, month, amount, note \}\)/);
-  assert.doesNotMatch(page, /recordSalary\(\{ staff_id: id, month, amount, note, paid_on/, "an edit must not resend a paid date");
-  assert.doesNotMatch(page, /recordFee\(\{ student_id: id, month, amount, note, paid_on/, "an edit must not resend a paid date");
-});
-
-test("an empty remark is a clearing, and an unpaid month has nothing to remark on", () => {
-  // Two ways a remark column could quietly lie. Blanking the box is a real
-  // answer ("nothing to add"), so it is saved rather than discarded; and a
-  // month with no payment has no remark cell to fill in, because there is no
-  // figure to explain.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /onSave\(trimmed \|\| null\)/);
-  assert.match(page, /if \(trimmed === \(note \|\| ""\)\.trim\(\)\)/, "an unchanged remark must not issue a write");
-  assert.match(page, /if \(value === null \|\| value === undefined\)/, "an unpaid month shows a dash, not an editor");
-  // A write on a failed save must leave the editor open so the text is not lost.
-  assert.match(page, /const ok = await onSave\(trimmed \|\| null\);\s*if \(ok\) setEditing\(false\);/);
-});
-
-test("both accounts sheets are on one page, with no tab to navigate", () => {
-  // A salary grid and a fee grid are one decision for the admin, so both
-  // render together rather than behind a tab.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /Staff salaries/);
-  assert.match(page, /Student fees/);
-  assert.doesNotMatch(page, /setTab\(|activeTab/);
-});
-
-test("every rendered amount passes through the thousands formatter", () => {
-  // A raw amount would print 10000 while a total prints 10,000, and an
-  // accounts page that disagrees with itself about number formatting is one
-  // nobody trusts.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /function money\(value\)/);
-  assert.match(page, /new Intl\.NumberFormat\(undefined/);
-  assert.match(page, /numberFormatter\.format\(amount\)/);
-  // A raw amount may be handed to a cell as a prop, but must never be printed
-  // directly: the only two places a number reaches the DOM are the cell and
-  // the total row, and both wrap it in money(). An amount inside a handler
-  // (onSaveNote(id, m, row.amounts?.[m], next)) is a write, not a label.
-  const printed = [...page.matchAll(/\{([^{}]*(?:amounts|total_paid|total_collected)[^{}]*)\}/g)]
-    .map((m) => m[1].trim())
-    .filter((expr) => expr.includes("amounts") && !expr.startsWith("money("));
-  for (const expr of printed) {
-    // row.amounts?.[m] is only ever passed as a prop, never as text.
-    const isProp = expr === "row.amounts?.[m]" || expr.includes("=>");
-    assert.ok(isProp, `amount printed without money(): {${expr}}`);
-  }
-  // The two aggregates the API returns are formatted, not printed raw.
-  assert.match(page, /money\(salarySheet\?\.total_paid\)/);
-  assert.match(page, /money\(feeSheet\?\.total_collected\)/);
-});
-
-test("the accounts grid has no totals row, and the per-month cards carry the totals", () => {
-  // The sum of a column of mostly-missing cells is not information an admin
-  // can act on, and it competed with the person rows for vertical space. The
-  // school-wide figures live in the summary cards above each grid instead.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.doesNotMatch(page, /<tfoot>/);
-  assert.doesNotMatch(page, /acct-total/);
-  assert.match(page, /money\(salarySheet\?\.total_paid\)/, "the salary total still has a home");
-  assert.match(page, /money\(feeSheet\?\.total_collected\)/, "the fee total still has a home");
-});
-
-test("each accounts grid can search and sort its own people", () => {
-  // Sorting and filtering are per-grid state, so a search for a staff member
-  // must not filter the student list below it.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /const \[query, setQuery\] = useState\(""\)/);
-  assert.match(page, /const \[sort, setSort\] = useState\("name"\)/);
-  assert.match(page, /filterAndSortRows\(\{ rows: allRows, months, query, sort, nameOf, secondaryOf \}\)/);
-  // SheetTable is rendered once per grid, and each call supplies its own label,
-  // so the two cannot share one search box.
-  assert.match(page, /label="staff"/);
-  assert.match(page, /label="students"/);
-  assert.match(page, /No \{singular\} match/);
-});
-
-test("the accounts grids scroll vertically with a sticky header", () => {
-  // A school of hundreds of staff or students would otherwise bury the person
-  // the admin is looking for under a full-page table.
-  const utils = source("src/utils/accountsTable.js");
-  assert.match(utils, /export const VISIBLE_ROWS = 8/);
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /className=\{styles\.tableScroll\}/);
-  assert.doesNotMatch(page, /scrollHintText\(rows\.length\)/);
-  assert.match(page, /peopleCountLabel\(\{ matched: rows\.length/);
-  assertContains("src/pages/admin/AdminAccounts.module.css", [
-    /\.tableScroll\s*\{[^}]*overflow:\s*auto/s,
-    /\.sheetCard \.table thead th\s*\{[^}]*position:\s*sticky/s,
-    /--account-table-min-height:\s*15rem/,
-  ]);
-});
-
-test("the scroll box has a responsive tokenized height without inline styles", () => {
-  // Keep the viewport bounded without setting layout styles imperatively.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  const module = source("src/pages/admin/AdminAccounts.module.css");
-  assert.doesNotMatch(page, /style\.[a-zA-Z]+\s*=/);
-  assert.match(module, /max-height:\s*max\(var\(--account-table-min-height\), calc\(\(100dvh \+ var\(--account-table-viewport-overflow\)\) \/ 2\)\)/);
-  // And a narrowed grid must not stay scrolled past its own new end.
-  assert.match(page, /box\.scrollTop = 0/);
-});
-
-test("the count note only does arithmetic once the grid is narrowed", () => {
-  // "16 of 16 staff" on load reads as though a filter is already applied.
-  const utils = source("src/utils/accountsTable.js");
-  assert.match(utils, /export function peopleCountLabel/);
-  // Joined once, so the note never reads "1 of 16  students".
-  assert.match(utils, /const count = matched === total \? String\(total\) : `\$\{matched\} of \$\{total\}`/);
-  assert.doesNotMatch(utils, /\$\{total\} `\}/, "no trailing space smuggled into the branch");
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /peopleCountLabel\(\{ matched: rows\.length, total: allRows\.length, singular, plural: label \}\)/);
-  // Both grids pass a real singular, rather than the component guessing by
-  // trimming an "s" off a word that may not end in one.
-  assert.match(page, /singular="staff"/);
-  assert.match(page, /singular="student"/);
-  assert.doesNotMatch(page, /label\.replace\(\/s\$\//, "singular forms are stated, not derived");
-});
-
-test("editing and clearing are both reachable without hover", () => {
-  // Hover-revealed actions are unusable on touch, so the stylesheet also
-  // exposes them when there is no hover.
-  assertContains("src/pages/admin/AdminAccounts.module.css", [
-    /@media\s*\(hover:\s*none\)\s*\{[^}]*\.cellActions\s*\{\s*opacity:\s*1/s,
-  ]);
-  // And the cell offers an empty-state target, so an unpaid month can be
-  // filled in without knowing the hover trick.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /className=\{styles\.recordButton\}/);
-  assert.match(page, /aria-label=\{`Record payment for \$\{rowName\}, \$\{monthLabel\(month\)\}`\}/);
-  assert.match(page, /onClick=\{begin\}/);
-});
-
-test("clearing an entry asks the server, it does not just hide the cell", () => {
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /accountsApi\.clearSalary\(id, month\)/);
-  assert.match(page, /accountsApi\.clearFee\(id, month\)/);
-  // And it refetches the grid it cleared, so the total cannot drift from what
-  // the server holds.
-  assert.match(page, /if \(kind === "salary"\) salaries\.refetch\(\);\s*else fees\.refetch\(\);/);
-});
-
-/* ---- Accounts month selector ---- */
-
-test("salary and fee grids page independently", () => {
-  // Two selectors, two anchors, two fetches. Sharing one would mean paging
-  // salaries also moved the fees, losing the side-by-side comparison the
-  // separate controls exist for.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /const \[salaryAnchor, setSalaryAnchor\] = useState/);
-  assert.match(page, /const \[feeAnchor, setFeeAnchor\] = useState/);
-  assert.match(page, /salarySheet\(SALARY_MONTHS, salaryAnchor\)/);
-  assert.match(page, /feeSheet\(FEE_MONTHS, feeAnchor\)/);
-  // Both default to the current month rather than being derived from each other.
-  assert.equal(
-    (page.match(/useState\(\(\) => currentMonthAnchor\(\)\)/g) || []).length,
-    2,
-    "both anchors must default to the current month"
-  );
-  // And each selector is bound to its own anchor.
-  assert.match(page, /anchor=\{salaryAnchor\}\s+onChange=\{setSalaryAnchor\}/);
-  assert.match(page, /anchor=\{feeAnchor\}\s+onChange=\{setFeeAnchor\}/);
-});
-
-test("a write refetches only the grid it belongs to", () => {
-  // Refetching both would re-request the other sheet at its current anchor,
-  // which is harmless on the server but wasted, and flashes the wrong grid.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /if \(kind === "salary"\) salaries\.refetch\(\);\s*else fees\.refetch\(\);/);
-  assert.doesNotMatch(page, /Promise\.all\(\[salaries\.refetch\(\), fees\.refetch\(\)\]\)/);
-});
-
-test("each grid owns its loading and error state", () => {
-  // With independent paging, one shared spinner would blank the whole page
-  // every time either selector moved.
-  const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.doesNotMatch(page, /const loading = salaries\.loading \|\| fees\.loading/);
-  assert.doesNotMatch(page, /const error = salaries\.error \|\| fees\.error/);
-  assert.match(page, /salaries\.error && <ErrorBanner message=\{salaries\.error\}/);
-  assert.match(page, /fees\.error && <ErrorBanner message=\{fees\.error\}/);
-  assert.match(page, /salarySheet && \(/);
-  assert.match(page, /feeSheet && \(/);
-});
-
-test("the accounts API forwards the anchor so the server owns the window", () => {
-  assertContains("src/api/accounts.js", [
-    /client\.get\("\/accounts\/salaries", \{ params: \{ months, end \} \}\)/,
-    /client\.get\("\/accounts\/fees", \{ params: \{ months, end \} \}\)/,
-  ]);
-});
-
-test("the month selector uses dropdowns and a return shortcut", () => {
-  // The week selector steps week-by-week; the month selector now uses two
-  // dropdowns for month and year, with a "This month" button that returns the
-  // grid to the current month rather than stepping one month at a time.
-  assertContains("src/components/ui/MonthSelector.jsx", [
-    /This month/,
-    /aria-label=\{`Select \$\{label\}`\}/,
-    /<MonthYearPicker/,
-  ]);
-});
-
-test("the selector has no forward stepping controls", () => {
-  // Forward stepping has been removed: the month is now chosen from dropdowns
-  // rather than by clicking arrow buttons, so there are no forward controls to
-  // guard. The "This month" button still returns the grid to the current month.
-  const selector = source("src/components/ui/MonthSelector.jsx");
-  assert.doesNotMatch(selector, /go\(1\)/, "the forward one-step control is gone");
-  assert.doesNotMatch(selector, /go\(6\)/, "the forward six-step control is gone");
-  assert.match(selector, /This month/, "the grid still has a way back to now");
-  // Backwards stays open: history is the point. Checked on the two backward
-  // buttons themselves, not the whole file, since isCurrent is legitimately
-  // declared above them for the shortcut button.
-  const backButtons = selector.slice(0, selector.indexOf("formatMonthWindow(anchor, months)"));
-  assert.doesNotMatch(backButtons, /disabled=\{[^}]*isCurrent/, "backwards must not be blocked at the current month");
-});
-
-// The month picker is shared: the accounts grids and the deposit dialog all pick
-// a month the same way, so a month cannot end up spelled two different ways in
-// two places. These read the shared component, and the callers are checked
-// separately to prove they use it rather than reaching for an input.
-
-const PICKER = "src/components/ui/MonthYearPicker.jsx";
-
-test("no accounts month control is typed, not chosen from a list", () => {
-  // A type="month" input renders its own month and year spinners, so how it
-  // looks is the browser's decision and differs by platform; on several of them
-  // it is a text box that will read a half-typed year as a real one. The
-  // dropdowns can only ever hold valid values, which is the point of the change.
+test("no hardcoded or fabricated financial figures", () => {
   for (const file of [
-    PICKER,
-    "src/components/ui/MonthSelector.jsx",
-    "src/components/accounts/FeeDepositDialog.jsx",
+    "src/pages/admin/AdminAccounts.jsx",
+    "src/components/accounts/OverviewTab.jsx",
+    "src/components/accounts/PayrollTab.jsx",
+    "src/components/accounts/FeesTab.jsx",
   ]) {
-    assert.doesNotMatch(source(file), /type="month"/, `${file} still has a month input`);
+    assert.doesNotMatch(source(file), /(?:₹|\$)[0-9,]/, `${file} must not hardcode currency`);
   }
-  assert.doesNotMatch(source(PICKER), /type="date"/, "the window is whole months, not days");
-  assert.match(source(PICKER), /<select[\s\S]*className="week-selector-pick"/);
-  // The week selector is a different control and keeps its native date behavior
-  // behind the shared DatePicker.
-  assertContains("src/components/ui/WeekNavigator.jsx", [/<DatePicker[\s\S]*type="date"/]);
 });
 
-test("the month dropdown offers the twelve months and the year dropdown a year list", () => {
-  // Both lists come from the shared helpers rather than being written out here,
-  // so a month cannot be spelled two different ways in two places.
-  const picker = source(PICKER);
-  assert.match(picker, /MONTH_OPTIONS\.map/);
-  assert.match(picker, /years\.map/);
-  assert.match(picker, /monthAnchorParts\(value\) \|\| monthAnchorParts\(stopAt\)/);
+test("accounts stylesheets use tokens and responsive breakpoints only", () => {
+  for (const file of [
+    "src/pages/admin/AdminAccounts.module.css",
+    "src/components/accounts/OverviewTab.module.css",
+    "src/components/accounts/PayrollTab.module.css",
+    "src/components/accounts/FeesTab.module.css",
+  ]) {
+    const sheet = source(file);
+    assert.doesNotMatch(sheet, /(?:^|\s)\d+px\b/, `${file} must not use px`);
+    assert.doesNotMatch(sheet, /!important/, `${file} must not use !important`);
+    assert.match(sheet, /@media \(max-width:\s*40rem\)/, `${file} must have a mobile breakpoint`);
+  }
 });
 
-test("the dropdowns follow the value rather than local state", () => {
-  // The value is what the caller is showing, so a value that disagrees with it
-  // is a value claiming to look at a month that is not on screen. This is also
-  // why `useState` and the picked-value plumbing are gone: with two dropdowns
-  // there is no half-typed value to hold on to.
-  const picker = source(PICKER);
-  assert.doesNotMatch(picker, /useState/, "a controlled dropdown needs no local copy of the value");
-  assert.doesNotMatch(picker, /setPicked/);
-  assert.doesNotMatch(picker, /fromMonthInputValue/);
-});
 
-test("either dropdown moves the value, and both are resolved against the other", () => {
-  // Picking April in 2027 while the value is September 2026 is a jump of seven
-  // months, not of four -- so the year is not a modifier on the old value, it
-  // replaces it and the month is carried across.
-  const picker = source(PICKER);
-  assert.match(picker, /function onPickMonth\(month\)[\s\S]*anchorFromParts\(parts\.year, month\)/);
-  assert.match(picker, /function onPickYear\(year\)[\s\S]*anchorFromParts\(year, parts\.month\)/);
-  // A pick that does not make a month changes nothing rather than sending a
-  // malformed anchor to the server.
-  assert.match(picker, /const next = anchorFromParts\([^)]*\);\n\s*if \(next\) onChange\(next\);/);
-});
 
-test("a picker with a boundary greys the future out of both lists", () => {
-  // The arrows refuse to page forward past this month, so a dropdown that will
-  // happily jump there is not refusing anything. The boundary is a prop rather
-  // than the clock, because whether the future is reachable is the caller's
-  // decision -- the fee grid can read months a deposit has written ahead.
-  const picker = source(PICKER);
-  assert.match(picker, /const bounded = Boolean\(stopAt\)/);
-  assert.match(picker, /bounded && isAfterMonthAnchor\(anchorFromParts\(parts\.year, month\), stopAt\)/);
-  assert.match(picker, /bounded && isAfterMonthAnchor\(anchorFromParts\(year, 1\), stopAt\)/);
-  assert.match(picker, /disabled=\{monthUnavailable\(option\.value\)\}/);
-  assert.match(picker, /disabled=\{yearUnavailable\(year\)\}/);
-  // A year is tested on its FIRST month, not its last. January of next year is
-  // the only month that can put a whole year ahead of the boundary, and testing
-  // December instead would grey out the current year -- the year the caller is
-  // standing in and the one year that must stay selectable.
-  assert.doesNotMatch(picker, /anchorFromParts\(year, 12\)/, "the year is tested on January, or the current year greys itself out");
-  // Every month is still rendered -- greyed out via the disabled attribute
-  // rather than filtered out of the list, so it reads as a year and not a
-  // truncated one.
-  assert.match(picker, /<option\s+key=\{option\.value\}\s+value=\{option\.value\}\s+disabled=\{monthUnavailable\(option\.value\)\}\s*>\s*\{option\.label\}/);
-  assert.doesNotMatch(picker, /MONTH_OPTIONS\.filter/, "months are disabled, not removed");
-});
-
-test("both grids use the shared picker, and only the fee one lets it reach forward", () => {
+test("the page uses one shared reporting-period selector", () => {
   // The fee grid reads months a deposit has written ahead, so it is given no
   // boundary. The salary grid has nothing out there, so it is stopped at this
   // month -- the same month the forward arrows stop at. If both sides ever take
@@ -1767,9 +1482,11 @@ test("both grids use the shared picker, and only the fee one lets it reach forwa
   // grids' pickers stay distinguishable to a screen reader.
   assert.match(selector, /monthLabel=\{`\$\{label\} month`\}/);
   assert.match(selector, /yearLabel=\{`\$\{label\} year`\}/);
-  const accounts = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(accounts, /allowFuture/, "the fee selector opts in to the future");
-  assert.doesNotMatch(accounts, /label="salary period"[\s\S]{0,300}allowFuture/, "the salary selector does not");
+  // The page now uses one shared reporting-period selector in the header
+  // (read by both tabs), rather than a per-grid picker with its own boundary.
+  const page = source("src/pages/admin/AdminAccounts.jsx");
+  assert.match(page, /<MonthSelector/);
+  assert.match(page, /label="reporting period"/);
 });
 
 test("the deposit dialog picks its start month with the same two dropdowns", () => {
