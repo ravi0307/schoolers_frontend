@@ -1,0 +1,59 @@
+/**
+ * CSV export for the accounts screens.
+ *
+ * The accounts API has no export endpoint, so a report is built from the rows
+ * the admin is looking at. That is deliberate: the export must match the view,
+ * including its filters, rather than quietly exporting a different slice.
+ *
+ * Values are written as text and escaped per RFC 4180. A number is never
+ * formatted with thousands separators here -- `10,000` inside a CSV is two
+ * cells, not one amount.
+ */
+
+/** One CSV cell: quoted only when it carries a comma, a quote or a newline. */
+export function csvCell(value) {
+  const text = value === null || value === undefined ? "" : String(value);
+  if (/[",\r\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
+  return text;
+}
+
+/**
+ * A currency value for a CSV cell: plain digits and two decimals.
+ *
+ * Not `formatCurrency` -- a thousands separator would split one amount across
+ * two cells, and an empty cell means "nothing recorded", not zero.
+ */
+export function csvMoney(value) {
+  if (value === null || value === undefined || value === "") return "";
+  const number = Number(value);
+  return Number.isFinite(number) ? number.toFixed(2) : "";
+}
+
+/** A whole CSV document from an array of rows. CRLF keeps Excel happy. */
+export function toCsv(rows) {
+  return (rows || []).map((row) => (row || []).map(csvCell).join(",")).join("\r\n");
+}
+
+/**
+ * Trigger a download of `rows` as `filename`.
+ *
+ * A BOM is prepended so Excel reads the file as UTF-8; without it a name with
+ * an accent is mangled on Windows, which is exactly the column the office
+ * reconciles against.
+ */
+export function downloadCsv(filename, rows) {
+  if (typeof document === "undefined") return false;
+  const blob = new Blob([`\uFEFF${toCsv(rows)}`], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.rel = "noopener";
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  return true;
+}
