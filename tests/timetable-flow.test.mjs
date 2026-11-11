@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   TIMETABLE_DAYS,
+  formatWeekRangeLabel,
   toTimeInput,
   displayTime,
   isValidTimeRange,
@@ -24,6 +25,20 @@ test("converts stored display times to time input values", () => {
 test("formats time input values for timetable display", () => {
   assert.equal(displayTime("09:01"), "9:01 AM");
   assert.equal(displayTime("13:30"), "1:30 PM");
+});
+
+test("formats the header week range with weekday names", () => {
+  assert.equal(
+    formatWeekRangeLabel("2026-11-09"),
+    "Mon, 9 Nov 2026 – Sat, 14 Nov 2026"
+  );
+});
+
+test("a Sunday in use extends the header week range", () => {
+  assert.equal(
+    formatWeekRangeLabel("2026-11-09", 7),
+    "Mon, 9 Nov 2026 – Sun, 15 Nov 2026"
+  );
 });
 
 test("rejects missing, reversed, or equal time ranges", () => {

@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { chromium, expect, test } from "@playwright/test";
 import {
-  formatWeekRange,
+  formatWeekRangeLabel,
   shiftWeekIso,
   startOfWeekIso,
 } from "../src/utils/timetableFlow.js";
@@ -25,7 +25,7 @@ const ADMIN = { username: "blue.horizon", password: "admin123" };
 const CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const RESULTS_DIR = path.join(process.cwd(), "test-results", "timetable");
 const PINNED_WEEK = "2026-11-09";
-const PINNED_RANGE = "9 Nov - 15 Nov 2026";
+const PINNED_RANGE = "Mon, 9 Nov 2026 – Sat, 14 Nov 2026";
 const CLASS_ID = 1;
 const CLASS_NAME = "Grade 1";
 const HOLIDAY = "Diwali Balipratipada";
@@ -159,6 +159,14 @@ async function chooseSelect(page, trigger, optionLabel) {
   await page.getByRole("option", { name: optionLabel, exact: true }).click();
 }
 
+/**
+ * The period drawer only. The admin shell sidebar is also an <aside
+ * role="dialog"> on mobile, so a bare role locator is ambiguous.
+ */
+function periodDrawer(page) {
+  return page.locator("aside[aria-labelledby='timetable-drawer-title']");
+}
+
 function assertNoBrowserErrors(errors) {
   assert.deepEqual(errors, [], `browser reported errors:\n${errors.join("\n")}`);
 }
@@ -178,33 +186,67 @@ test.describe("Manage Timetable", () => {
       await expect(
         page.getByRole("button", { name: `${CLASS_NAME}, 45 periods scheduled, 9 empty` }),
       ).toHaveAttribute("aria-pressed", "true");
-      await expect(page.getByText("Class Teacher: Ananya Sen").first()).toBeVisible();
+      await expect(page.getByText("Teacher: Ananya Sen").first()).toBeVisible();
 
-      // Nine period rows, six taught-day columns (Sunday is unused).
+      // Nine period rows (one is the shared short break), six taught-day columns.
       await expect(page.locator("table tbody tr")).toHaveCount(9);
       const dayHeaders = page.locator("table thead th");
       await expect(dayHeaders).toHaveCount(8); // Period + Time + 6 days
-      for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]) {
+      for (const day of [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+      ]) {
         await expect(page.locator("table thead").getByText(day, { exact: true })).toBeVisible();
       }
 
-      // The holiday is named and the template is paused, not deleted.
+      // The holiday is named and the template is paused, not deleted. The
+      // merged break row carries no lesson, so eight lessons are paused.
       await expect(page.getByText(HOLIDAY).first()).toBeVisible();
       await expect(page.getByText(/Regular periods are paused for those dates/)).toBeVisible();
-      await expect(page.getByText("Paused", { exact: true })).toHaveCount(9);
+      await expect(page.getByText("Paused", { exact: true })).toHaveCount(8);
+      await expect(page.getByText("Short Break", { exact: false }).first()).toBeVisible();
 
       // A real lesson cell shows subject, time and teacher.
       await expect(
         cell(page, "Edit", "Mathematics", "Mon", "08:00 AM - 08:45 AM"),
-      ).toContainText("08:00 – 08:45");
+      ).toContainText("8:00 – 8:45");
       await expect(page.getByText("Ananya Sen").first()).toBeVisible();
 
-      // Legend and computed summary come from the same data as the grid.
-      await expect(page.getByText("Subject colours:")).toBeVisible();
+      // Legend sits below the grid; KPI cards carry the real week totals.
+      await expect(page.getByText("Subject Colours:")).toBeVisible();
       await expect(page.getByText("Empty", { exact: true }).last()).toBeVisible();
-      await expect(page.getByText("Total Scheduled")).toBeVisible();
-      await expect(page.getByText("45 periods").first()).toBeVisible();
-      await expect(page.getByText("14 periods").first()).toBeVisible();
+      const kpis = page
+        .getByRole("region", { name: "Timetable summary" })
+        .locator("article");
+      await expect(kpis).toHaveCount(4);
+      await expect(kpis.filter({ hasText: "Total Classes" })).toContainText("10");
+      await expect(kpis.filter({ hasText: "Total Periods (Per Week)" })).toContainText("540");
+      await expect(kpis.filter({ hasText: "Scheduled Periods" })).toContainText("450");
+      await expect(kpis.filter({ hasText: "Unassigned Periods" })).toContainText("90");
+
+      // Classes / Overview tabs drive the same panel.
+      await expect(page.getByRole("tab", { name: "Classes" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(page.getByRole("button", { name: "Scroll classes right" })).toBeEnabled();
+
+      // Overview is computed from the same per-class timetables as the rail.
+      await page.getByRole("tab", { name: "Overview" }).click();
+      await expect(page.getByText("Coverage by class")).toBeVisible();
+      await expect(page.getByText("Scheduled periods", { exact: true })).toBeVisible();
+      await page
+        .getByRole("button", { name: /^Grade 2, \d+ of \d+ periods assigned/ })
+        .click();
+      await expect(page.getByRole("tab", { name: "Classes" })).toHaveAttribute(
+        "aria-selected",
+        "true",
+      );
+      await expect(page.getByRole("heading", { name: "Timetable – Grade 2" })).toBeVisible();
 
       assertNoBrowserErrors(errors);
     } finally {
@@ -226,13 +268,17 @@ test.describe("Manage Timetable", () => {
 
       // Previous week loses the Diwali holiday (it falls on the pinned week only).
       await page.getByRole("button", { name: "Previous week" }).click();
-      await expect(page.getByText(formatWeekRange(shiftWeekIso(PINNED_WEEK, -1))).first()).toBeVisible();
+      await expect(
+        page.getByText(formatWeekRangeLabel(shiftWeekIso(PINNED_WEEK, -1))).first(),
+      ).toBeVisible();
       await expect(page.getByText(/Regular periods are paused/)).toHaveCount(0);
       await expect(page.getByText(HOLIDAY)).toHaveCount(0);
 
-      // "Current Week" is the real current week, not a hard-coded label.
-      await page.getByRole("button", { name: /Current Week/ }).click();
-      await expect(page.getByText(formatWeekRange(startOfWeekIso())).first()).toBeVisible();
+      // "Today" is the real current week, not a hard-coded label.
+      await page.getByRole("button", { name: "Today", exact: true }).click();
+      await expect(
+        page.getByText(formatWeekRangeLabel(startOfWeekIso())).first(),
+      ).toBeVisible();
 
       // Re-pin and confirm the holiday returns.
       await page.getByLabel("Jump to week").fill(PINNED_WEEK);
@@ -251,9 +297,12 @@ test.describe("Manage Timetable", () => {
     const snapshot = await snapshotClass(context, token);
     try {
       await cell(page, "Edit", "Mathematics", "Mon", "08:00 AM - 08:45 AM").click();
-      const drawer = page.locator("aside[role='dialog']");
+      const drawer = periodDrawer(page);
       await expect(drawer.getByRole("heading", { name: "Edit Period" })).toBeVisible();
-      await expect(drawer.getByText(`${CLASS_NAME} · Mon`)).toBeVisible();
+      await expect(
+        drawer.getByText(`${CLASS_NAME} · Monday · P1 (1st Period)`),
+      ).toBeVisible();
+      await expect(drawer.getByText("Lesson", { exact: true })).toBeVisible();
       await expect(drawer.getByRole("combobox", { name: "Subject" })).toContainText("Mathematics");
 
       await chooseSelect(page, "Subject", "English");
@@ -272,21 +321,15 @@ test.describe("Manage Timetable", () => {
       assert.equal(mondayFirst.length, 1, "a cell can only hold one entry");
       assert.equal(mondayFirst[0].subject_id, 2, "the edit was stored against the existing row");
 
-      // Clearing a teacher sends an explicit null, not id 0 — the bug this
-      // guards against was a 404 "Teacher not found" on an unassign.
+      // A lesson keeps its teacher: the drawer never offers a blank teacher for
+      // a lesson and flags the slot type explicitly.
       await expect(page.getByText("Timetable period updated")).toBeHidden({ timeout: 10_000 });
       await cell(page, "Edit", "English", "Mon", "08:00 AM - 08:45 AM").click();
-      await chooseSelect(page, "Teacher", "Unassigned");
-      await drawer.getByRole("button", { name: "Save Changes" }).click();
-      await expect(page.getByText("Timetable period updated")).toBeVisible();
-      const cleared = await classEntries(context, token);
-      assert.equal(
-        cleared.find((entry) => entry.day_of_week === "Mon" && entry.period_id === 332)
-          ?.teacher_id,
-        null,
-        "the teacher is unassigned, not rejected",
-      );
-      await expect(page.getByText("Timetable period updated")).toBeHidden({ timeout: 10_000 });
+      await expect(drawer.getByText("Lesson", { exact: true })).toBeVisible();
+      await expect(drawer.getByRole("combobox", { name: "Teacher" })).toContainText("Ananya Sen");
+      await drawer.getByRole("combobox", { name: "Teacher" }).click();
+      await expect(page.getByRole("option", { name: "Unassigned", exact: true })).toHaveCount(0);
+      await page.keyboard.press("Escape");
 
       // Refresh: the change is stored, not just held in component state.
       await page.reload({ waitUntil: "networkidle" });
@@ -309,14 +352,20 @@ test.describe("Manage Timetable", () => {
     const snapshot = await snapshotClass(context, token);
     try {
       await cell(page, "Add a period", "", "Sat", "08:00 AM - 08:45 AM").click();
-      const drawer = page.locator("aside[role='dialog']");
+      const drawer = periodDrawer(page);
       await expect(drawer.getByRole("heading", { name: "Add Period" })).toBeVisible();
-      await expect(drawer.getByText(`${CLASS_NAME} · Sat`)).toBeVisible();
+      await expect(
+        drawer.getByText(`${CLASS_NAME} · Saturday · P1 (1st Period)`),
+      ).toBeVisible();
       await expect(drawer.getByRole("combobox", { name: "Subject" })).toContainText(
-        "Unassigned / Break",
+        "No subject — non-teaching slot",
       );
+      // An empty subject is a non-teaching slot; its teacher field is disabled.
+      await expect(drawer.getByRole("combobox", { name: "Teacher" })).toBeDisabled();
+      await expect(drawer.getByText("Non-teaching", { exact: true })).toBeVisible();
 
       await chooseSelect(page, "Subject", "Science");
+      await chooseSelect(page, "Teacher", "Nitin Rao");
       await drawer.getByRole("button", { name: "Add Period" }).click();
       await expect(page.getByText("Period scheduled")).toBeVisible();
       await expect(
@@ -332,19 +381,19 @@ test.describe("Manage Timetable", () => {
 
       // An overlap must be refused before any write; the API would also 409.
       await expect(page.getByText("Period scheduled")).toBeHidden({ timeout: 10_000 });
-      await page.getByRole("button", { name: "Add Period", exact: true }).first().click();
-      await chooseSelect(page, "Day", "Mon");
-      await page.locator("#tt-start").fill("08:15");
+      await cell(page, "Edit", "Mathematics", "Mon", "08:00 AM - 08:45 AM").click();
       await page.locator("#tt-end").fill("09:00");
-      await chooseSelect(page, "Subject", "English");
-      await drawer.getByRole("button", { name: "Add Period" }).click();
+      await drawer.getByRole("button", { name: "Save Changes" }).click();
       await expect(drawer.getByText(/This class already has/)).toBeVisible();
-      assert.equal(
-        (await classEntries(context, token)).length,
-        afterAdd.length,
-        "a rejected overlap must not write a row",
-      );
+      await expect(drawer.getByRole("heading", { name: "Edit Period" })).toBeVisible();
       await drawer.getByRole("button", { name: "Cancel" }).click();
+      const unchanged = await classEntries(context, token);
+      assert.equal(unchanged.length, afterAdd.length, "a rejected overlap must not write a row");
+      assert.equal(
+        unchanged.find((entry) => entry.entry_id === 6623)?.period_end_time,
+        snapshot.find((entry) => entry.entry_id === 6623)?.period_end_time,
+        "a rejected edit leaves the stored times alone",
+      );
 
       // Delete the created entry through the drawer and its confirmation.
       await cell(page, "Edit", "Science", "Sat", "08:00 AM - 08:45 AM").click();
@@ -356,6 +405,37 @@ test.describe("Manage Timetable", () => {
       await expect(
         page.getByRole("button", { name: /^Add a period on Sat at 08:00 AM/ }),
       ).toBeVisible();
+      assert.equal(
+        (await classEntries(context, token)).filter((entry) => entry.day_of_week === "Sat").length,
+        0,
+      );
+
+      // A non-teaching slot can be created and reopened without a teacher.
+      await expect(page.getByText("Period removed")).toBeHidden({ timeout: 10_000 });
+      await cell(page, "Add a period", "", "Sat", "08:00 AM - 08:45 AM").click();
+      await drawer.getByRole("button", { name: "Add Period" }).click();
+      await expect(page.getByText("Period scheduled")).toBeVisible();
+      const nonTeaching = (await classEntries(context, token)).find(
+        (entry) => entry.day_of_week === "Sat",
+      );
+      assert.equal(nonTeaching?.subject_id, null, "the slot stays a non-teaching slot");
+      assert.equal(nonTeaching?.teacher_id, null, "no teacher is invented");
+
+      await expect(page.getByText("Period scheduled")).toBeHidden({ timeout: 10_000 });
+      await cell(
+        page,
+        "Edit",
+        "unassigned period",
+        "Sat",
+        "08:00 AM - 08:45 AM",
+      ).click();
+      await expect(drawer.getByText("Non-teaching", { exact: true })).toBeVisible();
+      await expect(drawer.getByRole("combobox", { name: "Teacher" })).toBeDisabled();
+      await drawer.getByRole("button", { name: "Delete", exact: true }).click();
+      const confirmNonTeaching = page.getByRole("dialog", { name: "Delete this period?" });
+      await expect(confirmNonTeaching).toContainText("the unassigned period on Sat");
+      await confirmNonTeaching.getByRole("button", { name: "Delete period" }).click();
+      await expect(page.getByText("Period removed")).toBeVisible();
       assert.equal(
         (await classEntries(context, token)).filter((entry) => entry.day_of_week === "Sat").length,
         0,
@@ -375,7 +455,7 @@ test.describe("Manage Timetable", () => {
     const snapshot = await snapshotClass(context, token);
     try {
       // Copying an identical weekly template skips every filled slot.
-      await page.getByRole("button", { name: /Copy from class/ }).click();
+      await page.getByRole("button", { name: /Copy From Class/ }).click();
       const copy = page.getByRole("dialog", { name: "Copy timetable from another class" });
       await expect(copy).toBeVisible();
       await chooseSelect(page, "Source class", "Grade 2");
@@ -386,7 +466,7 @@ test.describe("Manage Timetable", () => {
       assert.equal((await classEntries(context, token)).length, snapshot.length);
 
       // Clear is destructive, so it must ask first — and Cancel must be visible.
-      await page.getByRole("button", { name: /Clear schedule/ }).click();
+      await page.getByRole("button", { name: /Clear Schedule/ }).click();
       const clear = page.getByRole("dialog", { name: "Clear the weekly schedule?" });
       await expect(clear).toContainText(
         `This removes all ${snapshot.length} scheduled periods from ${CLASS_NAME}.`,
@@ -452,14 +532,15 @@ test.describe("Manage Timetable", () => {
 
       await dayPicker.getByRole("button", { name: /^Tue/ }).click();
       await expect(page.getByText(`School closed — ${HOLIDAY}`)).toBeVisible();
-      await expect(page.getByText("Paused for holiday")).toHaveCount(9);
+      // The shared break is its own band, so only the eight teaching slots pause.
+      await expect(page.getByText("Paused for holiday")).toHaveCount(8);
 
       await dayPicker.getByRole("button", { name: /^Mon/ }).click();
       await expect(page.getByText("Paused for holiday")).toHaveCount(0);
       await page.getByRole("button", { name: /Mathematics/ }).first().click();
-      const drawer = page.locator("aside[role='dialog']");
+      const drawer = periodDrawer(page);
       await expect(drawer.getByRole("heading", { name: "Edit Period" })).toBeVisible();
-      await expect(drawer.getByText(`${CLASS_NAME} · Mon`)).toBeVisible();
+      await expect(drawer.getByText(`${CLASS_NAME} · Monday · P1 (1st Period)`)).toBeVisible();
       await drawer.getByRole("button", { name: "Cancel" }).click();
 
       assertNoBrowserErrors(errors);

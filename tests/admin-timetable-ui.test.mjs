@@ -24,12 +24,36 @@ test("header carries the title, subtitle and week controls", () => {
     page,
     /subtitle="Manage weekly class schedules, subjects and periods\."/,
   );
-  assert.match(page, /Previous Week/);
-  assert.match(page, /Current Week/);
-  assert.match(page, /Next Week/);
+  // One week-navigation control: back/forward arrows around the range pill,
+  // plus Today. The range pill itself is the date picker.
+  assert.match(page, /aria-label="Previous week"/);
+  assert.match(page, /aria-label="Next week"/);
+  assert.match(page, /aria-label="Jump to week"/);
+  assert.match(page, />\s*Today\s*</);
   assert.match(page, /shiftWeekIso\(weekStart, -1\)/);
   assert.match(page, /shiftWeekIso\(weekStart, 1\)/);
+  // The visible range uses the same formatter as the tests and the PDF.
+  assert.match(page, /formatWeekRangeLabel\(weekStart/);
   assert.match(page, /formatWeekRange\(weekStart\)/);
+});
+
+test("four KPI cards report real totals for the selected scope", () => {
+  [/"Total Classes"/, /"Total Periods \(Per Week\)"/, /"Scheduled Periods"/, /"Unassigned Periods"/].forEach(
+    (label) => assert.match(page, label),
+  );
+  // Every number is derived from the loaded week overview, never typed in.
+  assert.match(page, /value: weekOverview\.classes/);
+  assert.match(page, /value: weekOverview\.totalPeriods/);
+  assert.match(page, /value: weekOverview\.scheduled/);
+  assert.match(page, /value: weekOverview\.unassigned/);
+  assert.match(page, /const weekOverview = useMemo/);
+  assert.match(page, /totalPeriods: slots/);
+  assert.match(page, /styles\.kpiRow/);
+  assert.match(page, /styles\.kpiCard/);
+  // The KPI row sits between the header and the class selector.
+  const kpi = page.indexOf("styles.kpiRow");
+  const classes = page.indexOf("styles.classSection", kpi);
+  assert.ok(kpi > 0 && classes > kpi, "KPI cards follow the header and precede the class rail");
 });
 
 test("academic year selector scopes the page and is populated from the API", () => {
@@ -42,10 +66,40 @@ test("class selector is searchable and shows teacher and slot counts", () => {
   assert.match(page, /academicsApi\.listClasses\(\)/);
   assert.match(page, /placeholder="Search class by name…"/);
   assert.match(page, /aria-label="Search classes"/);
-  assert.match(page, /Class Teacher:/);
+  assert.match(page, /Teacher: /);
   assert.match(page, /No class teacher assigned/);
   assert.match(page, /aria-pressed=\{selected\}/);
   assert.match(page, /styles\.classCardSelected/);
+});
+
+test("class selector has Classes/Overview tabs and a scrollable rail", () => {
+  const css = styles;
+
+  // Tabs swap the rail for a data-driven overview without leaving the panel.
+  assert.match(page, /role="tablist"/);
+  assert.match(page, /role="tab"/);
+  assert.match(page, /aria-selected=\{classTab === "classes"\}/);
+  assert.match(page, /aria-selected=\{classTab === "overview"\}/);
+  assert.match(page, /styles\.classOverview/);
+  assert.match(page, /Coverage by class/);
+  assert.match(page, /weekOverview/);
+  // Overview rows reuse the real class summary and open that class.
+  assert.match(page, /selectClass\(row\.classId\)/);
+
+  // The rail is a carousel: arrows are rendered at both ends and disabled at
+  // the edges instead of disappearing, so the layout never shifts.
+  assert.match(page, /styles\.railArrow/);
+  assert.match(page, /aria-label="Scroll classes left"/);
+  assert.match(page, /aria-label="Scroll classes right"/);
+  assert.match(page, /disabled=\{!railEdges\.left\}/);
+  assert.match(page, /disabled=\{!railEdges\.right\}/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?overflow-x:\s*auto/);
+  assert.match(css, /\.classRail\s*\{[\s\S]*?scroll-snap-type:\s*x mandatory/);
+
+  // Page actions live in the selector toolbar, not buried in the footer.
+  assert.match(page, /Copy From Class/);
+  assert.match(page, /Export PDF/);
+  assert.match(page, /styles\.toolButton/);
 });
 
 test("the grid is built from the shared period list and real week entries", () => {
@@ -58,6 +112,24 @@ test("the grid is built from the shared period list and real week entries", () =
   assert.match(page, /styles\.emptySlot/);
   assert.match(page, /styles\.lessonSubject/);
   assert.match(page, /styles\.lessonTime/);
+});
+
+test("a day-wide break becomes one banded row, not a lesson", () => {
+  // A period is only a break when every loaded class leaves it unassigned.
+  assert.match(page, /const globalBreakPeriods = useMemo/);
+  assert.match(page, /value\.hasEntry && value\.allEmpty/);
+  assert.match(page, /if \(globalBreakPeriods\.has\(String\(row\.period_id\)\)\)/);
+  assert.match(page, /const displayPeriodNumber = useMemo/);
+  assert.match(page, /styles\.breakRow/);
+  assert.match(page, /styles\.breakBand/);
+  assert.match(page, /breakLabel\(row\.period_time\)/);
+  // Breaks are not numbered as teaching periods, so P1…P8 reads continuously.
+  assert.match(page, /displayPeriodNumber\.get\(String\(row\.period_id\)\)/);
+});
+
+test("class cards keep numeric order so Grade 2 precedes Grade 10", () => {
+  assert.match(page, /localeCompare\(String\(b\.name \|\| ""\), undefined, \{/);
+  assert.match(page, /numeric: true/);
 });
 
 test("Sunday only appears when the class actually uses it", () => {
@@ -87,6 +159,41 @@ test("the drawer describes the real model and has no room field", () => {
   assert.match(page, /htmlFor="tt-end"/);
   assert.doesNotMatch(page, /\bRoom\b/);
   assert.doesNotMatch(page, /room_id/);
+});
+
+test("the period drawer makes slot type and required fields explicit", () => {
+  // Slot type is derived from the real model: a subject makes a lesson, an
+  // empty slot is non-teaching, and a globally empty period is a break.
+  assert.match(page, /const drawerSlotType =/);
+  assert.match(page, /drawerIsBreak/);
+  assert.match(page, /globalBreakPeriods\.has\(String\(drawer\.periodId\)\)/);
+  assert.match(page, /styles\.slotBadge/);
+  assert.match(page, /styles\.slotLesson/);
+  assert.match(page, /styles\.slotBreak/);
+  assert.match(page, /styles\.slotNonTeaching/);
+
+  // Lessons require a teacher; break/non-teaching slots disable the field.
+  assert.match(page, /Choose a teacher for this lesson/);
+  assert.match(page, /disabled=\{!drawer\.subjectId\}/);
+  assert.match(page, /No subject — non-teaching slot/);
+  assert.match(page, /Saving removes this lesson/);
+
+  // Required marks and icons are present on every labelled field.
+  assert.match(page, /styles\.requiredMark/);
+  assert.match(page, /styles\.fieldIcon/);
+  assert.match(page, /<GraduationCap size=\{17\}/);
+  assert.match(page, /<ListOrdered size=\{17\}/);
+  assert.match(page, /<UserRound size=\{17\}/);
+
+  // Read-only period label reads P4 (4th Period) for real period numbers.
+  assert.match(page, /function ordinalPeriodLabel\(periodNo\)/);
+  assert.match(page, /ordinalPeriodLabel\(drawerPeriod\?\.period_no\)/);
+
+  // The body scrolls while the footer stays put and clears the mobile safe area.
+  assert.match(styles, /\.drawerBody\s*\{[\s\S]*?overflow-y:\s*auto/);
+  assert.match(styles, /\.drawerFooter\s*\{[\s\S]*?border-top/);
+  assert.match(styles, /env\(safe-area-inset-bottom/);
+  assert.match(styles, /@media \(max-width: 48rem\)\s*\{[\s\S]*?\.drawer\s*\{[\s\S]*?width:\s*100%/);
 });
 
 test("editing reuses the existing entry and never creates a duplicate", () => {
@@ -153,17 +260,41 @@ test("mobile uses a day selector and stacked period cards", () => {
   assert.match(page, /styles\.mobileDayButton/);
   assert.match(page, /styles\.mobilePeriodCard/);
   assert.match(page, /styles\.mobileEmptyLabel/);
+  // Breaks stay breaks on the compact view instead of turning into an
+  // unassigned lesson the teacher could accidentally fill.
+  assert.match(page, /styles\.mobileBreak/);
+  assert.match(page, /mobilePeriodLabel/);
   assert.match(styles, /@media \(max-width: 48rem\)/);
   assert.match(styles, /\.mobileGrid\s*\{[\s\S]*display: none;/);
 });
 
-test("the summary strip reports scheduled, unassigned, subjects and teachers", () => {
-  assert.match(page, /Total Scheduled/);
-  assert.match(page, /Unassigned/);
-  assert.match(page, /Subjects/);
-  assert.match(page, /Teachers/);
-  assert.match(page, /summary\.scheduled/);
-  assert.match(page, /summary\.unassigned/);
+test("the subject legend moves below the grid with an Empty chip", () => {
+  // The footer is the legend: every subject that appears in loaded timetables
+  // keeps its stable colour, and Empty shows what a blank cell looks like.
+  const footer = page.indexOf("styles.timetableFooter");
+  const legend = page.indexOf("Subject Colours:", footer);
+  assert.ok(footer > 0 && legend > footer, "legend must render after the timetable grid");
+  assert.match(page, /Subject Colours:/);
+  assert.match(page, /legendSubjects\.map/);
+  assert.match(page, /styles\.legendChip/);
+  assert.match(page, /styles\.legendEmpty/);
+  assert.match(page, />\s*Empty\s*</);
+  assert.match(page, /const legendSubjects = useMemo/);
+  // Only subjects present in the loaded week earn a chip.
+  assert.match(page, /classTimetables/);
+  assert.match(page, /ids\.has\(subject\.subject_id\)/);
+});
+
+test("add period and clear schedule live in the timetable card header", () => {
+  const head = page.indexOf("styles.timetableHead");
+  const actions = page.slice(head, head + 2600);
+  assert.match(actions, /styles\.timetableActions/);
+  assert.match(actions, /onClick=\{openNewPeriod\}/);
+  assert.match(actions, /Add Period/);
+  assert.match(actions, /onClick=\{\(\) => setClearOpen\(true\)\}/);
+  assert.match(actions, /Clear Schedule/);
+  assert.doesNotMatch(actions, /Copy From Class/);
+  assert.doesNotMatch(actions, /Export PDF/);
 });
 
 test("loading, empty and error states are all handled", () => {
