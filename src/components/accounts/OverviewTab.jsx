@@ -15,19 +15,23 @@ import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import Select from "../../components/ui/Select";
 import AccountsStatCard from "./AccountsStatCard";
+import AccountsPagination from "./AccountsPagination";
 import { PaymentHistoryDialog } from "./PaymentHistoryDialog";
 import {
   ArrowUpRight,
   CalendarClock,
   Coins,
+  Download,
   Eye,
   FileText,
   Info,
+  Search,
   Users,
   Wallet,
 } from "lucide-react";
 import {
   breakdownBy,
+  buildTransactionsCsv,
   compactCurrency,
   coverageStats,
   formatCount,
@@ -37,9 +41,9 @@ import {
   paidOnLabel,
   recentTransactions,
   recordedEntries,
-  sheetStats,
   shortMonth,
 } from "../../utils/accountsOverview";
+import { downloadCsv } from "../../utils/csv";
 import styles from "./OverviewTab.module.css";
 
 function monthShortYear(month) {
@@ -50,10 +54,7 @@ function monthShortYear(month) {
 /** "Nov vs Oct 2026" — one compact label for a two-month comparison. */
 function monthPairLabel(currentMonth, previousMonth) {
   if (!currentMonth || !previousMonth) return "";
-  if (String(currentMonth).slice(0, 4) === String(previousMonth).slice(0, 4)) {
-    return `${shortMonth(currentMonth)} vs ${monthShortYear(previousMonth)}`;
-  }
-  return `${monthShortYear(currentMonth)} vs ${monthShortYear(previousMonth)}`;
+  return `vs ${monthShortYear(previousMonth)}`;
 }
 
 /**
@@ -91,7 +92,7 @@ function changeFor({
     return {
       direction: "flat",
       text: "No entries",
-      label: currentMonth ? `in ${monthShortYear(currentMonth)}` : label,
+      label,
       good: null,
     };
   }
@@ -114,7 +115,7 @@ function changeFor({
     return {
       direction: "flat",
       text: "No entries",
-      label: currentMonth ? `in ${monthShortYear(currentMonth)}` : label,
+      label,
       good: null,
     };
   }
@@ -133,26 +134,16 @@ function changeFor({
   };
 }
 
-/** The four headline figures, each with a real recorded two-month change. */
+/** The four headline figures for the selected period. */
 export function OverviewStats({ salarySheet, feeSheet, month }) {
-  const salaryStats = useMemo(() => sheetStats(salarySheet), [salarySheet]);
-  const feeStats = useMemo(() => sheetStats(feeSheet), [feeSheet]);
+  const feeMonth = useMemo(() => monthStats(feeSheet, month), [feeSheet, month]);
   const salaryMonth = useMemo(() => monthStats(salarySheet, month), [salarySheet, month]);
 
   const months = feeSheet?.months || salarySheet?.months || [];
-  const previousMonth = months[months.length - 2] || "";
-  const latestMonth = months[months.length - 1] || "";
-  const feeSeries = useMemo(() => monthSeries(feeSheet), [feeSheet]);
-  const salarySeries = useMemo(() => monthSeries(salarySheet), [salarySheet]);
-
-  const feeNow = feeSeries[feeSeries.length - 1]?.amount ?? null;
-  const feePrev = feeSeries[feeSeries.length - 2]?.amount ?? null;
-  const salaryNow = salarySeries[salarySeries.length - 1]?.amount ?? null;
-  const salaryPrev = salarySeries[salarySeries.length - 2]?.amount ?? null;
-  const feeGapNow = latestMonth ? monthStats(feeSheet, latestMonth).unrecorded : null;
-  const feeGapPrev = previousMonth ? monthStats(feeSheet, previousMonth).unrecorded : null;
-  const salaryGapNow = latestMonth ? monthStats(salarySheet, latestMonth).unrecorded : null;
-  const salaryGapPrev = previousMonth ? monthStats(salarySheet, previousMonth).unrecorded : null;
+  const monthIndex = months.lastIndexOf(month);
+  const previousMonth = monthIndex > 0 ? months[monthIndex - 1] : "";
+  const feePrev = previousMonth ? monthStats(feeSheet, previousMonth) : null;
+  const salaryPrev = previousMonth ? monthStats(salarySheet, previousMonth) : null;
 
   return (
     <div className={styles.statsBlock}>
@@ -161,12 +152,12 @@ export function OverviewStats({ salarySheet, feeSheet, month }) {
           icon={Coins}
           tone="success"
           label="Total fee collection"
-          value={formatCurrency(feeStats.total)}
-          sub={`${formatCount(feeStats.payments)} recorded payments`}
+          value={formatCurrency(feeMonth.total)}
+          sub={`${formatCount(feeMonth.recorded)} recorded payments in ${monthShortYear(month)}`}
           trend={changeFor({
-            current: feeNow,
-            previous: feePrev,
-            currentMonth: latestMonth,
+            current: feeMonth.total,
+            previous: feePrev?.total,
+            currentMonth: month,
             previousMonth,
             goodWhenUp: true,
           })}
@@ -175,13 +166,13 @@ export function OverviewStats({ salarySheet, feeSheet, month }) {
           icon={FileText}
           tone="danger"
           label="Outstanding student fees"
-          value={formatCount(feeStats.unrecordedPersonMonths)}
+          value={formatCount(feeMonth.unrecorded)}
           unit="person-months"
-          sub="with no fee entry in the window"
+          sub={`with no fee entry in ${monthShortYear(month)}`}
           trend={changeFor({
-            current: feeGapNow,
-            previous: feeGapPrev,
-            currentMonth: latestMonth,
+            current: feeMonth.unrecorded,
+            previous: feePrev?.unrecorded,
+            currentMonth: month,
             previousMonth,
             goodWhenUp: false,
             mode: "count",
@@ -191,12 +182,12 @@ export function OverviewStats({ salarySheet, feeSheet, month }) {
           icon={Users}
           tone="info"
           label="Total staff payroll"
-          value={formatCurrency(salaryStats.total)}
-          sub={`Staff salary paid this month ${formatCurrency(salaryMonth.total)}`}
+          value={formatCurrency(salaryMonth.total)}
+          sub={`${formatCount(salaryMonth.recorded)} recorded payments · Staff salary paid in ${monthShortYear(month)}`}
           trend={changeFor({
-            current: salaryNow,
-            previous: salaryPrev,
-            currentMonth: latestMonth,
+            current: salaryMonth.total,
+            previous: salaryPrev?.total,
+            currentMonth: month,
             previousMonth,
           })}
         />
@@ -204,13 +195,13 @@ export function OverviewStats({ salarySheet, feeSheet, month }) {
           icon={CalendarClock}
           tone="warn"
           label="Pending salary payments"
-          value={formatCount(salaryStats.unrecordedPersonMonths)}
+          value={formatCount(salaryMonth.unrecorded)}
           unit="person-months"
-          sub="with no salary entry in the window"
+          sub={`with no salary entry in ${monthShortYear(month)}`}
           trend={changeFor({
-            current: salaryGapNow,
-            previous: salaryGapPrev,
-            currentMonth: latestMonth,
+            current: salaryMonth.unrecorded,
+            previous: salaryPrev?.unrecorded,
+            currentMonth: month,
             previousMonth,
             goodWhenUp: false,
             mode: "count",
@@ -566,13 +557,55 @@ export default function OverviewTab({ salarySheet, feeSheet }) {
   );
 }
 
-/** The latest recorded payments across both sheets, as a table. */
+/** The latest recorded payments across both sheets, as a filterable table. */
 export function RecentTransactions({ salarySheet, feeSheet, onViewAll }) {
   const transactions = useMemo(
-    () => recentTransactions(salarySheet, feeSheet, 6),
+    () => recentTransactions(salarySheet, feeSheet, 500),
     [salarySheet, feeSheet],
   );
   const [history, setHistory] = useState(null);
+  const [query, setQuery] = useState("");
+  const [kind, setKind] = useState("all");
+  const [monthFilter, setMonthFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+
+  const months = useMemo(
+    () => [...new Set(transactions.map((item) => item.month).filter(Boolean))]
+      .sort((a, b) => b.localeCompare(a)),
+    [transactions],
+  );
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return transactions.filter((item) => {
+      if (kind !== "all" && item.kind !== kind) return false;
+      if (monthFilter !== "all" && item.month !== monthFilter) return false;
+      if (!needle) return true;
+      return [item.person, item.meta, item.note, shortMonth(item.month)]
+        .some((value) => String(value || "").toLowerCase().includes(needle));
+    });
+  }, [transactions, kind, monthFilter, query]);
+
+  const pageCount = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = filtered.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize,
+  );
+  const hasFilters = Boolean(query.trim() || kind !== "all" || monthFilter !== "all");
+
+  function resetFilters() {
+    setQuery("");
+    setKind("all");
+    setMonthFilter("all");
+    setPage(1);
+  }
+
+  function handleExport() {
+    const { filename, rows: csvRows } = buildTransactionsCsv(filtered);
+    downloadCsv(filename, csvRows);
+  }
 
   function openHistory(item) {
     const sheet = item.kind === "salary" ? salarySheet : feeSheet;
@@ -619,60 +652,141 @@ export function RecentTransactions({ salarySheet, feeSheet, onViewAll }) {
         )}
       </div>
 
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Type</th>
-              <th scope="col">Particulars</th>
-              <th scope="col" className={styles.numeric}>Amount</th>
-              <th scope="col">Status</th>
-              <th scope="col"><span className="sr-only">History</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            {transactions.map((item) => {
-              const salary = item.kind === "salary";
-              return (
-                <tr key={item.key}>
-                  <td className={styles.dateCell}>
-                    {item.paidOn ? paidOnLabel(item.paidOn) : shortMonth(item.month)}
-                  </td>
-                  <td>
-                    <span className={`${styles.typeBadge} ${salary ? styles.typeSalary : styles.typeFee}`}>
-                      {salary ? <Wallet size={14} aria-hidden="true" /> : <Coins size={14} aria-hidden="true" />}
-                      {salary ? "Staff Payroll" : "Student Fee"}
-                    </span>
-                  </td>
-                  <td className={styles.particulars}>
-                    <span className={styles.person}>{item.person}</span>
-                    <span className={styles.personMeta}>
-                      {[item.meta, item.note || shortMonth(item.month)].filter(Boolean).join(" · ")}
-                    </span>
-                  </td>
-                  <td className={`${styles.numeric} ${salary ? styles.amountOut : styles.amountIn}`}>
-                    {salary ? "−" : "+"}&nbsp;{formatCurrency(item.amount)}
-                  </td>
-                  <td>
-                    <span className={styles.statusPill}>Recorded</span>
-                  </td>
-                  <td className={styles.actionCell}>
-                    <button
-                      type="button"
-                      className={styles.viewButton}
-                      onClick={() => openHistory(item)}
-                      aria-label={`View recorded history for ${item.person}`}
-                    >
-                      <Eye size={16} aria-hidden="true" />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className={styles.recentToolbar}>
+        <label className={styles.searchField}>
+          <Search size={15} aria-hidden="true" />
+          <span className="sr-only">Search transactions</span>
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPage(1);
+            }}
+            placeholder="Search name, class or note"
+            aria-label="Search transactions"
+          />
+        </label>
+
+        <Select
+          className={styles.filterSelect}
+          value={kind}
+          onChange={(event) => {
+            setKind(event.target.value);
+            setPage(1);
+          }}
+          aria-label="Transaction type"
+        >
+          <option value="all">All types</option>
+          <option value="fee">Student Fee</option>
+          <option value="salary">Staff Payroll</option>
+        </Select>
+
+        <Select
+          className={styles.filterSelect}
+          value={monthFilter}
+          onChange={(event) => {
+            setMonthFilter(event.target.value);
+            setPage(1);
+          }}
+          aria-label="Transaction month"
+        >
+          <option value="all">All months</option>
+          {months.map((item) => (
+            <option key={item} value={item}>{monthShortYear(item)}</option>
+          ))}
+        </Select>
+
+        <span className={styles.recordedChip}>Recorded only</span>
+
+        {hasFilters && (
+          <button type="button" className={styles.clearFilters} onClick={resetFilters}>
+            Clear
+          </button>
+        )}
+
+        <button type="button" className={styles.exportTransactions} onClick={handleExport}>
+          <Download size={14} aria-hidden="true" />
+          Export
+        </button>
       </div>
+
+      {!filtered.length ? (
+        <EmptyState>No transactions match these filters.</EmptyState>
+      ) : (
+        <>
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr>
+                  <th scope="col">Date</th>
+                  <th scope="col">Type</th>
+                  <th scope="col">Particulars</th>
+                  <th scope="col" className={styles.numeric}>Amount</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span className="sr-only">History</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                {pageRows.map((item) => {
+                  const salary = item.kind === "salary";
+                  return (
+                    <tr key={item.key}>
+                      <td className={styles.dateCell}>
+                        {item.paidOn ? paidOnLabel(item.paidOn) : shortMonth(item.month)}
+                      </td>
+                      <td>
+                        <span className={`${styles.typeBadge} ${salary ? styles.typeSalary : styles.typeFee}`}>
+                          {salary ? <Wallet size={14} aria-hidden="true" /> : <Coins size={14} aria-hidden="true" />}
+                          {salary ? "Staff Payroll" : "Student Fee"}
+                        </span>
+                      </td>
+                      <td className={styles.particulars}>
+                        <span className={styles.person}>{item.person}</span>
+                        <span className={styles.personMeta}>
+                          {[item.meta, item.note || shortMonth(item.month)].filter(Boolean).join(" · ")}
+                        </span>
+                      </td>
+                      <td className={`${styles.numeric} ${salary ? styles.amountOut : styles.amountIn}`}>
+                        {salary ? "−" : "+"}&nbsp;{formatCurrency(item.amount)}
+                      </td>
+                      <td>
+                        <span className={styles.statusPill}>Recorded</span>
+                      </td>
+                      <td className={styles.actionCell}>
+                        <button
+                          type="button"
+                          className={styles.viewButton}
+                          onClick={() => openHistory(item)}
+                          aria-label={`View recorded history for ${item.person}`}
+                        >
+                          <Eye size={16} aria-hidden="true" />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <AccountsPagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={filtered.length}
+            onPageChange={setPage}
+            onPageSizeChange={(next) => {
+              setPageSize(next);
+              setPage(1);
+            }}
+          />
+        </>
+      )}
+
+      <p className={styles.recentNote}>
+        Recorded payments only. The service stores no receipt reference, payment
+        method or due date, so those columns are omitted rather than filled in.
+      </p>
 
       {history && (
         <PaymentHistoryDialog

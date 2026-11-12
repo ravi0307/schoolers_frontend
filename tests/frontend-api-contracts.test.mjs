@@ -1276,15 +1276,15 @@ test("the accounts API module matches the backend accounts surface", () => {
 test("the accounts page reads one shared reporting period for every tab", () => {
   const page = source("src/pages/admin/AdminAccounts.jsx");
   assert.match(page, /const \[anchor, setAnchor\] = useState/);
-  assert.match(page, /salarySheet\(SALARY_MONTHS, anchor\)/);
-  assert.match(page, /feeSheet\(FEE_MONTHS, anchor\)/);
+  assert.match(page, /salarySheet\(windowMonths, periodAnchor\)/);
+  assert.match(page, /feeSheet\(windowMonths, periodAnchor\)/);
   assert.doesNotMatch(page, /salaryAnchor|feeAnchor/, "one shared anchor, not two");
 });
 
 test("salary and fee windows are six months each", () => {
   const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /const SALARY_MONTHS = 6/);
-  assert.match(page, /const FEE_MONTHS = 6/);
+  assert.match(page, /const FALLBACK_WINDOW_MONTHS = 6/);
+  assert.match(page, /windowMonths/);
 });
 
 test("the page header names Accounts with the required subtitle", () => {
@@ -1324,14 +1324,14 @@ test("only one tab's table renders at a time", () => {
 
 test("every tab reads the same shared reporting period", () => {
   const page = source("src/pages/admin/AdminAccounts.jsx");
-  assert.match(page, /salarySheet\(SALARY_MONTHS, anchor\)/);
-  assert.match(page, /feeSheet\(FEE_MONTHS, anchor\)/);
+  assert.match(page, /salarySheet\(windowMonths, periodAnchor\)/);
+  assert.match(page, /feeSheet\(windowMonths, periodAnchor\)/);
   assert.equal(
-    (page.match(/salarySheet\(SALARY_MONTHS, anchor\)/g) || []).length, 1,
+    (page.match(/salarySheet\(windowMonths, periodAnchor\)/g) || []).length, 1,
     "salaries read the shared anchor once",
   );
   assert.equal(
-    (page.match(/feeSheet\(FEE_MONTHS, anchor\)/g) || []).length, 1,
+    (page.match(/feeSheet\(windowMonths, periodAnchor\)/g) || []).length, 1,
     "fees read the shared anchor once",
   );
 });

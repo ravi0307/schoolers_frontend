@@ -109,6 +109,70 @@ export function isAfterMonthAnchor(anchor, other) {
     > toParts(other).year * 12 + toParts(other).month;
 }
 
+/** The 'YYYY-MM' part of an ISO date such as an academic year's start_date. */
+export function monthAnchorFromDate(value) {
+  const match = /^(\d{4})-(\d{2})/.exec(String(value || ""));
+  return match ? `${match[1]}-${match[2]}` : "";
+}
+
+function monthIndex(anchor) {
+  const parts = monthAnchorParts(anchor);
+  return parts ? parts.year * 12 + parts.month - 1 : 0;
+}
+
+/** How many whole months `start` and `end` span, inclusive. 0 when inverted. */
+export function monthSpan(start, end) {
+  if (!isValidMonthAnchor(start) || !isValidMonthAnchor(end)) return 0;
+  const span = monthIndex(end) - monthIndex(start) + 1;
+  return span > 0 ? span : 0;
+}
+
+/**
+ * Hold an anchor inside a boundary.
+ *
+ * The financial year is the real limit on a period, so a month chosen before
+ * the year or after it snaps to the nearest month the year contains instead of
+ * being silently shown as part of it. An open boundary (no start or no end) is
+ * left alone.
+ */
+export function clampMonthAnchor(anchor, start = "", end = "") {
+  const lower = isValidMonthAnchor(start) ? start : "";
+  const upper = isValidMonthAnchor(end) ? end : "";
+  if (!isValidMonthAnchor(anchor)) return lower || upper || "";
+  if (lower && isAfterMonthAnchor(lower, anchor)) return lower;
+  if (upper && isAfterMonthAnchor(anchor, upper)) return upper;
+  return anchor;
+}
+
+/** The month range an academic year covers, from its configured dates. */
+export function financialYearRange(year) {
+  return {
+    start: monthAnchorFromDate(year?.start_date),
+    end: monthAnchorFromDate(year?.end_date),
+  };
+}
+
+/** "2026 – 2027" for a year that runs across two calendar years. */
+export function financialYearLabel(year) {
+  const { start, end } = financialYearRange(year);
+  if (!start || !end) return String(year?.name || "");
+  const first = start.slice(0, 4);
+  const last = end.slice(0, 4);
+  return first === last ? first : `${first} – ${last}`;
+}
+
+/** Whether a month falls inside an academic year's configured dates. */
+export function financialYearContains(year, anchor) {
+  const { start, end } = financialYearRange(year);
+  if (!isValidMonthAnchor(anchor) || !start || !end) return false;
+  return !isAfterMonthAnchor(start, anchor) && !isAfterMonthAnchor(anchor, end);
+}
+
+/** The academic year that contains a month, or null when none does. */
+export function financialYearForAnchor(years, anchor) {
+  return (years || []).find((year) => financialYearContains(year, anchor)) || null;
+}
+
 /**
  * The months a picker should offer, as full names.
  *
