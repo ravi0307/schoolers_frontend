@@ -304,6 +304,26 @@ export function recentTransactions(salarySheet, feeSheet, limit = 8) {
   return events.slice(0, limit);
 }
 
+/** CSV rows for the recent transactions table. */
+export function buildTransactionsCsv(salarySheet, feeSheet, limit = 50) {
+  const events = recentTransactions(salarySheet, feeSheet, limit);
+  return {
+    filename: "accounts-transactions.csv",
+    rows: [
+      ["Recent transactions"],
+      ["Date", "Type", "Person", "Period", "Amount", "Remarks"],
+      ...events.map((item) => [
+        item.paidOn,
+        item.kind === "salary" ? "Salary" : "Fee",
+        item.person,
+        monthLabel(item.month),
+        csvMoney(item.amount),
+        item.note,
+      ]),
+    ],
+  };
+}
+
 /** Distinct, non-empty values of a row field, sorted for a filter menu. */
 export function uniqueValues(sheet, key) {
   return [...new Set(

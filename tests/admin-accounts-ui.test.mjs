@@ -31,7 +31,7 @@ test("accounts page uses the shared page header, light cards, and responsive con
   assert.match(component, /className=\{styles\.accounts\}/);
   assert.match(component, /<PageHeader/);
   assert.match(component, /<Card /);
-  assert.match(component, /<Button /);
+  assert.match(component, /<Button/);
   assert.doesNotMatch(component, /style=\{\{/);
   assert.doesNotMatch(component, /style\.[a-zA-Z]+\s*=/);
   assert.match(styles, /\.accounts\s*\{/);
@@ -101,21 +101,21 @@ test("every tab reads the same shared reporting period", () => {
   // One anchor in the header, shared by every tab, so the figures always
   // describe the same period.
   assert.match(component, /const \[anchor, setAnchor\] = useState/);
-  assert.match(component, /salarySheet\(SALARY_MONTHS, anchor\)/);
-  assert.match(component, /feeSheet\(FEE_MONTHS, anchor\)/);
+  assert.match(component, /salarySheet\(windowMonths, periodAnchor\)/);
+  assert.match(component, /feeSheet\(windowMonths, periodAnchor\)/);
   assert.equal(
-    (component.match(/salarySheet\(SALARY_MONTHS, anchor\)/g) || []).length, 1,
+    (component.match(/salarySheet\(windowMonths, periodAnchor\)/g) || []).length, 1,
     "salaries read the shared anchor once",
   );
   assert.equal(
-    (component.match(/feeSheet\(FEE_MONTHS, anchor\)/g) || []).length, 1,
+    (component.match(/feeSheet\(windowMonths, periodAnchor\)/g) || []).length, 1,
     "fees read the shared anchor once",
   );
 });
 
-test("salary and fee windows are six months each", () => {
-  assert.match(component, /const SALARY_MONTHS = 6/);
-  assert.match(component, /const FEE_MONTHS = 6/);
+test("salary and fee windows use fallback of six months", () => {
+  assert.match(component, /const FALLBACK_WINDOW_MONTHS = 6/);
+  assert.match(component, /windowMonths/);
 });
 
 test("the page renders through AdminShell so it cannot lose the pinned school header", () => {

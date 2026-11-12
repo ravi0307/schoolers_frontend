@@ -7,6 +7,16 @@ import {
 } from "../../utils/accountsFlow";
 import Select from "./Select";
 
+/** Years between a window's two ends, or the usual list when it has none. */
+function boundedYears(yearValue, startAt, stopAt) {
+  const firstYear = monthAnchorParts(startAt)?.year;
+  const lastYear = monthAnchorParts(stopAt)?.year;
+  if (firstYear && lastYear && lastYear >= firstYear) {
+    return Array.from({ length: lastYear - firstYear + 1 }, (_, index) => firstYear + index);
+  }
+  return yearOptions(String(yearValue), { current: stopAt || undefined });
+}
+
 /**
  * A month and a year, as two dropdowns.
  *
@@ -25,11 +35,16 @@ import Select from "./Select";
  * It is passed in rather than read from the clock here, because whether the
  * future is reachable is the caller's decision -- the fee grid can read months
  * a deposit has written ahead, the salary grid cannot.
+ *
+ * `startAt` is the other half of a bounded window: a financial year's first
+ * month. With both ends supplied the picker only offers the months that year
+ * actually contains, so a period can never be read against the wrong year.
  */
 export default function MonthYearPicker({
   value,
   onChange,
   disabled = false,
+  startAt = "",
   stopAt = "",
   monthLabel = "Month",
   yearLabel = "Year",
@@ -38,20 +53,25 @@ export default function MonthYearPicker({
   // render *something* selected, and the stop is the only month it is willing to
   // stand on.
   const parts = monthAnchorParts(value) || monthAnchorParts(stopAt) || { year: "", month: "" };
-  const years = yearOptions(value, { current: stopAt || undefined });
+  const lower = monthAnchorParts(startAt) ? startAt : "";
+  const upper = monthAnchorParts(stopAt) ? stopAt : "";
+  const years = boundedYears(parts.year, lower, upper);
 
-  // No boundary means no bound: with nothing to stop at, every month of every
-  // listed year is a legal value.
-  const bounded = Boolean(stopAt);
-  const monthUnavailable = (month) =>
-    bounded && isAfterMonthAnchor(anchorFromParts(parts.year, month), stopAt);
-  // A year is tested on its FIRST month, not its last. January of next year is
-  // the only month that can put a whole year ahead of the stop, and a year is
-  // out of reach exactly when its January has not arrived -- testing December
-  // instead would grey out the current year itself, which is where the caller is
-  // standing and the one year that must stay selectable.
-  const yearUnavailable = (year) =>
-    bounded && isAfterMonthAnchor(anchorFromParts(year, 1), stopAt);
+  // No boundary means no bound: with nothing to stop at or start from, every
+  // month of every listed year is a legal value.
+  const monthUnavailable = (month) => {
+    const candidate = anchorFromParts(parts.year, month);
+    if (upper && isAfterMonthAnchor(candidate, upper)) return true;
+    return Boolean(lower) && isAfterMonthAnchor(lower, candidate);
+  };
+  // A year is tested on its FIRST month for the upper bound and its LAST for the
+  // lower one. January of next year is the only month that can put a whole year
+  // ahead of the stop, and a year is out of the lower bound only once its
+  // December is still before the window opens.
+  const yearUnavailable = (year) => {
+    if (upper && isAfterMonthAnchor(anchorFromParts(year, 1), upper)) return true;
+    return Boolean(lower) && isAfterMonthAnchor(lower, anchorFromParts(year, 12));
+  };
 
   function onPickMonth(month) {
     const next = anchorFromParts(parts.year, month);
