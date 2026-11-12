@@ -47,32 +47,89 @@ function monthShortYear(month) {
   return `${shortMonth(month)} ${String(month).slice(0, 4)}`;
 }
 
+/** "Nov vs Oct 2026" — one compact label for a two-month comparison. */
+function monthPairLabel(currentMonth, previousMonth) {
+  if (!currentMonth || !previousMonth) return "";
+  if (String(currentMonth).slice(0, 4) === String(previousMonth).slice(0, 4)) {
+    return `${shortMonth(currentMonth)} vs ${monthShortYear(previousMonth)}`;
+  }
+  return `${monthShortYear(currentMonth)} vs ${monthShortYear(previousMonth)}`;
+}
+
 /**
  * A recorded month-over-month change, or null when there is nothing to compare.
  *
  * `goodWhenUp` is about meaning, not direction: more fee collection is good,
- * more unrecorded staff is not. The arrow still points where the number went.
+ * more unrecorded staff is not, and payroll has no judgement attached. The
+ * arrow still points where the number went.
+ *
+ * Money and counts do not share a unit of change. A count moving from 10 to 20
+ * is "+10", not "+100%", and a month with no recorded money is a gap in the
+ * record rather than a real collapse to zero, so it reads "No entries" instead
+ * of a red −100%.
  */
-function changeFor(current, previous, goodWhenUp, previousMonth) {
-  if (previous === null || previous === undefined || current === null || current === undefined) {
+function changeFor({
+  current,
+  previous,
+  currentMonth,
+  previousMonth,
+  goodWhenUp = null,
+  mode = "percent",
+}) {
+  if (
+    current === null || current === undefined ||
+    previous === null || previous === undefined
+  ) {
     return null;
   }
-  if (previous === 0) {
-    if (!current) return null;
+
+  const label = monthPairLabel(currentMonth, previousMonth);
+  const now = Number(current);
+  const before = Number(previous);
+
+  if (now === 0 && before === 0) {
     return {
-      direction: "up",
-      text: "new",
-      label: previousMonth ? `vs ${monthShortYear(previousMonth)}` : "",
-      good: goodWhenUp,
+      direction: "flat",
+      text: "No entries",
+      label: currentMonth ? `in ${monthShortYear(currentMonth)}` : label,
+      good: null,
     };
   }
-  const pct = ((current - previous) / previous) * 100;
+
+  if (mode === "count") {
+    const diff = now - before;
+    if (diff === 0) {
+      return { direction: "flat", text: "No change", label, good: null };
+    }
+    const direction = diff > 0 ? "up" : "down";
+    return {
+      direction,
+      text: `${diff > 0 ? "+" : "−"}${formatCount(Math.abs(diff))}`,
+      label,
+      good: goodWhenUp === null ? null : direction === "up" ? goodWhenUp : !goodWhenUp,
+    };
+  }
+
+  if (now === 0 && before > 0) {
+    return {
+      direction: "flat",
+      text: "No entries",
+      label: currentMonth ? `in ${monthShortYear(currentMonth)}` : label,
+      good: null,
+    };
+  }
+  if (before === 0) {
+    return { direction: "up", text: "New this month", label, good: goodWhenUp };
+  }
+
+  const pct = ((now - before) / before) * 100;
   const direction = pct >= 0 ? "up" : "down";
+  const size = Math.abs(pct);
   return {
     direction,
-    text: `${Math.abs(pct).toFixed(1)}%`,
-    label: previousMonth ? `vs ${monthShortYear(previousMonth)}` : "",
-    good: direction === "up" ? goodWhenUp : !goodWhenUp,
+    text: `${size >= 10 ? Math.round(size) : size.toFixed(1)}%`,
+    label,
+    good: goodWhenUp === null ? null : direction === "up" ? goodWhenUp : !goodWhenUp,
   };
 }
 
@@ -106,15 +163,29 @@ export function OverviewStats({ salarySheet, feeSheet, month }) {
           label="Total fee collection"
           value={formatCurrency(feeStats.total)}
           sub={`${formatCount(feeStats.payments)} recorded payments`}
-          trend={changeFor(feeNow, feePrev, true, previousMonth)}
+          trend={changeFor({
+            current: feeNow,
+            previous: feePrev,
+            currentMonth: latestMonth,
+            previousMonth,
+            goodWhenUp: true,
+          })}
         />
         <AccountsStatCard
           icon={FileText}
           tone="danger"
           label="Outstanding student fees"
           value={formatCount(feeStats.unrecordedPersonMonths)}
-          sub="Unrecorded person-months"
-          trend={changeFor(feeGapNow, feeGapPrev, false, previousMonth)}
+          unit="person-months"
+          sub="with no fee entry in the window"
+          trend={changeFor({
+            current: feeGapNow,
+            previous: feeGapPrev,
+            currentMonth: latestMonth,
+            previousMonth,
+            goodWhenUp: false,
+            mode: "count",
+          })}
         />
         <AccountsStatCard
           icon={Users}
@@ -122,20 +193,33 @@ export function OverviewStats({ salarySheet, feeSheet, month }) {
           label="Total staff payroll"
           value={formatCurrency(salaryStats.total)}
           sub={`Staff salary paid this month ${formatCurrency(salaryMonth.total)}`}
-          trend={changeFor(salaryNow, salaryPrev, false, previousMonth)}
+          trend={changeFor({
+            current: salaryNow,
+            previous: salaryPrev,
+            currentMonth: latestMonth,
+            previousMonth,
+          })}
         />
         <AccountsStatCard
           icon={CalendarClock}
           tone="warn"
           label="Pending salary payments"
           value={formatCount(salaryStats.unrecordedPersonMonths)}
-          sub="Unrecorded person-months"
-          trend={changeFor(salaryGapNow, salaryGapPrev, false, previousMonth)}
+          unit="person-months"
+          sub="with no salary entry in the window"
+          trend={changeFor({
+            current: salaryGapNow,
+            previous: salaryGapPrev,
+            currentMonth: latestMonth,
+            previousMonth,
+            goodWhenUp: false,
+            mode: "count",
+          })}
         />
       </div>
       <p className={styles.statNote}>
-        Recorded amounts only. Unrecorded person-months are shown as counts, not invented balances.
-        The service stores no expected fee or salary, so no currency pending can be computed.
+        Recorded amounts only. Unrecorded person-months are shown as counts, not invented
+        balances — the service stores no expected fee or salary.
       </p>
     </div>
   );

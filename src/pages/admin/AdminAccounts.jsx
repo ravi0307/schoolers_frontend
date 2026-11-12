@@ -15,6 +15,7 @@ import {
 import { currentMonthAnchor } from "../../utils/accountsFlow";
 import {
   BarChart3,
+  CalendarDays,
   Download,
   GraduationCap,
   Users,
@@ -76,13 +77,16 @@ export default function AdminAccounts() {
             <div className={styles.headerActions}>
               <div className={styles.periodField}>
                 <span className={styles.periodLabel}>Financial period</span>
-                <MonthSelector
-                  anchor={anchor}
-                  onChange={setAnchor}
-                  label="reporting period"
-                />
+                <div className={styles.periodControl}>
+                  <CalendarDays size={16} aria-hidden="true" className={styles.periodIcon} />
+                  <MonthSelector
+                    anchor={anchor}
+                    onChange={setAnchor}
+                    label="reporting period"
+                  />
+                </div>
               </div>
-              <Button variant="primary" className={styles.exportButton} onClick={handleExportOverview} disabled={!ready}>
+              <Button variant="teal" className={styles.exportButton} onClick={handleExportOverview} disabled={!ready}>
                 <Download size={16} aria-hidden="true" />
                 Export report
               </Button>

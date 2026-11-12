@@ -12,6 +12,14 @@
   min-width: 0;
 }
 
+/* Four cards need real width for money with paise; below this they read
+   better as two rows than as four cramped columns. */
+@media (max-width: 84rem) {
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .statNote {
   color: var(--color-text-muted-on-dark);
   font-size: var(--font-size-xs);

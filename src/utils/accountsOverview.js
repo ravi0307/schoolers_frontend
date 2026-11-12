@@ -41,13 +41,25 @@ const currency = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
+// Paise-aware output: ₹1,20,000 keeps no decimals, while an amount that
+// really carries paise renders both of them (₹10,05,547.50) instead of the
+// half-finished ₹10,05,547.5 the single formatter produced.
+const currencyExact = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const count = new Intl.NumberFormat("en-IN");
 
 /** `₹1,20,000` — the page's one money formatter. */
 export function formatCurrency(value) {
   if (value === null || value === undefined || value === "") return "—";
   const number = Number(value);
-  return Number.isFinite(number) ? currency.format(number) : "—";
+  if (!Number.isFinite(number)) return "—";
+  const hasPaise = Math.round(number * 100) % 100 !== 0;
+  return (hasPaise ? currencyExact : currency).format(number);
 }
 
 /** A plain count with Indian grouping. */
