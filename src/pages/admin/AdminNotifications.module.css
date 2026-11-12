@@ -416,7 +416,16 @@
   background: var(--color-surface-raised);
   border-top: 1px solid var(--color-neutral-200);
   min-height: 3.5rem;
-  /* Bottom rounded corners come from .notifListCard overflow-hidden + border-radius */
+}
+.notifPagination :global(.pager) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 .notifPagination :global(.pager-info) {
   font-size: var(--font-size-label);
