@@ -588,6 +588,8 @@ export function RecentTransactions({ salarySheet, feeSheet, onViewAll }) {
       person: {
         id: item.id,
         name: row?.[nameKey] || item.person,
+        staffId: row?.staff_id,
+        admission_no: row?.admission_no,
         [metaKey]: row?.[metaKey] || item.meta,
       },
       entries,

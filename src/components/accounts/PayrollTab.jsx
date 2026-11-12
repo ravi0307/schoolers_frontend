@@ -149,8 +149,24 @@ export default function PayrollTab({ salarySheet, month, onMonthChange, onSaved 
       if (entry.amount !== null && entry.amount !== undefined) entries.push(entry);
     }
     entries.sort((a, b) => b.month.localeCompare(a.month));
-    setHistoryFor({ id: row.staff_id, name: row.staff_name, designation: row.designation || "", entries });
+    setHistoryFor({
+      id: row.staff_id,
+      name: row.staff_name,
+      staffId: row.staff_id,
+      designation: row.designation || "",
+      row,
+      entries,
+    });
   }, [months]);
+
+  // The drawer can start the same record flow as the row action; closing it
+  // first keeps only one surface open at a time.
+  const recordFromHistory = useCallback(() => {
+    if (!historyFor?.row) return;
+    const row = historyFor.row;
+    setHistoryFor(null);
+    openPayment(row, historyTriggerRef.current);
+  }, [historyFor, openPayment]);
 
   const handleSaved = useCallback(() => {
     setPaymentFor(null);
@@ -451,6 +467,7 @@ export default function PayrollTab({ salarySheet, month, onMonthChange, onSaved 
           person={historyFor}
           kind="salary"
           entries={historyFor.entries}
+          onRecord={recordFromHistory}
           onClose={() => setHistoryFor(null)}
         />
       )}

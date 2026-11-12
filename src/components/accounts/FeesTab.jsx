@@ -132,6 +132,8 @@ export default function FeesTab({ feeSheet, month, onMonthChange, onSaved }) {
         id: row.student_id,
         name: row.student_name,
         class_name: row.class_name || "",
+        admission_no: row.admission_no || "",
+        row,
         entries: (entries || []).map((entry) => ({
           month: entry.month,
           amount: entry.amount,
@@ -152,6 +154,15 @@ export default function FeesTab({ feeSheet, month, onMonthChange, onSaved }) {
       secondary: [row.class_name, row.admission_no].filter(Boolean).join(" · "),
     });
   }, []);
+
+  // The drawer's "Record payment" follows the same deposit flow as the row
+  // action, so a term payment is split by the server in one place.
+  const recordFromHistory = useCallback(() => {
+    if (!historyFor?.row) return;
+    const row = historyFor.row;
+    setHistoryFor(null);
+    openDeposit(row, historyTriggerRef.current);
+  }, [historyFor, openDeposit]);
 
   const handlePaymentSaved = useCallback(() => {
     setPaymentFor(null);
@@ -462,6 +473,7 @@ export default function FeesTab({ feeSheet, month, onMonthChange, onSaved }) {
           person={historyFor}
           kind="fee"
           entries={historyFor.entries}
+          onRecord={recordFromHistory}
           onClose={() => setHistoryFor(null)}
         />
       )}
