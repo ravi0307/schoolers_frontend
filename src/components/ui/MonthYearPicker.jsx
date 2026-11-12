@@ -66,7 +66,7 @@ export default function MonthYearPicker({
   return (
     <>
       <Select
-        className="week-selector-pick"
+        className="week-selector-pick week-selector-month"
         value={String(parts.month).padStart(2, "0")}
         onChange={(event) => onPickMonth(event.target.value)}
         disabled={disabled}
@@ -83,7 +83,7 @@ export default function MonthYearPicker({
         ))}
       </Select>
       <Select
-        className="week-selector-pick"
+        className="week-selector-pick week-selector-year"
         value={String(parts.year)}
         onChange={(event) => onPickYear(event.target.value)}
         disabled={disabled}

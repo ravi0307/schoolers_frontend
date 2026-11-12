@@ -9,16 +9,15 @@
  *
  * Duplicate submissions are prevented with a saving ref (Enter fires both the
  * key handler and the following blur), and a successful save closes the
- * dialog, refetches the grid, and reports what was recorded.
+ * dialog, refetches the grid, and reports what was recorded. When the month
+ * already holds a figure the dialog says so before saving, so a correction is
+ * never a silent overwrite.
  */
 import { useEffect, useRef, useState } from "react";
 import Button from "../../components/ui/Button";
 import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import FormField from "../../components/ui/FormField";
-import {
-  paymentProblem,
-  todayIso,
-} from "../../utils/accountsPayment";
+import { paymentProblem, todayIso } from "../../utils/accountsPayment";
 import { formatCurrency, shortMonth } from "../../utils/accountsOverview";
 import * as accountsApi from "../../api/accounts";
 import { apiErrorMessage } from "../../api/client";
@@ -26,13 +25,23 @@ import styles from "./AccountPaymentDialog.module.css";
 
 export const ACCOUNT_PAYMENT_DIALOG_ID = "account-payment-dialog";
 
+function initials(name) {
+  return String(name || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase() || "—";
+}
+
 export function AccountPaymentDialog({
   open,
   onClose,
-  person,            // { id, name, label, class?, designation?, role? }
+  person,            // { id, name, label, class?, designation?, role?, recorded? }
   kind,              // "salary" | "fee"
   month,             // 'YYYY-MM' — the month being paid
-  outstanding = 0,   // rupees — what the page shows as recorded/not recorded, not a forecast
+  recorded = null,   // the amount already recorded for this month, if any
   onSaved,           // () => void
 }) {
   const [amount, setAmount] = useState("");
@@ -41,13 +50,9 @@ export function AccountPaymentDialog({
   const [error, setError] = useState("");
   const saving = useRef(false);
   const boxRef = useRef(null);
-  const [preview, setPreview] = useState(null);
 
-  const problem = paymentProblem({
-    month,
-    amount,
-    paidOn,
-  });
+  const problem = paymentProblem({ month, amount, paidOn });
+  const hasRecorded = recorded !== null && recorded !== undefined;
 
   useEffect(() => {
     if (!open) return;
@@ -58,18 +63,13 @@ export function AccountPaymentDialog({
   }, [open]);
 
   useEffect(() => {
-    if (problem) {
-      setPreview(null);
-      return;
+    function onKey(event) {
+      if (event.key === "Escape") onClose();
     }
-    // A write here would prematurely commit, so only validate: the server is
-    // the source of truth and the preview below is purely presentational.
-    setPreview({
-      amount: Number(amount || 0),
-      paidOn,
-      month,
-    });
-  }, [open, month, amount, paidOn, problem]);
+    if (!open) return undefined;
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [open, onClose]);
 
   useEffect(() => {
     function trap(event) {
@@ -122,73 +122,77 @@ export function AccountPaymentDialog({
   if (!open) return null;
 
   const personLine = person.label || person.name || `${person.id}`;
-  const currency = formatCurrency(Number(amount) || 0);
-  const outstandingLabel = formatCurrency(outstanding);
+  const typeLine = person.designation || person.class_name || "";
+  const amountValue = Number(amount) || 0;
 
   return (
     <div className={styles.overlay} onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
       <section ref={boxRef} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="account-payment-title">
-        <div className={styles.head}>
-          <div>
+        <header className={styles.head}>
+          <span className={styles.avatar} aria-hidden="true">{initials(person.name)}</span>
+          <div className={styles.headCopy}>
             <h2 id="account-payment-title" className={styles.title}>
               {kind === "salary" ? "Record salary" : "Record fee payment"}
             </h2>
+            <p className={styles.name}>{person.name}</p>
             <p className={styles.sub}>
-              {personLine} &nbsp;·&nbsp; {person.designation || person.class_name || ""} &nbsp;·&nbsp; {shortMonth(month)}
+              {personLine}
+              {typeLine && <> &nbsp;·&nbsp; {typeLine}</>}
+              {month && <> &nbsp;·&nbsp; {shortMonth(month)}</>}
             </p>
           </div>
-          <button type="button" className="btn ghost" onClick={onClose}>Close</button>
-        </div>
+          <button type="button" className={styles.close} onClick={onClose} aria-label="Close payment dialog">
+            ×
+          </button>
+        </header>
 
         <div className={styles.body}>
           {error && <ErrorBanner message={error} />}
 
-          <div className={styles.field}>
-            <span className={styles.label}>{kind === "salary" ? "Staff ID" : "Admission / ID"}</span>
-            <span className={styles.value}>{person.id}</span>
+          <div className={styles.contextGrid}>
+            <div className={styles.contextCard}>
+              <span className={styles.contextLabel}>Currently recorded</span>
+              <span className={styles.contextValue}>
+                {hasRecorded ? formatCurrency(recorded) : "Nothing recorded"}
+              </span>
+            </div>
+            <div className={styles.contextCard}>
+              <span className={styles.contextLabel}>Reporting month</span>
+              <span className={styles.contextValue}>{shortMonth(month) || "—"}</span>
+            </div>
           </div>
 
-          <div className={styles.field}>
-            <span className={styles.label}>Person</span>
-            <span className={styles.value}>{person.name}</span>
-          </div>
-
-          <div className={styles.field}>
-            <span className={styles.label}>Month</span>
-            <span className={styles.value}>{shortMonth(month)}</span>
-          </div>
-
-          <div className={styles.field}>
-            <span className={styles.label}>Period shown</span>
-            <span className={styles.value}>{shortMonth(month)}</span>
-          </div>
-
-          <div className={styles.field}>
-            <span className={styles.label}>Outstanding (recorded vs not recorded)</span>
-            <span className={styles.value}>{outstandingLabel}</span>
-            <span className={styles.hint}>This counts unrecorded person-months, not an expected balance. The service holds no expected amount, so no forecast is shown.</span>
-          </div>
+          {hasRecorded && (
+            <p className={styles.replaceNote} role="note">
+              Saving replaces the amount already recorded for {shortMonth(month)}.
+              The previous figure is not kept, so check it before saving.
+            </p>
+          )}
 
           <FormField id="account-payment-amount" label="Amount paid">
-            <input
-              id="account-payment-amount"
-              type="number"
-              min="0"
-              step="0.01"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") submit();
-                if (event.key === "Escape") onClose();
-              }}
-              disabled={saving.current}
-              placeholder="0.00"
-              aria-invalid={problem ? true : undefined}
-              aria-errormessage={problem ? "account-payment-problem" : undefined}
-              autoFocus
-            />
+            <span className={styles.amountWrap}>
+              <span className={styles.currencyPrefix} aria-hidden="true">₹</span>
+              <input
+                id="account-payment-amount"
+                className={styles.amountInput}
+                type="number"
+                min="0"
+                step="0.01"
+                inputMode="decimal"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") submit();
+                }}
+                disabled={saving.current}
+                placeholder="0.00"
+                aria-invalid={problem ? true : undefined}
+                aria-errormessage={problem ? "account-payment-problem" : undefined}
+                autoFocus
+              />
+            </span>
             {problem && <span className={styles.problem} id="account-payment-problem">{problem}</span>}
           </FormField>
 
@@ -205,7 +209,7 @@ export function AccountPaymentDialog({
             {problem && problem.includes("date") && <span className={styles.problem}>{problem}</span>}
           </FormField>
 
-          <FormField id="account-payment-note" label="Remark">
+          <FormField id="account-payment-note" label="Remark (optional)">
             <input
               id="account-payment-note"
               type="text"
@@ -213,26 +217,28 @@ export function AccountPaymentDialog({
               value={note}
               onChange={(event) => setNote(event.target.value)}
               disabled={saving.current}
-              placeholder="salary for July, fee paid in cash"
+              placeholder="Salary for this month, fee paid in cash"
             />
           </FormField>
 
-          {preview && (
+          {!problem && (
             <div className={styles.preview}>
-              <span className={styles.previewLabel}>Preparing to record</span>
-              <span className={styles.previewValue}>{currency} for {shortMonth(month)}</span>
+              <span className={styles.previewLabel}>Recording</span>
+              <span className={styles.previewValue}>
+                {formatCurrency(amountValue)} for {shortMonth(month)}
+              </span>
             </div>
           )}
-
-          <div className={styles.actions}>
-            <Button variant="outline" onClick={onClose} disabled={saving.current}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit" onClick={submit} loading={saving.current} disabled={saving.current || Boolean(problem)}>
-              {kind === "salary" ? "Record salary" : "Record fee"}
-            </Button>
-          </div>
         </div>
+
+        <footer className={styles.actions}>
+          <Button variant="outline" onClick={onClose} disabled={saving.current}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" onClick={submit} loading={saving.current} disabled={saving.current || Boolean(problem)}>
+            {kind === "salary" ? "Record salary" : "Record fee"}
+          </Button>
+        </footer>
 
         {saving.current && <Spinner label="Recording…" />}
       </section>

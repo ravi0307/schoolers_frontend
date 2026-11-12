@@ -41,13 +41,25 @@ const currency = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
+// Paise-aware output: ₹1,20,000 keeps no decimals, while an amount that
+// really carries paise renders both of them (₹10,05,547.50) instead of the
+// half-finished ₹10,05,547.5 the single formatter produced.
+const currencyExact = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
 const count = new Intl.NumberFormat("en-IN");
 
 /** `₹1,20,000` — the page's one money formatter. */
 export function formatCurrency(value) {
   if (value === null || value === undefined || value === "") return "—";
   const number = Number(value);
-  return Number.isFinite(number) ? currency.format(number) : "—";
+  if (!Number.isFinite(number)) return "—";
+  const hasPaise = Math.round(number * 100) % 100 !== 0;
+  return (hasPaise ? currencyExact : currency).format(number);
 }
 
 /** A plain count with Indian grouping. */
@@ -498,4 +510,46 @@ export function buildOverviewCsv({
       ]),
     ],
   };
+}
+
+/**
+ * A short money label for a chart axis: ₹0, ₹5L, ₹1.2Cr.
+ *
+ * Axis ticks are read at a glance, so they use the Indian short scale rather
+ * than a fully grouped number that would collide with its neighbours.
+ */
+export function compactCurrency(value) {
+  const number = Number(value) || 0;
+  const abs = Math.abs(number);
+  const symbol = "\u20b9";
+  const trim = (part) => {
+    const rounded = part >= 10 ? Math.round(part) : Number(part.toFixed(1));
+    return String(rounded);
+  };
+  if (abs >= 1e7) return `${symbol}${trim(number / 1e7)}Cr`;
+  if (abs >= 1e5) return `${symbol}${trim(number / 1e5)}L`;
+  if (abs >= 1e3) return `${symbol}${trim(number / 1e3)}K`;
+  return `${symbol}${Math.round(number)}`;
+}
+
+/**
+ * How many students are recorded in every month, some months, or none.
+ *
+ * This is a statement about the record, not about money owed: the service has
+ * no expected fee, so "paid", "partial" and "unpaid" cannot be told apart. The
+ * three groups are honest and still answer the question a school office asks:
+ * who has no entry at all?
+ */
+export function coverageStats(sheet) {
+  const months = sheet?.months || [];
+  const rows = sheet?.rows || [];
+  let fully = 0;
+  let none = 0;
+  for (const row of rows) {
+    const recorded = months.filter((month) => entryForMonth(row, month)).length;
+    if (recorded === 0) none += 1;
+    else if (recorded === months.length) fully += 1;
+  }
+  const total = rows.length;
+  return { total, fully, partial: total - fully - none, none };
 }
