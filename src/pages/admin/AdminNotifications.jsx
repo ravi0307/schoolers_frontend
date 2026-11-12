@@ -18,7 +18,7 @@ import {
   Mail,
   CalendarDays,
   Inbox,
-  Play,
+  Rocket,
   Banknote,
   Search as SearchIcon,
   Filter,
@@ -37,7 +37,7 @@ const MONTHS = [
 const CATEGORY_ICONS = {
   General: Bell,
   Dues: Banknote,
-  Activation: Play,
+  Activation: Rocket,
 };
 const DEFAULT_CATEGORY_ICON = Mail;
 
@@ -238,10 +238,10 @@ export default function AdminNotifications() {
         onClick={handleMarkAllRead}
         disabled={loading || unreadCount === 0}
         aria-label="Mark all notifications as read"
-        title="Mark all as read"
+        title="Mark All as Read"
       >
         <CheckCircle size={15} aria-hidden="true" />
-        <span>Mark all as read</span>
+        <span>Mark All as Read</span>
       </button>
     </div>
   );
@@ -471,6 +471,7 @@ export default function AdminNotifications() {
                 const isUnread = !isRead;
                 const Icon = categoryIconOf(n.type);
                 const pillClass = CATEGORY_PILL_CLASS[n.type] || styles.notifPillOther;
+                const rowClass = isUnread ? styles.notifRowUnread : "";
                 const statusClass = isRead ? styles.notifStatusRead : styles.notifStatusUnread;
                 const statusText = isRead ? "Read" : "Unread";
                 const displayTitle = n.message || n.title || n.type || "Untitled notification";
@@ -478,7 +479,7 @@ export default function AdminNotifications() {
                 return (
                   <tr
                     key={n.notification_id}
-                    className={`${styles.notificationTableRow} ${isUnread ? "unread" : ""}`}
+                    className={`${styles.notificationTableRow} ${rowClass}`}
                     onClick={() => openDetail(n)}
                     role="button"
                     tabIndex={-1}
@@ -487,6 +488,7 @@ export default function AdminNotifications() {
                     <td className={styles.notifColNotification}>
                       <div className={styles.notificationCellContent}>
                         <span className={`${styles.notifIcon} ${isUnread ? styles.notifIconUnread : ""}`} aria-hidden="true">
+                          {isUnread && <span className={styles.unreadDot} />}
                           <Icon size={16} strokeWidth={2} />
                         </span>
                         <div className={styles.notifBody}>
@@ -517,7 +519,7 @@ export default function AdminNotifications() {
                     </td>
                     <td className={styles.notifColActions}>
                       <button
-                        className="btn ghost sm"
+                        className={`${styles.notifViewBtn} btn ghost sm`}
                         type="button"
                         onClick={(event) => { event.stopPropagation(); openDetail(n); }}
                         aria-label={`View details for ${displayTitle}`}
