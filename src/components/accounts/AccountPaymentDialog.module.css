@@ -1,3 +1,4 @@
+/* -- Dialog overlay (full-screen dimmed background) -- */
 .overlay {
   align-items: center;
   background: var(--color-overlay-soft);
@@ -12,6 +13,7 @@
   z-index: var(--z-modal);
 }
 
+/* -- Centered modal panel (default) -- */
 .panel {
   background: var(--color-surface-raised);
   border: var(--border-width-thin) solid var(--color-border);
@@ -26,6 +28,62 @@
   overflow: auto;
   overscroll-behavior: contain;
   width: 100%;
+}
+
+/* -- Drawer panel (sidebar-style, slides in from right) -- */
+.drawerPanel {
+  background: var(--color-surface-raised);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  max-height: min(90dvh, 48rem);
+  max-width: min(92vw, 38rem);
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 360px;
+  z-index: var(--z-modal);
+  transform: translateX(100%);
+  transition: transform var(--transition-fast);
+}
+
+.drawerPanel.open {
+  transform: translateX(0);
+}
+
+/* -- Drawer panel (sidebar-style, slides in from right) -- */
+.drawerPanel {
+  background: var(--color-surface-raised);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  max-height: min(90dvh, 48rem);
+  max-width: min(92vw, 38rem);
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  position: fixed;
+  right: 0;
+  top: 0;
+  bottom: 0;
+  width: 360px;
+  z-index: var(--z-modal);
+  transform: translateX(100%);
+  transition: transform var(--transition-fast);
+}
+
+.drawerPanel.open {
+  transform: translateX(0);
 }
 
 .head {
