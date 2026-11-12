@@ -5,153 +5,311 @@
  * else -- no expected salary, no expected fee, no payment method, no receipt.
  * So this tab reports *recorded* money and counts person-months with no entry,
  * clearly labelled, and never invents an outstanding balance.
+ *
+ * The layout mirrors the finance workspace: a row of headline figures, a chart
+ * and two breakdown panels, then the latest recorded transactions. Every figure
+ * on screen is computed from the salary and fee sheets passed in.
  */
+import { useMemo, useState } from "react";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
+import Select from "../../components/ui/Select";
+import AccountsStatCard from "./AccountsStatCard";
+import { PaymentHistoryDialog } from "./PaymentHistoryDialog";
 import {
-  formatCurrency,
-  formatCount,
-  formatRange,
-  monthStats,
-  recentTransactions,
-  sheetStats,
-  monthSeries,
+  ArrowUpRight,
+  CalendarClock,
+  Coins,
+  Eye,
+  FileText,
+  Info,
+  Users,
+  Wallet,
+} from "lucide-react";
+import {
   breakdownBy,
+  compactCurrency,
+  coverageStats,
+  formatCount,
+  formatCurrency,
+  monthSeries,
+  monthStats,
+  paidOnLabel,
+  recentTransactions,
+  recordedEntries,
+  sheetStats,
   shortMonth,
-  fromPaise,
 } from "../../utils/accountsOverview";
 import styles from "./OverviewTab.module.css";
 
-function StatCard({ label, value, sub, hint }) {
-  return (
-    <Card className={styles.statCard}>
-      <div className={styles.statBody}>
-        <div className={styles.statCopy}>
-          <span className={styles.statLabel}>{label}</span>
-          <div className={styles.statValue}>{value}</div>
-          {sub && <span className={styles.statSub}>{sub}</span>}
-          {hint && (
-            <span className={styles.statHint}>
-              {hint.icon && <span className={styles.hintIcon} aria-hidden="true">{hint.icon}</span>}
-              {hint.text}
-            </span>
-          )}
-        </div>
-      </div>
-    </Card>
-  );
+function monthShortYear(month) {
+  if (!month) return "";
+  return `${shortMonth(month)} ${String(month).slice(0, 4)}`;
 }
 
-function StatGrid({ salarySheet, feeSheet, month }) {
-  const salaryStats = sheetStats(salarySheet);
-  const feeStats = sheetStats(feeSheet);
-  const salaryMonth = monthStats(salarySheet, month);
-  const staffPaid = salaryMonth.recorded;
+/**
+ * A recorded month-over-month change, or null when there is nothing to compare.
+ *
+ * `goodWhenUp` is about meaning, not direction: more fee collection is good,
+ * more unrecorded staff is not. The arrow still points where the number went.
+ */
+function changeFor(current, previous, goodWhenUp, previousMonth) {
+  if (previous === null || previous === undefined || current === null || current === undefined) {
+    return null;
+  }
+  if (previous === 0) {
+    if (!current) return null;
+    return {
+      direction: "up",
+      text: "new",
+      label: previousMonth ? `vs ${monthShortYear(previousMonth)}` : "",
+      good: goodWhenUp,
+    };
+  }
+  const pct = ((current - previous) / previous) * 100;
+  const direction = pct >= 0 ? "up" : "down";
+  return {
+    direction,
+    text: `${Math.abs(pct).toFixed(1)}%`,
+    label: previousMonth ? `vs ${monthShortYear(previousMonth)}` : "",
+    good: direction === "up" ? goodWhenUp : !goodWhenUp,
+  };
+}
+
+/** The four headline figures, each with a real recorded two-month change. */
+export function OverviewStats({ salarySheet, feeSheet, month }) {
+  const salaryStats = useMemo(() => sheetStats(salarySheet), [salarySheet]);
+  const feeStats = useMemo(() => sheetStats(feeSheet), [feeSheet]);
+  const salaryMonth = useMemo(() => monthStats(salarySheet, month), [salarySheet, month]);
+
+  const months = feeSheet?.months || salarySheet?.months || [];
+  const previousMonth = months[months.length - 2] || "";
+  const latestMonth = months[months.length - 1] || "";
+  const feeSeries = useMemo(() => monthSeries(feeSheet), [feeSheet]);
+  const salarySeries = useMemo(() => monthSeries(salarySheet), [salarySheet]);
+
+  const feeNow = feeSeries[feeSeries.length - 1]?.amount ?? null;
+  const feePrev = feeSeries[feeSeries.length - 2]?.amount ?? null;
+  const salaryNow = salarySeries[salarySeries.length - 1]?.amount ?? null;
+  const salaryPrev = salarySeries[salarySeries.length - 2]?.amount ?? null;
+  const feeGapNow = latestMonth ? monthStats(feeSheet, latestMonth).unrecorded : null;
+  const feeGapPrev = previousMonth ? monthStats(feeSheet, previousMonth).unrecorded : null;
+  const salaryGapNow = latestMonth ? monthStats(salarySheet, latestMonth).unrecorded : null;
+  const salaryGapPrev = previousMonth ? monthStats(salarySheet, previousMonth).unrecorded : null;
 
   return (
-    <div className={styles.statGrid}>
-      <StatCard
-        label="Total fee collection"
-        value={formatCurrency(feeStats.total)}
-        sub={`${formatCount(feeStats.payments)} recorded payments`}
-        hint={{ text: "Across the selected period. Recorded amounts only." }}
-      />
-      <StatCard
-        label="Outstanding student fees"
-        value={formatCount(feeStats.unrecordedPersonMonths)}
-        sub={`${feeStats.peopleWithGaps} of ${feeStats.people} students have a month without an entry`}
-        tone="warn"
-        hint={{
-          icon: "!",
-          text: "Unrecorded person-months, not a balance. The service holds no expected fee, so no currency outstanding can be computed honestly.",
-        }}
-      />
-      <StatCard
-        label="Total staff payroll"
-        value={formatCurrency(salaryStats.total)}
-        sub={`${formatCount(salaryStats.payments)} recorded payments`}
-        hint={{ text: "Across the selected period. Recorded amounts only." }}
-      />
-      <StatCard
-        label="Staff salary paid this month"
-        value={formatCurrency(salaryMonth.total)}
-        sub={`${formatCount(staffPaid)} of ${formatCount(salaryMonth.people)} staff recorded`}
-        hint={{ text: `Recorded in ${shortMonth(month)}.` }}
-      />
-      <StatCard
-        label="Pending salary payments"
-        value={formatCount(salaryStats.unrecordedPersonMonths)}
-        sub={`${salaryStats.peopleWithGaps} of ${salaryStats.people} staff have a month without an entry`}
-        tone="warn"
-        hint={{
-          icon: "!",
-          text: "Unrecorded person-months, not a balance. The service holds no expected salary, so no currency pending can be computed honestly.",
-        }}
-      />
+    <div className={styles.statsBlock}>
+      <div className={styles.statGrid}>
+        <AccountsStatCard
+          icon={Coins}
+          tone="success"
+          label="Total fee collection"
+          value={formatCurrency(feeStats.total)}
+          sub={`${formatCount(feeStats.payments)} recorded payments`}
+          trend={changeFor(feeNow, feePrev, true, previousMonth)}
+        />
+        <AccountsStatCard
+          icon={FileText}
+          tone="danger"
+          label="Outstanding student fees"
+          value={formatCount(feeStats.unrecordedPersonMonths)}
+          sub="Unrecorded person-months"
+          trend={changeFor(feeGapNow, feeGapPrev, false, previousMonth)}
+        />
+        <AccountsStatCard
+          icon={Users}
+          tone="info"
+          label="Total staff payroll"
+          value={formatCurrency(salaryStats.total)}
+          sub={`Staff salary paid this month ${formatCurrency(salaryMonth.total)}`}
+          trend={changeFor(salaryNow, salaryPrev, false, previousMonth)}
+        />
+        <AccountsStatCard
+          icon={CalendarClock}
+          tone="warn"
+          label="Pending salary payments"
+          value={formatCount(salaryStats.unrecordedPersonMonths)}
+          sub="Unrecorded person-months"
+          trend={changeFor(salaryGapNow, salaryGapPrev, false, previousMonth)}
+        />
+      </div>
+      <p className={styles.statNote}>
+        Recorded amounts only. Unrecorded person-months are shown as counts, not invented balances.
+        The service stores no expected fee or salary, so no currency pending can be computed.
+      </p>
     </div>
   );
 }
 
-function TrendChart({ salarySheet, feeSheet }) {
-  const series = monthSeries(feeSheet);
-  const salaryByMonth = new Map(monthSeries(salarySheet).map((item) => [item.month, item]));
-  const max = Math.max(
-    1,
-    ...series.map((item) => item.amount),
-    ...series.map((_, i) => {
-      const s = salaryByMonth.get(series[i]?.month);
-      return s ? s.amount : 0;
-    }),
-  );
+/**
+ * A round top value and a set of round gridlines for the chart.
+ *
+ * Picking ticks from the raw maximum gives non-round labels, which read as
+ * noise on an axis. Rounding the *step* instead keeps every label a round
+ * figure and leaves a little headroom above the tallest point.
+ */
+function niceScale(maximum) {
+  const safe = Number.isFinite(maximum) && maximum > 0 ? maximum : 1;
+  const raw = safe / 4;
+  const exponent = 10 ** Math.floor(Math.log10(raw));
+  const fraction = raw / exponent;
+  const step =
+    (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * exponent;
+  const top = Math.ceil(safe / step) * step;
+  const ticks = [];
+  for (let value = 0; value <= top + step / 2; value += step) ticks.push(value);
+  return { top, ticks };
+}
 
-  if (series.length === 0 || series.every((item) => item.amount === 0)) {
+function TrendChart({ salarySheet, feeSheet, metric, onMetricChange }) {
+  const series = useMemo(
+    () => monthSeries(metric === "payroll" ? salarySheet : feeSheet),
+    [metric, salarySheet, feeSheet],
+  );
+  const chartTitle =
+    metric === "payroll" ? "Monthly payroll trend" : "Monthly collection trend";
+
+  if (!series.length) {
     return (
-      <Card className={styles.trendCard}>
-        <h3 className={styles.sectionTitle}>Monthly collection trend</h3>
+      <Card className={styles.panel}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelTitleRow}>
+            <h3 className={styles.panelTitle}>{chartTitle}</h3>
+          </div>
+        </div>
         <EmptyState>No recorded payments in the selected period.</EmptyState>
       </Card>
     );
   }
 
+  const values = series.map((item) => Number(item.amount) || 0);
+  const { top: max, ticks } = niceScale(Math.max(...values, 1));
+  const n = values.length;
+  const width = 720;
+  const height = 268;
+  const pad = { top: 30, right: 20, bottom: 36, left: 54 };
+  const plotW = width - pad.left - pad.right;
+  const plotH = height - pad.top - pad.bottom;
+  const xFor = (index) =>
+    pad.left + (n === 1 ? plotW / 2 : (index * plotW) / (n - 1));
+  const yFor = (value) => pad.top + plotH * (1 - value / max);
+  const points = values.map((value, index) => [xFor(index), yFor(value)]);
+  const line = points
+    .map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`)
+    .join(" ");
+  const baseY = pad.top + plotH;
+  const area = `${line} L${xFor(n - 1).toFixed(1)} ${baseY} L${xFor(0).toFixed(1)} ${baseY} Z`;
+
+  const latest = series[n - 1];
+  const [latestX, latestY] = points[n - 1];
+  const tipW = 156;
+  const tipH = 50;
+  let tipX = latestX + 14;
+  if (tipX + tipW > width - 6) tipX = latestX - tipW - 14;
+  if (tipX < 6) tipX = 6;
+  let tipY = latestY - tipH - 14;
+  if (tipY < 6) tipY = latestY + 14;
+  if (tipY + tipH > height - 6) tipY = height - tipH - 6;
+
   return (
-    <Card className={styles.trendCard}>
-      <h3 className={styles.sectionTitle}>Monthly collection trend</h3>
-      <div className={styles.chart}>
-        {series.map((item) => {
-          const salary = salaryByMonth.get(item.month);
-          const feeHeight = (item.amount / max) * 100;
-          const payHeight = (salary ? salary.amount : 0) / max * 100;
-          return (
-            <div key={item.month} className={styles.monthBar}>
-              <span className={styles.monthLabel}>{item.short}</span>
-              <div className={styles.bars}>
-                <div
-                  className={styles.bar}
-                  style={{ height: `${feeHeight}%` }}
-                  title={`${item.label}: ₹${item.amount.toFixed(2)} (${item.payments} payments)`}
-                />
-                <div
-                  className={styles.barPayroll}
-                  style={{ height: `${payHeight}%` }}
-                  title={`${item.label} payroll: ₹${(salary ? salary.amount : 0).toFixed(2)} (${salary ? salary.payments : 0} payments)`}
-                />
-              </div>
-              <span className={styles.monthValue}>{formatCurrency(item.amount)}</span>
-            </div>
-          );
-        })}
+    <Card className={styles.panel}>
+      <div className={styles.panelHead}>
+        <div className={styles.panelTitleRow}>
+          <h3 className={styles.panelTitle}>{chartTitle}</h3>
+          <Info size={14} className={styles.infoIcon} aria-hidden="true" />
+        </div>
+        <div className={styles.metricWrap}>
+          <Select
+            className={styles.metricSelect}
+            value={metric}
+            onChange={(event) => onMetricChange(event.target.value)}
+            aria-label="Trend metric"
+          >
+            <option value="fees">Fee collection</option>
+            <option value="payroll">Staff payroll</option>
+          </Select>
+        </div>
       </div>
-      <div className={styles.chartLegend}>
-        <span className={styles.legendItem}>
-          <span className={styles.legendDot} style={{ background: "var(--color-primary)" }} /> Fees
-        </span>
-        <span className={styles.legendItem}>
-          <span className={styles.legendDot} style={{ background: "var(--color-secondary)" }} /> Payroll
-        </span>
+
+      <div className={styles.chartWrap}>
+        <svg
+          className={styles.chartSvg}
+          viewBox={`0 0 ${width} ${height}`}
+          role="img"
+          aria-label={`Monthly ${metric === "payroll" ? "staff payroll" : "fee collection"} trend`}
+        >
+          <defs>
+            <linearGradient id="accountsTrendFill" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" className={styles.areaTop} />
+              <stop offset="100%" className={styles.areaBottom} />
+            </linearGradient>
+          </defs>
+
+          {ticks.map((value) => {
+            const y = yFor(value);
+            return (
+              <g key={value}>
+                <line
+                  x1={pad.left}
+                  x2={width - pad.right}
+                  y1={y}
+                  y2={y}
+                  className={styles.gridLine}
+                />
+                <text x={pad.left - 10} y={y + 4} className={styles.axisText} textAnchor="end">
+                  {compactCurrency(value)}
+                </text>
+              </g>
+            );
+          })}
+
+          <path d={area} fill="url(#accountsTrendFill)" />
+          <path d={line} className={styles.line} />
+
+          {points.map(([x, y], index) => (
+            <circle
+              key={series[index].month}
+              cx={x}
+              cy={y}
+              r={index === n - 1 ? 5 : 3}
+              className={index === n - 1 ? styles.lastDot : styles.dot}
+            />
+          ))}
+
+          {series.map((item, index) => (
+            <text
+              key={item.month}
+              x={xFor(index)}
+              y={height - 10}
+              className={styles.axisText}
+              textAnchor="middle"
+            >
+              {item.short}
+            </text>
+          ))}
+
+          <g>
+            <rect
+              x={tipX}
+              y={tipY}
+              width={tipW}
+              height={tipH}
+              rx={10}
+              className={styles.tooltipBox}
+            />
+            <text x={tipX + 12} y={tipY + 20} className={styles.tooltipMonth}>
+              {monthShortYear(latest.month)}
+            </text>
+            <text x={tipX + 12} y={tipY + 39} className={styles.tooltipValue}>
+              {formatCurrency(latest.amount)}
+            </text>
+          </g>
+        </svg>
       </div>
-      <p className={styles.chartNote}>
-        Recorded amounts per month across {series.length} months. A month with
-        no bar has no recorded payment, not a zero payment.
+
+      <p className={styles.panelNote}>
+        Recorded amounts per month across {n} months. A point on the baseline is a
+        month with no recorded payment, not a zero payment.
       </p>
     </Card>
   );
@@ -160,106 +318,285 @@ function TrendChart({ salarySheet, feeSheet }) {
 function BreakdownList({ title, items, empty }) {
   if (!items || items.length === 0) {
     return (
-      <Card className={styles.breakdownCard}>
-        <h3 className={styles.sectionTitle}>{title}</h3>
+      <Card className={styles.panel}>
+        <div className={styles.panelHead}>
+          <div className={styles.panelTitleRow}>
+            <h3 className={styles.panelTitle}>{title}</h3>
+          </div>
+        </div>
         <EmptyState>{empty}</EmptyState>
       </Card>
     );
   }
-  const total = items.reduce((sum, item) => sum + item.paise, 0);
+
+  const total = items.reduce((sum, item) => sum + Number(item.total || 0), 0);
+
   return (
-    <Card className={styles.breakdownCard}>
-      <h3 className={styles.sectionTitle}>{title}</h3>
+    <Card className={styles.panel}>
+      <div className={styles.panelHead}>
+        <div className={styles.panelTitleRow}>
+          <h3 className={styles.panelTitle}>{title}</h3>
+        </div>
+      </div>
       <div className={styles.breakdownList}>
-        {items.map((item) => (
-          <div key={item.label} className={styles.breakdownRow}>
-            <span className={styles.breakdownLabel}>{item.label}</span>
-            <span className={styles.breakdownMeta}>
-              {formatCount(item.payments)} payments · {formatCount(item.people)} people
-            </span>
-            <span className={styles.breakdownValue}>{formatCurrency(item.total)}</span>
-          </div>
-        ))}
+        {items.map((item) => {
+          const share = total > 0 ? Math.round((Number(item.total || 0) / total) * 100) : 0;
+          return (
+            <div key={item.label} className={styles.breakdownRow}>
+              <span className={styles.breakdownLabel} title={item.label}>{item.label}</span>
+              <span className={styles.breakdownValue}>{compactCurrency(item.total)}</span>
+              <span className={styles.breakdownChip}>{share}%</span>
+            </div>
+          );
+        })}
         <div className={`${styles.breakdownRow} ${styles.breakdownTotal}`}>
           <span className={styles.breakdownLabel}>Total</span>
-          <span className={styles.breakdownMeta} />
-          <span className={styles.breakdownValue}>{formatCurrency(fromPaise(total))}</span>
+          <span className={styles.breakdownValue}>{compactCurrency(total)}</span>
+          <span className={styles.breakdownChip}>100%</span>
         </div>
       </div>
     </Card>
   );
 }
 
-function RecentTransactions({ salarySheet, feeSheet }) {
-  const transactions = recentTransactions(salarySheet, feeSheet, 10);
+function donutSegments(parts, radius) {
+  const circumference = 2 * Math.PI * radius;
+  let offset = 0;
+  return parts.map((part) => {
+    const length = part.count > 0 ? (part.count / part.total) * circumference : 0;
+    const segment = {
+      ...part,
+      dasharray: `${length} ${circumference - length}`,
+      dashoffset: -offset,
+    };
+    offset += length;
+    return segment;
+  });
+}
+
+function CoverageCard({ feeSheet }) {
+  const coverage = useMemo(() => coverageStats(feeSheet), [feeSheet]);
+  const total = coverage.total;
+  const parts = [
+    { key: "full", label: "Fully recorded", count: coverage.fully, className: styles.segFull },
+    { key: "partial", label: "Partial", count: coverage.partial, className: styles.segPartial },
+    { key: "none", label: "No entries", count: coverage.none, className: styles.segNone },
+  ].map((part) => ({ ...part, total }));
+  const segments = donutSegments(parts, 54).filter((part) => part.count > 0);
+
+  return (
+    <Card className={styles.panel}>
+      <div className={styles.panelHead}>
+        <div className={styles.panelTitleRow}>
+          <h3 className={styles.panelTitle}>Payment coverage (students)</h3>
+        </div>
+      </div>
+
+      {total === 0 ? (
+        <EmptyState>No students in the selected period.</EmptyState>
+      ) : (
+        <div className={styles.coverageBody}>
+          <div className={styles.donutWrap}>
+            <svg className={styles.donut} viewBox="0 0 160 160" role="img" aria-label="Student fee coverage">
+              <circle cx="80" cy="80" r="54" className={styles.donutTrack} />
+              <g transform="rotate(-90 80 80)">
+                {segments.map((segment) => (
+                  <circle
+                    key={segment.key}
+                    cx="80"
+                    cy="80"
+                    r="54"
+                    className={`${styles.donutSegment} ${segment.className}`}
+                    strokeDasharray={segment.dasharray}
+                    strokeDashoffset={segment.dashoffset}
+                  />
+                ))}
+              </g>
+              <text x="80" y="77" className={styles.donutValue} textAnchor="middle">
+                {formatCount(total)}
+              </text>
+              <text x="80" y="95" className={styles.donutLabel} textAnchor="middle">
+                Students
+              </text>
+            </svg>
+          </div>
+
+          <ul className={styles.legend}>
+            {parts.map((part) => {
+              const share = total > 0 ? Math.round((part.count / total) * 100) : 0;
+              return (
+                <li key={part.key} className={styles.legendRow}>
+                  <span className={`${styles.legendDot} ${part.className}`} aria-hidden="true" />
+                  <span className={styles.legendName}>{part.label}</span>
+                  <span className={styles.legendShare}>
+                    {share}% ({formatCount(part.count)})
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      <p className={styles.panelNote}>
+        Coverage across the recorded months. The service holds no expected fee, so
+        paid, partial and unpaid cannot be told apart.
+      </p>
+    </Card>
+  );
+}
+
+/** The chart and the two breakdown panels, switching together with the metric. */
+export default function OverviewTab({ salarySheet, feeSheet }) {
+  const [metric, setMetric] = useState("fees");
+  const feeByClass = useMemo(
+    () => breakdownBy(feeSheet, "class_name", "No class assigned", "Other classes"),
+    [feeSheet],
+  );
+  const salaryByRole = useMemo(
+    () => breakdownBy(salarySheet, "designation", "Role not set", "Other roles"),
+    [salarySheet],
+  );
+
+  const payroll = metric === "payroll";
+
+  return (
+    <div className={styles.overview}>
+      <div className={styles.triple}>
+        <TrendChart
+          salarySheet={salarySheet}
+          feeSheet={feeSheet}
+          metric={metric}
+          onMetricChange={setMetric}
+        />
+        <BreakdownList
+          title={payroll ? "Payroll by role" : "Fee collection by class"}
+          items={payroll ? salaryByRole : feeByClass}
+          empty={payroll
+            ? "No staff salary records in the period."
+            : "No student fee records in the period."}
+        />
+        <CoverageCard feeSheet={feeSheet} />
+      </div>
+    </div>
+  );
+}
+
+/** The latest recorded payments across both sheets, as a table. */
+export function RecentTransactions({ salarySheet, feeSheet, onViewAll }) {
+  const transactions = useMemo(
+    () => recentTransactions(salarySheet, feeSheet, 6),
+    [salarySheet, feeSheet],
+  );
+  const [history, setHistory] = useState(null);
+
+  function openHistory(item) {
+    const sheet = item.kind === "salary" ? salarySheet : feeSheet;
+    const idKey = item.kind === "salary" ? "staff_id" : "student_id";
+    const nameKey = item.kind === "salary" ? "staff_name" : "student_name";
+    const metaKey = item.kind === "salary" ? "designation" : "class_name";
+    const row = (sheet?.rows || []).find(
+      (candidate) => String(candidate[idKey]) === String(item.id),
+    );
+    const entries = row ? recordedEntries(row, sheet.months) : [];
+    setHistory({
+      kind: item.kind,
+      person: {
+        id: item.id,
+        name: row?.[nameKey] || item.person,
+        [metaKey]: row?.[metaKey] || item.meta,
+      },
+      entries,
+    });
+  }
+
   if (!transactions.length) {
     return (
-      <Card className={styles.historyCard}>
-        <h3 className={styles.sectionTitle}>Recent transactions</h3>
+      <Card className={styles.recentPanel}>
+        <div className={styles.recentHead}>
+          <h3 className={styles.recentTitle}>Recent transactions</h3>
+        </div>
         <EmptyState>No recorded payments yet.</EmptyState>
       </Card>
     );
   }
+
   return (
-    <Card className={styles.historyCard}>
-      <h3 className={styles.sectionTitle}>Recent transactions</h3>
-      <div className={styles.historyList}>
-        {transactions.map((item) => (
-          <div key={item.key} className={styles.historyRow}>
-            <div className={styles.historyCopy}>
-              <span className={styles.historyPerson}>{item.person}</span>
-              <span className={styles.historyMeta}>
-                {item.kind === "salary" ? "Salary" : "Fee"} &nbsp;·&nbsp; {shortMonth(item.month)}
-                {item.note && ` &nbsp;·&nbsp; ${item.note}`}
-              </span>
-            </div>
-            <div className={styles.historyAmount}>
-              {formatCurrency(item.amount)}
-              {item.paidOn && <span className={styles.historyDate}>{item.paidOn}</span>}
-            </div>
-          </div>
-        ))}
+    <Card className={styles.recentPanel}>
+      <div className={styles.recentHead}>
+        <h3 className={styles.recentTitle}>Recent transactions</h3>
+        {onViewAll && (
+          <button type="button" className={styles.viewAll} onClick={onViewAll}>
+            View all transactions
+            <ArrowUpRight size={14} aria-hidden="true" />
+          </button>
+        )}
       </div>
+
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <thead>
+            <tr>
+              <th scope="col">Date</th>
+              <th scope="col">Type</th>
+              <th scope="col">Particulars</th>
+              <th scope="col" className={styles.numeric}>Amount</th>
+              <th scope="col">Status</th>
+              <th scope="col"><span className="sr-only">History</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.map((item) => {
+              const salary = item.kind === "salary";
+              return (
+                <tr key={item.key}>
+                  <td className={styles.dateCell}>
+                    {item.paidOn ? paidOnLabel(item.paidOn) : shortMonth(item.month)}
+                  </td>
+                  <td>
+                    <span className={`${styles.typeBadge} ${salary ? styles.typeSalary : styles.typeFee}`}>
+                      {salary ? <Wallet size={14} aria-hidden="true" /> : <Coins size={14} aria-hidden="true" />}
+                      {salary ? "Staff Payroll" : "Student Fee"}
+                    </span>
+                  </td>
+                  <td className={styles.particulars}>
+                    <span className={styles.person}>{item.person}</span>
+                    <span className={styles.personMeta}>
+                      {[item.meta, item.note || shortMonth(item.month)].filter(Boolean).join(" · ")}
+                    </span>
+                  </td>
+                  <td className={`${styles.numeric} ${salary ? styles.amountOut : styles.amountIn}`}>
+                    {salary ? "−" : "+"}&nbsp;{formatCurrency(item.amount)}
+                  </td>
+                  <td>
+                    <span className={styles.statusPill}>Recorded</span>
+                  </td>
+                  <td className={styles.actionCell}>
+                    <button
+                      type="button"
+                      className={styles.viewButton}
+                      onClick={() => openHistory(item)}
+                      aria-label={`View recorded history for ${item.person}`}
+                    >
+                      <Eye size={16} aria-hidden="true" />
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {history && (
+        <PaymentHistoryDialog
+          open
+          onClose={() => setHistory(null)}
+          person={history.person}
+          kind={history.kind}
+          entries={history.entries}
+        />
+      )}
     </Card>
-  );
-}
-
-export default function OverviewTab({ salarySheet, feeSheet }) {
-  const months = salarySheet?.months || feeSheet?.months || [];
-  const month = months[months.length - 1] || "";
-  const range = formatRange(months);
-  const feeByClass = breakdownBy(feeSheet, "class_name", "No class assigned", "Other classes");
-  const salaryByRole = breakdownBy(salarySheet, "designation", "Role not set", "Other roles");
-
-  return (
-    <div className={styles.overview}>
-      <div className={styles.header}>
-        <h2 className={styles.title}>Overview</h2>
-        <p className={styles.subtitle}>
-          Reporting period {range}. Figures are recorded amounts only; unrecorded
-          person-months are shown as counts, not invented balances.
-        </p>
-      </div>
-
-      <StatGrid salarySheet={salarySheet} feeSheet={feeSheet} month={month} />
-
-      <div className={styles.rowTop}>
-        <TrendChart salarySheet={salarySheet} feeSheet={feeSheet} />
-        <div className={styles.col}>
-          <BreakdownList
-            title="Fee collection by class"
-            items={feeByClass}
-            empty="No student fee records in the period."
-          />
-          <BreakdownList
-            title="Payroll by role"
-            items={salaryByRole}
-            empty="No staff salary records in the period."
-          />
-        </div>
-      </div>
-
-      <RecentTransactions salarySheet={salarySheet} feeSheet={feeSheet} />
-    </div>
   );
 }

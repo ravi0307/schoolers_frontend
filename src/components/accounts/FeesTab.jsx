@@ -10,10 +10,18 @@
  * existing term-deposit flow where the business rules support it.
  */
 import { useCallback, useMemo, useRef, useState } from "react";
+import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import EmptyState from "../../components/ui/EmptyState";
-import FormField from "../../components/ui/FormField";
 import Select from "../../components/ui/Select";
+import AccountsStatCard from "./AccountsStatCard";
+import {
+  AlertCircle,
+  CheckCircle,
+  Search,
+  Wallet,
+  GraduationCap,
+} from "lucide-react";
 import { downloadCsv } from "../../utils/csv";
 import {
   buildFeeCsv,
@@ -22,6 +30,8 @@ import {
   formatCount,
   hasActiveFilters,
   monthStats,
+  paidOnLabel,
+  sheetStats,
   shortMonth,
   statusLabel,
   uniqueValues,
@@ -42,14 +52,8 @@ const STATUS_OPTIONS = [
 function StatusBadge({ status }) {
   const recorded = status === "recorded";
   return (
-    <span className={styles.statusBadge}>
-      <span
-        className={styles.statusDot}
-        style={{
-          background: recorded ? "var(--color-success)" : "var(--color-text-muted)",
-        }}
-        aria-hidden="true"
-      />
+    <span className={`${styles.statusBadge} ${recorded ? styles.statusPaid : styles.statusUnpaid}`}>
+      <span className={styles.statusDot} aria-hidden="true" />
       {statusLabel(status)}
     </span>
   );
@@ -76,6 +80,7 @@ export default function FeesTab({ feeSheet, month, onSaved }) {
   );
 
   const stats = useMemo(() => monthStats(feeSheet, month), [feeSheet, month]);
+  const sheet = useMemo(() => sheetStats(feeSheet), [feeSheet]);
 
   const openPayment = useCallback((row, trigger) => {
     paymentTriggerRef.current = trigger;
@@ -84,8 +89,9 @@ export default function FeesTab({ feeSheet, month, onSaved }) {
       name: row.student_name,
       label: row.admission_no || String(row.student_id),
       class_name: row.class_name || "",
+      recorded: row.amounts?.[month] ?? null,
     });
-  }, []);
+  }, [month]);
 
   const openHistory = useCallback(async (row, trigger) => {
     historyTriggerRef.current = trigger;
@@ -117,6 +123,11 @@ export default function FeesTab({ feeSheet, month, onSaved }) {
     });
   }, []);
 
+  const handlePaymentSaved = useCallback(() => {
+    setPaymentFor(null);
+    onSaved?.();
+  }, [onSaved]);
+
   const handleDepositSaved = useCallback((_plan) => {
     setDepositFor(null);
     onSaved?.();
@@ -127,33 +138,77 @@ export default function FeesTab({ feeSheet, month, onSaved }) {
     downloadCsv(filename, csvRows);
   }, [rows, months, month]);
 
+  const handleClear = useCallback(() => {
+    setQuery("");
+    setClassFilter("all");
+    setStatusFilter("all");
+  }, []);
+
   const hasFilters = hasActiveFilters({ query, className: classFilter, status: statusFilter });
 
   return (
     <div className={styles.tab}>
       <div className={styles.header}>
-        <h2 className={styles.title}>Student Fees</h2>
-        <p className={styles.subtitle}>
-          Recorded fees for {shortMonth(month)}. {formatCount(stats.recorded)} of {formatCount(stats.people)} students recorded a payment this month.
-        </p>
+        <div>
+          <h2 className={styles.title}>Student Fees</h2>
+          <p className={styles.subtitle}>
+            Recorded fees for {shortMonth(month)}. {formatCount(stats.recorded)} of {formatCount(stats.people)} students recorded a payment this month.
+          </p>
+        </div>
       </div>
 
-      <div className={styles.controls}>
-        <div className={styles.controlGroup}>
-          <FormField id="fees-search" label="Search by name, ID or admission number">
-            <input
-              id="fees-search"
-              className={styles.searchInput}
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Name / ID / admission no."
-            />
-          </FormField>
-        </div>
+      <div className={styles.statGrid}>
+        <AccountsStatCard
+          icon={Wallet}
+          label={`Fees recorded · ${shortMonth(month)}`}
+          value={formatCurrency(stats.total)}
+          sub={`${formatCount(stats.recorded)} recorded fee entries`}
+        />
+        <AccountsStatCard
+          icon={CheckCircle}
+          label="Students recorded"
+          value={formatCount(stats.recorded)}
+          sub={`of ${formatCount(stats.people)} students`}
+          tone="success"
+        />
+        <AccountsStatCard
+          icon={AlertCircle}
+          label="Not recorded"
+          value={formatCount(stats.unrecorded)}
+          sub={`of ${formatCount(stats.people)} students have no entry`}
+          note="Counts unrecorded person-months, not a currency balance."
+          tone="warn"
+        />
+        <AccountsStatCard
+          icon={GraduationCap}
+          label="Period collection"
+          value={formatCurrency(sheet.total)}
+          sub={`${formatCount(sheet.payments)} recorded payments`}
+          note="Across the selected reporting window. Recorded amounts only."
+        />
+      </div>
 
-        <div className={styles.controlGroup}>
-          <FormField id="fees-class" label="Class">
+      <Card className={styles.filterCard}>
+        <div className={styles.filterBar}>
+          <div className={styles.searchField}>
+            <label className={styles.fieldLabel} htmlFor="fees-search">
+              Search by name, ID or admission number
+            </label>
+            <span className={styles.searchWrap}>
+              <Search size={16} aria-hidden="true" />
+              <input
+                id="fees-search"
+                className={styles.searchInput}
+                type="search"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Name / ID / admission no."
+              />
+            </span>
+          </div>
+
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor="fees-class">Class</label>
             <Select
               id="fees-class"
               className={styles.filterSelect}
@@ -165,11 +220,10 @@ export default function FeesTab({ feeSheet, month, onSaved }) {
                 <option key={className} value={className}>{className}</option>
               ))}
             </Select>
-          </FormField>
-        </div>
+          </div>
 
-        <div className={styles.controlGroup}>
-          <FormField id="fees-status" label="Status">
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor="fees-status">Status</label>
             <Select
               id="fees-status"
               className={styles.filterSelect}
@@ -180,116 +234,135 @@ export default function FeesTab({ feeSheet, month, onSaved }) {
                 <option key={option.value} value={option.value}>{option.label}</option>
               ))}
             </Select>
-          </FormField>
+          </div>
+
+          <div className={styles.filterActions}>
+            {hasFilters && (
+              <Button variant="subtle" onClick={handleClear}>
+                Clear filters
+              </Button>
+            )}
+            <Button variant="outline" onClick={handleExport} disabled={rows.length === 0}>
+              Export
+            </Button>
+          </div>
+        </div>
+      </Card>
+
+      <Card className={styles.tableCard}>
+        <div className={styles.tableHeader}>
+          <div>
+            <h3 className={styles.tableTitle}>Student fees</h3>
+            <p className={styles.tableSub}>
+              {formatCount(rows.length)} of {formatCount(stats.people)} students · {shortMonth(month)}
+            </p>
+          </div>
+          <span className={styles.periodChip}>{shortMonth(month)}</span>
         </div>
 
-        {hasFilters && (
-          <Button variant="outline" onClick={() => {
-            setQuery("");
-            setClassFilter("all");
-            setStatusFilter("all");
-          }}>
-            Clear filters
-          </Button>
+        {!feeSheet && <EmptyState>Loading fees…</EmptyState>}
+
+        {feeSheet && (
+          <div className={styles.tableWrap}>
+            {!rows.length ? (
+              <EmptyState>
+                {hasFilters ? `No students match “${query.trim()}”.` : "No active students yet."}
+              </EmptyState>
+            ) : (
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Student</th>
+                    <th scope="col">Admission no.</th>
+                    <th scope="col">Class</th>
+                    <th scope="col" className={styles.numeric}>Recorded amount</th>
+                    <th scope="col" className={styles.numeric}>Paid on</th>
+                    <th scope="col" className={styles.numeric}>Status</th>
+                    <th scope="col" className={styles.actionsCol}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((row) => {
+                    const entry = {
+                      amount: row.amounts?.[month],
+                      paidOn: row.paid_on?.[month] || "",
+                      note: row.notes?.[month] || "",
+                    };
+                    const status = entry.amount === null || entry.amount === undefined ? "unrecorded" : "recorded";
+                    return (
+                      <tr key={row.student_id} className={styles.row}>
+                        <td className={styles.personCell}>
+                          <span className={styles.avatar} aria-hidden="true">
+                            {row.student_name?.slice(0, 1).toUpperCase()}
+                          </span>
+                          <div className={styles.person}>
+                            <span className={styles.personName}>{row.student_name}</span>
+                            <span className={styles.personMeta}>{row.class_name || "Class not set"}</span>
+                          </div>
+                        </td>
+                        <td className={styles.idCell}>{row.admission_no || "—"}</td>
+                        <td className={styles.classCell}>{row.class_name || "—"}</td>
+                        <td className={`${styles.amountCell} ${styles.numeric}`}>
+                          {entry.amount === null || entry.amount === undefined ? (
+                            <span className={styles.muted}>—</span>
+                          ) : (
+                            formatCurrency(entry.amount)
+                          )}
+                        </td>
+                        <td className={`${styles.dateCell} ${styles.numeric}`}>
+                          {entry.paidOn ? paidOnLabel(entry.paidOn) : <span className={styles.muted}>—</span>}
+                        </td>
+                        <td className={`${styles.statusCell} ${styles.numeric}`}>
+                          <StatusBadge status={status} />
+                        </td>
+                        <td className={styles.actionsCell}>
+                          <div className={styles.actions}>
+                            <Button
+                              variant="outline"
+                              onClick={(event) => openPayment(row, event.currentTarget)}
+                              title={status === "recorded" ? "Correct this fee" : "Record fee"}
+                              aria-label={`Record fee for ${row.student_name}, ${shortMonth(month)}`}
+                            >
+                              {status === "recorded" ? "Correct" : "Record"}
+                            </Button>
+                            <Button
+                              variant="subtle"
+                              onClick={(event) => openHistory(row, event.currentTarget)}
+                              title="Payment history"
+                              aria-label={`Fee history for ${row.student_name}`}
+                              disabled={historyLoading}
+                            >
+                              History
+                            </Button>
+                            <Button
+                              variant="outline"
+                              onClick={(event) => openDeposit(row, event.currentTarget)}
+                              title={`Record a term deposit for ${row.student_name}`}
+                              aria-label={`Deposit for ${row.student_name}`}
+                              disabled={!plans.data}
+                            >
+                              Deposit
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+          </div>
         )}
 
-        <div className={`${styles.controlGroup} ${styles.controlExport}`}>
-          <Button variant="outline" onClick={handleExport} disabled={rows.length === 0}>
-            Export
-          </Button>
-        </div>
-      </div>
-
-      {!feeSheet && <EmptyState>Loading fees…</EmptyState>}
-
-      {feeSheet && (
-        <div className={styles.tableWrap}>
-          {!rows.length ? (
-            <EmptyState>
-              {hasFilters ? `No students match “${query.trim()}”.` : "No active students yet."}
-            </EmptyState>
-          ) : (
-            <table className={styles.table}>
-              <thead>
-                <tr>
-                  <th scope="col">Student</th>
-                  <th scope="col">Admission no.</th>
-                  <th scope="col">Class</th>
-                  <th scope="col" className={styles.numeric}>Recorded amount</th>
-                  <th scope="col" className={styles.numeric}>Paid on</th>
-                  <th scope="col" className={styles.numeric}>Status</th>
-                  <th scope="col" className={styles.actionsCol}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row) => {
-                  const entry = {
-                    amount: row.amounts?.[month],
-                    paidOn: row.paid_on?.[month] || "",
-                    note: row.notes?.[month] || "",
-                  };
-                  const status = entry.amount === null || entry.amount === undefined ? "unrecorded" : "recorded";
-                  return (
-                    <tr key={row.student_id} className={styles.row}>
-                      <td className={styles.personCell}>
-                        <div className={styles.person}>
-                          <span className={styles.personName}>{row.student_name}</span>
-                          <span className={styles.personMeta}>{row.class_name || ""}</span>
-                        </div>
-                      </td>
-                      <td className={styles.idCell}>{row.admission_no || "—"}</td>
-                      <td className={styles.classCell}>{row.class_name || "—"}</td>
-                      <td className={`${styles.amountCell} ${styles.numeric}`}>
-                        {entry.amount === null || entry.amount === undefined ? (
-                          <span className={styles.muted}>—</span>
-                        ) : (
-                          formatCurrency(entry.amount)
-                        )}
-                      </td>
-                      <td className={`${styles.dateCell} ${styles.numeric}`}>
-                        {entry.paidOn || <span className={styles.muted}>—</span>}
-                      </td>
-                      <td className={`${styles.statusCell} ${styles.numeric}`}>
-                        <StatusBadge status={status} />
-                      </td>
-                      <td className={styles.actionsCell}>
-                        <div className={styles.actions}>
-                          <Button
-                            variant="outline"
-                            onClick={(event) => openPayment(row, event.currentTarget)}
-                            title={status === "recorded" ? "Correct this fee" : "Record fee"}
-                            aria-label={`Record fee for ${row.student_name}, ${shortMonth(month)}`}
-                          >
-                            {status === "recorded" ? "Correct" : "Record"}
-                          </Button>
-                          <Button
-                            variant="subtle"
-                            onClick={(event) => openHistory(row, event.currentTarget)}
-                            title="Payment history"
-                            aria-label={`Fee history for ${row.student_name}`}
-                            disabled={historyLoading}
-                          >
-                            History
-                          </Button>
-                          <Button
-                            variant="outline"
-                            onClick={(event) => openDeposit(row, event.currentTarget)}
-                            title={`Record a term deposit for ${row.student_name}`}
-                            aria-label={`Deposit for ${row.student_name}`}
-                            disabled={!plans.data}
-                          >
-                            Deposit
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
+        {feeSheet && rows.length > 0 && (
+          <div className={styles.tableFoot}>
+            <span>Showing {formatCount(rows.length)} of {formatCount(stats.people)} students</span>
+            <span className={styles.footSummary}>
+              Recorded this month: <strong>{formatCurrency(stats.total)}</strong>
+            </span>
+          </div>
+        )}
+      </Card>
 
       {paymentFor && (
         <AccountPaymentDialog
@@ -297,7 +370,9 @@ export default function FeesTab({ feeSheet, month, onSaved }) {
           person={paymentFor}
           kind="fee"
           month={month}
+          recorded={paymentFor.recorded}
           onClose={() => setPaymentFor(null)}
+          onSaved={handlePaymentSaved}
         />
       )}
       {historyFor && (

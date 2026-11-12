@@ -13,7 +13,13 @@ import {
   formatRange,
 } from "../../utils/accountsOverview";
 import { currentMonthAnchor } from "../../utils/accountsFlow";
-import OverviewTab from "../../components/accounts/OverviewTab";
+import {
+  BarChart3,
+  Download,
+  GraduationCap,
+  Users,
+} from "lucide-react";
+import OverviewTab, { OverviewStats, RecentTransactions } from "../../components/accounts/OverviewTab";
 import PayrollTab from "../../components/accounts/PayrollTab";
 import FeesTab from "../../components/accounts/FeesTab";
 import styles from "./AdminAccounts.module.css";
@@ -31,9 +37,9 @@ const SALARY_MONTHS = 6;
 const FEE_MONTHS = 6;
 
 const TABS = [
-  { key: "overview", label: "Overview" },
-  { key: "payroll", label: "Staff Payroll" },
-  { key: "fees", label: "Student Fees" },
+  { key: "overview", label: "Overview", icon: BarChart3 },
+  { key: "payroll", label: "Staff Payroll", icon: Users },
+  { key: "fees", label: "Student Fees", icon: GraduationCap },
 ];
 
 export default function AdminAccounts() {
@@ -47,6 +53,8 @@ export default function AdminAccounts() {
   const months = salarySheet?.months || feeSheet?.months || [];
   const month = months[months.length - 1] || anchor;
   const range = formatRange(months);
+  const ready = Boolean(salarySheet && feeSheet);
+  const loading = (salaries.loading && !salarySheet) || (fees.loading && !feeSheet);
 
   const handleExportOverview = useCallback(() => {
     if (!salarySheet || !feeSheet) return;
@@ -63,12 +71,16 @@ export default function AdminAccounts() {
           className={styles.pageHeader}
           action={
             <div className={styles.headerActions}>
-              <MonthSelector
-                anchor={anchor}
-                onChange={setAnchor}
-                label="reporting period"
-              />
-              <Button variant="primary" onClick={handleExportOverview} disabled={!salarySheet || !feeSheet}>
+              <div className={styles.periodField}>
+                <span className={styles.periodLabel}>Reporting period</span>
+                <MonthSelector
+                  anchor={anchor}
+                  onChange={setAnchor}
+                  label="reporting period"
+                />
+              </div>
+              <Button variant="primary" className={styles.exportButton} onClick={handleExportOverview} disabled={!ready}>
+                <Download size={16} aria-hidden="true" />
                 Export report
               </Button>
             </div>
@@ -78,42 +90,72 @@ export default function AdminAccounts() {
         {salaries.error && <ErrorBanner message={salaries.error} />}
         {fees.error && <ErrorBanner message={fees.error} />}
 
-        {(salaries.loading && !salarySheet) || (fees.loading && !feeSheet) ? (
-          <Card className={styles.loadingCard}><span className={styles.loadingText}>Loading accounts…</span></Card>
-        ) : null}
-
-        <div className={styles.tabs}>
-          {TABS.map((tab) => (
-            <Button
-              key={tab.key}
-              variant={activeTab === tab.key ? "primary" : "outline"}
-              onClick={() => setActiveTab(tab.key)}
-              aria-pressed={activeTab === tab.key}
-              role="tab"
-              aria-selected={activeTab === tab.key}
-            >
-              {tab.label}
-            </Button>
-          ))}
-        </div>
-
-        {activeTab === "overview" && (
-          <OverviewTab salarySheet={salarySheet} feeSheet={feeSheet} />
+        {activeTab === "overview" && ready && (
+          <OverviewStats salarySheet={salarySheet} feeSheet={feeSheet} month={month} />
         )}
 
-        {activeTab === "payroll" && (
-          <PayrollTab
+        <section className={styles.workspace} aria-label="Finance workspace">
+          <div className={styles.workspaceHead}>
+            <h2 className={styles.workspaceTitle}>Finance workspace</h2>
+            <div className={styles.tabs} role="tablist" aria-label="Accounts sections">
+              {TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`${styles.tabButton} ${active ? styles.tabActive : ""}`.trim()}
+                    onClick={() => setActiveTab(tab.key)}
+                  >
+                    <Icon size={16} aria-hidden="true" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className={styles.workspaceBody}>
+            {!ready ? (
+              loading ? (
+                <Card className={styles.loadingCard}>
+                  <span className={styles.loadingText}>Loading accounts…</span>
+                </Card>
+              ) : null
+            ) : (
+              <>
+                {activeTab === "overview" && (
+                  <OverviewTab salarySheet={salarySheet} feeSheet={feeSheet} />
+                )}
+
+                {activeTab === "payroll" && (
+                  <PayrollTab
+                    salarySheet={salarySheet}
+                    month={month}
+                    onSaved={salaries.refetch}
+                  />
+                )}
+
+                {activeTab === "fees" && (
+                  <FeesTab
+                    feeSheet={feeSheet}
+                    month={month}
+                    onSaved={fees.refetch}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        </section>
+
+        {activeTab === "overview" && ready && (
+          <RecentTransactions
             salarySheet={salarySheet}
-            month={month}
-            onSaved={salaries.refetch}
-          />
-        )}
-
-        {activeTab === "fees" && (
-          <FeesTab
             feeSheet={feeSheet}
-            month={month}
-            onSaved={fees.refetch}
+            onViewAll={() => setActiveTab("fees")}
           />
         )}
       </main>
