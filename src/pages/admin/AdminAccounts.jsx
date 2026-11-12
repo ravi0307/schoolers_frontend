@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as accountsApi from "../../api/accounts";
@@ -50,7 +50,10 @@ export default function AdminAccounts() {
 
   const salarySheet = salaries.data;
   const feeSheet = fees.data;
-  const months = salarySheet?.months || feeSheet?.months || [];
+  const months = useMemo(
+    () => salarySheet?.months || feeSheet?.months || [],
+    [salarySheet, feeSheet],
+  );
   const month = months[months.length - 1] || anchor;
   const range = formatRange(months);
   const ready = Boolean(salarySheet && feeSheet);
@@ -72,7 +75,7 @@ export default function AdminAccounts() {
           action={
             <div className={styles.headerActions}>
               <div className={styles.periodField}>
-                <span className={styles.periodLabel}>Reporting period</span>
+                <span className={styles.periodLabel}>Financial period</span>
                 <MonthSelector
                   anchor={anchor}
                   onChange={setAnchor}
@@ -90,66 +93,63 @@ export default function AdminAccounts() {
         {salaries.error && <ErrorBanner message={salaries.error} />}
         {fees.error && <ErrorBanner message={fees.error} />}
 
+        <div className={styles.tabs} role="tablist" aria-label="Accounts sections">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                className={`${styles.tabButton} ${active ? styles.tabActive : ""}`.trim()}
+                onClick={() => setActiveTab(tab.key)}
+              >
+                <Icon size={16} aria-hidden="true" />
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
         {activeTab === "overview" && ready && (
           <OverviewStats salarySheet={salarySheet} feeSheet={feeSheet} month={month} />
         )}
 
-        <section className={styles.workspace} aria-label="Finance workspace">
-          <div className={styles.workspaceHead}>
-            <h2 className={styles.workspaceTitle}>Finance workspace</h2>
-            <div className={styles.tabs} role="tablist" aria-label="Accounts sections">
-              {TABS.map((tab) => {
-                const Icon = tab.icon;
-                const active = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    className={`${styles.tabButton} ${active ? styles.tabActive : ""}`.trim()}
-                    onClick={() => setActiveTab(tab.key)}
-                  >
-                    <Icon size={16} aria-hidden="true" />
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className={styles.workspaceBody}>
-            {!ready ? (
-              loading ? (
-                <Card className={styles.loadingCard}>
-                  <span className={styles.loadingText}>Loading accounts…</span>
-                </Card>
-              ) : null
-            ) : (
-              <>
-                {activeTab === "overview" && (
-                  <OverviewTab salarySheet={salarySheet} feeSheet={feeSheet} />
-                )}
-
-                {activeTab === "payroll" && (
-                  <PayrollTab
-                    salarySheet={salarySheet}
-                    month={month}
-                    onSaved={salaries.refetch}
-                  />
-                )}
-
-                {activeTab === "fees" && (
-                  <FeesTab
-                    feeSheet={feeSheet}
-                    month={month}
-                    onSaved={fees.refetch}
-                  />
-                )}
-              </>
+        {!ready ? (
+          loading ? (
+            <Card className={styles.loadingCard}>
+              <span className={styles.loadingText}>Loading accounts…</span>
+            </Card>
+          ) : null
+        ) : (
+          <>
+            {activeTab === "overview" && (
+              <section className={styles.workspace} aria-label="Finance workspace">
+                <OverviewTab salarySheet={salarySheet} feeSheet={feeSheet} />
+              </section>
             )}
-          </div>
-        </section>
+
+            {activeTab === "payroll" && (
+              <PayrollTab
+                salarySheet={salarySheet}
+                month={month}
+                onMonthChange={setAnchor}
+                onSaved={salaries.refetch}
+              />
+            )}
+
+            {activeTab === "fees" && (
+              <FeesTab
+                feeSheet={feeSheet}
+                month={month}
+                onMonthChange={setAnchor}
+                onSaved={fees.refetch}
+              />
+            )}
+          </>
+        )}
 
         {activeTab === "overview" && ready && (
           <RecentTransactions

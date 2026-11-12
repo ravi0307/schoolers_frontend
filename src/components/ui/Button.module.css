@@ -19,6 +19,8 @@
 .button:disabled { cursor: not-allowed; opacity: 0.6; }
 .primary { background: var(--color-primary); color: var(--color-text-on-dark); }
 .primary:hover:not(:disabled) { background: var(--color-secondary); }
+.teal { background: var(--pencil-yellow-dark); color: var(--color-text-on-dark); }
+.teal:hover:not(:disabled) { background: var(--color-primary); }
 .outline { background: transparent; border-color: var(--color-border); color: var(--color-primary); }
 .outline:hover:not(:disabled) { background: var(--color-neutral-100); }
 .subtle { background: transparent; color: var(--color-text-muted); }
