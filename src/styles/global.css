@@ -1382,7 +1382,7 @@ select option:disabled,
   padding: 0;
 }
 .confirm-box.fd-box-drawer {
-  animation: fdDrawerIn var(--transition-fast) ease-out;
+  animation: fdDrawerIn 180ms ease-out;
   border: 0;
   border-left: 1px solid var(--line);
   border-radius: 0;

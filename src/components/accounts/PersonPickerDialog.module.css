@@ -25,7 +25,7 @@
 
 /* -- Drawer panel: a full-height column pinned to the right edge -- */
 .drawerPanel {
-  animation: pickerDrawerIn var(--transition-fast) ease-out;
+  animation: pickerDrawerIn 180ms ease-out;
   background: var(--color-surface-raised);
   border-left: var(--border-width-thin) solid var(--color-border);
   box-shadow: var(--shadow-lg);

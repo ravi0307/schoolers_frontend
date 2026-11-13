@@ -527,124 +527,119 @@
   font-size: var(--font-size-xs);
 }
 
-.detailDrawer {
+/* ---- Trip details drawer ----
+   The shared Modal supplies its own .panel geometry, so the overlay-scoped
+   selectors below are deliberate: they keep the drawer pinned to the right at
+   full height regardless of stylesheet order, matching the Accounts drawers. */
+.drawerOverlay.drawerOverlay {
+  align-items: stretch;
+  background: var(--color-overlay-soft);
+  display: flex;
+  inset: 0;
+  justify-content: flex-end;
+  padding: 0;
   position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
+  z-index: var(--z-modal);
+}
+
+.drawerOverlay .detailDrawer {
+  animation: tripDrawerIn 180ms ease-out;
+  background: var(--color-surface-raised);
+  border: 0;
+  border-left: var(--border-width-thin) solid var(--color-border);
+  border-radius: 0;
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
   display: flex;
   flex-direction: column;
-  width: min(32rem, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
   max-width: 100vw;
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-lg);
+  min-width: 0;
+  overflow: hidden;
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: min(26rem, 100vw);
   z-index: var(--z-drawer);
-  animation: tripDrawerIn 220ms ease-out;
-  border-left: var(--border-width-thin) solid var(--color-border);
 }
 
-.drawerHeader {
-  display: flex;
+@keyframes tripDrawerIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawerOverlay .detailDrawer {
+    animation: none;
+  }
+}
+
+.drawerOverlay .drawerHeader {
   align-items: center;
+  background: var(--color-neutral-50);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  display: flex;
+  flex: 0 0 auto;
+  gap: var(--space-3);
   justify-content: space-between;
   padding: var(--space-4);
-  border-bottom: var(--border-width-thin) solid var(--color-border);
-  background: var(--color-neutral-0);
 }
 
-.drawerHeader h2 {
-  font-size: var(--font-size-lg);
-.drawerOverlay {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  z-index: var(--z-drawer-backdrop);
-}
-
-  font-weight: var(--font-weight-bold);
+.drawerOverlay .drawerHeader h2 {
   color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
   margin: 0;
 }
 
-.drawerBody {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
+.drawerOverlay .drawerBody {
   background: var(--color-surface-raised);
+  color: var(--color-text);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+}
+
+.drawerOverlay .closeButton {
+  align-items: center;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  height: 2.25rem;
+  justify-content: center;
+  padding: 0;
+  width: 2.25rem;
+}
+
+.drawerOverlay .closeButton:hover {
+  background: var(--color-neutral-100);
   color: var(--color-text);
 }
 
-.closeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-0);
-  color: var(--color-text-muted);
-  cursor: pointer;
+/* The drawer is narrower than the old side panel, so present one fact per row;
+   a two-column grid here made long values wrap away from their labels. */
+.drawerOverlay .detailFacts {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.closeButton:hover {
-  background: var(--color-neutral-100);
-  color: var(--color-primary);
+.drawerOverlay .detailFacts > div {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
 }
 
-.pageDetailOpen .metricIcon {
-  width: 1.9rem;
-  height: 1.9rem;
-}
-
-.pageDetailOpen .summaryCard > div > span {
-  font-size: 0.625rem;
-}
-
-.pageDetailOpen .summaryCard strong {
-  font-size: 1.1rem;
-}
-
-.pageDetailOpen .filterForm {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.pageDetailOpen .searchField {
-  grid-column: span 1;
-}
-
-.pageDetailOpen .tripTable table {
-  min-width: 0;
-  table-layout: fixed;
-}
-
-.pageDetailOpen .tripTable th,
-.pageDetailOpen .tripTable td {
-  padding: var(--space-2);
-  font-size: 0.625rem;
+.drawerOverlay .detailFacts > div > span,
+.drawerOverlay .detailFacts strong {
   overflow-wrap: anywhere;
-}
-
-.pageDetailOpen .tripRow td:first-child {
-  min-width: 0;
-}
-
-.pageDetailOpen .activitySummary {
-  min-width: 0;
-}
-
-.pageDetailOpen .routeName {
-  min-width: 0;
-}
-
-.pageDetailOpen .statusBadge {
-  font-size: 0.5625rem;
-}
-
-.pageDetailOpen .detailsButton {
-  min-height: 1.75rem;
-  padding: 0 var(--space-2);
-  font-size: 0.625rem;
 }
 
 .drawerHeader {
@@ -1121,12 +1116,6 @@
     justify-content: space-between;
   }
 
-  .detailDrawer {
-    width: 100%;
-    max-width: 100%;
-    border-radius: 0;
-  }
-
   .drawerHeader,
   .detailContent,
   .detailLoading {
@@ -1158,22 +1147,6 @@
   .modalReopenButton {
     flex: 1 1 auto;
   }
-}
-
-.detailDrawer {
-  width: min(32vw, 32rem);
-  max-width: min(32vw, 32rem);
-  min-width: min(28rem, 100vw);
-  background: var(--color-surface);
-}
-
-.drawerHeader {
-  padding: var(--space-3) var(--space-4);
-}
-
-.drawerHeader h2 {
-  margin: 0;
-  font-size: var(--font-size-lg);
 }
 
 .detailContent,
@@ -1415,32 +1388,12 @@
 }
 
 @media (max-width: 56rem) {
-  .detailDrawer {
-    width: min(38vw, 32rem);
-    max-width: min(38vw, 32rem);
-    min-width: min(26rem, 100vw);
-  }
-
-  .pageDetailOpen {
-    width: calc(100% - min(38vw, 32rem));
-  }
-
-  .pageDetailOpen .summaryGrid {
+  .summaryGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .pageDetailOpen .filterForm {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 40rem) {
-  .detailDrawer {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
-
   .detailFacts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
