@@ -454,6 +454,7 @@ export default function FeesTab({ feeSheet, month, onMonthChange, onSaved }) {
           people={pickerPeople}
           onClose={() => setPickerOpen(false)}
           onPick={handlePick}
+          mode="drawer"
         />
       )}
       {paymentFor && (
@@ -465,6 +466,7 @@ export default function FeesTab({ feeSheet, month, onMonthChange, onSaved }) {
           recorded={paymentFor.recorded}
           onClose={() => setPaymentFor(null)}
           onSaved={handlePaymentSaved}
+          mode="drawer"
         />
       )}
       {historyFor && (

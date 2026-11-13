@@ -33,15 +33,53 @@
   min-width: 0;
 }
 
-.periodField {
+/* One label above one control, so the three header controls share a baseline
+   instead of each finding its own height. */
+.controlField {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   min-width: 0;
 }
 
-/* Month and year read as one period control, with the calendar icon and a
-   divider between the two halves instead of two separate fields. */
+.controlLabel {
+  color: var(--color-text-muted-on-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+/* Financial year: calendar icon and select share one input-styled pill. */
+.yearControl {
+  align-items: center;
+  background: var(--color-input-bg);
+  border: var(--border-width-thin) solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  display: flex;
+  gap: var(--space-1);
+  min-height: var(--control-height);
+  min-width: 11rem;
+  padding: 0 var(--space-1) 0 var(--space-3);
+}
+
+.yearControl .yearSelect {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  flex: 1 1 auto;
+  min-height: calc(var(--control-height) - 0.5rem);
+  min-width: 7rem;
+  padding: 0 var(--space-2);
+  width: auto;
+}
+
+.yearControl .yearSelect:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+/* Month and year read as one period control: the calendar icon, then the two
+   dropdowns side by side with a divider between them. */
 .periodControl {
   align-items: center;
   background: var(--color-input-bg);
@@ -50,7 +88,7 @@
   display: flex;
   gap: var(--space-1);
   min-height: var(--control-height);
-  min-width: 0;
+  min-width: 13rem;
   padding: 0 var(--space-1) 0 var(--space-3);
 }
 
@@ -59,7 +97,7 @@
   flex: 0 0 auto;
 }
 
-.periodField .periodControl :global(.week-selector) {
+.periodControl :global(.week-selector) {
   flex: 1 1 auto;
   flex-wrap: nowrap;
   gap: 0;
@@ -67,42 +105,47 @@
   min-width: 0;
 }
 
-.periodField .periodControl :global(.week-selector-pick) {
+.periodControl :global(.week-selector) :global(.week-selector-pick) {
   background: transparent;
   border-color: transparent;
   border-radius: var(--radius-sm);
-  min-height: 2.25rem;
+  box-shadow: none;
+  font-size: var(--font-size-sm);
+  min-height: calc(var(--control-height) - 0.5rem);
+  min-width: 0;
   padding: 0 var(--space-2);
+  width: auto;
 }
 
-.periodField .periodControl :global(.week-selector-pick):hover {
+.periodControl :global(.week-selector) :global(.week-selector-pick):hover:not(:disabled) {
   background: var(--color-neutral-100);
   border-color: transparent;
 }
 
-.periodField .periodControl :global(.week-selector-pick):focus-visible {
+.periodControl :global(.week-selector) :global(.week-selector-pick):focus-visible {
   border-color: transparent;
 }
 
 /* The month name needs more room than the four-digit year. */
-.periodField .periodControl :global(.week-selector-month) {
-  flex-grow: 1.6;
-  min-width: 8rem;
+.periodControl :global(.week-selector) :global(.week-selector-month) {
+  flex: 1 1 auto;
+  min-width: 6rem;
 }
 
-.periodField .periodControl :global(.week-selector-year) {
+.periodControl :global(.week-selector) :global(.week-selector-year) {
   border-left: var(--border-width-thin) solid var(--color-border);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  min-width: 4.5rem;
+  flex: 0 0 auto;
+  min-width: 4.75rem;
 }
 
-.periodField .periodControl :global(.week-selector-year):hover {
+.periodControl :global(.week-selector) :global(.week-selector-year):hover:not(:disabled) {
   border-left-color: var(--color-border);
 }
 
 /* "This month" is a third segment of the period control, not a separate
    button that wraps inside the shell. */
-.periodField .periodControl :global(.week-selector) :global(.btn.ghost) {
+.periodControl :global(.week-selector) :global(.btn.ghost) {
   background: transparent;
   border: 0;
   border-left: var(--border-width-thin) solid var(--color-border);
@@ -112,32 +155,37 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-control);
-  min-height: 2.25rem;
+  min-height: calc(var(--control-height) - 0.5rem);
   min-width: 0;
   padding: 0 var(--space-2);
   white-space: nowrap;
 }
 
-.periodField .periodControl :global(.week-selector) :global(.btn.ghost):hover:not(:disabled) {
+.periodControl :global(.week-selector) :global(.btn.ghost):hover:not(:disabled) {
   background: var(--color-neutral-100);
   color: var(--color-text);
-}
-
-.periodLabel {
-  color: var(--color-text-muted-on-dark);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-}
-
-.headerActions :global(.week-selector) {
-  flex: 0 0 auto;
-  margin: 0;
-  min-width: 0;
 }
 
 .exportButton {
   align-self: flex-end;
   flex: 0 0 auto;
+  min-height: var(--control-height);
+}
+
+.workspaceHead {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.workspaceTitle {
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
 }
 
 .workspace {
@@ -258,16 +306,19 @@
     align-items: stretch;
     gap: var(--space-2);
   }
-  .periodField {
-    width: 100%;
-  }
+  .controlField,
+  .yearControl,
   .periodControl {
     width: 100%;
   }
-  .periodField .periodControl :global(.week-selector) {
+  .yearControl,
+  .periodControl {
+    min-width: 0;
+  }
+  .periodControl :global(.week-selector) {
     width: auto;
   }
-  .periodField .periodControl :global(.week-selector-month) {
+  .periodControl :global(.week-selector-month) {
     min-width: 0;
   }
   .exportButton {

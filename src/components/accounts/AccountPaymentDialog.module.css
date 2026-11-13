@@ -30,60 +30,52 @@
   width: 100%;
 }
 
-/* -- Drawer panel (sidebar-style, slides in from right) -- */
+/* -- Drawer panel: a full-height column pinned to the right edge -- */
 .drawerPanel {
+  animation: paymentDrawerIn var(--transition-fast) ease-out;
   background: var(--color-surface-raised);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-lg);
+  border-left: var(--border-width-thin) solid var(--color-border);
   box-shadow: var(--shadow-lg);
   color: var(--color-text);
   display: flex;
   flex-direction: column;
-  max-height: min(90dvh, 48rem);
-  max-width: min(92vw, 38rem);
+  height: 100dvh;
+  max-height: 100dvh;
   min-width: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
+  overflow: hidden;
   position: fixed;
   right: 0;
   top: 0;
-  bottom: 0;
-  width: 360px;
+  width: min(26rem, 100vw);
   z-index: var(--z-modal);
-  transform: translateX(100%);
-  transition: transform var(--transition-fast);
 }
 
-.drawerPanel.open {
-  transform: translateX(0);
+@keyframes paymentDrawerIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
 }
 
-/* -- Drawer panel (sidebar-style, slides in from right) -- */
-.drawerPanel {
-  background: var(--color-surface-raised);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-lg);
-  color: var(--color-text);
-  display: flex;
-  flex-direction: column;
-  max-height: min(90dvh, 48rem);
-  max-width: min(92vw, 38rem);
-  min-width: 0;
-  overflow: auto;
+@media (prefers-reduced-motion: reduce) {
+  .drawerPanel {
+    animation: none;
+  }
+}
+
+/* The header and footer stay put; the form body is the only scroll area. */
+.drawerPanel .head,
+.drawerPanel .actions {
+  flex: 0 0 auto;
+}
+
+.drawerPanel .body {
+  align-content: start;
+  flex: 1 1 auto;
+  overflow-y: auto;
   overscroll-behavior: contain;
-  position: fixed;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: 360px;
-  z-index: var(--z-modal);
-  transform: translateX(100%);
-  transition: transform var(--transition-fast);
-}
-
-.drawerPanel.open {
-  transform: translateX(0);
 }
 
 .head {
