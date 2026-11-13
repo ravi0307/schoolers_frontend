@@ -487,6 +487,7 @@ export default function FeesTab({ feeSheet, month, onMonthChange, onSaved }) {
           busy={false}
           onClose={() => setDepositFor(null)}
           onSaved={handleDepositSaved}
+          mode="drawer"
         />
       )}
       {depositFor && plans.error && (
