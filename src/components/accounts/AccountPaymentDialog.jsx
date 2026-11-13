@@ -43,6 +43,8 @@ export function AccountPaymentDialog({
   month,             // 'YYYY-MM' — the month being paid
   recorded = null,   // the amount already recorded for this month, if any
   onSaved,           // () => void
+  // "modal" centers the panel; "drawer" slides in from the right
+  mode = "modal",
 }) {
   const [amount, setAmount] = useState("");
   const [paidOn, setPaidOn] = useState(todayIso());
@@ -125,11 +127,14 @@ export function AccountPaymentDialog({
   const typeLine = person.designation || person.class_name || "";
   const amountValue = Number(amount) || 0;
 
+  // Choose panel class based on mode: "modal" centers, "drawer" slides from right
+  const panelClass = mode === "drawer" ? styles.drawerPanel : styles.panel;
+
   return (
     <div className={styles.overlay} onMouseDown={(event) => {
       if (event.target === event.currentTarget) onClose();
     }}>
-      <section ref={boxRef} className={styles.panel} role="dialog" aria-modal="true" aria-labelledby="account-payment-title">
+      <section ref={boxRef} className={panelClass} role="dialog" aria-modal="true" aria-labelledby="account-payment-title">
         <header className={styles.head}>
           <span className={styles.avatar} aria-hidden="true">{initials(person.name)}</span>
           <div className={styles.headCopy}>

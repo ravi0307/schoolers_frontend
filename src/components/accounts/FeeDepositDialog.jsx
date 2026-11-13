@@ -24,7 +24,7 @@ import MonthYearPicker from "../ui/MonthYearPicker";
  * named before the admin can replace it -- a deposit is allowed to land on a
  * month that is already paid (that is a correction), but never by surprise.
  */
-export default function FeeDepositDialog({ student, plans, anchor, busy, onClose, onSaved }) {
+export default function FeeDepositDialog({ student, plans, anchor, busy, onClose, onSaved, mode = "modal" }) {
   const [plan, setPlan] = useState("");
   const [startMonth, setStartMonth] = useState(() => toMonthInputValue(anchor));
   const [amount, setAmount] = useState("");
@@ -128,9 +128,12 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
   }
 
   return (
-    <div className="confirm-overlay" onClick={onClose}>
+    <div
+      className={mode === "drawer" ? "confirm-overlay fd-overlay-drawer" : "confirm-overlay"}
+      onClick={onClose}
+    >
       <div
-        className="confirm-box fd-box"
+        className={mode === "drawer" ? "confirm-box fd-box fd-box-drawer" : "confirm-box fd-box"}
         onClick={(e) => e.stopPropagation()}
         ref={boxRef}
         tabIndex={-1}
@@ -259,20 +262,20 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
           {preview && !warning && !problem && (
             <p className="fd-hint">{depositResultText(preview)}</p>
           )}
+        </div>
 
-          <div className="fd-actions">
-            <button className="btn ghost" type="button" onClick={onClose} disabled={saving}>
-              Cancel
-            </button>
-            <button
-              className="btn gold"
-              type="button"
-              onClick={submit}
-              disabled={!preview || !!problem || saving || busy}
-            >
-              {saving ? "Recording..." : "Record deposit"}
-            </button>
-          </div>
+        <div className="fd-actions">
+          <button className="btn ghost" type="button" onClick={onClose} disabled={saving}>
+            Cancel
+          </button>
+          <button
+            className="btn gold"
+            type="button"
+            onClick={submit}
+            disabled={!preview || !!problem || saving || busy}
+          >
+            {saving ? "Recording..." : "Record deposit"}
+          </button>
         </div>
       </div>
     </div>

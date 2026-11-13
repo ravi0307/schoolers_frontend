@@ -377,6 +377,120 @@
   text-decoration: underline;
 }
 
+/* Filters and actions for the recent transactions table. Every control sits in
+   one row and wraps as a group rather than each taking the full width. */
+.recentToolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  min-width: 0;
+}
+
+.searchField {
+  display: block;
+  flex: 1 1 16rem;
+  min-width: 0;
+  position: relative;
+}
+
+.searchField > svg {
+  color: var(--color-text-muted);
+  left: var(--space-3);
+  pointer-events: none;
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
+}
+
+.searchField input {
+  background: var(--color-input-bg);
+  border: var(--border-width-thin) solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  height: var(--control-height);
+  min-width: 0;
+  padding: 0 var(--space-3) 0 var(--space-8);
+  width: 100%;
+}
+
+.searchField input:focus-visible {
+  outline: var(--border-width-thin) solid var(--color-focus);
+  outline-offset: 0;
+}
+
+/* The shared Select trigger is a direct flex child, so it needs an explicit
+   width and basis here; otherwise its 100% width pushes everything else down. */
+.recentToolbar .filterSelect {
+  flex: 0 0 auto;
+  min-width: 9rem;
+  width: auto;
+}
+
+.recordedChip {
+  align-items: center;
+  background: rgb(var(--color-success-rgb) / 12%);
+  border-radius: var(--radius-full);
+  color: var(--color-success);
+  display: inline-flex;
+  flex: 0 0 auto;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  padding: 0.25rem var(--space-2);
+  white-space: nowrap;
+}
+
+.clearFilters {
+  background: transparent;
+  border: 0;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  padding: var(--space-1) var(--space-2);
+}
+
+.clearFilters:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.exportTransactions {
+  align-items: center;
+  background: var(--color-neutral-100);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  cursor: pointer;
+  display: inline-flex;
+  flex: 0 0 auto;
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  gap: var(--space-1);
+  margin-left: auto;
+  min-height: 2.25rem;
+  padding: 0 var(--space-3);
+  white-space: nowrap;
+}
+
+.exportTransactions:hover {
+  background: var(--color-neutral-0);
+}
+
+.recentNote {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+  margin: var(--space-3) 0 0;
+}
+
 .tableWrap {
   contain: paint;
   min-width: 0;
@@ -414,7 +528,7 @@
   background: var(--color-row-hover);
 }
 
-.numeric {
+.table .numeric {
   text-align: right;
 }
 
@@ -493,7 +607,7 @@
   white-space: nowrap;
 }
 
-.actionCell {
+.table .actionCell {
   text-align: right;
   width: 3rem;
 }
@@ -537,6 +651,12 @@
   .triple > :first-child {
     grid-column: 1 / -1;
   }
+  .searchField {
+    flex-basis: 100%;
+  }
+  .exportTransactions {
+    margin-left: 0;
+  }
 }
 
 @media (max-width: 40rem) {
@@ -554,6 +674,19 @@
   }
   .metricWrap {
     width: 100%;
+  }
+  .recentToolbar {
+    align-items: stretch;
+  }
+  .searchField {
+    flex-basis: 100%;
+  }
+  .recentToolbar .filterSelect {
+    flex: 1 1 8rem;
+    width: 100%;
+  }
+  .exportTransactions {
+    margin-left: 0;
   }
   .table {
     min-width: 38rem;

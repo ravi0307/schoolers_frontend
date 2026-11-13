@@ -1372,7 +1372,51 @@ select option:disabled,
 /* ---- Accounts: recording a fee deposit for a period ---- */
 .fd-box { max-width: 520px; padding: 0; width: 94%; }
 .fd-box:focus { outline: none; }
-.fd-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 18px; }
+
+/* The same deposit form as a right-side drawer: full height, pinned to the
+   edge, with the header fixed and only the form body scrolling. */
+.fd-overlay-drawer {
+  align-items: stretch;
+  backdrop-filter: none;
+  justify-content: flex-end;
+  padding: 0;
+}
+.confirm-box.fd-box-drawer {
+  animation: fdDrawerIn var(--transition-fast) ease-out;
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100vw;
+  overflow: hidden;
+  width: min(30rem, 100vw);
+}
+.fd-box-drawer .fd-body {
+  flex: 1 1 auto;
+  overscroll-behavior: contain;
+  overflow-y: auto;
+}
+/* Keep the two actions pinned to the drawer's bottom edge. */
+.fd-box-drawer .fd-actions {
+  background: var(--paper);
+  border-top: 1px solid var(--line);
+  flex: 0 0 auto;
+  padding: 12px 20px;
+}
+
+@keyframes fdDrawerIn {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-box.fd-box-drawer { animation: none; }
+}
+
+.fd-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 20px 0; }
 .fd-row { display: flex; flex-wrap: wrap; gap: 12px; }
 .fd-row .fd-field { flex: 1 1 160px; }
 .fd-field { display: flex; flex-direction: column; gap: 4px; }
@@ -1436,7 +1480,7 @@ select option:disabled,
   padding: 8px 11px;
 }
 .fd-hint { color: var(--ink-soft); font-size: 12px; margin: 0; }
-.fd-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.fd-actions { display: flex; gap: 8px; justify-content: flex-end; padding: 12px 20px 18px; }
 
 /* ---- Reports: student list + report popup ---- */
 .sr-controls {

@@ -18,7 +18,7 @@ import {
   Mail,
   CalendarDays,
   Inbox,
-  Play,
+  Rocket,
   Banknote,
   Search as SearchIcon,
   Filter,
@@ -37,7 +37,7 @@ const MONTHS = [
 const CATEGORY_ICONS = {
   General: Bell,
   Dues: Banknote,
-  Activation: Play,
+  Activation: Rocket,
 };
 const DEFAULT_CATEGORY_ICON = Mail;
 
@@ -193,6 +193,20 @@ export default function AdminNotifications() {
     setDetail(null);
   }
 
+  // Lock page scroll and close on Escape key when drawer is open
+  useEffect(() => {
+    if (!detail) return undefined;
+    document.body.style.overflow = "hidden";
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") closeDetail();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [detail]);
+
   // --- pagination renderer ---
   const renderPagination = (p) => {
     const { pageCount } = p;
@@ -224,10 +238,10 @@ export default function AdminNotifications() {
         onClick={handleMarkAllRead}
         disabled={loading || unreadCount === 0}
         aria-label="Mark all notifications as read"
-        title="Mark all as read"
+        title="Mark All as Read"
       >
         <CheckCircle size={15} aria-hidden="true" />
-        <span>Mark all as read</span>
+        <span>Mark All as Read</span>
       </button>
     </div>
   );
@@ -457,6 +471,7 @@ export default function AdminNotifications() {
                 const isUnread = !isRead;
                 const Icon = categoryIconOf(n.type);
                 const pillClass = CATEGORY_PILL_CLASS[n.type] || styles.notifPillOther;
+                const rowClass = isUnread ? styles.notifRowUnread : "";
                 const statusClass = isRead ? styles.notifStatusRead : styles.notifStatusUnread;
                 const statusText = isRead ? "Read" : "Unread";
                 const displayTitle = n.message || n.title || n.type || "Untitled notification";
@@ -464,7 +479,7 @@ export default function AdminNotifications() {
                 return (
                   <tr
                     key={n.notification_id}
-                    className={`${styles.notificationTableRow} ${isUnread ? "unread" : ""}`}
+                    className={`${styles.notificationTableRow} ${rowClass}`}
                     onClick={() => openDetail(n)}
                     role="button"
                     tabIndex={-1}
@@ -473,6 +488,7 @@ export default function AdminNotifications() {
                     <td className={styles.notifColNotification}>
                       <div className={styles.notificationCellContent}>
                         <span className={`${styles.notifIcon} ${isUnread ? styles.notifIconUnread : ""}`} aria-hidden="true">
+                          {isUnread && <span className={styles.unreadDot} />}
                           <Icon size={16} strokeWidth={2} />
                         </span>
                         <div className={styles.notifBody}>
@@ -503,7 +519,7 @@ export default function AdminNotifications() {
                     </td>
                     <td className={styles.notifColActions}>
                       <button
-                        className="btn ghost sm"
+                        className={`${styles.notifViewBtn} btn ghost sm`}
                         type="button"
                         onClick={(event) => { event.stopPropagation(); openDetail(n); }}
                         aria-label={`View details for ${displayTitle}`}
@@ -536,55 +552,89 @@ export default function AdminNotifications() {
 function NotificationDetail({ detail, onClose }) {
   const DetailIcon = categoryIconOf(detail.type);
   return (
-    <Modal onClose={onClose} titleId="notification-detail-title" overlayClassName="confirm-overlay" panelClassName={styles.notifDetailBox}>
-      <div className="confirm-title" id="notification-detail-title">Notification Details</div>
-      <div className={styles.notifDetailBody}>
-        <div className={styles.notifDetailRow}>
-          <span className={`${styles.notifIcon}`} aria-hidden="true">
-            <DetailIcon size={24} strokeWidth={2} />
-          </span>
-          <div className={styles.notifDetailInfo}>
-            <div className={styles.notifDetailName}>{detail.message || detail.title || detail.type || "Untitled notification"}</div>
-            <div className={styles.notifDetailSub}>
-              <span className={`${styles.notifPill} ${CATEGORY_PILL_CLASS[detail.type] || styles.notifPillOther}`}>
-                {detail.type || "General"}
-              </span>{" · "}
-              <span>{detail.sender || "Master Admin"}</span>
+    <>
+      <div className={styles.drawerBackdrop} onClick={onClose} aria-hidden="true" />
+      <aside
+        className={styles.drawer}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="notification-detail-title"
+      >
+        <div className={styles.drawerTop}>
+          <div>
+            <h2 id="notification-detail-title" className={styles.drawerTitle}>
+              Notification Details
+            </h2>
+            <p className={styles.drawerSubtitle}>
+              View details regarding this announcement or notification.
+            </p>
+          </div>
+          <button
+            className={styles.closeButton}
+            type="button"
+            onClick={onClose}
+            aria-label="Close notification details"
+          >
+            <XIcon size={18} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className={styles.drawerBody}>
+          <div className={styles.notifDetailBody}>
+            <div className={styles.notifDetailRow}>
+              <span className={`${styles.notifIcon}`} aria-hidden="true">
+                <DetailIcon size={24} strokeWidth={2} />
+              </span>
+              <div className={styles.notifDetailInfo}>
+                <div className={styles.notifDetailName}>
+                  {detail.message || detail.title || detail.type || "Untitled notification"}
+                </div>
+                <div className={styles.notifDetailSub}>
+                  <span className={`${styles.notifPill} ${CATEGORY_PILL_CLASS[detail.type] || styles.notifPillOther}`}>
+                    {detail.type || "General"}
+                  </span>
+                  {" · "}
+                  <span>{detail.sender || "Master Admin"}</span>
+                </div>
+              </div>
+            </div>
+            <div className={styles.notifDetailRow}>
+              <strong className={styles.notifDetailLabel}>Message</strong>
+              <span className={styles.notifDetailValue}>{detail.message || "—"}</span>
+            </div>
+            <div className={styles.notifDetailRow}>
+              <strong className={styles.notifDetailLabel}>Category</strong>
+              <span className={styles.notifDetailValue}>{detail.type || "General"}</span>
+            </div>
+            <div className={styles.notifDetailRow}>
+              <strong className={styles.notifDetailLabel}>Sender</strong>
+              <span className={styles.notifDetailValue}>{detail.sender || "Master Admin"}</span>
+            </div>
+            <div className={styles.notifDetailRow}>
+              <strong className={styles.notifDetailLabel}>Created</strong>
+              <span className={styles.notifDetailValue}>
+                {detail.sent_at || detail.created_at || detail.createdAt || detail.timestamp || detail.date
+                  ? formatDateTime(detail.sent_at || detail.created_at || detail.createdAt || detail.timestamp || detail.date)
+                  : "—"}
+              </span>
+            </div>
+            <div className={styles.notifDetailRow}>
+              <strong className={styles.notifDetailLabel}>Status</strong>
+              <span className={styles.notifDetailValue}>
+                <span className={`${styles.notifPill} ${isDetailRead(detail) ? styles.notifStatusRead : styles.notifStatusUnread}`}>
+                  {isDetailRead(detail) ? "Read" : "Unread"}
+                </span>
+              </span>
             </div>
           </div>
         </div>
-        <div className={styles.notifDetailRow}>
-          <strong className={styles.notifDetailLabel}>Message</strong>
-          <span className={styles.notifDetailValue}>{detail.message || "—"}</span>
+
+        <div className={styles.drawerFooter}>
+          <button className="btn primary" type="button" onClick={onClose}>
+            Close
+          </button>
         </div>
-        <div className={styles.notifDetailRow}>
-          <strong className={styles.notifDetailLabel}>Category</strong>
-          <span className={styles.notifDetailValue}>{detail.type || "General"}</span>
-        </div>
-        <div className={styles.notifDetailRow}>
-          <strong className={styles.notifDetailLabel}>Sender</strong>
-          <span className={styles.notifDetailValue}>{detail.sender || "Master Admin"}</span>
-        </div>
-        <div className={styles.notifDetailRow}>
-          <strong className={styles.notifDetailLabel}>Created</strong>
-          <span className={styles.notifDetailValue}>
-            {detail.sent_at || detail.created_at || detail.createdAt || detail.timestamp || detail.date ? formatDateTime(detail.sent_at || detail.created_at || detail.createdAt || detail.timestamp || detail.date) : "—"}
-          </span>
-        </div>
-        <div className={styles.notifDetailRow}>
-          <strong className={styles.notifDetailLabel}>Status</strong>
-          <span className={styles.notifDetailValue}>
-            <span className={`${styles.notifPill} ${isDetailRead(detail) ? styles.notifStatusRead : styles.notifStatusUnread}`}>
-              {isDetailRead(detail) ? "Read" : "Unread"}
-            </span>
-          </span>
-        </div>
-      </div>
-      <div className="confirm-actions">
-        <button className="btn primary" type="button" onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </Modal>
+      </aside>
+    </>
   );
 }

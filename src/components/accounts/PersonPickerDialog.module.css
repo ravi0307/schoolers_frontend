@@ -9,6 +9,7 @@
   z-index: var(--z-modal);
 }
 
+/* -- Centered modal panel (default) -- */
 .panel {
   background: var(--color-surface-raised);
   border-radius: var(--radius-xl);
@@ -22,10 +23,46 @@
   width: min(32rem, 100%);
 }
 
+/* -- Drawer panel: a full-height column pinned to the right edge -- */
+.drawerPanel {
+  animation: pickerDrawerIn var(--transition-fast) ease-out;
+  background: var(--color-surface-raised);
+  border-left: var(--border-width-thin) solid var(--color-border);
+  box-shadow: var(--shadow-lg);
+  color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  max-height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: min(22rem, 100vw);
+  z-index: var(--z-modal);
+}
+
+@keyframes pickerDrawerIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawerPanel {
+    animation: none;
+  }
+}
+
 .head {
   align-items: center;
   border-bottom: var(--border-width-thin) solid var(--color-border);
   display: flex;
+  flex: 0 0 auto;
   gap: var(--space-3);
   justify-content: space-between;
   padding: var(--space-4);
@@ -61,6 +98,7 @@
 
 .searchWrap {
   border-bottom: var(--border-width-thin) solid var(--color-border);
+  flex: 0 0 auto;
   padding: var(--space-3) var(--space-4);
   position: relative;
 }
@@ -93,9 +131,11 @@
 
 .list {
   display: grid;
+  flex: 1 1 auto;
   gap: var(--space-1);
   min-width: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: var(--space-2);
 }
 
@@ -174,5 +214,8 @@
   }
   .panel {
     max-height: 90vh;
+  }
+  .drawerPanel {
+    width: 100vw;
   }
 }

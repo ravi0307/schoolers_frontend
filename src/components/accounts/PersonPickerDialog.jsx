@@ -25,6 +25,8 @@ export default function PersonPickerDialog({
   people,
   onClose,
   onPick,
+  // "modal" centers the panel; "drawer" slides in from the right
+  mode = "modal",
 }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef(null);
@@ -77,6 +79,9 @@ export default function PersonPickerDialog({
     );
   }, [people, query]);
 
+  // Choose panel class based on mode: "modal" centers, "drawer" slides from right
+  const panelClass = mode === "drawer" ? styles.drawerPanel : styles.panel;
+
   return (
     <div
       className={styles.overlay}
@@ -86,7 +91,7 @@ export default function PersonPickerDialog({
     >
       <section
         ref={boxRef}
-        className={styles.panel}
+        className={panelClass}
         role="dialog"
         aria-modal="true"
         aria-labelledby="person-picker-title"
