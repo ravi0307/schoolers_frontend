@@ -446,7 +446,7 @@ export default function AdminTripHistory() {
   const currentRangeEnd = Math.min(page * pageSize, pageData.total || 0);
 
   return (
-    <div className={`${styles.page} ${selectedTrip ? styles.pageDetailOpen : ""}`}>
+    <div className={styles.page}>
       <PageHeader
         className={styles.pageHeader}
         title="Trip History"

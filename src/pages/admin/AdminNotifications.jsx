@@ -5,7 +5,6 @@ import { useApi } from "../../hooks/useApi";
 import * as notificationsApi from "../../api/notifications";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, Empty } from "../../components/ui/Primitives";
-import Modal from "../../components/ui/Modal";
 import { usePagination } from "../../components/ui/Pagination";
 import Pagination from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
@@ -630,7 +629,7 @@ function NotificationDetail({ detail, onClose }) {
         </div>
 
         <div className={styles.drawerFooter}>
-          <button className="btn primary" type="button" onClick={onClose}>
+          <button className="btn ghost" type="button" onClick={onClose}>
             Close
           </button>
         </div>
