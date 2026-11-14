@@ -146,6 +146,12 @@ export function renderStaffReport(report, doc, options = {}) {
   let y = 56;
   let pageNumber = 1;
 
+  // The header reserves space on every page it is drawn. Content must start
+  // below it or the first line on a continuation page sits inside the logo.
+  const headerH = branding.schoolLogoUrl ? 116 : 0;
+  const contentTop = headerH + 12;
+  y = contentTop;
+
   const lines = (text, maxW) => doc.splitTextToSize(String(text ?? ""), maxW);
 
   const drawHeader = () => {
@@ -193,7 +199,7 @@ export function renderStaffReport(report, doc, options = {}) {
         drawFooter(pageNumber);
         doc.addPage();
         pageNumber++;
-        y = 56;
+        y = contentTop;
         drawHeader();
       }
       doc.setFont("helvetica", bold ? "bold" : italic ? "italic" : "normal");
@@ -207,7 +213,7 @@ export function renderStaffReport(report, doc, options = {}) {
 
   // Draw initial header on first page
   drawHeader();
-  y = branding.schoolLogoUrl ? 116 : 64;
+  y = contentTop;
 
   for (const section of model) {
     if (section.type === "title") {
@@ -230,7 +236,7 @@ export function renderStaffReport(report, doc, options = {}) {
           drawFooter(pageNumber);
           doc.addPage();
           pageNumber++;
-          y = 56;
+          y = contentTop;
           drawHeader();
         }
         autoTable(doc, {

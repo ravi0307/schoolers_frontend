@@ -99,7 +99,7 @@ function ProfileTab({ student }) {
       </section>
 
       <div className={styles.sourceLink}>
-        <a href={`/admin/students/${student.student_id}`} target="_blank" rel="noopener noreferrer">
+        <a href={`/admin/students?search=${encodeURIComponent(student.admission_no || student.name)}`} target="_blank" rel="noopener noreferrer">
           View in Students module →
         </a>
       </div>
@@ -216,7 +216,7 @@ function AcademicTab({ report, term, onTermChange }) {
       ) : null}
 
       <div className={styles.sourceLink}>
-        <a href={`/admin/exam-results?student=${report.student?.student_id}`} target="_blank" rel="noopener noreferrer">
+        <a href={`/admin/exam-results?search=${encodeURIComponent(report.student?.admission_no || report.student?.name)}`} target="_blank" rel="noopener noreferrer">
           View in Exam Results module →
         </a>
       </div>
@@ -310,8 +310,8 @@ function AttendanceTab({ attendance }) {
       ) : null}
 
       <div className={styles.sourceLink}>
-        <a href={`/admin/attendance?student=${attendance.student_id}`} target="_blank" rel="noopener noreferrer">
-          View in Attendance module →
+        <a href={`/admin/students?search=${encodeURIComponent(attendance.student_id)}`} target="_blank" rel="noopener noreferrer">
+          View student in Students module →
         </a>
       </div>
     </div>
@@ -388,21 +388,21 @@ function AdditionalTab({ student }) {
 
       <div className={styles.sourceLink}>
         <a
-          href={`/admin/accounts/student-fees?student=${student.student_id}`}
+          href={`/admin/accounts?search=${encodeURIComponent(student.admission_no || student.name)}`}
           target="_blank"
           rel="noopener noreferrer"
         >
-          View in Student Fees module →
+          View in Accounts module →
         </a>
       </div>
     </div>
   );
 }
 
-export function StudentReportDialog({ studentId, onClose, schoolName, schoolLogoUrl }) {
+export function StudentReportDialog({ studentId, onClose, schoolName, schoolLogoUrl, filterParams }) {
   const { data, loading, error } = useApi(
-    () => reportsApi.studentReport(studentId),
-    [studentId]
+    () => reportsApi.studentReport(studentId, filterParams), // reportsApi.studentReport(studentId)
+    [studentId, filterParams]
   );
   const boxRef = useReportDialogAccessibility(onClose);
   const [term, setTerm] = useState(null);

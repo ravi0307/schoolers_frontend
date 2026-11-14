@@ -59,7 +59,7 @@ function AcademicPerformanceDonut({ data, height = 168 }) {
               ))}
             </Pie>
             <Tooltip
-              formatter={(value, name) => [`${value} students`, name]}
+              formatter={(value, name) => [`${value} classes`, name]}
               contentStyle={{
                 background: "#ffffff",
                 border: "1px solid #dce7ea",
@@ -73,7 +73,7 @@ function AcademicPerformanceDonut({ data, height = 168 }) {
         </ResponsiveContainer>
         <div className={styles.center} aria-hidden="true">
           <span className={styles.centerValue}>{total.toLocaleString()}</span>
-          <span className={styles.centerLabel}>Students</span>
+          <span className={styles.centerLabel}>Classes</span>
         </div>
       </div>
 

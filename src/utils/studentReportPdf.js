@@ -152,8 +152,13 @@ export function renderStudentReport(report, term, doc, options = {}) {
   const W = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const bottom = pageH - 48;
-  let y = 56;
   let pageNumber = 1;
+
+  // The header reserves space on every page it is drawn. Content must start
+  // below it or the first line on a continuation page sits inside the logo.
+  const headerH = branding.schoolLogoUrl ? 116 : 0;
+  const contentTop = headerH + 12;
+  let y = contentTop;
 
   const lines = (text, maxW) => doc.splitTextToSize(String(text ?? ""), maxW);
 
@@ -202,7 +207,7 @@ export function renderStudentReport(report, term, doc, options = {}) {
         drawFooter(pageNumber);
         doc.addPage();
         pageNumber++;
-        y = 56;
+        y = contentTop;
         drawHeader();
       }
       doc.setFont("helvetica", bold ? "bold" : italic ? "italic" : "normal");
@@ -216,7 +221,7 @@ export function renderStudentReport(report, term, doc, options = {}) {
 
   // Draw initial header on first page
   drawHeader();
-  y = branding.schoolLogoUrl ? 116 : 64;
+  y = contentTop;
 
   for (const section of model) {
     if (section.type === "title") {
@@ -268,12 +273,35 @@ export function renderStudentReport(report, term, doc, options = {}) {
         return row;
       });
 
+      // The Average row shows the formatted average (e.g. "80.0"), which is what
+      // the popup computes with averageLabel. The Total row shows the raw sum
+      // of scored marks and the total possible, so the two numbers never
+      // compete for the same cell.
+      const avgScore = section.average;
+      const totalScore = section.totalObtained !== undefined ? String(section.totalObtained) : "—";
+      const totalMax = hasMaxMarks && section.totalMax !== undefined ? String(section.totalMax) : "—";
+      const totalPct = hasPercentage && section.percentage !== undefined && section.percentage !== null
+        ? `${Number(section.percentage).toFixed(1)}%`
+        : "—";
+
+      const averageRow = ["Average"];
+      if (hasMaxMarks) averageRow.push("—");
+      averageRow.push(avgScore);
+      if (hasPercentage) averageRow.push("—");
+      if (hasGrade) averageRow.push("—");
+
+      const totalRow = ["Total"];
+      if (hasMaxMarks) totalRow.push(totalMax);
+      totalRow.push(totalScore);
+      if (hasPercentage) totalRow.push(totalPct);
+      if (hasGrade) totalRow.push("—");
+
       if (rows.length) {
         if (y > bottom - 60) {
           drawFooter(pageNumber);
           doc.addPage();
           pageNumber++;
-          y = 56;
+          y = contentTop;
           drawHeader();
         }
         autoTable(doc, {
@@ -283,13 +311,7 @@ export function renderStudentReport(report, term, doc, options = {}) {
           headStyles: { fillColor: [236, 238, 244], textColor: [40, 40, 40], fontStyle: "bold", fontSize: 10 },
           body: rows,
           bodyStyles: { fontSize: 10, textColor: [40, 40, 40] },
-          foot: [[
-            "Average",
-            ...(hasMaxMarks ? [section.totalMax !== undefined ? String(section.totalMax) : "—"] : []),
-            section.totalObtained !== undefined ? String(section.totalObtained) : "—",
-            ...(hasPercentage ? [section.percentage !== undefined && section.percentage !== null ? `${Number(section.percentage).toFixed(1)}%` : "—"] : []),
-            ...(hasGrade ? ["—"] : []),
-          ]],
+          foot: [averageRow, totalRow],
           footStyles: { fillColor: [245, 246, 249], textColor: [40, 40, 40], fontStyle: "bold", fontSize: 10 },
           columnStyles: {
             ...(hasMaxMarks ? { 1: { halign: "right" } } : {}),

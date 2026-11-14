@@ -70,7 +70,7 @@ function ProfileTab({ staff }) {
       </section>
 
       <div className={styles.sourceLink}>
-        <a href={`/admin/staff/${staff.staff_id}`} target="_blank" rel="noopener noreferrer">
+        <a href={`/admin/staff?search=${encodeURIComponent(staff.name)}`} target="_blank" rel="noopener noreferrer">
           View in Staff module →
         </a>
       </div>
@@ -178,11 +178,11 @@ function SalaryTab({ salary }) {
 
       <div className={styles.sourceLink}>
         <a
-          href={`/admin/accounts/staff-payroll?staff=${salary?.staff_id}`}
+          href={`/admin/accounts?search=${encodeURIComponent(salary?.staff_id)}`}
           target="_blank"
           rel="noopener noreferrer"
         >
-          View in Staff Payroll module →
+          View in Accounts module →
         </a>
       </div>
     </div>
@@ -216,8 +216,8 @@ function AttendanceTab({ attendance }) {
           </p>
         </section>
         <div className={styles.sourceLink}>
-          <a href={`/admin/attendance?staff=${attendance?.staff_id}`} target="_blank" rel="noopener noreferrer">
-            View in Attendance module →
+          <a href={`/admin/staff?search=${encodeURIComponent(attendance?.staff_id)}`} target="_blank" rel="noopener noreferrer">
+            View staff in Staff module →
           </a>
         </div>
       </div>
@@ -277,18 +277,18 @@ function AttendanceTab({ attendance }) {
       ) : null}
 
       <div className={styles.sourceLink}>
-        <a href={`/admin/attendance?staff=${attendance.staff_id}`} target="_blank" rel="noopener noreferrer">
-          View in Attendance module →
+        <a href={`/admin/staff?search=${encodeURIComponent(attendance.staff_id)}`} target="_blank" rel="noopener noreferrer">
+          View staff in Staff module →
         </a>
       </div>
     </div>
   );
 }
 
-export function StaffReportDialog({ staffId, onClose, schoolName, schoolLogoUrl }) {
+export function StaffReportDialog({ staffId, onClose, schoolName, schoolLogoUrl, filterParams }) {
   const { data, loading, error } = useApi(
-    () => reportsApi.staffReport(staffId),
-    [staffId]
+    () => reportsApi.staffReport(staffId, filterParams), // reportsApi.staffReport(staffId)
+    [staffId, filterParams]
   );
   const boxRef = useReportDialogAccessibility(onClose);
   const [activeTab, setActiveTab] = useState("profile");

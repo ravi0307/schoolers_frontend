@@ -357,6 +357,9 @@ export default function AdminReports() {
   const [classId, setClassId] = useState("");
   const [examId, setExamId] = useState("");
 
+  // Track if initial defaults have been applied
+  const [initialized, setInitialized] = useState(false);
+
   // Student table state
   const [studentPage, setStudentPage] = useState(1);
   const [studentPageSize, setStudentPageSize] = useState(10);
@@ -388,8 +391,8 @@ export default function AdminReports() {
 
   // Build filter params for API calls
   const filterParams = useMemo(() => ({
-    academic_year_id: academicYearId || undefined,
-    year_id: academicYearId || undefined,
+    academic_year_id: academicYearId === "all" ? undefined : academicYearId || undefined,
+    year_id: academicYearId === "all" ? undefined : academicYearId || undefined,
     date_from: dateFrom || undefined,
     date_to: dateTo || undefined,
     class_id: classId || undefined,
@@ -441,18 +444,33 @@ export default function AdminReports() {
     ]
   );
 
-  // Set default academic year and date range on load
+  // Set default academic year and date range on initial load
   useEffect(() => {
-    if (!academicYearId && academicYears.data?.length) {
+    if (!initialized && academicYears.data?.length) {
       const defaultYear = defaultYearOption(academicYears.data);
       if (defaultYear) {
         setAcademicYearId(defaultYear.year_id ?? defaultYear.academic_year_id);
         const range = defaultDateRange(academicYears.data);
         if (range.from) setDateFrom(range.from);
         if (range.to) setDateTo(range.to);
+        setInitialized(true);
       }
     }
-  }, [academicYearId, academicYears.data]);
+  }, [initialized, academicYears.data]);
+
+  // Update date range when academic year changes (but not on initial load)
+  useEffect(() => {
+    if (initialized && academicYearId && academicYears.data?.length) {
+      const selectedYear = academicYears.data.find(
+        (y) => (y.year_id ?? y.academic_year_id) === academicYearId
+      );
+      if (selectedYear) {
+        const range = defaultDateRange([selectedYear]);
+        if (range.from) setDateFrom(range.from);
+        if (range.to) setDateTo(range.to);
+      }
+    }
+  }, [initialized, academicYearId, academicYears.data]);
 
   // Reset pagination when filters change
   useEffect(() => { setStudentPage(1); }, [academicYearId, dateFrom, dateTo, classId, examId, studentSearch]);
@@ -535,7 +553,7 @@ export default function AdminReports() {
   const handleStudentDownload = async (student) => {
     setDownloadError("");
     try {
-      const report = await reportsApi.studentReport(student.student_id);
+      const report = await reportsApi.studentReport(student.student_id, filterParams);
       const terms = report?.marks_by_term || EMPTY_LIST;
       const term = terms.length ? terms[terms.length - 1].term : undefined;
       downloadStudentReport(report, term, undefined, { schoolName, schoolLogoUrl });
@@ -547,10 +565,30 @@ export default function AdminReports() {
   const handleStaffDownload = async (staff) => {
     setDownloadError("");
     try {
-      const report = await reportsApi.staffReport(staff.staff_id);
+      const report = await reportsApi.staffReport(staff.staff_id, filterParams);
       downloadStaffReport(report, undefined, { schoolName, schoolLogoUrl });
     } catch (error) {
       setDownloadError(error?.message || "Could not generate that staff report.");
+    }
+  };
+
+  const handleRecentReportDownload = async (report) => {
+    setDownloadError("");
+    try {
+      const type = report?.type || report?.report_type;
+      const id = report?.student_id ?? report?.staff_id ?? report?.person_id;
+      if (!type || !id) return;
+      if (type === "student" || type === "student_report") {
+        const studentReport = await reportsApi.studentReport(id, filterParams);
+        const terms = studentReport?.marks_by_term || EMPTY_LIST;
+        const term = terms.length ? terms[terms.length - 1].term : undefined;
+        downloadStudentReport(studentReport, term, undefined, { schoolName, schoolLogoUrl });
+      } else if (type === "staff" || type === "staff_report") {
+        const staffReport = await reportsApi.staffReport(id, filterParams);
+        downloadStaffReport(staffReport, undefined, { schoolName, schoolLogoUrl });
+      }
+    } catch (error) {
+      setDownloadError(error?.message || "Could not generate that report.");
     }
   };
 
@@ -595,7 +633,7 @@ export default function AdminReports() {
                 onChange={(event) => setAcademicYearId(event.target.value)}
                 aria-label="Academic Year"
               >
-                <option value="">All years</option>
+                <option value="all">All years</option>
                 {academicYears.data?.map((year) => (
                   <option key={year.year_id ?? year.academic_year_id} value={year.year_id ?? year.academic_year_id}>
                     {year.name}
@@ -739,6 +777,7 @@ export default function AdminReports() {
                         <RecentReports
                           reports={dashboard.data?.recent_reports || EMPTY_LIST}
                           onViewAll={() => setActiveTab("students")}
+                          onDownload={handleRecentReportDownload}
                         />
                       </article>
                     </div>
@@ -1185,6 +1224,7 @@ export default function AdminReports() {
             onClose={() => setOpenStudentId(null)}
             schoolName={schoolName}
             schoolLogoUrl={schoolLogoUrl}
+            filterParams={filterParams}
           />
         ) : null}
 
@@ -1194,6 +1234,7 @@ export default function AdminReports() {
             onClose={() => setOpenStaffId(null)}
             schoolName={schoolName}
             schoolLogoUrl={schoolLogoUrl}
+            filterParams={filterParams}
           />
         ) : null}
       </div>
