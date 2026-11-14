@@ -1,6 +1,7 @@
 import { useState } from "react";
 import PilotShell from "../../components/layout/PilotShell";
 import BroadcastFeed from "../../components/ui/BroadcastFeed";
+import PageHeader from "../../components/ui/PageHeader";
 import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
 import * as communicationApi from "../../api/communication";
@@ -44,10 +45,10 @@ export default function PilotBroadcast() {
 
   return (
     <PilotShell>
-      <div className="scr-title">Broadcast</div>
-      <div className="scr-sub">
-        Sent to the school admin, teachers, and parents across the school.
-      </div>
+      <PageHeader
+        title="Broadcast"
+        subtitle="Send a quick update to the school, teachers, and families."
+      />
 
       <form className="card white" onSubmit={sendBroadcast} style={{ marginTop: 14 }}>
         <div className="field">

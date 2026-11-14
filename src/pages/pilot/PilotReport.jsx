@@ -1,11 +1,14 @@
 import PilotShell from "../../components/layout/PilotShell";
+import PageHeader from "../../components/ui/PageHeader";
 import StaffSelfSummary from "../../components/profile/StaffSelfSummary";
 
 export default function PilotReport() {
   return (
     <PilotShell>
-      <div className="scr-title">My Report</div>
-      <div className="scr-sub">Your attendance and salary</div>
+      <PageHeader
+        title="My Report"
+        subtitle="Your attendance, time records, and summary data."
+      />
       <StaffSelfSummary />
     </PilotShell>
   );

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PilotShell from "../../components/layout/PilotShell";
+import PageHeader from "../../components/ui/PageHeader";
 import { useApi } from "../../hooks/useApi";
 import * as leaveApi from "../../api/leave";
 import { useToast } from "../../context/ToastContext";
@@ -47,8 +48,10 @@ export default function PilotLeave() {
 
   return (
     <PilotShell>
-      <div className="scr-title">Leave Request</div>
-      <div className="scr-sub">Sent to School Admin for approval</div>
+      <PageHeader
+        title="Leave Request"
+        subtitle="Send a leave request to your school admin for approval."
+      />
       <form className="card" onSubmit={submit}>
         <div className="grid2">
           <div className="field"><label>From</label><DatePicker type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} aria-label="From" /></div>
