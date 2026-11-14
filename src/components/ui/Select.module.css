@@ -132,3 +132,10 @@
 .optionDisabled:hover {
   background: transparent;
 }
+
+.checkmark {
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: bold;
+  margin-inline-start: var(--space-2);
+}
