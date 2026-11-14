@@ -1,7 +1,839 @@
-.sectionLabel {
-  margin-top: 0;
+/* ============================================================
+   Reporting workspace
+   Light cards on the dark admin shell, matching the target design.
+   ============================================================ */
+
+.page {
+  --reports-accent: #0f7b80;
+  --reports-accent-dark: #0b6367;
+  --reports-card-border: #e2ebee;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  padding-bottom: var(--space-4);
+  color: var(--color-text);
 }
 
-.staffPanel {
-  margin-top: var(--space-8);
+/* ---------- Page header ---------- */
+
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.pageTitle {
+  margin: 0;
+  color: var(--color-text-on-dark);
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  letter-spacing: -0.02em;
+}
+
+.pageSubtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted-on-dark);
+  font-size: var(--font-size-sm);
+}
+
+.headerFilters {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.headerField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.headerLabel {
+  color: var(--color-text-muted-on-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.headerSelect {
+  min-width: 12.5rem;
+  min-height: 2.4rem;
+  background: var(--color-neutral-0);
+}
+
+.dateRange {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.4rem;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+}
+
+.dateIcon {
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-subtle);
+  flex-shrink: 0;
+}
+
+.dateInput {
+  width: 8.6rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.dateInput:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.dateDash {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- Summary cards ---------- */
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: var(--space-3);
+}
+
+/* ---------- Reports & Analytics card ---------- */
+
+.reportsCard {
+  --surface-text-muted: var(--color-text-muted);
+  --ink-soft: var(--color-text-muted);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--reports-card-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+}
+
+.reportsHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.reportsTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.tabs {
+  margin-left: auto;
+}
+
+.reportsBody {
+  min-width: 0;
+  padding-top: var(--space-4);
+}
+
+/* ---------- Overview ---------- */
+
+.overviewTab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.overviewRowTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr) minmax(0, 0.95fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.overviewRowBottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--reports-card-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+}
+
+.panelWide {
+  min-width: 0;
+}
+
+.panelHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.panelTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.panelHint {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-regular);
+}
+
+/* ---------- Tab toolbar ---------- */
+
+.listTab,
+.analyticsTab {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.toolbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-neutral-100);
+}
+
+.toolbarFields {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-3);
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 11rem;
+}
+
+.fieldLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+}
+
+.select {
+  min-height: 2.35rem;
+  background: var(--color-neutral-0);
+}
+
+.searchField {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 1 1 16rem;
+  min-width: 13rem;
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--space-3);
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-subtle);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: 2.35rem;
+  padding: 0 var(--space-3) 0 2.3rem;
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.searchInput::placeholder {
+  color: var(--color-text-placeholder);
+}
+
+.searchInput:focus-visible {
+  border-color: var(--color-focus);
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 25%, transparent);
+  outline-offset: 1px;
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 2.35rem;
+  padding: 0 var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--reports-accent);
+  color: var(--color-neutral-0);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  transition: background var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.primaryButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.primaryButton:hover:not(:disabled) {
+  background: var(--reports-accent-dark);
+}
+
+.primaryButton:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.primaryButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+/* ---------- Tables ---------- */
+
+.tableWrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--reports-card-border);
+  border-radius: var(--radius-md);
+}
+
+.dataTable {
+  width: 100%;
+  min-width: 46rem;
+  border-collapse: collapse;
+  font-size: var(--font-size-table);
+  color: var(--color-text);
+}
+
+.dataTable thead th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--reports-card-border);
+  background: var(--color-neutral-50);
+  color: var(--color-text-subtle);
+  font-size: 0.6875rem;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: 0.05em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.dataTable tbody td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-neutral-100);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.dataTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.tableRow {
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.tableRow:hover {
+  background: var(--color-neutral-50);
+}
+
+.selectedRow {
+  background: #f1faf7;
+}
+
+.personCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.personName {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.contactCell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+}
+
+.contactEmail {
+  color: var(--color-text-subtle);
+}
+
+.checkCell {
+  width: 2.5rem;
+  padding-right: 0 !important;
+}
+
+.checkbox {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--reports-accent);
+  cursor: pointer;
+}
+
+.noRecords {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-meta);
+}
+
+.sortHeader {
+  padding: 0 !important;
+}
+
+.sortButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.sortButton:hover {
+  color: var(--color-text);
+}
+
+.sortButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.sorted {
+  color: var(--color-text);
+}
+
+.sortIcon {
+  font-size: 0.5625rem;
+  color: var(--reports-accent);
+}
+
+.actionHeader {
+  text-align: right !important;
+}
+
+.actionCell {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.iconButton svg {
+  width: 16px;
+  height: 16px;
+}
+
+.iconButton + .iconButton {
+  margin-left: var(--space-1);
+}
+
+.iconButton:hover {
+  border-color: var(--color-neutral-200);
+  background: var(--color-neutral-50);
+  color: var(--reports-accent);
+}
+
+.iconButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+/* ---------- Pagination ---------- */
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-top: var(--space-1);
+}
+
+.paginationSummary {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+}
+
+.pageButtons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pageButton,
+.pageArrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.85rem;
+  height: 1.85rem;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-0);
+  color: var(--color-text-muted);
+  font: inherit;
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
+
+.pageArrow svg {
+  width: 14px;
+  height: 14px;
+}
+
+.pageButton:hover:not(.currentPage),
+.pageArrow:hover:not(:disabled) {
+  border-color: var(--reports-accent);
+  color: var(--reports-accent);
+}
+
+.pageButton:focus-visible,
+.pageArrow:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.currentPage {
+  border-color: var(--reports-accent);
+  background: var(--reports-accent);
+  color: var(--color-neutral-0);
+}
+
+.pageArrow:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.pageEllipsis {
+  padding: 0 var(--space-1);
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-meta);
+}
+
+.rowsControl {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  white-space: nowrap;
+}
+
+.rowsSelect {
+  min-height: 1.85rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-meta);
+}
+
+/* ---------- Analytics ---------- */
+
+.analyticsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: var(--space-3);
+}
+
+.analyticsCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--reports-card-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+}
+
+.analyticsHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.analyticsHead h3 {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.analyticsHead a {
+  color: var(--reports-accent);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.analyticsHead a:hover {
+  text-decoration: underline;
+}
+
+.statList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.statList div {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-50);
+}
+
+.statList dt {
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-meta);
+}
+
+.statList dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.miniTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-meta);
+}
+
+.miniTable th {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-neutral-100);
+  color: var(--color-text-subtle);
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+}
+
+.miniTable td {
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--color-neutral-100);
+  color: var(--color-text-muted);
+}
+
+.miniTable tr:last-child td {
+  border-bottom: 0;
+}
+
+.chipList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ---------- Shared ---------- */
+
+.loadingContainer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-8) 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1180px) {
+  .overviewRowTop {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panelWide {
+    grid-column: 1 / -1;
+  }
+
+  .overviewRowBottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .pageHeader {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .headerFilters {
+    align-items: stretch;
+  }
+
+  .headerField {
+    flex: 1 1 12rem;
+  }
+
+  .headerSelect {
+    width: 100%;
+  }
+
+  .dateRange {
+    flex-wrap: wrap;
+  }
+
+  .reportsHeader {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .tabs {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .overviewRowTop,
+  .overviewRowBottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .toolbar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .toolbarFields {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .field,
+  .searchField {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .primaryButton {
+    width: 100%;
+  }
+
+  .pagination {
+    justify-content: center;
+  }
+
+  .paginationSummary {
+    width: 100%;
+    text-align: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .reportsCard {
+    padding: var(--space-3);
+  }
+
+  .summaryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .dateInput {
+    width: 7.4rem;
+  }
+
+  .pageButtons {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .rowsControl {
+    width: 100%;
+    justify-content: center;
+  }
 }

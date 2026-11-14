@@ -1507,51 +1507,40 @@ test("the deposit dialog picks its start month with the same two dropdowns", () 
 
 // ---- Per-student report ----
 
-test("the reports API client reaches the server's student report endpoint", () => {
+test("the reports API client reaches the server's student report endpoint with filters", () => {
   assertContains("src/api/reports.js", [
-    /export const studentReport = \(studentId\) =>\s*client\.get\(`\/reports\/student\/\$\{studentId\}`\)/,
+    /export const studentReport = \(studentId, params = \{\}\) =>/,
+    /reports\/student\/\$\{studentId\}/,
+    /params: reportParams\(params\)/,
   ]);
 });
 
-test("the reports page lists students with a search rather than being a placeholder", () => {
+test("the reports page lists students with server-paginated table and search", () => {
   const page = source("src/pages/admin/AdminReports.jsx");
-  assert.match(page, /peopleApi\.listStudents\(\)/, "the list must come from the students API");
+  assert.match(page, /reportsApi\.studentReports/, "the list must come from the reports API");
   assert.match(page, /type="search"/, "the list needs a search box");
   assert.match(page, /aria-label="Search students"/);
-  // A stub that renders an empty message is what this page used to be.
-  assert.doesNotMatch(page, /Nothing to report yet/);
+  assert.match(page, /studentPage/, "pagination state");
+  assert.match(page, /studentPageSize/, "page size state");
 });
 
-test("the student list scrolls instead of hiding anyone behind a page boundary", () => {
-  // Slicing to N rows would hide students behind a search the reader has to
-  // already know the name of.
+test("the student list uses server-side pagination", () => {
   const page = source("src/pages/admin/AdminReports.jsx");
-  assert.doesNotMatch(page, /\.slice\(0,\s*VISIBLE/, "the list must not be truncated");
-  assert.doesNotMatch(page, /hidden > 0/, "no hidden-behind-a-search rows");
-  assert.doesNotMatch(page, /scrollHint|scroll for/, "the count note belongs to the accounts grids");
-  assertContains("src/styles/global.css", [
-    /\.sr-list\s*\{[^}]*max-height:[^}]*overflow-y:\s*auto/s,
-  ]);
+  assert.match(page, /listQuery\(\{/);
+  assert.match(page, /page: studentPage/);
+  assert.match(page, /pageSize: studentPageSize/);
+  assert.match(page, /Pagination/, "pagination component rendered");
 });
 
-test("searching the student list matches name, admission number and class", () => {
+test("searching the student list uses server-side search with filters", () => {
   const page = source("src/pages/admin/AdminReports.jsx");
-  // The students API has no class_name, so class names are loaded from /classes
-  // and joined in. Matching class_id as well as the name means both "class 2"
-  // and "Class 2" hit. The joining itself lives in the util, where it is
-  // unit-tested -- node cannot import a .jsx, so a filter defined on the page
-  // would be untestable by construction.
-  assert.match(page, /listClasses\(\)/);
-  assert.match(page, /import \{ classNameFor, filterStudents \} from "\.\.\/\.\.\/utils\/studentReport"/);
-  assert.match(page, /filterStudents\(all, query, classesById\)/);
-  assertContains("src/utils/studentReport.js", [
-    /export function filterStudents/,
-    /export function classNameFor/,
-    /\[s\.name, s\.admission_no, className, s\.class_id\]/,
-  ]);
-  // And a no-match state distinct from "no students at all".
+  // Search is now server-side with the reports API
+  assert.match(page, /search: studentSearch/);
+  assert.match(page, /academic_year_id: academicYearId/);
+  assert.match(page, /class_id: classId/);
+  // No-match state distinct from "no students at all"
   assert.match(page, /No students match that search\./);
-  assert.match(page, /No students yet\./);
+  assert.match(page, /No students found for the selected filters\./);
 });
 
 test("the report popup is a real dialog that closes on Escape", () => {
@@ -1559,21 +1548,22 @@ test("the report popup is a real dialog that closes on Escape", () => {
   const accessibility = source("src/components/reports/useReportDialogAccessibility.js");
   assert.match(dialog, /role="dialog"/);
   assert.match(dialog, /aria-modal="true"/);
-  assert.match(dialog, /import \{ useEffect, useState \} from "react"/, "the report term selector effect must be imported");
-  assert.match(dialog, /useEffect\(\(\) => \{/);
+  assert.match(dialog, /import \{ useEffect, useState, useRef \} from "react"/);
   assert.match(dialog, /useReportDialogAccessibility\(onClose\)/);
   assert.match(accessibility, /event\.key === "Escape"[\s\S]*?closeRef\.current\(\)/, "Escape must close the report");
   // Clicking the backdrop closes; clicking inside must not.
-  assert.match(dialog, /className="confirm-overlay" onMouseDown=/);
+  assert.match(dialog, /className.*overlay.*onMouseDown=/);
   assert.match(dialog, /event\.target === event\.currentTarget/);
   assert.match(dialog, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
 });
 
-test("the report shows details, marks and attendance", () => {
+test("the report shows details, marks and attendance in tabs", () => {
   const dialog = source("src/components/reports/StudentReportDialog.jsx");
-  assert.match(dialog, /<h4 className="sr-h4">Details<\/h4>/);
-  assert.match(dialog, /<h4 className="sr-h4">Marks<\/h4>/);
-  assert.match(dialog, /<h4 className="sr-h4">Attendance<\/h4>/);
+  assert.match(dialog, /ProfileTab|<Tabs/, "tabbed layout");
+  assert.match(dialog, /Profile/, "profile tab");
+  assert.match(dialog, /Academic Performance/, "academic tab");
+  assert.match(dialog, /Attendance/, "attendance tab");
+  assert.match(dialog, /Additional Information/, "additional tab");
   // Guardians are the point of a report card, so every one is rendered.
   assert.match(dialog, /student\.guardians\?\.length/);
   assert.match(dialog, /student\.guardians\.map/);
@@ -1596,8 +1586,8 @@ test("the report never invents a grade, a pass or a rank", () => {
     assert.doesNotMatch(dialog, pattern, `the report must not show ${pattern}`);
   }
   // Instead it says what the scores are and what they are not.
-  assert.match(dialog, /out of 100 as recorded per subject per term/);
-  assert.match(dialog, /no exam, grade band or pass\/fail in the system/);
+  assert.match(dialog, /out of max marks per subject/);
+  assert.match(dialog, /no grade bands configured/);
 });
 
 test("an ungraded term is caveated rather than presented as complete", () => {
@@ -1641,24 +1631,20 @@ test("the popup's Download button renders the term that is on screen", () => {
   // hand the rendered term to the printer -- not invent its own.
   const dialog = source("src/components/reports/StudentReportDialog.jsx");
   assert.match(dialog, /import \{ downloadStudentReport \} from "\.\.\/\.\.\/utils\/studentReportPdf"/);
-  assert.match(dialog, /onClick=\{\(\) => downloadStudentReport\(data, term\)\}/);
+  assert.match(dialog, /downloadStudentReport\(data, term/);
   assert.match(dialog, />\s*Download PDF\s*<\/button>/);
   // The term lives in the dialog so both the selector and the printer agree.
   assert.match(dialog, /onTermChange=\{setTerm\}/);
 });
 
-test("Download and Close are visibly buttons, not ghost text", () => {
-  // Download sits on the report's head and is the action an admin came for, so
-  // it must not render as bare dark text next to the student's name. These
-  // styles are what the earlier invisible-button regression was about.
+test("Download and Close are visibly buttons", () => {
+  // Download sits on the report's head and is the action an admin came for.
   const dialog = source("src/components/reports/StudentReportDialog.jsx");
-  assert.match(dialog, /className="btn gold"/, "Download is the app's add-style action");
-  const css = source("src/styles/global.css");
-  assert.match(css, /\.sr-head \.btn \{/);
-  assert.match(css, /\.sr-head \.btn\.ghost \{/, "Close has a solid fill of its own");
+  assert.match(dialog, /className="btn primary"/, "Download is the app's primary action");
+  assert.match(dialog, /className="btn ghost"/, "Close is a ghost button");
 });
 
-test("the report prints through a pure model, reachable by the tests", () => {
+test("the report prints through a pure model with branding support", () => {
   // The drawing code is thin; buildPdfModel decides what a PDF may and may not
   // contain, and it returns the document as data so node tests can read it
   // without a PDF parser.
@@ -1667,28 +1653,45 @@ test("the report prints through a pure model, reachable by the tests", () => {
   assert.match(pdf, /export function downloadStudentReport/);
   assert.match(pdf, /from "jspdf"/);
   assert.match(pdf, /from "jspdf-autotable"/);
+  assert.match(pdf, /schoolName/, "supports school branding");
+  assert.match(pdf, /schoolLogoUrl/, "supports school logo");
+  assert.match(pdf, /pageNumber/, "supports page numbers");
   assertContains("src/utils/studentReportPdf.js", [
     /\.save\(studentReportFilename\(/,
     /student-report-[a-z0-9-]+\.pdf/,
   ]);
 });
 
+test("attendance heatmap is included in the attendance tab", () => {
+  const dialog = source("src/components/reports/StudentReportDialog.jsx");
+  assert.match(dialog, /import AttendanceHeatmap from "\.\/AttendanceHeatmap"/);
+  assert.match(dialog, /<AttendanceHeatmap/);
+});
+
 // ---- Per-staff report ----
 
-test("the reports API client reaches the server's staff report endpoint", () => {
+test("the reports API client reaches the server's staff report endpoint with filters", () => {
   assertContains("src/api/reports.js", [
-    /export const staffReport = \(staffId\) =>\s*client\.get\(`\/reports\/staff\/\$\{staffId\}`\)/,
+    /export const staffReport = \(staffId, params = \{\}\) =>/,
+    /reports\/staff\/\$\{staffId\}/,
+    /params: reportParams\(params\)/,
   ]);
 });
 
-test("the reports page lists staff next to students with its own search", () => {
+test("the reports page lists staff with server-paginated table and search", () => {
   const page = source("src/pages/admin/AdminReports.jsx");
-  assert.match(page, /peopleApi\.listStaff\(\)/, "the staff list must come from the staff API");
+  assert.match(page, /reportsApi\.staffReports/, "the list must come from the reports API");
   assert.match(page, /aria-label="Search staff"/);
-  assert.match(page, /StaffReportDialog/);
-  assert.match(page, /openStaffId/);
-  // The staff search is filtered by the util (page filters are untestable by import).
-  assert.match(page, /filterStaff\(allStaff, staffQuery\)/);
+  assert.match(page, /staffPage/, "pagination state");
+  assert.match(page, /staffPageSize/, "page size state");
+});
+
+test("the staff list uses server-side pagination", () => {
+  const page = source("src/pages/admin/AdminReports.jsx");
+  assert.match(page, /listQuery\(\{/);
+  assert.match(page, /page: staffPage/);
+  assert.match(page, /pageSize: staffPageSize/);
+  assert.match(page, /Pagination/, "pagination component rendered");
 });
 
 test("the staff report popup is a real dialog that closes on Escape", () => {
@@ -1697,17 +1700,18 @@ test("the staff report popup is a real dialog that closes on Escape", () => {
   assert.match(dialog, /role="dialog"/);
   assert.match(dialog, /aria-modal="true"/);
   assert.match(dialog, /useReportDialogAccessibility\(onClose\)/);
-  assert.match(accessibility, /event\.key === "Escape"[\s\S]*?closeRef\.current\(\)/);
-  assert.match(dialog, /className="confirm-overlay" onMouseDown=/);
+  assert.match(accessibility, /event\.key === "Escape"[\s\S]*?closeRef\.current\(\)/, "Escape must close the report");
+  assert.match(dialog, /className.*overlay.*onMouseDown=/);
   assert.match(dialog, /event\.target === event\.currentTarget/);
   assert.match(dialog, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
 });
 
-test("the staff report shows details, salary and attendance", () => {
+test("the staff report shows details, salary and attendance in tabs", () => {
   const dialog = source("src/components/reports/StaffReportDialog.jsx");
-  assert.match(dialog, /<h4 className="sr-h4">Details<\/h4>/);
-  assert.match(dialog, /<h4 className="sr-h4">Salary<\/h4>/);
-  assert.match(dialog, /<h4 className="sr-h4">Attendance<\/h4>/);
+  assert.match(dialog, /ProfileTab|<Tabs/, "tabbed layout");
+  assert.match(dialog, /Profile/, "profile tab");
+  assert.match(dialog, /Salary/, "salary tab");
+  assert.match(dialog, /Attendance/, "attendance tab");
   // Salary is a set of window months, each with its paid-on date.
   assert.match(dialog, /salaryRows\(salary\)/);
   assert.match(dialog, /row\.record\.paid_on/);
@@ -1732,20 +1736,29 @@ test("no attendance is 'No records', never a percentage of zero", () => {
 test("the staff popup's Download renders the same report object on screen", () => {
   const dialog = source("src/components/reports/StaffReportDialog.jsx");
   assert.match(dialog, /import \{ downloadStaffReport \} from "\.\.\/\.\.\/utils\/staffReportPdf"/);
-  assert.match(dialog, /onClick=\{\(\) => downloadStaffReport\(data\)\}/);
+  assert.match(dialog, /downloadStaffReport\(data/);
   assert.match(dialog, />\s*Download PDF\s*<\/button>/);
 });
 
-test("the staff PDF prints through a pure model like the student sheet", () => {
+test("the staff PDF prints through a pure model with branding support", () => {
   const pdf = source("src/utils/staffReportPdf.js");
   assert.match(pdf, /export function buildPdfModel/);
   assert.match(pdf, /export function downloadStaffReport/);
   assert.match(pdf, /from "jspdf"/);
   assert.match(pdf, /from "jspdf-autotable"/);
+  assert.match(pdf, /schoolName/, "supports school branding");
+  assert.match(pdf, /schoolLogoUrl/, "supports school logo");
+  assert.match(pdf, /pageNumber/, "supports page numbers");
   assertContains("src/utils/staffReportPdf.js", [
     /\.save\(staffReportFilename\(/,
     /staff-report-[a-z0-9-]+\.pdf/,
   ]);
+});
+
+test("attendance heatmap is included in the staff attendance tab", () => {
+  const dialog = source("src/components/reports/StaffReportDialog.jsx");
+  assert.match(dialog, /import AttendanceHeatmap from "\.\/AttendanceHeatmap"/);
+  assert.match(dialog, /<AttendanceHeatmap/);
 });
 
 test("the profile page shows the caller's own details read-only", () => {

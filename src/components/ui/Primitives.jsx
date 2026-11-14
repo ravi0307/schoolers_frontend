@@ -2,6 +2,39 @@ import EmptyState from "./EmptyState";
 import LoadingState from "./LoadingState";
 import Modal from "./Modal";
 
+export function Avatar({ name, size = 40, className, src }) {
+  const initials = name?.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
+  const hue = name ? Math.abs(name.split("").reduce((a, c) => a + c.charCodeAt(0), 0)) % 360 : 0;
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        className={["avatar", className].filter(Boolean).join(" ")}
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+
+  return (
+    <div
+      className={["avatar", className].filter(Boolean).join(" ")}
+      style={{
+        width: size,
+        height: size,
+        background: `hsl(${hue}, 60%, 45%)`,
+        color: "white",
+        fontSize: size * 0.35,
+        fontWeight: 600,
+      }}
+      aria-hidden="true"
+    >
+      {initials}
+    </div>
+  );
+}
+
 export function Spinner({ label = "Loading..." }) {
   return <LoadingState label={label} />;
 }
