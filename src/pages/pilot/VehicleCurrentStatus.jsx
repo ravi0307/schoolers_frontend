@@ -578,7 +578,7 @@ export default function VehicleCurrentStatus() {
                     </div>
                     <div className={styles.metaChip}>
                       <span>Scheduled Start</span>
-                      <strong>{timeLabel(startedAt || firstScheduled)}</strong>
+                      <strong>{timeLabel(firstScheduled)}</strong>
                     </div>
                     <div className={styles.metaChip}>
                       <span>Expected Arrival</span>
