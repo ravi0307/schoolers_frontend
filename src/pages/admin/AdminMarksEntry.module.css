@@ -1,0 +1,126 @@
+/* ============================================================
+   Admin Marks Entry - Inline Editing Enhancements
+   ============================================================ */
+
+.scoreInput {
+  width: 5rem;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thin) solid var(--color-neutral-200);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-family: var(--font-family-mono);
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.scoreInput:focus {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 2px var(--color-focus-light);
+}
+
+.scoreInput.dirty {
+  border-color: var(--color-warning);
+  background: var(--color-warning-light);
+}
+
+.scoreInput.error {
+  border-color: var(--color-error);
+  background: var(--color-error-light);
+}
+
+.gradeSelect {
+  width: 7rem;
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thin) solid var(--color-neutral-200);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+}
+
+.statusSelect {
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thin) solid var(--color-neutral-200);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  min-width: 7rem;
+}
+
+.cellWrapper {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dirtyIndicator {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-warning);
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.savedIndicator {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--color-success);
+}
+
+.rowActions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.workflowBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius-full);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.workflowBadge.draft {
+  background: var(--color-warning-light);
+  color: var(--color-warning-dark);
+}
+
+.workflowBadge.submitted {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.workflowBadge.published {
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+}
+
+.workflowBadge.withheld {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+.maxMarksHint {
+  font-size: var(--font-size-meta);
+  color: var(--color-text-muted);
+  font-family: var(--font-family-mono);
+}
+
+.validationMessage {
+  font-size: var(--font-size-meta);
+  color: var(--color-error);
+  margin-top: var(--space-1);
+}

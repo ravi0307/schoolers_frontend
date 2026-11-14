@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { Users, Award, AlertTriangle, BarChart2 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, ConfirmDialog, Pill } from "../../components/ui/Primitives";
+import { Spinner, ErrorBanner, Empty, Pill } from "../../components/ui/Primitives";
 import PageHeader from "../../components/ui/PageHeader";
 import DatePicker from "../../components/ui/DatePicker";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage } from "../../api/client";
+import SummaryCard from "../../components/reports/SummaryCard";
 
 /**
  * Examinations: draft an exam, attach class/subject sessions with real
@@ -38,6 +40,7 @@ export default function AdminExaminations() {
   const classes = useApi(() => academicsApi.listClasses(), []);
   const subjects = useApi(() => academicsApi.listSubjects(), []);
   const [yearFilter, setYearFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
   const exams = useApi(
     () => academicsApi.listExaminations(yearFilter || undefined),
     [yearFilter]
@@ -54,6 +57,36 @@ export default function AdminExaminations() {
   const [confirming, setConfirming] = useState(null);
   const [showVersions, setShowVersions] = useState(null);
   const toast = useToast();
+
+  // Compute summary stats
+  const summary = useMemo(() => {
+    const allExams = exams.data || [];
+    const total = allExams.length;
+    const drafts = allExams.filter((e) => e.status === "draft").length;
+    const published = allExams.filter((e) => e.status === "published").length;
+    const cancelled = allExams.filter((e) => e.status === "cancelled").length;
+    const totalSessions = (exams.data || []).reduce((sum, e) => sum + (e.sessions_count || 0), 0);
+    const totalStudents = (exams.data || []).reduce((sum, e) => sum + (e.enrolled_students || 0), 0);
+
+    const grades = allExams.flatMap((e) => e.sessions || []).flatMap((s) => s.subjects || []);
+    const graded = grades.filter((g) => g.grade_level_id).length;
+    const incomplete = grades.filter((g) => g.assessment_status === "incomplete").length;
+    const avgScore = grades.length > 0
+      ? Math.round(grades.reduce((sum, g) => sum + (g.percentage || 0), 0) / grades.length)
+      : 0;
+    const passRate = grades.length > 0
+      ? Math.round((grades.filter((g) => (g.percentage || 0) >= 50).length / grades.length) * 100)
+      : 0;
+
+    return { total, drafts, published, cancelled, totalSessions, totalStudents, graded, incomplete, avgScore, passRate };
+  }, [exams.data]);
+
+  // Filter exams by status
+  const filteredExams = useMemo(() => {
+    const allExams = exams.data || [];
+    if (!statusFilter) return allExams;
+    return allExams.filter((e) => e.status === statusFilter);
+  }, [exams.data, statusFilter]);
 
   const sessions = useApi(
     () => (openExam ? academicsApi.listExaminationSessions(openExam) : Promise.resolve([])),
@@ -242,17 +275,58 @@ export default function AdminExaminations() {
             </form>
           </div>
 
+          {/* Summary Cards */}
+          <div className="summary-grid">
+            <SummaryCard
+              icon={Users}
+              title="Total Exams"
+              value={summary.total}
+              subtitle="Across all years"
+            />
+            <SummaryCard
+              icon={Award}
+              title="Published"
+              value={summary.published}
+              subtitle={summary.total > 0 ? `${Math.round((summary.published / summary.total) * 100)}%` : "0%"}
+            />
+            <SummaryCard
+              icon={AlertTriangle}
+              title="Drafts"
+              value={summary.drafts}
+              tone="warning"
+              subtitle="Pending review"
+            />
+            <SummaryCard
+              icon={BarChart2}
+              title="Avg Score"
+              value={summary.avgScore > 0 ? `${summary.avgScore}%` : "—"}
+              subtitle={summary.totalSessions > 0 ? `${summary.totalSessions} sessions` : "No sessions"}
+            />
+          </div>
+
+          {/* Filters */}
           <div className="card">
             <div className="section-label">Examinations</div>
-            <div className="field">
-              <label>Filter by year</label>
-              <Select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} aria-label="Filter by year">
-                <option value="">All years</option>
-                {(years.data || []).map((y) => <option key={y.year_id} value={y.year_id}>{y.name}</option>)}
-              </Select>
+            <div className="filter-bar">
+              <div className="field">
+                <label>Filter by year</label>
+                <Select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} aria-label="Filter by year">
+                  <option value="">All years</option>
+                  {(years.data || []).map((y) => <option key={y.year_id} value={y.year_id}>{y.name}</option>)}
+                </Select>
+              </div>
+              <div className="field">
+                <label>Status</label>
+                <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Filter by status">
+                  <option value="">All statuses</option>
+                  <option value="draft">Draft</option>
+                  <option value="published">Published</option>
+                  <option value="cancelled">Cancelled</option>
+                </Select>
+              </div>
             </div>
-            {!(exams.data || []).length && <Empty>No examinations yet.</Empty>}
-            {(exams.data || []).map((exam) => (
+            {!(filteredExams || []).length && <Empty>No examinations yet.</Empty>}
+            {(filteredExams || []).map((exam) => (
               <div key={exam.exam_id} className="listitem">
                 <div className="meta">
                   <b>{exam.name}</b>

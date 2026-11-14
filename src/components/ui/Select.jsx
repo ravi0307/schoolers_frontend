@@ -22,7 +22,12 @@ const TYPE_AHEAD_RESET_MS = 500;
 
 const usePositionEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
-function normalizeValue(value) {
+function normalizeValue(value, multiple) {
+  if (multiple) {
+    if (Array.isArray(value)) return value.map(v => v == null ? "" : String(v));
+    if (value == null) return [];
+    return [String(value)];
+  }
   if (Array.isArray(value)) return value.length > 0 ? String(value[0]) : "";
   return value == null ? "" : String(value);
 }
@@ -69,9 +74,12 @@ function nextEnabledIndex(options, currentIndex, direction) {
   return -1;
 }
 
-function initialValue(options, defaultValue) {
-  if (defaultValue !== undefined) return normalizeValue(defaultValue);
+function initialValue(options, defaultValue, multiple) {
+  if (defaultValue !== undefined) return normalizeValue(defaultValue, multiple);
 
+  if (multiple) {
+    return options.filter((option) => option.selected).map(o => o.value) ?? [];
+  }
   return options.find((option) => option.selected)?.value ?? options[0]?.value ?? "";
 }
 
@@ -99,6 +107,7 @@ const Select = forwardRef(function Select(
     "aria-label": ariaLabel,
     "aria-labelledby": ariaLabelledby,
     "aria-describedby": ariaDescribedby,
+    multiple = false,
     ...buttonProps
   },
   forwardedRef
@@ -140,10 +149,11 @@ const Select = forwardRef(function Select(
   );
 
   const isControlled = value !== undefined;
-  const [uncontrolledValue, setUncontrolledValue] = useState(() => initialValue(options, defaultValue));
-  const selectedValue = isControlled ? normalizeValue(value) : uncontrolledValue;
-  const selectedIndex = options.findIndex((option) => option.value === selectedValue);
-  const selectedOption = selectedIndex >= 0 ? options[selectedIndex] : null;
+  const [uncontrolledValue, setUncontrolledValue] = useState(() => initialValue(options, defaultValue, multiple));
+  const selectedValue = isControlled ? normalizeValue(value, multiple) : uncontrolledValue;
+  const selectedOptions = multiple ? options.filter((option) => selectedValue.includes(option.value)) : [];
+  const selectedIndex = multiple ? -1 : options.findIndex((option) => option.value === selectedValue);
+  const selectedOption = multiple ? null : (selectedIndex >= 0 ? options[selectedIndex] : null);
 
   const [isOpen, setIsOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
@@ -177,23 +187,51 @@ const Select = forwardRef(function Select(
     setIsOpen(true);
   }, [disabled, options, selectedIndex]);
 
-  const selectOption = useCallback((option) => {
+  const selectOption = useCallback((option, nativeEvent) => {
     if (!option || option.disabled) return;
 
-    if (!isControlled) setUncontrolledValue(option.value);
-    closeMenu();
-
-    if (typeof onChange === "function") {
-      const target = { value: option.value, name, id: triggerId };
-      onChange({ target, currentTarget: target, type: "change" });
+    if (multiple) {
+      const currentValues = isControlled ? normalizeValue(value, true) : uncontrolledValue;
+      const isSelected = currentValues.includes(option.value);
+      const nextValues = isSelected
+        ? currentValues.filter(v => v !== option.value)
+        : [...currentValues, option.value];
+      if (!isControlled) setUncontrolledValue(nextValues);
+      if (typeof onChange === "function") {
+        // Pass native event when available, otherwise create a minimal event-like object
+        if (nativeEvent && nativeEvent.target) {
+          onChange(nativeEvent);
+        } else {
+          const target = { value: nextValues, name, id: triggerId };
+          onChange({ target, currentTarget: target, type: "change" });
+        }
+      }
+    } else {
+      if (!isControlled) setUncontrolledValue(option.value);
+      closeMenu();
+      if (typeof onChange === "function") {
+        if (nativeEvent && nativeEvent.target) {
+          onChange(nativeEvent);
+        } else {
+          const target = { value: option.value, name, id: triggerId };
+          onChange({ target, currentTarget: target, type: "change" });
+        }
+      }
     }
-  }, [closeMenu, isControlled, name, onChange, triggerId]);
+  }, [closeMenu, isControlled, name, onChange, triggerId, multiple, value]);
 
   const handleNativeChange = useCallback((event) => {
-    const nextValue = event.target.value;
-    if (!isControlled) setUncontrolledValue(nextValue);
-    if (typeof onChange === "function") onChange(event);
-  }, [isControlled, onChange]);
+    if (multiple) {
+      const selectedOptions = Array.from(event.target.selectedOptions).map(o => o.value);
+      const nextValues = selectedOptions.map(v => v == null ? "" : String(v));
+      if (!isControlled) setUncontrolledValue(nextValues);
+      if (typeof onChange === "function") onChange(event);
+    } else {
+      const nextValue = event.target.value;
+      if (!isControlled) setUncontrolledValue(nextValue);
+      if (typeof onChange === "function") onChange(event);
+    }
+  }, [isControlled, onChange, multiple]);
 
   const positionMenu = useCallback(() => {
     if (typeof window === "undefined" || !triggerRef.current || !menuRef.current) return;
@@ -433,7 +471,7 @@ const Select = forwardRef(function Select(
         }}
       >
         {options.map((option, index) => {
-          const isSelected = option.value === selectedValue;
+          const isSelected = multiple ? selectedValue.includes(option.value) : option.value === selectedValue;
           const isActive = index === activeIndex;
           const optionClassName = [
             styles.option,
@@ -455,9 +493,10 @@ const Select = forwardRef(function Select(
               onMouseEnter={() => {
                 if (!option.disabled) setActiveIndex(index);
               }}
-              onClick={() => selectOption(option)}
+              onClick={(event) => selectOption(option, event)}
             >
               {option.label}
+              {multiple && isSelected && <span className={styles.checkmark} aria-hidden="true">✓</span>}
             </div>
           );
         })}
@@ -465,6 +504,10 @@ const Select = forwardRef(function Select(
       document.body
     )
     : null;
+
+  const triggerLabel = multiple
+      ? selectedOptions.map(o => o.label).join(", ") || ""
+      : selectedOption?.label || "";
 
   return (
     <div className={styles.wrapper} data-select-root="true">
@@ -494,7 +537,7 @@ const Select = forwardRef(function Select(
         onBlur={handleTriggerBlur}
         onKeyDown={handleKeyDown}
       >
-        <span className={styles.value}>{selectedOption?.label || ""}</span>
+        <span className={styles.value}>{triggerLabel}</span>
         <span className={styles.arrow} aria-hidden="true">⌄</span>
       </button>
       <select
@@ -505,10 +548,11 @@ const Select = forwardRef(function Select(
         autoComplete={autoComplete}
         value={selectedValue}
         disabled={disabled}
-         required={required}
-         tabIndex={-1}
-         role="presentation"
-         aria-hidden="true"
+        required={required}
+        tabIndex={-1}
+        role="presentation"
+        aria-hidden="true"
+        multiple={multiple}
         onChange={handleNativeChange}
         onInvalid={onInvalid}
         onInput={onInput}
