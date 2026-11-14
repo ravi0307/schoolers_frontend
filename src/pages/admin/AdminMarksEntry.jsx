@@ -1,15 +1,16 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, useCallback } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import * as marksApi from "../../api/marks";
 import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../../components/ui/Primitives";
+import { Spinner, ErrorBanner, Empty, ConfirmDialog, Pill } from "../../components/ui/Primitives";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import Modal from "../../components/ui/Modal";
 import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
+import styles from "./AdminMarksEntry.module.css";
 
 /**
  * Marks entry: pick an examination and session, enter scores or grades per
@@ -80,6 +81,8 @@ export default function AdminMarksEntry() {
     (gradeLevels.data || []).find((l) => l.level_id === levelId)?.label
     || (levelId ? `#${levelId}` : "—");
   const [drafts, setDrafts] = useState({});
+  const [dirtyCells, setDirtyCells] = useState({}); // { studentId: true }
+  const [cellErrors, setCellErrors] = useState({}); // { studentId: "error message" }
 
   const marksByStudent = useMemo(() => {
     const map = {};
@@ -161,7 +164,80 @@ export default function AdminMarksEntry() {
     if (drafts[studentId] !== undefined) return drafts[studentId];
     const m = marksByStudent[studentId];
     if (!m || m.assessment_status !== "present") return "";
-    return m.score ?? "";
+    return exam?.result_format_expectation === "grade" ? (m.grade_label ?? "") : (m.score ?? "");
+  }
+
+  // Check if a cell has unsaved changes
+  function isDirty(studentId) {
+    return dirtyCells[studentId] === true;
+  }
+
+  // Check if a cell has a validation error
+  function getCellError(studentId) {
+    return cellErrors[studentId];
+  }
+
+  // Handle input change with dirty tracking
+  function handleCellChange(studentId, value) {
+    setDrafts((prev) => ({ ...prev, [studentId]: value }));
+    setDirtyCells((prev) => ({ ...prev, [studentId]: true }));
+    setCellErrors((prev) => ({ ...prev, [studentId]: null }));
+  }
+
+  // Handle blur - validate and save if valid
+  async function handleCellBlur(studentId) {
+    const raw = drafts[studentId];
+    if (raw === undefined || raw === "") {
+      setDirtyCells((prev) => ({ ...prev, [studentId]: false }));
+      return;
+    }
+
+    // Validate
+    let error = null;
+    if (exam?.result_format_expectation === "grade") {
+      // For grades, check if it's a valid grade level
+      const validGrades = gradeLevels.data || [];
+      if (validGrades.length > 0 && !validGrades.some((g) => g.label === String(raw).trim())) {
+        error = `Invalid grade. Valid: ${validGrades.map((g) => g.label).join(", ")}`;
+      }
+    } else {
+      const n = Number(raw);
+      if (Number.isNaN(n) || n < 0) {
+        error = "Enter a valid score";
+      } else if (session?.max_marks != null && n > session.max_marks) {
+        error = `Score must be between 0 and ${session.max_marks}`;
+      }
+    }
+
+    if (error) {
+      setCellErrors((prev) => ({ ...prev, [studentId]: error }));
+      setDirtyCells((prev) => ({ ...prev, [studentId]: true }));
+      return;
+    }
+
+    // Save the cell
+    await saveCell(studentId);
+    setDirtyCells((prev) => ({ ...prev, [studentId]: false }));
+  }
+
+  // Keyboard handler for inline editing
+  function handleKeyDown(studentId, e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      handleCellBlur(studentId);
+    } else if (e.key === "Escape") {
+      // Cancel edit - revert to original value
+      setDrafts((prev) => {
+        const next = { ...prev };
+        delete next[studentId];
+        return next;
+      });
+      setDirtyCells((prev) => ({ ...prev, [studentId]: false }));
+      setCellErrors((prev) => ({ ...prev, [studentId]: null }));
+      e.target.blur();
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      // Could add row navigation here
+    }
   }
 
   async function saveCell(studentId) {
@@ -462,33 +538,73 @@ export default function AdminMarksEntry() {
               {!students.loading && !studentList.length && <Empty>No students in this class.</Empty>}
               {studentList.map((s) => {
                 const m = marksByStudent[s.student_id];
+                const isDraft = !m || m.workflow_status === "draft";
+                const dirty = isDirty(s.student_id);
+                const error = getCellError(s.student_id);
+                const showGradeDropdown = exam?.result_format_expectation === "grade" && (gradeLevels.data || []).length > 0;
                 return (
                   <div key={s.student_id} className="listitem">
                     <div className="meta">
                       <b>{s.name}</b>
                       <span>
-                        {m ? `${m.assessment_status} · ${m.workflow_status}${m.is_withheld ? " · withheld" : ""}` : "no entry yet"}
-                        {m?.assessment_status === "present" && m.score != null ? ` · ${m.score}/${m.max_marks}` : ""}
+                        {m && (
+                          <>
+                            <span className={`${styles.workflowBadge} ${styles[m.workflow_status] || styles.mute}`}>
+                              {m.workflow_status}
+                            </span>
+                            {m.is_withheld && (
+                              <span className={`${styles.workflowBadge} ${styles.withheld}`}>withheld</span>
+                            )}
+                            {m.assessment_status !== "present" && (
+                              <span className={`${styles.workflowBadge} ${styles[m.assessment_status] || styles.mute}`}>{m.assessment_status}</span>
+                            )}
+                            {m.assessment_status === "present" && m.score != null && (
+                              <span className={styles.maxMarksHint}>· {m.score}/{m.max_marks}</span>
+                            )}
+                          </>
+                        )}
+                        {!m && "no entry yet"}
                       </span>
                     </div>
-                    {(!m || m.workflow_status === "draft") && (
-                      <>
-                        <input
-                          value={cellValue(s.student_id)}
-                          onChange={(e) => setDrafts({ ...drafts, [s.student_id]: e.target.value })}
-                          onBlur={() => saveCell(s.student_id)}
-                          placeholder={exam?.result_format_expectation === "grade" ? "Grade" : "Score"}
-                          className="score-input"
-                          aria-label={`Mark for ${s.name}`}
-                        />
+                    {isDraft && (
+                      <div className={styles.cellWrapper}>
+                        {showGradeDropdown ? (
+                          <Select
+                            value={cellValue(s.student_id)}
+                            onChange={(e) => handleCellChange(s.student_id, e.target.value)}
+                            onBlur={() => handleCellBlur(s.student_id)}
+                            onKeyDown={(e) => handleKeyDown(s.student_id, e)}
+                            aria-label={`Grade for ${s.name}`}
+                            className={styles.gradeSelect}
+                          >
+                            <option value="">Select grade</option>
+                            {(gradeLevels.data || []).map((g) => (
+                              <option key={g.level_id} value={g.label}>{g.label}</option>
+                            ))}
+                          </Select>
+                        ) : (
+                          <input
+                            value={cellValue(s.student_id)}
+                            onChange={(e) => handleCellChange(s.student_id, e.target.value)}
+                            onBlur={() => handleCellBlur(s.student_id)}
+                            onKeyDown={(e) => handleKeyDown(s.student_id, e)}
+                            placeholder="Score"
+                            className={`${styles.scoreInput} ${dirty ? styles.dirty : ""} ${error ? styles.error : ""}`}
+                            aria-label={`Score for ${s.name}`}
+                            maxLength={5}
+                          />
+                        )}
+                        {dirty && <span className={styles.dirtyIndicator} title="Unsaved changes" />}
+                        {error && <span className={styles.validationMessage}>{error}</span>}
                         <Select
                           value={m?.assessment_status || "present"}
                           onChange={(e) => markStatus(s.student_id, e.target.value)}
                           aria-label={`Status for ${s.name}`}
+                          className={styles.statusSelect}
                         >
                           {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
                         </Select>
-                      </>
+                      </div>
                     )}
                     {m?.workflow_status === "published" && !m.is_withheld && (
                       <>

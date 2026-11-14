@@ -1,14 +1,17 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { Users, AlertTriangle, CheckCircle, ArrowRight, Target, GraduationCap } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import * as peopleApi from "../../api/people";
 import * as marksApi from "../../api/marks";
 import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
+import { Spinner, ErrorBanner, Empty, Pill } from "../../components/ui/Primitives";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
+import SummaryCard from "../../components/reports/SummaryCard";
+import styles from "./AdminPromotion.module.css";
 
 /**
  * Promotion and carry-forward: founding-year reconciliation, bulk moves
@@ -78,6 +81,21 @@ export default function AdminPromotion() {
 
   const className = (id) => (classes.data || []).find((c) => String(c.class_id) === String(id))?.name || `#${id}`;
   const subjectName = (id) => (subjects.data || []).find((s) => String(s.subject_id) === String(id))?.name || `#${id}`;
+
+  // Compute promotion preview summary stats
+  const previewSummary = useMemo(() => {
+    if (!preview) return { proposed: 0, exceptions: 0, alreadyDone: 0, promoted: 0, retained: 0, enrolled: 0, transferred: 0, withdrawn: 0 };
+    return {
+      proposed: preview.proposed?.length || 0,
+      exceptions: preview.exceptions?.length || 0,
+      alreadyDone: preview.already_done?.length || 0,
+      promoted: (preview.proposed || []).filter((r) => r.suggested_status === "promoted").length,
+      retained: (preview.proposed || []).filter((r) => r.suggested_status === "retained").length,
+      enrolled: (preview.proposed || []).filter((r) => r.suggested_status === "enrolled").length,
+      transferred: (preview.proposed || []).filter((r) => r.suggested_status === "transferred").length,
+      withdrawn: (preview.proposed || []).filter((r) => r.suggested_status === "withdrawn").length,
+    };
+  }, [preview]);
 
   async function doPreview() {
     if (!targetYear) {
@@ -177,6 +195,50 @@ export default function AdminPromotion() {
       <ErrorBanner message={friendlyApiMessage(years.error || classes.error || batches.error)} />
       {!years.loading && !years.error && (
         <>
+          {/* Summary Cards */}
+          {preview && (
+            <div className="summary-grid">
+              <SummaryCard
+                icon={Users}
+                title="Proposed"
+                value={previewSummary.proposed}
+                subtitle="Students to move"
+              />
+              <SummaryCard
+                icon={CheckCircle}
+                title="Promoted"
+                value={previewSummary.promoted}
+                tone="ok"
+                subtitle="Move to next class"
+              />
+              <SummaryCard
+                icon={Target}
+                title="Retained"
+                value={previewSummary.retained}
+                subtitle="Stay in same class"
+              />
+              <SummaryCard
+                icon={ArrowRight}
+                title="Enrolled"
+                value={previewSummary.enrolled}
+                subtitle="Founding reconciliation"
+              />
+              <SummaryCard
+                icon={AlertTriangle}
+                title="Exceptions"
+                value={previewSummary.exceptions}
+                tone="warning"
+                subtitle="Need attention"
+              />
+              <SummaryCard
+                icon={GraduationCap}
+                title="Transferred/Withdrawn"
+                value={previewSummary.transferred + previewSummary.withdrawn}
+                subtitle="Exit outcomes"
+              />
+            </div>
+          )}
+
           <div className="card">
             <div className="section-label">Promotion preview</div>
             <div className="meta">
@@ -204,19 +266,43 @@ export default function AdminPromotion() {
               </div>
             </div>
             <div className="section-label">Class mapping (from → to)</div>
-            {(classes.data || []).map((c) => (
-              <div key={c.class_id} className="listitem">
-                <div className="meta"><b>{c.name}</b></div>
-                <Select
-                  value={classMap[c.class_id] || ""}
-                  onChange={(e) => setClassMap({ ...classMap, [c.class_id]: e.target.value })}
-                  aria-label={`Target class for ${c.name}`}
-                >
-                  <option value="">No move (exception)</option>
-                  {(classes.data || []).map((t) => <option key={t.class_id} value={t.class_id}>{t.name}</option>)}
-                </Select>
+            <div className={styles.mappingTable}>
+              <div className={styles.mappingHeader}>
+                <span className={`${styles.mappingCol} ${styles.from}`}>From Class</span>
+                <span className={`${styles.mappingCol} ${styles.to}`}>To Class</span>
+                <span className={`${styles.mappingCol} ${styles.status}`}>Status</span>
+                <span className={`${styles.mappingCol} ${styles.students}`}>Students</span>
               </div>
-            ))}
+              {(classes.data || []).map((c) => {
+                const toClassId = classMap[c.class_id] || "";
+                const toClass = toClassId ? (classes.data || []).find((t) => String(t.class_id) === String(toClassId)) : null;
+                const proposedForThis = preview?.proposed?.filter((r) => String(r.from_class_id) === String(c.class_id)) || [];
+                const exceptionForThis = preview?.exceptions?.filter((x) => String(x.from_class_id) === String(c.class_id)) || [];
+                const studentCount = proposedForThis.length;
+                const status = !toClassId ? "exception" : toClassId === String(c.class_id) ? "retained" : "promoted";
+                const statusLabel = !toClassId ? "Exception" : toClassId === String(c.class_id) ? "Retained" : "Promoted";
+                const statusTone = !toClassId ? "warning" : toClassId === String(c.class_id) ? "mute" : "ok";
+                return (
+                  <div key={c.class_id} className={styles.mappingRow}>
+                    <span className={`${styles.mappingCol} ${styles.from}`}><b>{c.name}</b></span>
+                    <span className={`${styles.mappingCol} ${styles.to}`}>
+                      <Select
+                        value={toClassId}
+                        onChange={(e) => setClassMap({ ...classMap, [c.class_id]: e.target.value })}
+                        aria-label={`Target class for ${c.name}`}
+                      >
+                        <option value="">No move (exception)</option>
+                        {(classes.data || []).map((t) => <option key={t.class_id} value={t.class_id}>{t.name}</option>)}
+                      </Select>
+                    </span>
+                    <span className={`${styles.mappingCol} ${styles.status}`}>
+                      <Pill tone={statusTone}>{statusLabel}</Pill>
+                    </span>
+                    <span className={`${styles.mappingCol} ${styles.students}`}>{studentCount} student{studentCount !== 1 ? "s" : ""}</span>
+                  </div>
+                );
+              })}
+            </div>
             <div className="meta">
               {preview && (
                 <span>
