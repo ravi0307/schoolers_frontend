@@ -110,13 +110,14 @@ export default function AdminAcademicCalendar() {
   );
   const holidayMap = useMemo(() => holidayDateMap(holidayGroups), [holidayGroups]);
 
+  // When "All years" is selected (openYear is null), show all events without filtering by year dates
   const calendarEvents = useMemo(() => {
     const rows = events.data || [];
-    if (!calendarYear) return rows;
+    if (!calendarYear || openYear === null) return rows;
     return rows.filter(
       (ev) => ev.start_date <= calendarYear.end_date && ev.end_date >= calendarYear.start_date
     );
-  }, [events.data, calendarYear]);
+  }, [events.data, calendarYear, openYear]);
 
   const calendarCells = useMemo(
     () => buildMonthGrid(calYear, calMonth, today),
@@ -196,23 +197,26 @@ export default function AdminAcademicCalendar() {
     }
     const payload = {
       ...eventDraft,
-      year_id: eventDraft.year_id ? Number(eventDraft.year_id) : undefined,
+      year_id: eventDraft.year_id ? Number(eventDraft.year_id) : null,
       applicable_class_ids: eventDraft.applicable_class_ids || [],
       subject_ids: eventDraft.subject_ids || [],
     };
+    let success = false;
     if (editingEvent) {
-      await run(
+      success = await run(
         () => academicsApi.updateAcademicEvent(editingEvent.event_id, payload),
         "Event updated"
       );
     } else {
-      await run(
+      success = await run(
         () => academicsApi.createAcademicEvent(payload).then(() => setEventDraft(EMPTY_EVENT)),
         "Event added"
       );
     }
-    setEditingEvent(null);
-    closeDrawer();
+    if (success) {
+      setEditingEvent(null);
+      closeDrawer();
+    }
   }
 
   async function deleteEvent(ev) {
@@ -237,7 +241,7 @@ export default function AdminAcademicCalendar() {
       {!years.loading && !years.error && (
         <div className={styles.layout}>
           {/* Persistent Sidebar */}
-          <aside className={styles.sidebar}>
+          <aside className={`${styles.sidebar} ${showSidebar ? styles.sidebarOpen : ""}`}>
             <div className={styles.sidebarHeader}>
               <h3>Academic Years</h3>
               <button className={styles.sidebarToggle} onClick={() => setShowSidebar(false)} aria-label="Close sidebar">
@@ -287,9 +291,11 @@ export default function AdminAcademicCalendar() {
             <div className={styles.summaryGrid}>
               <SummaryCard
                 icon={Calendar}
-                title="Current Academic Year"
-                value={calendarYear?.name || "—"}
-                subtitle={calendarYear ? `${calendarYear.start_date} → ${calendarYear.end_date}` : "No active year"}
+                title={openYear === null ? "All Academic Years" : "Current Academic Year"}
+                value={openYear === null ? yearList.length : (calendarYear?.name || "—")}
+                subtitle={openYear === null 
+                  ? `${yearList.length} year${yearList.length !== 1 ? "s" : ""} configured`
+                  : (calendarYear ? `${calendarYear.start_date} → ${calendarYear.end_date}` : "No active year")}
               />
               <SummaryCard
                 icon={FileText}
@@ -315,6 +321,10 @@ export default function AdminAcademicCalendar() {
 
             {/* Calendar View Toggle */}
             <div className={styles.viewToggle}>
+              <button className={styles.mobileSidebarToggle} onClick={() => setShowSidebar(true)} aria-label="Open sidebar">
+                <Filter size={18} aria-hidden="true" />
+                <span>Filters</span>
+              </button>
               <div className={styles.viewTabs}>
                 {VIEW_MODES.map(([key, label, Icon]) => (
                   <button
@@ -448,7 +458,7 @@ export default function AdminAcademicCalendar() {
               {calendarView === "list" && (
                 <div className={styles.listView}>
                   {calendarEvents.length === 0 && holidayGroups.length === 0 ? (
-                    <Empty>No events or holidays in this period.</Empty>
+                    <Empty>{openYear === null ? "No events or holidays across all years." : "No events or holidays in this period."}</Empty>
                   ) : (
                     <>
                       {calendarEvents.length > 0 && (

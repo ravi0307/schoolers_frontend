@@ -45,6 +45,26 @@
   color: var(--color-text-muted);
 }
 
+.mobileSidebarToggle {
+  display: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-neutral-0);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.mobileSidebarToggle:hover {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
 .sidebarContent {
   flex: 1;
   overflow-y: auto;
@@ -853,14 +873,18 @@
     box-shadow: var(--shadow-lg);
   }
   
-  .sidebar.open {
+  .sidebar.sidebarOpen {
     transform: translateX(0);
   }
   
   .sidebarToggle {
     display: inline-flex;
   }
-  
+
+  .mobileSidebarToggle {
+    display: inline-flex;
+  }
+
   .mainContent {
     padding: var(--space-4);
   }
