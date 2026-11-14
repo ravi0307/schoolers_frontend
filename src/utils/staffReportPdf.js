@@ -29,8 +29,13 @@ import {
  * `buildPdfModel` is what a test reads; the drawing code below just walks the
  * sections it returns. That mirrors the student report's PDF exactly, so the
  * two sheets hang together and the honesty rules cannot drift apart quietly.
+ *
+ * `options` is an optional object that can contain:
+ * - schoolName: string - school name for branding
+ * - schoolLogoUrl: string - school logo URL (data URL or base64)
+ * - generatedDate: Date - date to show as generated (defaults to now)
  */
-export function buildPdfModel(report) {
+export function buildPdfModel(report, options = {}) {
   const staff = report?.staff || {};
   const salary = report?.salary || {};
   const attendance = report?.attendance || {};
@@ -111,35 +116,91 @@ export function buildPdfModel(report) {
     });
   }
 
+  const generatedDate = options.generatedDate || new Date();
   sections.push({
     type: "foot",
     lines: [
       "Salary is what is on record per month, each with the date it was actually paid; an unpaid month within the window shows as \"—\". Attendance counts only days someone marked.",
-      `Generated ${new Date().toISOString()}.`,
+      `Generated ${formatDay(generatedDate.toISOString())}.`,
     ],
   });
+
+  // Include branding options in the model for the renderer
+  sections._branding = {
+    schoolName: options.schoolName,
+    schoolLogoUrl: options.schoolLogoUrl,
+    generatedDate,
+  };
 
   return sections;
 }
 
 /** Draw a model into an open jsPDF document. Accepts the doc for tests. */
-export function renderStaffReport(report, doc) {
-  const model = buildPdfModel(report);
+export function renderStaffReport(report, doc, options = {}) {
+  const model = buildPdfModel(report, options);
+  const branding = model._branding || {};
   const M = 48;
   const W = doc.internal.pageSize.getWidth();
   const pageH = doc.internal.pageSize.getHeight();
   const bottom = pageH - 48;
   let y = 56;
+  let pageNumber = 1;
+
+  // The header reserves space on every page it is drawn. Content must start
+  // below it or the first line on a continuation page sits inside the logo.
+  const headerH = branding.schoolLogoUrl ? 116 : 0;
+  const contentTop = headerH + 12;
+  y = contentTop;
 
   const lines = (text, maxW) => doc.splitTextToSize(String(text ?? ""), maxW);
+
+  const drawHeader = () => {
+    if (branding.schoolLogoUrl) {
+      try {
+        doc.addImage(branding.schoolLogoUrl, "PNG", M, 32, 60, 60);
+      } catch (e) {
+        // Ignore image errors
+      }
+    }
+    if (branding.schoolName) {
+      doc.setFontSize(14);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30, 30, 30);
+      doc.text(branding.schoolName, M, branding.schoolLogoUrl ? 100 : 48);
+    }
+  };
+
+  const drawFooter = (pageNum) => {
+    const footerY = pageH - 30;
+    doc.setFontSize(8);
+    doc.setFont("helvetica", "normal");
+    doc.setTextColor(150, 150, 150);
+    doc.text(
+      `Page ${pageNum}`,
+      W / 2,
+      footerY,
+      { align: "center" }
+    );
+    if (branding.generatedDate) {
+      doc.text(
+        `Generated ${formatDay(branding.generatedDate.toISOString())}`,
+        W - M,
+        footerY,
+        { align: "right" }
+      );
+    }
+  };
 
   const place = (text, { size, bold = false, italic = false, color, gap = 20, maxW } = {}) => {
     const wrapped = lines(text, maxW || W - M * 2);
     const lh = size + 5;
     for (const ln of wrapped) {
       if (y > bottom - lh) {
+        drawFooter(pageNumber);
         doc.addPage();
-        y = 56;
+        pageNumber++;
+        y = contentTop;
+        drawHeader();
       }
       doc.setFont("helvetica", bold ? "bold" : italic ? "italic" : "normal");
       doc.setFontSize(size || 10);
@@ -149,6 +210,10 @@ export function renderStaffReport(report, doc) {
     }
     y += (gap || 20) - (size || 10) - 5;
   };
+
+  // Draw initial header on first page
+  drawHeader();
+  y = contentTop;
 
   for (const section of model) {
     if (section.type === "title") {
@@ -168,8 +233,11 @@ export function renderStaffReport(report, doc) {
       const body = section.rows;
       if (body.length) {
         if (y > bottom - 60) {
+          drawFooter(pageNumber);
           doc.addPage();
-          y = 56;
+          pageNumber++;
+          y = contentTop;
+          drawHeader();
         }
         autoTable(doc, {
           startY: y,
@@ -217,6 +285,9 @@ export function renderStaffReport(report, doc) {
     }
   }
 
+  // Draw footer on last page
+  drawFooter(pageNumber);
+
   return doc;
 }
 
@@ -230,8 +301,8 @@ export function staffReportFilename(staff) {
 }
 
 /** Build, render and download the report in one call, ready for a button. */
-export function downloadStaffReport(report, docFactory) {
+export function downloadStaffReport(report, docFactory, options = {}) {
   const makeDoc = docFactory || (() => new jsPDF({ unit: "pt", format: "a4", compress: true }));
-  const doc = renderStaffReport(report, makeDoc());
+  const doc = renderStaffReport(report, makeDoc(), options);
   doc.save(staffReportFilename(report?.staff));
 }

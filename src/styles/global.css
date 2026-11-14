@@ -793,6 +793,7 @@ select option:disabled,
   width: 40px; height: 40px; border-radius: 50%; background: var(--ruled-blue);
   color: var(--color-neutral-0); display: flex; align-items: center; justify-content: center;
   font-weight: 700; font-size: 14px; flex-shrink: 0;
+  object-fit: cover;
 }
 .avatar.g { background: var(--ok-green); }
 .avatar.r { background: var(--red-pen); }
