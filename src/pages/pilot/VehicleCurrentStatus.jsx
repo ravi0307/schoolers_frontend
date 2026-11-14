@@ -806,7 +806,7 @@ export default function VehicleCurrentStatus() {
                       <strong>{students.length}</strong>
                     </div>
                     <div className={styles.summaryMetric}>
-                      <span>Boarded</span>
+                      <span>{activityMode === "pickup" ? "Boarded" : "Dropped"}</span>
                       <strong>{students.filter((student) => student.status === "picked" || student.status === "dropped").length}</strong>
                     </div>
                     <div className={styles.summaryMetric}>
