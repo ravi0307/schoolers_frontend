@@ -114,7 +114,7 @@ export default function AdminExamSettings() {
     run(
       () => academicsApi.createExaminationType({
         name: typeDraft.name.trim(),
-        description: typeDraft.description.trim() || undefined,
+        description: typeDraft.description.trim() || "",
         default_max_marks: Number(typeDraft.default_max_marks) || 100,
       }).then(() => closeTypeDrawer()),
       "Examination type created"
@@ -130,7 +130,7 @@ export default function AdminExamSettings() {
     run(
       () => academicsApi.updateExaminationType(editingType.type_id, {
         name: typeDraft.name.trim(),
-        description: typeDraft.description.trim() || undefined,
+        description: typeDraft.description.trim() || "",
         default_max_marks: Number(typeDraft.default_max_marks) || 100,
       }).then(() => closeTypeDrawer()),
       "Examination type updated"
@@ -414,18 +414,11 @@ export default function AdminExamSettings() {
                                   <Pencil size={14} />
                                 </button>
                                 <button
-                                  className={`${styles.btnAction} ${!t.is_active ? "" : "delete"}`}
+                                  className={`${styles.btnAction} ${!t.is_active ? "deactivate" : "activate"}`}
                                   onClick={() => handleToggleTypeStatus(t)}
                                   title={t.is_active ? "Deactivate" : "Activate"}
                                 >
                                   {t.is_active ? "⏸" : "▶"}
-                                </button>
-                                <button
-                                  className={`${styles.btnAction} delete`}
-                                  onClick={() => confirmDeleteType(t)}
-                                  title="Delete"
-                                >
-                                  <Trash2 size={14} />
                                 </button>
                               </div>
                             </td>
@@ -562,19 +555,28 @@ export default function AdminExamSettings() {
                       </div>
                     ) : (
                       (scales.data || []).map((s) => (
-                        <button
-                          key={s.scale_id}
-                          className={`${styles.scaleItem} ${openScale === s.scale_id ? styles.scaleItemActive : ""}`}
-                          onClick={() => handleOpenLevels(s.scale_id)}
-                        >
+                        <div key={s.scale_id} className={`${styles.scaleItem} ${openScale === s.scale_id ? styles.scaleItemActive : ""}`} onClick={() => handleOpenLevels(s.scale_id)} >
                           <span className={styles.scaleItemName}>{s.name}</span>
                           <div className={styles.scaleItemMeta}>
                             <span className={styles.scaleVersion}>v{s.version}</span>
                             <span className={`${styles.scaleStatus} ${s.is_active ? "active" : "inactive"}`}>
                               {s.is_active ? "Active" : "Inactive"}
                             </span>
+                            <button
+                              className={styles.btnActionSmall}
+                              title={s.is_active ? "Deactivate" : "Activate"}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleToggleScaleStatus(s);
+                              }}
+                            >
+                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M33 11.586L18.293 2.873a1 1 0 0 0-1.414-.895l-1.414 1.414L20 7.586l-6.293 6.292a1 1 0 0 0 0 1.415z"/>
+                                <path d="M7 11.586l6.293 6.292a1 1 0 0 0 1.414-.895l-1.414-1.414L4.707 7l6.293-6.292a1 1 0 0 0-.895-1.414z"/>
+                              </svg>
+                            </button>
                           </div>
-                        </button>
+                        </div>
                       ))
                     )}
                   </div>
