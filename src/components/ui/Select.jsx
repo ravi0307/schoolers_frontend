@@ -187,7 +187,7 @@ const Select = forwardRef(function Select(
     setIsOpen(true);
   }, [disabled, options, selectedIndex]);
 
-  const selectOption = useCallback((option) => {
+  const selectOption = useCallback((option, nativeEvent) => {
     if (!option || option.disabled) return;
 
     if (multiple) {
@@ -198,15 +198,24 @@ const Select = forwardRef(function Select(
         : [...currentValues, option.value];
       if (!isControlled) setUncontrolledValue(nextValues);
       if (typeof onChange === "function") {
-        const target = { value: nextValues, name, id: triggerId };
-        onChange({ target, currentTarget: target, type: "change" });
+        // Pass native event when available, otherwise create a minimal event-like object
+        if (nativeEvent && nativeEvent.target) {
+          onChange(nativeEvent);
+        } else {
+          const target = { value: nextValues, name, id: triggerId };
+          onChange({ target, currentTarget: target, type: "change" });
+        }
       }
     } else {
       if (!isControlled) setUncontrolledValue(option.value);
       closeMenu();
       if (typeof onChange === "function") {
-        const target = { value: option.value, name, id: triggerId };
-        onChange({ target, currentTarget: target, type: "change" });
+        if (nativeEvent && nativeEvent.target) {
+          onChange(nativeEvent);
+        } else {
+          const target = { value: option.value, name, id: triggerId };
+          onChange({ target, currentTarget: target, type: "change" });
+        }
       }
     }
   }, [closeMenu, isControlled, name, onChange, triggerId, multiple, value]);
@@ -484,7 +493,7 @@ const Select = forwardRef(function Select(
               onMouseEnter={() => {
                 if (!option.disabled) setActiveIndex(index);
               }}
-              onClick={() => selectOption(option)}
+              onClick={(event) => selectOption(option, event)}
             >
               {option.label}
               {multiple && isSelected && <span className={styles.checkmark} aria-hidden="true">✓</span>}

@@ -220,7 +220,7 @@ export default function AdminMarksEntry() {
     setDirtyCells((prev) => ({ ...prev, [studentId]: false }));
   }
 
-  // Keyboard handler for inline editing
+  // Keyboard handler for inline editing (score input only — Select handles its own Enter/Escape)
   function handleKeyDown(studentId, e) {
     if (e.key === "Enter") {
       e.preventDefault();
@@ -573,7 +573,6 @@ export default function AdminMarksEntry() {
                             value={cellValue(s.student_id)}
                             onChange={(e) => handleCellChange(s.student_id, e.target.value)}
                             onBlur={() => handleCellBlur(s.student_id)}
-                            onKeyDown={(e) => handleKeyDown(s.student_id, e)}
                             aria-label={`Grade for ${s.name}`}
                             className={styles.gradeSelect}
                           >
