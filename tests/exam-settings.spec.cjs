@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-const BASE_URL = 'http://localhost:5176';
+const BASE_URL = 'http://localhost:5174';
 
 async function login(page) {
   await page.goto(`${BASE_URL}/login`);
@@ -30,8 +30,8 @@ test('Exam Settings page loads and displays correctly', async ({ page }) => {
   const infoPill = await page.locator('text=Applies to new examinations').first();
   await expect(infoPill).toBeVisible();
 
-  // Check for "Audit History" button
-  const auditBtn = await page.locator('button:has-text("Audit History")').first();
+  // Check for "Audit History" text (now a span, not a button)
+  const auditBtn = await page.locator('span:has-text("Audit History")').first();
   await expect(auditBtn).toBeVisible();
 
   // Check for three tabs

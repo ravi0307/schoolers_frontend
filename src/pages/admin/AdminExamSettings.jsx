@@ -241,10 +241,10 @@ export default function AdminExamSettings() {
               <Info size={12} />
               Applies to new examinations
             </span>
-            <button className={styles.btnAudit}>
+            <span className={styles.btnAudit} title="Audit history coming soon">
               <History size={14} />
               Audit History
-            </button>
+            </span>
           </div>
         </div>
         <p className={styles.headerSubtitle}>
@@ -372,7 +372,7 @@ export default function AdminExamSettings() {
                 </div>
 
                 <div className={styles.typesTableWrapper}>
-                  {(types.data || []).length === 0 ? (
+                  {!types.loading && !types.error && (types.data || []).length === 0 ? (
                     <div className={styles.emptyState}>
                       <List className={styles.emptyStateIcon} size={48} />
                       <h3 className={styles.emptyStateTitle}>No examination types yet</h3>
@@ -446,10 +446,11 @@ export default function AdminExamSettings() {
                           ✕
                         </button>
                       </div>
-                      <form
-                        className={styles.drawerForm}
-                        onSubmit={drawerType === "create" ? handleCreateType : handleUpdateType}
-                      >
+                      <div className={styles.drawerContent}>
+                        <form
+                          className={styles.drawerForm}
+                          onSubmit={drawerType === "create" ? handleCreateType : handleUpdateType}
+                        >
                         <div className={styles.field}>
                           <label className={styles.fieldLabel}>Name</label>
                           <input
@@ -498,6 +499,7 @@ export default function AdminExamSettings() {
                           </button>
                         </div>
                       </form>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -550,7 +552,7 @@ export default function AdminExamSettings() {
                 <div className={styles.scalesLayout}>
                   {/* Scales List - Left Sidebar */}
                   <div className={styles.scalesList}>
-                    {(scales.data || []).length === 0 ? (
+                    {!scales.loading && !scales.error && (scales.data || []).length === 0 ? (
                       <div className={styles.emptyState} style={{ padding: "var(--space-6) var(--space-3)" }}>
                         <LayoutGrid className={styles.emptyStateIcon} size={32} />
                         <h3 className={styles.emptyStateTitle}>No grade scales</h3>
@@ -611,7 +613,7 @@ export default function AdminExamSettings() {
                           </div>
                         </div>
 
-                        {(levels.data || []).length === 0 ? (
+                        {!levels.loading && !levels.error && (levels.data || []).length === 0 ? (
                           <div className={styles.scalesDetailEmpty}>
                             <LayoutGrid className={styles.emptyStateIcon} size={32} />
                             <h3 className={styles.emptyStateTitle}>No levels yet</h3>
@@ -670,7 +672,8 @@ export default function AdminExamSettings() {
                           ✕
                         </button>
                       </div>
-                      <form className={styles.drawerForm} onSubmit={handleCreateScale}>
+                      <div className={styles.drawerContent}>
+                        <form className={styles.drawerForm} onSubmit={handleCreateScale}>
                         <div className={styles.field}>
                           <label className={styles.fieldLabel}>Scale Name</label>
                           <input
@@ -699,6 +702,7 @@ export default function AdminExamSettings() {
                           </button>
                         </div>
                       </form>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -713,7 +717,8 @@ export default function AdminExamSettings() {
                           ✕
                         </button>
                       </div>
-                      <form className={styles.drawerForm} onSubmit={handleCreateLevel}>
+                      <div className={styles.drawerContent}>
+                        <form className={styles.drawerForm} onSubmit={handleCreateLevel}>
                         <div className={styles.field}>
                           <label className={styles.fieldLabel}>Label (e.g. A+, A, B+)</label>
                           <input
@@ -792,6 +797,7 @@ export default function AdminExamSettings() {
                           </button>
                         </div>
                       </form>
+                      </div>
                     </div>
                   </div>
                 )}
