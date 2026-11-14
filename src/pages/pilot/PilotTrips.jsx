@@ -1,5 +1,6 @@
 import { useState } from "react";
 import PilotShell from "../../components/layout/PilotShell";
+import PageHeader from "../../components/ui/PageHeader";
 import { useApi } from "../../hooks/useApi";
 import * as tripsApi from "../../api/trips";
 import * as transportApi from "../../api/transport";
@@ -305,14 +306,10 @@ export default function PilotTrips() {
 
   return (
     <PilotShell>
-      <div className={styles.head}>
-        <div>
-          <div className="scr-title">My Trips</div>
-          <div className="scr-sub">
-            {listData ? `${totalTrips} trip${totalTrips === 1 ? "" : "s"} · ${range.label.toLowerCase()}` : range.label}
-          </div>
-        </div>
-      </div>
+      <PageHeader
+        title="My Trips"
+        subtitle={listData ? `${totalTrips} trip${totalTrips === 1 ? "" : "s"} · ${range.label.toLowerCase()}` : range.label}
+      />
 
       <div className={styles.ranges} role="group" aria-label="Date range">
         {RANGES.map((item) => (
