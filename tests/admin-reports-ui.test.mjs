@@ -4,6 +4,14 @@ import test from "node:test";
 
 const page = fs.readFileSync("src/pages/admin/AdminReports.jsx", "utf8");
 const styles = fs.readFileSync("src/pages/admin/AdminReports.module.css", "utf8");
+const studentDialogStyles = fs.readFileSync(
+  "src/components/reports/StudentReportDialog.module.css",
+  "utf8"
+);
+const staffDialogStyles = fs.readFileSync(
+  "src/components/reports/StaffReportDialog.module.css",
+  "utf8"
+);
 
 test("reporting page uses tabbed layout with overview, students, staff, analytics", () => {
   assert.match(page, /import Tabs from "\.\.\/\.\.\/components\/ui\/Tabs"/);
@@ -132,4 +140,18 @@ test("styles use design tokens and responsive layout", () => {
   assert.match(styles, /@media \(max-width: 480px\)/);
   assert.match(styles, /grid-template-columns: repeat\(auto-fit, minmax/);
   assert.match(styles, /overflow-x: auto/);
+});
+
+test("student and staff report details open as right-side drawers", () => {
+  for (const [name, css] of [
+    ["student", studentDialogStyles],
+    ["staff", staffDialogStyles],
+  ]) {
+    assert.match(css, /\.overlay\s*\{[^}]*justify-content: flex-end/, `${name} overlay anchors right`);
+    assert.match(css, /\.overlay\s*\{[^}]*align-items: stretch/, `${name} overlay stretches full height`);
+    assert.match(css, /\.dialog\s*\{[^}]*height: 100dvh/, `${name} dialog is full height`);
+    assert.match(css, /\.dialog\s*\{[^}]*border-radius: 0/, `${name} dialog is flush with the edge`);
+    assert.match(css, /@keyframes drawerIn/, `${name} dialog slides in`);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)/, `${name} respects reduced motion`);
+  }
 });
