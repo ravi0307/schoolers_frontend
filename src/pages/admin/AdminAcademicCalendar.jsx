@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Menu, Calendar, X } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../../components/ui/Primitives";
+import { Spinner, ErrorBanner, Empty, ConfirmDialog, Pill } from "../../components/ui/Primitives";
 import PageHeader from "../../components/ui/PageHeader";
 import DatePicker from "../../components/ui/DatePicker";
 import Select from "../../components/ui/Select";
@@ -52,6 +52,7 @@ export default function AdminAcademicCalendar() {
   const [openYear, setOpenYear] = useState(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(null);
+  const [showSidebar, setShowSidebar] = useState(true);
   const toast = useToast();
 
   const periods = useApi(
@@ -150,6 +151,40 @@ export default function AdminAcademicCalendar() {
       <ErrorBanner message={years.error} />
       {!years.loading && !years.error && (
         <>
+          {showSidebar && (
+            <aside className="sidebar">
+              <div className="sidebar-header">
+                <h3>Academic Years</h3>
+                <button className="btn sm" onClick={() => setShowSidebar(false)}>
+                  <X size={18} aria-hidden="true" />
+                </button>
+              </div>
+              <div className="sidebar-content">
+                <div className="filter-bar">
+                  <div className="field">
+                    <label>Year</label>
+                    <Select value={openYear} onChange={(e) => setOpenYear(e.target.value)} aria-label="Academic year">
+                      <option value="">All years</option>
+                      {(years.data || []).map((y) => (
+                        <option key={y.year_id} value={y.year_id}>{y.name}</option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
+                <div className="section-label">Event Types</div>
+                {EVENT_TYPES.map(([key, label]) => (
+                  <div key={key} className="listitem">
+                    <div className="meta">
+                      <span className="legend-item">
+                        <span className="legend-swatch" />
+                      </span>
+                      <span>{label}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </aside>
+          )}
           <div className="card">
             <div className="section-label">New academic year</div>
             <form
