@@ -52,6 +52,7 @@ export const createExaminationType = (data) =>
   client.post("/examination-types", data).then((r) => r.data);
 export const updateExaminationType = (id, data) =>
   client.patch(`/examination-types/${id}`, data).then((r) => r.data);
+export const deleteExaminationType = (id) => client.delete(`/examination-types/${id}`);
 
 export const listGradeScales = () => client.get("/grade-scales").then((r) => r.data);
 export const createGradeScale = (data) => client.post("/grade-scales", data).then((r) => r.data);
