@@ -88,17 +88,22 @@ function salaryStatus(staff) {
   return { label: "Partial", tone: "info" };
 }
 
-/** Turn class-level academic rows into student bands for the donut. */
-function performanceBands(rows) {
+/**
+ * The donut shows how many *classes* fall into each performance band, not how
+ * many students. The dashboard only has class-level aggregates -- a class
+ * average cannot reveal how many individual students scored in each band, and
+ * inventing a per-student distribution from it would be a lie dressed as a
+ * chart. So the bands count classes and the centre says so.
+ */
+function classBands(rows) {
   const bands = { excellent: 0, good: 0, average: 0, below: 0 };
   for (const row of rows || EMPTY_LIST) {
     const value = row?.percentage;
-    const count = Number(row?.students_assessed || 0);
-    if (value === null || value === undefined || !count) continue;
-    if (value >= 90) bands.excellent += count;
-    else if (value >= 75) bands.good += count;
-    else if (value >= 50) bands.average += count;
-    else bands.below += count;
+    if (value === null || value === undefined) continue;
+    if (value >= 90) bands.excellent += 1;
+    else if (value >= 75) bands.good += 1;
+    else if (value >= 50) bands.average += 1;
+    else bands.below += 1;
   }
   return bands;
 }
@@ -482,7 +487,7 @@ export default function AdminReports() {
   );
 
   const bands = useMemo(
-    () => performanceBands(dashboard.data?.academic_analytics?.by_class),
+    () => classBands(dashboard.data?.academic_analytics?.by_class),
     [dashboard.data]
   );
 
