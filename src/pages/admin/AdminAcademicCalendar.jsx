@@ -200,6 +200,8 @@ export default function AdminAcademicCalendar() {
       year_id: eventDraft.year_id ? Number(eventDraft.year_id) : null,
       applicable_class_ids: eventDraft.applicable_class_ids || [],
       subject_ids: eventDraft.subject_ids || [],
+      // Single-day events: fallback end_date to start_date when blank
+      end_date: eventDraft.end_date || eventDraft.start_date,
     };
     let success = false;
     if (editingEvent) {
