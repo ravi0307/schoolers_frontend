@@ -1,0 +1,15 @@
+.close {
+  background: transparent;
+  border: none;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-lg);
+  cursor: pointer;
+  padding: 0;
+  line-height: 1;
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.close:hover {
+  color: var(--color-text-primary);
+}

@@ -1,0 +1,18 @@
+.drawer {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  background: #1e2331;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 50;
+}
+
+.drawer .overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: -1;
+}

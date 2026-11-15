@@ -55,7 +55,9 @@ export const studentResults = (studentId, params) =>
 // view=published (default): parent/result consumers. view=entry: staff
 // entry grids — includes drafts, submitted rows, and withheld flags so
 // work in progress is visible instead of silently "missing".
-export const examinationResults = (examId, view) =>
+export const examinationResults = (examId, schoolId, view) =>
   client
-    .get(`/marks/results/examination/${examId}`, { params: view ? { view } : undefined })
+    .get(`/marks/results/examination/${examId}`, {
+      params: { school_id: schoolId, view },
+    })
     .then((r) => r.data);
