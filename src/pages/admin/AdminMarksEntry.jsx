@@ -336,12 +336,20 @@ export default function AdminMarksEntry() {
       setSelected(new Set());
       return;
     }
+    // Increment session version to invalidate any in-flight responses from previous session
+    sessionVersion.current += 1;
+    const thisVersion = sessionVersion.current;
     setStudents(activeRoster.students.map((s) => ({ ...s })));
     setDrafts({});
     setErrors({});
     setSelected(new Set());
     setLastSaved(activeRoster.last_saved ? new Date(activeRoster.last_saved) : null);
     setPage(1);
+    // Clear any pending/pending saves for the old session
+    pending.current = {};
+    inFlight.current = {};
+    Object.values(timers.current).forEach((id) => clearTimeout(id));
+    timers.current = {};
   }, [activeRoster]);
 
   // Import previews and receipts belong to one session; switching sessions
@@ -355,6 +363,8 @@ export default function AdminMarksEntry() {
 
   const timers = useRef({});
   const pending = useRef({});
+  const inFlight = useRef({}); // Track in-flight promises per student
+  const sessionVersion = useRef(0); // Incremented on session switch to discard stale responses
 
   useEffect(
     () => () => {
@@ -406,7 +416,9 @@ export default function AdminMarksEntry() {
     });
   }, []);
 
-  const applySavedRow = useCallback((studentId, patch) => {
+  const applySavedRow = useCallback((studentId, patch, version) => {
+    // Only apply if the session version still matches (prevents stale responses from previous session)
+    if (version !== sessionVersion.current) return;
     setStudents((prev) =>
       prev.map((s) => (s.student_id === studentId ? { ...s, ...patch } : s))
     );
@@ -417,58 +429,87 @@ export default function AdminMarksEntry() {
     async (studentId, rawScore) => {
       const meta = rosterRef.current;
       const row = studentsRef.current.find((s) => s.student_id === studentId);
-      if (!meta || !row) return;
-      if (row.workflow_status === "published") return;
+      if (!meta || !row) return { success: false, error: "Row or session not found" };
+      if (row.workflow_status === "published") return { success: false, error: "Published marks cannot be edited" };
       if (rawScore === "" || rawScore == null) {
         setErrors((e) => ({ ...e, [studentId]: "Enter marks or mark absent" }));
-        return;
+        return { success: false, error: "Enter marks or mark absent" };
       }
       const value = Number(rawScore);
       if (!Number.isFinite(value) || !Number.isInteger(value)) {
         setErrors((e) => ({ ...e, [studentId]: "Marks must be a whole number" }));
-        return;
+        return { success: false, error: "Marks must be a whole number" };
       }
       if (value < 0) {
         setErrors((e) => ({ ...e, [studentId]: "Marks cannot be negative" }));
-        return;
+        return { success: false, error: "Marks cannot be negative" };
       }
       if (meta.max_marks && value > meta.max_marks) {
         setErrors((e) => ({
           ...e,
           [studentId]: `Must be between 0 and ${meta.max_marks}`,
         }));
-        return;
+        return { success: false, error: `Must be between 0 and ${meta.max_marks}` };
       }
 
+      const version = sessionVersion.current;
       setSaving((s) => ({ ...s, [studentId]: true }));
+
+      // Serialize: wait for any in-flight write for this student
+      if (inFlight.current[studentId]) {
+        try {
+          await inFlight.current[studentId];
+        } catch {
+          // Previous write failed; we continue with this one
+        }
+      }
+
+      const promise = (async () => {
+        try {
+          const res = await persistMark(row, {
+            assessment_status: "present",
+            score: value,
+          });
+          // Check session version before applying
+          if (version !== sessionVersion.current) {
+            return { success: false, error: "Session changed, save discarded" };
+          }
+          const percentage =
+            meta.max_marks > 0 ? round2((value / meta.max_marks) * 100) : null;
+          // Resolve grade from response's grade_level_id, not stale row.grade
+          let grade = gradeForPct(percentage) || null;
+          if (res?.grade_level_id != null && gradeLevels.data) {
+            const level = gradeLevels.data.find((l) => l.level_id === res.grade_level_id);
+            if (level) grade = level.label;
+          }
+          applySavedRow(studentId, {
+            attendance: "present",
+            status: "valid",
+            marks_obtained: value,
+            percentage,
+            grade,
+            mark_id: res?.mark_id ?? row.mark_id,
+            workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
+          }, version);
+          setErrors((e) => ({ ...e, [studentId]: null }));
+          return { success: true };
+        } catch (err) {
+          if (version !== sessionVersion.current) {
+            return { success: false, error: "Session changed, save discarded" };
+          }
+          const msg = friendlyApiMessage(apiErrorMessage(err));
+          setErrors((e) => ({ ...e, [studentId]: msg }));
+          return { success: false, error: msg };
+        } finally {
+          setSaving((s) => ({ ...s, [studentId]: false }));
+        }
+      })();
+
+      inFlight.current[studentId] = promise;
       try {
-        const res = await persistMark(row, {
-          assessment_status: "present",
-          score: value,
-        });
-        const percentage =
-          meta.max_marks > 0 ? round2((value / meta.max_marks) * 100) : null;
-        const grade =
-          res?.grade_level_id != null
-            ? row.grade
-            : gradeForPct(percentage) || null;
-        applySavedRow(studentId, {
-          attendance: "present",
-          status: "valid",
-          marks_obtained: value,
-          percentage,
-          grade,
-          mark_id: res?.mark_id ?? row.mark_id,
-          workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
-        });
-        setErrors((e) => ({ ...e, [studentId]: null }));
-      } catch (err) {
-        setErrors((e) => ({
-          ...e,
-          [studentId]: friendlyApiMessage(apiErrorMessage(err)),
-        }));
+        return await promise;
       } finally {
-        setSaving((s) => ({ ...s, [studentId]: false }));
+        // Keep inFlight entry until the next write for this student
       }
     },
     [applySavedRow, gradeForPct, persistMark]
@@ -476,20 +517,37 @@ export default function AdminMarksEntry() {
 
   const scheduleSave = useCallback(
     (studentId, value) => {
-      pending.current[studentId] = value;
-      if (timers.current[studentId]) clearTimeout(timers.current[studentId]);
-      timers.current[studentId] = setTimeout(() => {
+      // Always clear any existing timer and pending value first
+      if (timers.current[studentId]) {
+        clearTimeout(timers.current[studentId]);
         delete timers.current[studentId];
-        const score = pending.current[studentId];
+      }
+      // Only schedule a save for valid values; invalid input clears the queue
+      if (value !== "" && value != null) {
+        pending.current[studentId] = value;
+        timers.current[studentId] = setTimeout(() => {
+          delete timers.current[studentId];
+          const score = pending.current[studentId];
+          delete pending.current[studentId];
+          saveScore(studentId, score);
+        }, 700);
+      } else {
         delete pending.current[studentId];
-        saveScore(studentId, score);
-      }, 700);
+      }
     },
     [saveScore]
   );
 
   function handleScoreChange(row, raw) {
     const rawText = String(raw);
+    // Always clear pending and timer on ANY input change (valid or invalid)
+    // This prevents stale valid prefixes from being saved when user types invalid input
+    if (timers.current[row.student_id]) {
+      clearTimeout(timers.current[row.student_id]);
+      delete timers.current[row.student_id];
+    }
+    delete pending.current[row.student_id];
+
     // A minus sign is never coerced away into a smaller number: it is
     // reported and the displayed value stays as it was.
     if (rawText.includes("-")) {
@@ -497,6 +555,7 @@ export default function AdminMarksEntry() {
         ...e,
         [row.student_id]: "Marks cannot be negative",
       }));
+      setDrafts((d) => ({ ...d, [row.student_id]: rawText }));
       return;
     }
     if (!/^\d*$/.test(rawText)) {
@@ -504,6 +563,7 @@ export default function AdminMarksEntry() {
         ...e,
         [row.student_id]: "Marks must be a whole number",
       }));
+      setDrafts((d) => ({ ...d, [row.student_id]: rawText }));
       return;
     }
     const cleaned = rawText.slice(0, 4);
@@ -514,26 +574,21 @@ export default function AdminMarksEntry() {
         ...e,
         [row.student_id]: "Enter marks (the stored value is kept)",
       }));
+      setDrafts((d) => ({ ...d, [row.student_id]: rawText }));
       return;
     }
     setDrafts((d) => ({ ...d, [row.student_id]: cleaned }));
     setErrors((e) => ({ ...e, [row.student_id]: null }));
-    if (cleaned === "") {
-      if (timers.current[row.student_id]) {
-        clearTimeout(timers.current[row.student_id]);
-        delete timers.current[row.student_id];
-      }
-      delete pending.current[row.student_id];
-      return;
-    }
     const numeric = Number(cleaned);
     if (maxMarks && numeric > maxMarks) {
       setErrors((e) => ({
         ...e,
         [row.student_id]: `Must be between 0 and ${maxMarks}`,
       }));
+      // Keep the invalid draft displayed but don't schedule a save
       return;
     }
+    // Only schedule save for valid input
     scheduleSave(row.student_id, cleaned);
   }
 
@@ -545,8 +600,10 @@ export default function AdminMarksEntry() {
     const pendingScore = pending.current[studentId];
     if (pendingScore !== undefined) {
       delete pending.current[studentId];
-      saveScore(studentId, pendingScore);
+      return saveScore(studentId, pendingScore);
     }
+    // If there's an in-flight write, return its promise
+    return inFlight.current[studentId] || Promise.resolve({ success: true });
   }
 
   async function flushAll() {
@@ -560,40 +617,95 @@ export default function AdminMarksEntry() {
       delete pending.current[studentId];
       return score === "" ? null : saveScore(Number(studentId), score);
     });
-    await Promise.all(tasks.filter(Boolean));
+    const results = await Promise.all(tasks.filter(Boolean));
+    const failures = results.filter((r) => r && !r.success);
+    if (failures.length > 0) {
+      toast(`${failures.length} save(s) failed — check errors and retry`);
+      return { success: false, failures };
+    }
     toast("Draft saved");
+    return { success: true };
+  }
+
+  // Flush pending AND wait for all in-flight writes to complete
+  async function flushAndWaitAll() {
+    // First flush any pending edits
+    const flushResult = await flushAll();
+    if (!flushResult.success) return flushResult;
+
+    // Then wait for any in-flight writes
+    const inFlightPromises = Object.values(inFlight.current).filter(Boolean);
+    if (inFlightPromises.length > 0) {
+      const results = await Promise.allSettled(inFlightPromises);
+      const failures = results
+        .filter((r) => r.status === "rejected" || (r.status === "fulfilled" && !r.value?.success))
+        .map((r) => (r.status === "rejected" ? r.reason : r.value?.error))
+        .filter(Boolean);
+      if (failures.length > 0) {
+        toast(`${failures.length} save(s) failed — check errors and retry`);
+        return { success: false, failures };
+      }
+    }
+    return { success: true };
   }
 
   async function persistStatus(row, status) {
-    if (!rosterRef.current) return;
+    if (!rosterRef.current) return { success: false, error: "No session active" };
     if (row.workflow_status === "published") {
       toast("Published marks change only through the correction flow");
-      return;
+      return { success: false, error: "Published marks cannot be edited" };
     }
-    setSaving((s) => ({ ...s, [row.student_id]: true }));
+    const studentId = row.student_id;
+    const version = sessionVersion.current;
+    setSaving((s) => ({ ...s, [studentId]: true }));
+
+    // Serialize with any in-flight write for this student
+    if (inFlight.current[studentId]) {
+      try {
+        await inFlight.current[studentId];
+      } catch {
+        // Previous write failed; continue
+      }
+    }
+
+    const promise = (async () => {
+      try {
+        const res = await persistMark(row, { assessment_status: status });
+        if (version !== sessionVersion.current) {
+          return { success: false, error: "Session changed, save discarded" };
+        }
+        applySavedRow(studentId, {
+          attendance: status,
+          status,
+          marks_obtained: null,
+          percentage: null,
+          grade: null,
+          mark_id: res?.mark_id ?? row.mark_id,
+          workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
+        }, version);
+        setDrafts((d) => {
+          const next = { ...d };
+          delete next[studentId];
+          return next;
+        });
+        return { success: true };
+      } catch (err) {
+        if (version !== sessionVersion.current) {
+          return { success: false, error: "Session changed, save discarded" };
+        }
+        const msg = friendlyApiMessage(apiErrorMessage(err));
+        setErrors((e) => ({ ...e, [studentId]: msg }));
+        return { success: false, error: msg };
+      } finally {
+        setSaving((s) => ({ ...s, [studentId]: false }));
+      }
+    })();
+
+    inFlight.current[studentId] = promise;
     try {
-      const res = await persistMark(row, { assessment_status: status });
-      applySavedRow(row.student_id, {
-        attendance: status,
-        status,
-        marks_obtained: null,
-        percentage: null,
-        grade: null,
-        mark_id: res?.mark_id ?? row.mark_id,
-        workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
-      });
-      setDrafts((d) => {
-        const next = { ...d };
-        delete next[row.student_id];
-        return next;
-      });
-    } catch (err) {
-      setErrors((e) => ({
-        ...e,
-        [row.student_id]: friendlyApiMessage(apiErrorMessage(err)),
-      }));
+      return await promise;
     } finally {
-      setSaving((s) => ({ ...s, [row.student_id]: false }));
+      // Keep inFlight entry until next write
     }
   }
 
@@ -626,30 +738,56 @@ export default function AdminMarksEntry() {
 
   async function saveGrade(studentId, label) {
     const row = studentsRef.current.find((s) => s.student_id === studentId);
-    if (!row || !rosterRef.current) return;
-    if (row.workflow_status === "published") return;
+    if (!row || !rosterRef.current) return { success: false, error: "Row or session not found" };
+    if (row.workflow_status === "published") return { success: false, error: "Published marks cannot be edited" };
+    const version = sessionVersion.current;
     setSaving((s) => ({ ...s, [studentId]: true }));
+
+    // Serialize with any in-flight write for this student
+    if (inFlight.current[studentId]) {
+      try {
+        await inFlight.current[studentId];
+      } catch {
+        // Previous write failed; continue
+      }
+    }
+
+    const promise = (async () => {
+      try {
+        const res = await persistMark(row, {
+          assessment_status: "present",
+          grade_label: label,
+        });
+        if (version !== sessionVersion.current) {
+          return { success: false, error: "Session changed, save discarded" };
+        }
+        applySavedRow(studentId, {
+          attendance: "present",
+          status: "valid",
+          grade: label,
+          marks_obtained: null,
+          percentage: null,
+          mark_id: res?.mark_id ?? row.mark_id,
+          workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
+        }, version);
+        return { success: true };
+      } catch (err) {
+        if (version !== sessionVersion.current) {
+          return { success: false, error: "Session changed, save discarded" };
+        }
+        const msg = friendlyApiMessage(apiErrorMessage(err));
+        setErrors((e) => ({ ...e, [studentId]: msg }));
+        return { success: false, error: msg };
+      } finally {
+        setSaving((s) => ({ ...s, [studentId]: false }));
+      }
+    })();
+
+    inFlight.current[studentId] = promise;
     try {
-      const res = await persistMark(row, {
-        assessment_status: "present",
-        grade_label: label,
-      });
-      applySavedRow(studentId, {
-        attendance: "present",
-        status: "valid",
-        grade: label,
-        marks_obtained: null,
-        percentage: null,
-        mark_id: res?.mark_id ?? row.mark_id,
-        workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
-      });
-    } catch (err) {
-      setErrors((e) => ({
-        ...e,
-        [studentId]: friendlyApiMessage(apiErrorMessage(err)),
-      }));
+      return await promise;
     } finally {
-      setSaving((s) => ({ ...s, [studentId]: false }));
+      // Keep inFlight entry until next write
     }
   }
 
@@ -690,14 +828,32 @@ export default function AdminMarksEntry() {
   async function bulkMarkAbsent() {
     const ids = [...selected];
     setBusy("bulk");
+    let successCount = 0;
+    let failCount = 0;
+    let skippedCount = 0;
     try {
       for (const id of ids) {
         const row = studentsRef.current.find((s) => s.student_id === id);
-        if (row && row.status !== "absent" && row.workflow_status !== "published") {
-          await persistStatus(row, "absent");
+        if (!row) {
+          skippedCount++;
+          continue;
+        }
+        if (row.status === "absent" || row.workflow_status === "published") {
+          skippedCount++;
+          continue;
+        }
+        const result = await persistStatus(row, "absent");
+        if (result.success) {
+          successCount++;
+        } else {
+          failCount++;
         }
       }
-      toast(`${ids.length} student(s) marked absent`);
+      const parts = [];
+      if (successCount) parts.push(`${successCount} marked absent`);
+      if (failCount) parts.push(`${failCount} failed`);
+      if (skippedCount) parts.push(`${skippedCount} skipped`);
+      toast(parts.join(" · "));
       setSelected(new Set());
     } finally {
       setBusy("");
@@ -887,6 +1043,10 @@ export default function AdminMarksEntry() {
 
   async function doSubmit() {
     setDialog(null);
+    // Flush and wait for all pending/in-flight saves before submitting
+    const flushResult = await flushAndWaitAll();
+    if (!flushResult.success) return;
+
     setBusy("submit");
     try {
       const res = await marksApi.submitSessionMarks(Number(sessionId));
@@ -905,6 +1065,10 @@ export default function AdminMarksEntry() {
 
   async function doPublish() {
     setDialog(null);
+    // Flush and wait for all pending/in-flight saves before publishing
+    const flushResult = await flushAndWaitAll();
+    if (!flushResult.success) return;
+
     setBusy("publish");
     try {
       await marksApi.publishSessionMarks(Number(sessionId));
@@ -920,8 +1084,37 @@ export default function AdminMarksEntry() {
   /* ---------------- Render helpers ---------------- */
   const filtersLoading = years.loading || exams.loading || sessions.loading;
   const rosterLoading = Boolean(sessionId) && (roster.loading || !activeRoster);
-  const locked = examCancelled || workflow === "published";
+  // Only cancelled exams lock the entire session; published rows are handled per-row
+  const locked = examCancelled;
   const lastSavedLabel = fmtWhen(lastSaved) || "Not saved yet";
+
+  // Action availability based on eligible rows (not session-wide workflow)
+  const hasDraftRows = useMemo(
+    () =>
+      students.some(
+        (s) =>
+          s.workflow_status === "draft" &&
+          !rowLocked(s) &&
+          s.attendance !== "absent" &&
+          s.attendance !== "exempt"
+      ),
+    [students]
+  );
+  const hasSubmittedRows = useMemo(
+    () =>
+      students.some(
+        (s) => s.workflow_status === "submitted" && !rowLocked(s)
+      ),
+    [students]
+  );
+  const anySaving = useMemo(
+    () => Object.values(saving).some((v) => v),
+    [saving]
+  );
+
+  function rowLocked(row) {
+    return examCancelled || row.workflow_status === "published";
+  }
 
   function inputValue(row) {
     if (drafts[row.student_id] !== undefined) return drafts[row.student_id];
@@ -1156,7 +1349,7 @@ export default function AdminMarksEntry() {
                 type="button"
                 className={styles.outlineButton}
                 onClick={flushAll}
-                disabled={!sessionId || Boolean(busy) || locked}
+                disabled={!sessionId || Boolean(busy) || locked || anySaving}
               >
                 <Save size={16} aria-hidden="true" /> Save Draft
               </button>
@@ -1164,7 +1357,7 @@ export default function AdminMarksEntry() {
                 type="button"
                 className={styles.solidGreenButton}
                 onClick={() => setDialog("submit")}
-                disabled={!sessionId || Boolean(busy) || locked}
+                disabled={!sessionId || Boolean(busy) || locked || !hasDraftRows || anySaving}
               >
                 <Send size={16} aria-hidden="true" /> Submit Session
               </button>
@@ -1172,7 +1365,7 @@ export default function AdminMarksEntry() {
                 type="button"
                 className={styles.solidTealButton}
                 onClick={() => setDialog("publish")}
-                disabled={!sessionId || Boolean(busy) || !isAdmin || locked}
+                disabled={!sessionId || Boolean(busy) || !isAdmin || locked || !hasSubmittedRows || anySaving}
                 title={isAdmin ? undefined : "Admins publish results"}
               >
                 <CheckCircle2 size={16} aria-hidden="true" /> Publish
@@ -1291,8 +1484,7 @@ export default function AdminMarksEntry() {
                   </thead>
                   <tbody>
                     {pageRows.map((row, index) => {
-                      const rowLocked =
-                        examCancelled || row.workflow_status === "published";
+                      const rowLocked = examCancelled || row.workflow_status === "published";
                       const active = focusedRow === row.student_id;
                       const error = errors[row.student_id];
                       const isSaving = saving[row.student_id];
