@@ -1,292 +1,723 @@
-import { useMemo, useRef, useState, useCallback } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  BookOpen,
+  BookMarked,
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Eye,
+  EyeOff,
+  FileDown,
+  FileText,
+  History,
+  Info,
+  Layers,
+  MoreHorizontal,
+  Pencil,
+  Save,
+  Send,
+  Trophy,
+  Upload,
+  Users,
+} from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
-import { useApi } from "../../hooks/useApi";
-import * as academicsApi from "../../api/academics";
-import * as marksApi from "../../api/marks";
-import * as peopleApi from "../../api/people";
-import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, ConfirmDialog, Pill } from "../../components/ui/Primitives";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import Modal from "../../components/ui/Modal";
+import { Spinner, ErrorBanner, ConfirmDialog } from "../../components/ui/Primitives";
+import { useApi } from "../../hooks/useApi";
+import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
+import * as academicsApi from "../../api/academics";
+import * as marksApi from "../../api/marks";
 import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 import styles from "./AdminMarksEntry.module.css";
 
 /**
- * Marks entry: pick an examination and session, enter scores or grades per
- * student, submit for review, then publish. Published marks change only
- * through corrections with a reason; withholding hides without deleting.
- * The grid uses the entry view so drafts and submitted rows are visible
- * with their workflow state, and every correction is auditable via History.
+ * Marks Entry — dense session grid.
+ *
+ * Filters: academic year -> examination -> session/class/subject. A session
+ * is the unit that actually carries class, subject and max marks, so the
+ * class/subject pickers derive from the examination's session list and
+ * selecting a session restores its class and subject.
+ *
+ * Entry rules mirror the backend exactly: absent/exempt never carry a score,
+ * a blank present row is "missing" (never an invented zero), published rows
+ * are locked and only move through the correction flow. Saves are debounced
+ * per cell via PATCH/POST; Submit and Publish stay server-authoritative.
  */
 
-const STATUSES = ["present", "absent", "missing", "exempt"];
+const PER_PAGE_OPTIONS = [10, 25, 50, 100];
 
-function fmtTime(iso) {
-  if (!iso) return "";
-  return String(iso).replace("T", " ").slice(0, 16);
+function round2(n) {
+  return Math.round(n * 100) / 100;
+}
+
+function pct(n, total) {
+  if (!total) return 0;
+  return Math.round((n / total) * 1000) / 10;
+}
+
+function fmtWhen(value) {
+  if (!value) return null;
+  const when = new Date(value);
+  if (Number.isNaN(when.getTime())) return null;
+  const now = new Date();
+  const sameDay = when.toDateString() === now.toDateString();
+  const time = when.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return sameDay ? `Today, ${time}` : `${when.toLocaleDateString()} ${time}`;
+}
+
+function fmtSessionDate(value) {
+  if (!value) return "";
+  const date = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString(undefined, { day: "2-digit", month: "short" });
+}
+
+function attendanceClass(attendance) {
+  if (attendance === "absent") return styles.pillAbsent;
+  if (attendance === "exempt") return styles.pillExempt;
+  return styles.pillPresent;
+}
+
+function statusClass(status) {
+  if (status === "valid") return styles.pillValid;
+  if (status === "absent") return styles.pillAbsent;
+  if (status === "exempt") return styles.pillExempt;
+  if (status === "withheld") return styles.pillWithheld;
+  return styles.pillMissing;
+}
+
+function statusLabel(status) {
+  if (status === "valid") return "Valid";
+  if (status === "absent") return "Absent";
+  if (status === "exempt") return "Exempt";
+  if (status === "withheld") return "Withheld";
+  return "Missing Marks";
+}
+
+function StatusIcon({ status }) {
+  if (status === "valid") return <CheckCircle2 size={13} aria-hidden="true" />;
+  if (status === "absent") return <AlertTriangle size={13} aria-hidden="true" />;
+  if (status === "withheld") return <AlertTriangle size={13} aria-hidden="true" />;
+  return <AlertTriangle size={13} aria-hidden="true" />;
 }
 
 export default function AdminMarksEntry() {
-  const exams = useApi(() => academicsApi.listExaminations(), []);
+  const { user } = useAuth();
+  const toast = useToast();
+  const isAdmin = user?.role === "admin";
+
+  /* ---------------- Reference data ---------------- */
+  const years = useApi(() => academicsApi.listAcademicYears(), []);
+  const classes = useApi(() => academicsApi.listClasses(), []);
+  const subjects = useApi(() => academicsApi.listSubjects(), []);
+
+  const classNames = useMemo(() => {
+    const map = {};
+    for (const c of classes.data || []) map[c.class_id] = c.name;
+    return map;
+  }, [classes.data]);
+
+  const subjectNames = useMemo(() => {
+    const map = {};
+    for (const s of subjects.data || []) map[s.subject_id] = s.name;
+    return map;
+  }, [subjects.data]);
+
+  /* ---------------- Filter selection ---------------- */
+  const [yearId, setYearId] = useState("");
   const [examId, setExamId] = useState("");
+  const [classId, setClassId] = useState("");
+  const [subjectId, setSubjectId] = useState("");
   const [sessionId, setSessionId] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [correcting, setCorrecting] = useState(null); // { mark, student }
+
+  useEffect(() => {
+    if (!yearId && years.data?.length) {
+      const active = years.data.find((y) => y.is_active) || years.data[0];
+      setYearId(String(active.year_id));
+    }
+  }, [years.data, yearId]);
+
+  const exams = useApi(
+    () => (yearId ? academicsApi.listExaminations(Number(yearId)) : Promise.resolve([])),
+    [yearId]
+  );
+
+  useEffect(() => {
+    if (!exams.data) return;
+    const rows = exams.data;
+    if (!rows.length) {
+      if (examId) setExamId("");
+      return;
+    }
+    if (examId && rows.some((e) => String(e.exam_id) === examId)) return;
+    const pick = rows.find((e) => e.status !== "cancelled") || rows[0];
+    setExamId(String(pick.exam_id));
+  }, [exams.data, examId]);
+
+  const sessions = useApi(
+    () => (examId ? academicsApi.listExaminationSessions(Number(examId)) : Promise.resolve([])),
+    [examId]
+  );
+
+  const sessionRows = useMemo(() => sessions.data || [], [sessions.data]);
+
+  const classOptions = useMemo(() => {
+    const seen = new Map();
+    for (const s of sessionRows) {
+      if (!seen.has(s.class_id)) {
+        seen.set(s.class_id, classNames[s.class_id] || `Class #${s.class_id}`);
+      }
+    }
+    return [...seen.entries()].map(([id, name]) => ({ id: String(id), name }));
+  }, [sessionRows, classNames]);
+
+  const subjectOptions = useMemo(() => {
+    const seen = new Map();
+    for (const s of sessionRows) {
+      if (classId && String(s.class_id) !== classId) continue;
+      if (!seen.has(s.subject_id)) {
+        seen.set(s.subject_id, subjectNames[s.subject_id] || `Subject #${s.subject_id}`);
+      }
+    }
+    return [...seen.entries()].map(([id, name]) => ({ id: String(id), name }));
+  }, [sessionRows, classId, subjectNames]);
+
+  // Pick sensible defaults once a new examination's sessions arrive.
+  useEffect(() => {
+    if (sessions.loading) return;
+    const rows = sessionRows;
+    if (!rows.length) {
+      setClassId("");
+      setSubjectId("");
+      setSessionId("");
+      return;
+    }
+    if (sessionId && rows.some((s) => String(s.session_id) === sessionId)) return;
+    const first = rows[0];
+    setClassId(String(first.class_id));
+    setSubjectId(String(first.subject_id));
+    setSessionId(String(first.session_id));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionRows, sessions.loading]);
+
+  function chooseYear(next) {
+    setYearId(next);
+    setExamId("");
+    setClassId("");
+    setSubjectId("");
+    setSessionId("");
+  }
+
+  function chooseExam(next) {
+    setExamId(next);
+    setClassId("");
+    setSubjectId("");
+    setSessionId("");
+  }
+
+  function chooseSession(next) {
+    setSessionId(next);
+    const row = sessionRows.find((s) => String(s.session_id) === next);
+    if (row) {
+      setClassId(String(row.class_id));
+      setSubjectId(String(row.subject_id));
+    }
+  }
+
+  function chooseClass(next) {
+    setClassId(next);
+    const rowsForClass = sessionRows.filter((s) => String(s.class_id) === next);
+    const subjectStillValid = rowsForClass.some((s) => String(s.subject_id) === subjectId);
+    const nextSubject = subjectStillValid
+      ? subjectId
+      : rowsForClass[0]
+        ? String(rowsForClass[0].subject_id)
+        : "";
+    setSubjectId(nextSubject);
+    const candidate = rowsForClass.find((s) => String(s.subject_id) === nextSubject);
+    setSessionId(candidate ? String(candidate.session_id) : "");
+  }
+
+  function chooseSubject(next) {
+    setSubjectId(next);
+    const candidate = sessionRows.find(
+      (s) => String(s.class_id) === classId && String(s.subject_id) === next
+    );
+    setSessionId(candidate ? String(candidate.session_id) : "");
+  }
+
+  /* ---------------- Roster ---------------- */
+  const roster = useApi(
+    () => (sessionId ? marksApi.sessionRoster(Number(sessionId)) : Promise.resolve(null)),
+    [sessionId]
+  );
+
+  const activeRoster =
+    roster.data && sessionId && Number(roster.data.session_id) === Number(sessionId)
+      ? roster.data
+      : null;
+
+  const activeExam = useMemo(
+    () => (exams.data || []).find((e) => String(e.exam_id) === examId) || null,
+    [exams.data, examId]
+  );
+
+  const gradeLevels = useApi(
+    () =>
+      activeExam?.grade_scale_id
+        ? academicsApi.listGradeLevels(activeExam.grade_scale_id)
+        : Promise.resolve([]),
+    [activeExam?.grade_scale_id]
+  );
+
+  const gradeBands = useMemo(
+    () =>
+      (gradeLevels.data || []).filter(
+        (l) => l.min_score != null && l.max_score != null
+      ),
+    [gradeLevels.data]
+  );
+
+  const gradeForPct = useCallback(
+    (value) => {
+      if (value == null) return null;
+      const band = gradeBands.find(
+        (l) => value >= l.min_score && value <= l.max_score
+      );
+      return band?.label ?? null;
+    },
+    [gradeBands]
+  );
+
+  const [students, setStudents] = useState([]);
+  const [drafts, setDrafts] = useState({});
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState({});
+  const [lastSaved, setLastSaved] = useState(null);
+  const [focusedRow, setFocusedRow] = useState(null);
+  const [selected, setSelected] = useState(() => new Set());
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
+  const [busy, setBusy] = useState("");
+  const [dialog, setDialog] = useState(null);
+  const [importPreview, setImportPreview] = useState(null);
+  const [importNotice, setImportNotice] = useState(null);
+  const [importReceipt, setImportReceipt] = useState(null);
+  const [applyPartial, setApplyPartial] = useState(false);
+  const [commitConfirm, setCommitConfirm] = useState(false);
+  const [rowMenu, setRowMenu] = useState(null); // roster row whose actions are open
+  const [correcting, setCorrecting] = useState(null); // roster row being corrected
   const [correctValue, setCorrectValue] = useState("");
   const [correctReason, setCorrectReason] = useState("");
   const [correctError, setCorrectError] = useState(null);
-  const [history, setHistory] = useState(null); // { mark, student }
-  const [importPreview, setImportPreview] = useState(null);
-  const [applyPartial, setApplyPartial] = useState(false);
-  const [importNotice, setImportNotice] = useState(null);
-  const [importResult, setImportResult] = useState(null); // commit receipt
-  const [commitConfirm, setCommitConfirm] = useState(false);
-  const [submitResult, setSubmitResult] = useState(null); // {submitted, missing_student_ids}
+  const [historyRow, setHistoryRow] = useState(null);
   const fileRef = useRef(null);
-  const toast = useToast();
 
-  function clearImportState() {
+  const studentsRef = useRef(students);
+  const rosterRef = useRef(activeRoster);
+  useEffect(() => {
+    studentsRef.current = students;
+  }, [students]);
+  useEffect(() => {
+    rosterRef.current = activeRoster;
+  }, [activeRoster]);
+
+  useEffect(() => {
+    if (!activeRoster) {
+      setStudents([]);
+      setDrafts({});
+      setErrors({});
+      setSelected(new Set());
+      return;
+    }
+    setStudents(activeRoster.students.map((s) => ({ ...s })));
+    setDrafts({});
+    setErrors({});
+    setSelected(new Set());
+    setLastSaved(activeRoster.last_saved ? new Date(activeRoster.last_saved) : null);
+    setPage(1);
+  }, [activeRoster]);
+
+  // Import previews and receipts belong to one session; switching sessions
+  // must never leave a stale batch on screen.
+  useEffect(() => {
     setImportPreview(null);
     setImportNotice(null);
-    setImportResult(null);
-    setSubmitResult(null);
+    setImportReceipt(null);
     setApplyPartial(false);
-    setCommitConfirm(false);
-  }
+  }, [sessionId]);
 
-  const sessions = useApi(
-    () => (examId ? academicsApi.listExaminationSessions(examId) : Promise.resolve([])),
-    [examId]
+  const timers = useRef({});
+  const pending = useRef({});
+
+  useEffect(
+    () => () => {
+      Object.values(timers.current).forEach((id) => clearTimeout(id));
+    },
+    []
   );
-  const session = (sessions.data || []).find((s) => s.session_id === Number(sessionId));
-  const exam = (exams.data || []).find((e) => e.exam_id === Number(examId));
-  const students = useApi(
-    () => (session ? peopleApi.listStudents({ class_id: session.class_id }) : Promise.resolve([])),
-    [session?.session_id]
-  );
-  const results = useApi(
-    // view=entry: drafts/submitted/withheld rows must show with their
-    // workflow state — a published-only grid hides work in progress.
-    () => (examId ? marksApi.examinationResults(examId, "entry") : Promise.resolve(null)),
-    [examId, sessionId]
-  );
-  const gradeLevels = useApi(
-    () => (exam?.result_format_expectation === "grade" && exam.grade_scale_id
-      ? academicsApi.listGradeLevels(exam.grade_scale_id)
-      : Promise.resolve([])),
-    [exam?.grade_scale_id, exam?.result_format_expectation]
-  );
-  const gradeLabel = (levelId) =>
-    (gradeLevels.data || []).find((l) => l.level_id === levelId)?.label
-    || (levelId ? `#${levelId}` : "—");
-  const [drafts, setDrafts] = useState({});
-  const [dirtyCells, setDirtyCells] = useState({}); // { studentId: true }
-  const [cellErrors, setCellErrors] = useState({}); // { studentId: "error message" }
 
-  const marksByStudent = useMemo(() => {
-    const map = {};
-    for (const r of results.data?.results || []) {
-      for (const s of r.subjects || []) {
-        if (s.examination_session_id === Number(sessionId)) map[r.student_id] = s;
-      }
-    }
-    return map;
-  }, [results.data, sessionId]);
+  const maxMarks = activeRoster?.max_marks ?? 0;
+  const isGradeFormat = activeRoster?.result_format === "grade";
+  const examCancelled = activeExam?.status === "cancelled";
 
-  async function run(action, message) {
-    setBusy(true);
-    try {
-      await action();
-      toast(message);
-      sessions.refetch();
-      students.refetch();
-      results.refetch();
-      setDrafts({});
-      return true;
-    } catch (err) {
-      toast(apiErrorMessage(err));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  }
+  const summary = useMemo(() => {
+    const total = students.length;
+    const missing = students.filter((s) => s.status === "missing").length;
+    const absent = students.filter((s) => s.status === "absent").length;
+    const exempt = students.filter((s) => s.status === "exempt").length;
+    const entered = total - missing;
+    return {
+      total,
+      missing,
+      absent,
+      exempt,
+      entered,
+      enteredPct: pct(entered, total),
+      missingPct: pct(missing, total),
+    };
+  }, [students]);
 
-  function openCorrect(mark, student) {
-    setCorrecting({ mark, student });
-    setCorrectValue("");
-    setCorrectReason("");
-    setCorrectError(null);
-  }
+  const workflow = useMemo(() => {
+    const statuses = students.map((s) => s.workflow_status).filter(Boolean);
+    if (statuses.includes("published")) return "published";
+    if (statuses.includes("submitted")) return "submitted";
+    return "draft";
+  }, [students]);
 
-  async function submitCorrection() {
-    const c = correcting;
-    if (!c) return;
-    const value = correctValue.trim();
-    const reason = correctReason.trim();
-    if (!value) {
-      setCorrectError("Enter the corrected value.");
-      return;
+  /* ---------------- Saving ---------------- */
+  const persistMark = useCallback(async (row, payload) => {
+    const meta = rosterRef.current;
+    if (!meta) return null;
+    if (row.mark_id) {
+      return marksApi.updateSessionMark(row.mark_id, payload);
     }
-    if (!reason) {
-      setCorrectError("A reason is required — it is stored in the audit history.");
-      return;
-    }
-    const payload = { assessment_status: "present", reason };
-    if (exam?.result_format_expectation === "grade") {
-      payload.grade_label = value;
-    } else {
-      const n = Number(value);
-      if (Number.isNaN(n) || n < 0) {
-        setCorrectError("Enter a valid score.");
+    return marksApi.createSessionMark({
+      session_id: meta.session_id,
+      student_id: row.student_id,
+      subject_id: meta.subject_id,
+      ...payload,
+    });
+  }, []);
+
+  const applySavedRow = useCallback((studentId, patch) => {
+    setStudents((prev) =>
+      prev.map((s) => (s.student_id === studentId ? { ...s, ...patch } : s))
+    );
+    setLastSaved(new Date());
+  }, []);
+
+  const saveScore = useCallback(
+    async (studentId, rawScore) => {
+      const meta = rosterRef.current;
+      const row = studentsRef.current.find((s) => s.student_id === studentId);
+      if (!meta || !row) return;
+      if (row.workflow_status === "published") return;
+      if (rawScore === "" || rawScore == null) {
+        setErrors((e) => ({ ...e, [studentId]: "Enter marks or mark absent" }));
         return;
       }
-      if (session?.max_marks != null && n > session.max_marks) {
-        setCorrectError(`Score must be between 0 and ${session.max_marks}.`);
+      const value = Number(rawScore);
+      if (!Number.isFinite(value) || !Number.isInteger(value)) {
+        setErrors((e) => ({ ...e, [studentId]: "Marks must be a whole number" }));
         return;
       }
-      payload.score = Math.round(n);
+      if (value < 0) {
+        setErrors((e) => ({ ...e, [studentId]: "Marks cannot be negative" }));
+        return;
+      }
+      if (meta.max_marks && value > meta.max_marks) {
+        setErrors((e) => ({
+          ...e,
+          [studentId]: `Must be between 0 and ${meta.max_marks}`,
+        }));
+        return;
+      }
+
+      setSaving((s) => ({ ...s, [studentId]: true }));
+      try {
+        const res = await persistMark(row, {
+          assessment_status: "present",
+          score: value,
+        });
+        const percentage =
+          meta.max_marks > 0 ? round2((value / meta.max_marks) * 100) : null;
+        const grade =
+          res?.grade_level_id != null
+            ? row.grade
+            : gradeForPct(percentage) || null;
+        applySavedRow(studentId, {
+          attendance: "present",
+          status: "valid",
+          marks_obtained: value,
+          percentage,
+          grade,
+          mark_id: res?.mark_id ?? row.mark_id,
+          workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
+        });
+        setErrors((e) => ({ ...e, [studentId]: null }));
+      } catch (err) {
+        setErrors((e) => ({
+          ...e,
+          [studentId]: friendlyApiMessage(apiErrorMessage(err)),
+        }));
+      } finally {
+        setSaving((s) => ({ ...s, [studentId]: false }));
+      }
+    },
+    [applySavedRow, gradeForPct, persistMark]
+  );
+
+  const scheduleSave = useCallback(
+    (studentId, value) => {
+      pending.current[studentId] = value;
+      if (timers.current[studentId]) clearTimeout(timers.current[studentId]);
+      timers.current[studentId] = setTimeout(() => {
+        delete timers.current[studentId];
+        const score = pending.current[studentId];
+        delete pending.current[studentId];
+        saveScore(studentId, score);
+      }, 700);
+    },
+    [saveScore]
+  );
+
+  function handleScoreChange(row, raw) {
+    const rawText = String(raw);
+    // A minus sign is never coerced away into a smaller number: it is
+    // reported and the displayed value stays as it was.
+    if (rawText.includes("-")) {
+      setErrors((e) => ({
+        ...e,
+        [row.student_id]: "Marks cannot be negative",
+      }));
+      return;
     }
-    setBusy(true);
+    if (!/^\d*$/.test(rawText)) {
+      setErrors((e) => ({
+        ...e,
+        [row.student_id]: "Marks must be a whole number",
+      }));
+      return;
+    }
+    const cleaned = rawText.slice(0, 4);
+    if (cleaned === "" && row.marks_obtained != null) {
+      // A stored value cannot be blanked: the backend keeps score and
+      // assessment coherent, so clearing would silently show a lie.
+      setErrors((e) => ({
+        ...e,
+        [row.student_id]: "Enter marks (the stored value is kept)",
+      }));
+      return;
+    }
+    setDrafts((d) => ({ ...d, [row.student_id]: cleaned }));
+    setErrors((e) => ({ ...e, [row.student_id]: null }));
+    if (cleaned === "") {
+      if (timers.current[row.student_id]) {
+        clearTimeout(timers.current[row.student_id]);
+        delete timers.current[row.student_id];
+      }
+      delete pending.current[row.student_id];
+      return;
+    }
+    const numeric = Number(cleaned);
+    if (maxMarks && numeric > maxMarks) {
+      setErrors((e) => ({
+        ...e,
+        [row.student_id]: `Must be between 0 and ${maxMarks}`,
+      }));
+      return;
+    }
+    scheduleSave(row.student_id, cleaned);
+  }
+
+  function flushRow(studentId) {
+    if (timers.current[studentId]) {
+      clearTimeout(timers.current[studentId]);
+      delete timers.current[studentId];
+    }
+    const pendingScore = pending.current[studentId];
+    if (pendingScore !== undefined) {
+      delete pending.current[studentId];
+      saveScore(studentId, pendingScore);
+    }
+  }
+
+  async function flushAll() {
+    const ids = Object.keys(pending.current);
+    const tasks = ids.map((studentId) => {
+      if (timers.current[studentId]) {
+        clearTimeout(timers.current[studentId]);
+        delete timers.current[studentId];
+      }
+      const score = pending.current[studentId];
+      delete pending.current[studentId];
+      return score === "" ? null : saveScore(Number(studentId), score);
+    });
+    await Promise.all(tasks.filter(Boolean));
+    toast("Draft saved");
+  }
+
+  async function persistStatus(row, status) {
+    if (!rosterRef.current) return;
+    if (row.workflow_status === "published") {
+      toast("Published marks change only through the correction flow");
+      return;
+    }
+    setSaving((s) => ({ ...s, [row.student_id]: true }));
     try {
-      await marksApi.correctMark(c.mark.mark_id, payload);
-      setCorrecting(null);
-      toast("Correction recorded — open History for the audit trail");
-      results.refetch();
-    } catch (err) {
-      setCorrectError(friendlyApiMessage(apiErrorMessage(err)));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function cellValue(studentId) {
-    if (drafts[studentId] !== undefined) return drafts[studentId];
-    const m = marksByStudent[studentId];
-    if (!m || m.assessment_status !== "present") return "";
-    return exam?.result_format_expectation === "grade" ? (m.grade_label ?? "") : (m.score ?? "");
-  }
-
-  // Check if a cell has unsaved changes
-  function isDirty(studentId) {
-    return dirtyCells[studentId] === true;
-  }
-
-  // Check if a cell has a validation error
-  function getCellError(studentId) {
-    return cellErrors[studentId];
-  }
-
-  // Handle input change with dirty tracking
-  function handleCellChange(studentId, value) {
-    setDrafts((prev) => ({ ...prev, [studentId]: value }));
-    setDirtyCells((prev) => ({ ...prev, [studentId]: true }));
-    setCellErrors((prev) => ({ ...prev, [studentId]: null }));
-  }
-
-  // Handle blur - validate and save if valid
-  async function handleCellBlur(studentId) {
-    const raw = drafts[studentId];
-    if (raw === undefined || raw === "") {
-      setDirtyCells((prev) => ({ ...prev, [studentId]: false }));
-      return;
-    }
-
-    // Validate
-    let error = null;
-    if (exam?.result_format_expectation === "grade") {
-      // For grades, check if it's a valid grade level
-      const validGrades = gradeLevels.data || [];
-      if (validGrades.length > 0 && !validGrades.some((g) => g.label === String(raw).trim())) {
-        error = `Invalid grade. Valid: ${validGrades.map((g) => g.label).join(", ")}`;
-      }
-    } else {
-      const n = Number(raw);
-      if (Number.isNaN(n) || n < 0) {
-        error = "Enter a valid score";
-      } else if (session?.max_marks != null && n > session.max_marks) {
-        error = `Score must be between 0 and ${session.max_marks}`;
-      }
-    }
-
-    if (error) {
-      setCellErrors((prev) => ({ ...prev, [studentId]: error }));
-      setDirtyCells((prev) => ({ ...prev, [studentId]: true }));
-      return;
-    }
-
-    // Save the cell
-    await saveCell(studentId);
-    setDirtyCells((prev) => ({ ...prev, [studentId]: false }));
-  }
-
-  // Keyboard handler for inline editing (score input only — Select handles its own Enter/Escape)
-  function handleKeyDown(studentId, e) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleCellBlur(studentId);
-    } else if (e.key === "Escape") {
-      // Cancel edit - revert to original value
-      setDrafts((prev) => {
-        const next = { ...prev };
-        delete next[studentId];
+      const res = await persistMark(row, { assessment_status: status });
+      applySavedRow(row.student_id, {
+        attendance: status,
+        status,
+        marks_obtained: null,
+        percentage: null,
+        grade: null,
+        mark_id: res?.mark_id ?? row.mark_id,
+        workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
+      });
+      setDrafts((d) => {
+        const next = { ...d };
+        delete next[row.student_id];
         return next;
       });
-      setDirtyCells((prev) => ({ ...prev, [studentId]: false }));
-      setCellErrors((prev) => ({ ...prev, [studentId]: null }));
-      e.target.blur();
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      // Could add row navigation here
+    } catch (err) {
+      setErrors((e) => ({
+        ...e,
+        [row.student_id]: friendlyApiMessage(apiErrorMessage(err)),
+      }));
+    } finally {
+      setSaving((s) => ({ ...s, [row.student_id]: false }));
     }
   }
 
-  async function saveCell(studentId) {
-    const raw = drafts[studentId];
-    if (raw === undefined || raw === "") return;
-    const existing = marksByStudent[studentId];
-    const payload = { assessment_status: "present" };
-    if (exam?.result_format_expectation === "grade") payload.grade_label = String(raw).trim();
-    else payload.score = Number(raw);
-    if (existing && existing.workflow_status === "draft") {
-      await run(() => marksApi.updateSessionMark(existing.mark_id, payload), "Draft updated");
-    } else if (!existing) {
-      await run(
-        () => marksApi.createSessionMark({
-          session_id: Number(sessionId),
-          student_id: studentId,
-          subject_id: session.subject_id,
-          ...payload,
-        }),
-        "Draft saved"
-      );
-    } else {
-      toast("Submitted marks return to draft on edit; published marks need a correction");
+  async function handleAttendanceChange(row, next) {
+    if (next === row.attendance) return;
+    if (next !== "present") {
+      await persistStatus(row, next);
+      return;
+    }
+    // Present with an existing value can be written straight away; present
+    // without a score stays local until the user types one (no invented 0).
+    const raw =
+      drafts[row.student_id] !== undefined
+        ? drafts[row.student_id]
+        : row.marks_obtained != null
+          ? String(row.marks_obtained)
+          : "";
+    if (raw !== "") {
+      await saveScore(row.student_id, raw);
+      return;
+    }
+    setStudents((prev) =>
+      prev.map((s) =>
+        s.student_id === row.student_id
+          ? { ...s, attendance: "present", status: "missing" }
+          : s
+      )
+    );
+  }
+
+  async function saveGrade(studentId, label) {
+    const row = studentsRef.current.find((s) => s.student_id === studentId);
+    if (!row || !rosterRef.current) return;
+    if (row.workflow_status === "published") return;
+    setSaving((s) => ({ ...s, [studentId]: true }));
+    try {
+      const res = await persistMark(row, {
+        assessment_status: "present",
+        grade_label: label,
+      });
+      applySavedRow(studentId, {
+        attendance: "present",
+        status: "valid",
+        grade: label,
+        marks_obtained: null,
+        percentage: null,
+        mark_id: res?.mark_id ?? row.mark_id,
+        workflow_status: res?.workflow_status ?? row.workflow_status ?? "draft",
+      });
+    } catch (err) {
+      setErrors((e) => ({
+        ...e,
+        [studentId]: friendlyApiMessage(apiErrorMessage(err)),
+      }));
+    } finally {
+      setSaving((s) => ({ ...s, [studentId]: false }));
     }
   }
 
-  async function markStatus(studentId, status) {
-    const existing = marksByStudent[studentId];
-    const payload = { assessment_status: status };
-    if (existing && existing.workflow_status === "draft") {
-      await run(() => marksApi.updateSessionMark(existing.mark_id, payload), `Marked ${status}`);
-    } else if (!existing) {
-      await run(
-        () => marksApi.createSessionMark({
-          session_id: Number(sessionId),
-          student_id: studentId,
-          subject_id: session.subject_id,
-          ...payload,
-        }),
-        `Marked ${status}`
-      );
-    } else {
-      toast("Only drafts can change status here");
+  /* ---------------- Pagination & selection ---------------- */
+  const totalPages = Math.max(1, Math.ceil(students.length / perPage));
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
+
+  const pageRows = useMemo(
+    () => students.slice((page - 1) * perPage, page * perPage),
+    [students, page, perPage]
+  );
+
+  const pageIds = pageRows.map((s) => s.student_id);
+  const allPageSelected =
+    pageIds.length > 0 && pageIds.every((id) => selected.has(id));
+
+  function toggleRow(studentId) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(studentId)) next.delete(studentId);
+      else next.add(studentId);
+      return next;
+    });
+  }
+
+  function togglePage() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allPageSelected) pageIds.forEach((id) => next.delete(id));
+      else pageIds.forEach((id) => next.add(id));
+      return next;
+    });
+  }
+
+  async function bulkMarkAbsent() {
+    const ids = [...selected];
+    setBusy("bulk");
+    try {
+      for (const id of ids) {
+        const row = studentsRef.current.find((s) => s.student_id === id);
+        if (row && row.status !== "absent" && row.workflow_status !== "published") {
+          await persistStatus(row, "absent");
+        }
+      }
+      toast(`${ids.length} student(s) marked absent`);
+      setSelected(new Set());
+    } finally {
+      setBusy("");
     }
   }
 
+  const pageButtons = useMemo(() => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const pages = new Set([1, totalPages, page - 1, page, page + 1]);
+    return [...pages]
+      .filter((p) => p >= 1 && p <= totalPages)
+      .sort((a, b) => a - b);
+  }, [page, totalPages]);
+
+  /* ---------------- Toolbar actions ---------------- */
   async function downloadTemplate() {
     if (!sessionId || busy) return;
-    setBusy(true);
+    setBusy("template");
     try {
       const text = await marksApi.importTemplate(sessionId);
       const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -295,17 +726,17 @@ export default function AdminMarksEntry() {
       a.download = `marks-session-${sessionId}-template.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      toast("Template downloaded — one row per active student");
+      toast("Template downloaded");
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
   async function downloadExport() {
-    if (busy) return;
-    setBusy(true);
+    if (!sessionId || busy) return;
+    setBusy("export");
     try {
       const text = await marksApi.exportSessionMarks(sessionId);
       const url = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
@@ -317,15 +748,15 @@ export default function AdminMarksEntry() {
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
   async function uploadFile(file) {
-    if (!file || busy) return;
-    setBusy(true);
+    if (!file || !sessionId || busy) return;
+    setBusy("import");
     setImportNotice(null);
-    setImportResult(null);
+    setImportReceipt(null);
     setApplyPartial(false);
     try {
       const preview = await marksApi.previewImport(sessionId, file);
@@ -334,19 +765,23 @@ export default function AdminMarksEntry() {
       const warn = preview.summary?.warning || 0;
       if (preview.status && preview.status !== "preview") {
         setImportNotice(
-          `Batch ${preview.batch_id} was already processed (${preview.status}) — this exact file hashes to it, so a commit here only reports a duplicate receipt and writes nothing.`
+          `Batch ${preview.batch_id} was already processed (${preview.status}) — this exact file hashes to it, so a commit only reports a duplicate receipt and writes nothing.`
         );
       } else if (bad) {
         setImportNotice(
-          `${bad} invalid row(s)${warn ? ` and ${warn} warning(s)` : ""} — nothing is written yet. Fix the file and re-upload, or choose partial application below (admin only; invalid rows are skipped and reported, never written).`
+          `${bad} invalid row(s)${warn ? ` and ${warn} warning(s)` : ""} — nothing is written yet. Fix the file and re-upload, or apply valid rows only (admin; invalid rows are skipped and reported, never written).`
         );
       } else {
-        toast(warn ? `All rows valid, ${warn} warning(s) — review and commit` : "All rows valid — ready to commit");
+        toast(
+          warn
+            ? `All rows valid, ${warn} warning(s) — review and commit`
+            : "All rows valid — ready to commit"
+        );
       }
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy("");
       if (fileRef.current) fileRef.current.value = "";
     }
   }
@@ -354,322 +789,936 @@ export default function AdminMarksEntry() {
   async function doCommit() {
     setCommitConfirm(false);
     if (!importPreview || busy) return;
-    setBusy(true);
+    setBusy("import");
     setImportNotice(null);
     try {
       const receipt = await marksApi.commitImport(importPreview.batch_id, applyPartial);
-      setImportResult(receipt);
+      setImportReceipt({ ...receipt, batch_id: importPreview.batch_id });
       setImportPreview(null);
       setApplyPartial(false);
-      if (receipt.duplicate_receipt) {
-        toast("Already committed — duplicate receipt, no new writes");
-      } else {
-        toast(`Import applied: ${receipt.applied} row(s)`);
-      }
-      sessions.refetch();
-      students.refetch();
-      results.refetch();
-      setDrafts({});
+      toast(
+        receipt.duplicate_receipt
+          ? "Already committed — duplicate receipt, no new writes"
+          : `Import applied: ${receipt.applied} row(s)`
+      );
+      roster.refetch();
     } catch (err) {
-      // Keep the preview on failure so the partial tick can be adjusted
+      // Keep the preview on failure so the partial choice can be adjusted
       // and the commit retried without re-uploading the file.
       setImportNotice(friendlyApiMessage(apiErrorMessage(err)));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  async function submitSession() {
-    if (!session || busy) return;
-    setBusy(true);
+  async function setWithheld(row, withheld) {
+    if (!row?.mark_id || busy) return;
+    setBusy("withhold");
     try {
-      const res = await marksApi.submitSessionMarks(session.session_id);
-      setSubmitResult(res);
-      toast(`Submitted ${res.submitted} draft(s) for review`);
-      sessions.refetch();
-      results.refetch();
-      setDrafts({});
+      if (withheld) {
+        await marksApi.withholdMarks([row.mark_id], "Withheld by admin");
+        toast("Withheld — reversible, the row is preserved");
+      } else {
+        await marksApi.unwithholdMarks([row.mark_id]);
+        toast("Withholding lifted");
+      }
+      setRowMenu(null);
+      roster.refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy("");
     }
   }
 
-  const studentList = students.data || [];
+  function openCorrect(row) {
+    setRowMenu(null);
+    setCorrecting(row);
+    setCorrectValue("");
+    setCorrectReason("");
+    setCorrectError(null);
+  }
+
+  async function submitCorrection() {
+    const row = correcting;
+    if (!row || !row.mark_id) return;
+    const value = correctValue.trim();
+    const reason = correctReason.trim();
+    if (!value) {
+      setCorrectError("Enter the corrected value.");
+      return;
+    }
+    if (!reason) {
+      setCorrectError("A reason is required — it is stored in the audit history.");
+      return;
+    }
+    const payload = { assessment_status: "present", reason };
+    if (isGradeFormat) {
+      const labels = (gradeLevels.data || []).map((g) => g.label);
+      if (labels.length && !labels.includes(value)) {
+        setCorrectError(`Invalid grade. Valid: ${labels.join(", ")}`);
+        return;
+      }
+      payload.grade_label = value;
+    } else {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric) || !Number.isInteger(numeric) || numeric < 0) {
+        setCorrectError("Enter a valid whole-number score.");
+        return;
+      }
+      if (maxMarks && numeric > maxMarks) {
+        setCorrectError(`Score must be between 0 and ${maxMarks}.`);
+        return;
+      }
+      payload.score = numeric;
+    }
+    setBusy("correct");
+    try {
+      await marksApi.correctMark(row.mark_id, payload);
+      setCorrecting(null);
+      toast("Correction recorded — open History for the audit trail");
+      roster.refetch();
+    } catch (err) {
+      setCorrectError(friendlyApiMessage(apiErrorMessage(err)));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function doSubmit() {
+    setDialog(null);
+    setBusy("submit");
+    try {
+      const res = await marksApi.submitSessionMarks(Number(sessionId));
+      const missing = res.missing_student_ids?.length || 0;
+      toast(
+        `Submitted ${res.submitted} draft(s)` +
+          (missing ? ` · ${missing} student(s) still missing marks` : "")
+      );
+      roster.refetch();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function doPublish() {
+    setDialog(null);
+    setBusy("publish");
+    try {
+      await marksApi.publishSessionMarks(Number(sessionId));
+      toast("Session published");
+      roster.refetch();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setBusy("");
+    }
+  }
+
+  /* ---------------- Render helpers ---------------- */
+  const filtersLoading = years.loading || exams.loading || sessions.loading;
+  const rosterLoading = Boolean(sessionId) && (roster.loading || !activeRoster);
+  const locked = examCancelled || workflow === "published";
+  const lastSavedLabel = fmtWhen(lastSaved) || "Not saved yet";
+
+  function inputValue(row) {
+    if (drafts[row.student_id] !== undefined) return drafts[row.student_id];
+    return row.marks_obtained != null ? String(row.marks_obtained) : "";
+  }
 
   return (
     <AdminShell>
-      <PageHeader title="Marks Entry" subtitle="Draft, submit, publish, correct" />
-      {exams.loading && <Spinner />}
-      <ErrorBanner message={friendlyApiMessage(exams.error)} />
-      {!exams.loading && !exams.error && (
-        <>
-          <div className="card">
-            <div className="grid2">
-              <div className="field">
-                <label>Examination</label>
-                <Select value={examId} onChange={(e) => { setExamId(e.target.value); setSessionId(""); clearImportState(); }} aria-label="Examination">
-                  <option value="">Select examination</option>
-                  {(exams.data || []).map((e) => (
-                    <option key={e.exam_id} value={e.exam_id}>{e.name} · {e.status}</option>
-                  ))}
-                </Select>
-              </div>
-              <div className="field">
-                <label>Session</label>
-                <Select value={sessionId} onChange={(e) => { setSessionId(e.target.value); clearImportState(); }} aria-label="Session" disabled={!examId}>
-                  <option value="">Select session</option>
-                  {(sessions.data || []).map((s) => (
-                    <option key={s.session_id} value={s.session_id}>
-                      {s.date} · max {s.max_marks} · {s.status}
-                    </option>
-                  ))}
-                </Select>
+      <div className={styles.page}>
+        <PageHeader
+          title="Marks Entry"
+          subtitle="Enter, review, and publish marks for examinations."
+          icon={<BookOpen size={22} />}
+        />
+
+        {/* Filters */}
+        <section className={styles.filtersCard} aria-label="Examination filters">
+          <div className={styles.filtersGrid}>
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="marks-year">
+                <Calendar size={16} aria-hidden="true" /> Academic Year
+              </label>
+              <Select
+                id="marks-year"
+                value={yearId}
+                onChange={(e) => chooseYear(e.target.value)}
+                className={styles.filterSelect}
+                aria-label="Academic year"
+                disabled={years.loading}
+              >
+                {(years.data || []).map((y) => (
+                  <option key={y.year_id} value={String(y.year_id)}>
+                    {y.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="marks-exam">
+                <FileText size={16} aria-hidden="true" /> Examination
+              </label>
+              <Select
+                id="marks-exam"
+                value={examId}
+                onChange={(e) => chooseExam(e.target.value)}
+                className={styles.filterSelect}
+                aria-label="Examination"
+                disabled={!yearId || exams.loading}
+              >
+                {(exams.data || []).map((e) => (
+                  <option key={e.exam_id} value={String(e.exam_id)}>
+                    {e.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="marks-session">
+                <Layers size={16} aria-hidden="true" /> Session
+              </label>
+              <Select
+                id="marks-session"
+                value={sessionId}
+                onChange={(e) => chooseSession(e.target.value)}
+                className={styles.filterSelect}
+                aria-label="Session"
+                disabled={!examId || sessions.loading}
+              >
+                {sessionRows.map((s) => (
+                  <option key={s.session_id} value={String(s.session_id)}>
+                    {fmtSessionDate(s.date)} ·{" "}
+                    {subjectNames[s.subject_id] || `Subject #${s.subject_id}`}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="marks-class">
+                <Users size={16} aria-hidden="true" /> Class
+              </label>
+              <Select
+                id="marks-class"
+                value={classId}
+                onChange={(e) => chooseClass(e.target.value)}
+                className={styles.filterSelect}
+                aria-label="Class"
+                disabled={!examId || sessions.loading}
+              >
+                {classOptions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+
+            <div className={styles.filterField}>
+              <label className={styles.filterLabel} htmlFor="marks-subject">
+                <BookMarked size={16} aria-hidden="true" /> Subject
+              </label>
+              <Select
+                id="marks-subject"
+                value={subjectId}
+                onChange={(e) => chooseSubject(e.target.value)}
+                className={styles.filterSelect}
+                aria-label="Subject"
+                disabled={!examId || sessions.loading}
+              >
+                {subjectOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+        </section>
+
+        <ErrorBanner
+          message={
+            friendlyApiMessage(years.error) ||
+            friendlyApiMessage(exams.error) ||
+            friendlyApiMessage(sessions.error)
+          }
+        />
+
+        {/* Summary */}
+        <section className={styles.summaryGrid} aria-label="Marks summary">
+          <div className={`${styles.summaryCard} ${styles.blue}`}>
+            <span className={styles.summaryIcon} aria-hidden="true">
+              <Trophy size={22} />
+            </span>
+            <div className={styles.summaryBody}>
+              <span className={styles.summaryLabel}>Maximum Marks</span>
+              <div className={styles.summaryValueRow}>
+                <span className={styles.summaryValue}>
+                  {activeRoster ? maxMarks : "—"}
+                </span>
               </div>
             </div>
-            {session && (
-              <div className="meta">
-                <button className="btn sm primary" disabled={busy} onClick={submitSession}>
-                  Submit session
-                </button>
-                <button className="btn sm primary" disabled={busy} onClick={() => run(
-                  () => marksApi.publishSessionMarks(session.session_id), "Published"
-                )}>
-                  Publish
-                </button>
-                <button className="btn sm" disabled={busy} onClick={downloadTemplate}>Template CSV</button>
-                <button className="btn sm" disabled={busy} onClick={downloadExport}>Export CSV</button>
-                <label className="btn sm">
-                  Import CSV
-                  <input ref={fileRef} type="file" accept=".csv" hidden onChange={(e) => uploadFile(e.target.files[0])} />
-                </label>
-              </div>
-            )}
-            {submitResult && (
-              <div className="meta">
-                <span>
-                  Submitted {submitResult.submitted} mark(s)
-                  {submitResult.missing_student_ids?.length
-                    ? ` · no entry for ${submitResult.missing_student_ids.length} student(s): ${
-                        submitResult.missing_student_ids
-                          .map((id) => studentList.find((s) => s.student_id === id)?.name || `#${id}`)
-                          .join(", ")
-                      }`
-                    : " · every student has an entry"}
-                </span>
-                <button className="btn sm" onClick={() => setSubmitResult(null)}>Dismiss</button>
-              </div>
-            )}
           </div>
 
-          {importPreview && (
-            <div className="card">
-              <div className="section-label">
-                Import preview · batch #{importPreview.batch_id}: {importPreview.summary?.valid || 0} valid, {importPreview.summary?.invalid || 0} invalid, {importPreview.summary?.warning || 0} warning
-                {importPreview.status && importPreview.status !== "preview" ? ` · ${importPreview.status}` : ""}
+          <div className={`${styles.summaryCard} ${styles.purple}`}>
+            <span className={styles.summaryIcon} aria-hidden="true">
+              <Users size={22} />
+            </span>
+            <div className={styles.summaryBody}>
+              <span className={styles.summaryLabel}>Total Students</span>
+              <div className={styles.summaryValueRow}>
+                <span className={styles.summaryValue}>{summary.total}</span>
               </div>
-              <ErrorBanner message={importNotice} />
-              {(importPreview.rows || []).filter((r) => r.verdict !== "valid").map((r) => (
-                <div key={r.row_no} className="meta">
-                  <span>Row {r.row_no} [{r.verdict}]: {(r.errors || []).join("; ")}</span>
-                </div>
-              ))}
-              <div className="meta">
-                <span>
-                  Nothing is written until Commit. All-or-nothing refuses while any row
-                  is invalid; partial application (admin) applies valid rows and skips
-                  invalid ones — skipped rows appear in the receipt and never write.
-                </span>
+            </div>
+          </div>
+
+          <div className={`${styles.summaryCard} ${styles.green}`}>
+            <span className={styles.summaryIcon} aria-hidden="true">
+              <CheckCircle2 size={22} />
+            </span>
+            <div className={styles.summaryBody}>
+              <span className={styles.summaryLabel}>Entered Marks</span>
+              <div className={styles.summaryValueRow}>
+                <span className={styles.summaryValue}>{summary.entered}</span>
+                <span className={styles.summaryHint}>({summary.enteredPct}%)</span>
               </div>
-              <div className="meta">
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={applyPartial}
-                    disabled={(importPreview.summary?.invalid || 0) === 0}
-                    onChange={(e) => setApplyPartial(e.target.checked)}
-                  />
-                  {" "}Apply valid rows only, skip invalid (admin)
-                </label>
-                <button
-                  className="btn primary sm"
-                  disabled={busy || ((importPreview.summary?.invalid || 0) > 0 && !applyPartial)}
-                  onClick={() => setCommitConfirm(true)}
-                >
-                  Commit
-                </button>
-                <button
-                  className="btn sm"
-                  disabled={busy}
-                  onClick={() => { setImportPreview(null); setImportNotice(null); setApplyPartial(false); }}
-                >
-                  Discard preview
-                </button>
+            </div>
+          </div>
+
+          <div className={`${styles.summaryCard} ${styles.orange}`}>
+            <span className={styles.summaryIcon} aria-hidden="true">
+              <AlertTriangle size={22} />
+            </span>
+            <div className={styles.summaryBody}>
+              <span className={styles.summaryLabel}>Missing Marks</span>
+              <div className={styles.summaryValueRow}>
+                <span className={styles.summaryValue}>{summary.missing}</span>
+                <span className={styles.summaryHint}>({summary.missingPct}%)</span>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Toolbar */}
+        <section className={styles.toolbarCard} aria-label="Marks actions">
+          <div className={styles.toolbar}>
+            <div className={styles.toolbarLeft}>
+              <span
+                className={`${styles.statusBadge} ${styles[workflow] || ""}`}
+              >
+                <Info size={14} aria-hidden="true" />
+                Status: {workflow.charAt(0).toUpperCase() + workflow.slice(1)}
+              </span>
+              <span className={styles.lastSaved}>
+                <CheckCircle2 size={15} aria-hidden="true" />
+                Last saved: {lastSavedLabel}
+              </span>
+            </div>
+            <div className={styles.toolbarRight}>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={downloadTemplate}
+                disabled={!sessionId || Boolean(busy)}
+              >
+                <Download size={16} aria-hidden="true" /> Download Template
+              </button>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={downloadExport}
+                disabled={!sessionId || Boolean(busy)}
+                title="Export this session's marks as CSV"
+              >
+                <FileDown size={16} aria-hidden="true" /> Export CSV
+              </button>
+              <label className={`${styles.ghostButton}`} htmlFor="marks-import-file">
+                <Upload size={16} aria-hidden="true" /> Import Marks
+                <input
+                  id="marks-import-file"
+                  ref={fileRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className={styles.hiddenInput}
+                  onChange={(e) => uploadFile(e.target.files?.[0])}
+                  disabled={!sessionId || Boolean(busy)}
+                />
+              </label>
+              <span className={styles.toolbarDivider} aria-hidden="true" />
+              <button
+                type="button"
+                className={styles.outlineButton}
+                onClick={flushAll}
+                disabled={!sessionId || Boolean(busy) || locked}
+              >
+                <Save size={16} aria-hidden="true" /> Save Draft
+              </button>
+              <button
+                type="button"
+                className={styles.solidGreenButton}
+                onClick={() => setDialog("submit")}
+                disabled={!sessionId || Boolean(busy) || locked}
+              >
+                <Send size={16} aria-hidden="true" /> Submit Session
+              </button>
+              <button
+                type="button"
+                className={styles.solidTealButton}
+                onClick={() => setDialog("publish")}
+                disabled={!sessionId || Boolean(busy) || !isAdmin || locked}
+                title={isAdmin ? undefined : "Admins publish results"}
+              >
+                <CheckCircle2 size={16} aria-hidden="true" /> Publish
+              </button>
+            </div>
+          </div>
+
+          {selected.size > 0 && (
+            <div className={styles.bulkBar}>
+              <span className={styles.bulkCount}>{selected.size} selected</span>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={bulkMarkAbsent}
+                disabled={Boolean(busy) || locked}
+              >
+                Mark Absent
+              </button>
+              <button
+                type="button"
+                className={styles.ghostButton}
+                onClick={() => setSelected(new Set())}
+              >
+                Clear selection
+              </button>
+            </div>
+          )}
+        </section>
+
+        <ErrorBanner message={friendlyApiMessage(roster.error)} />
+
+        {importReceipt && (
+          <div className={styles.receipt} role="status">
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <div className={styles.receiptBody}>
+              <strong>
+                {importReceipt.duplicate_receipt
+                  ? "Already committed — no new writes"
+                  : "Import committed"}
+              </strong>
+              <span>
+                Applied {importReceipt.applied ?? 0} · Updated{" "}
+                {importReceipt.updated_drafts ?? 0} · Skipped{" "}
+                {importReceipt.skipped ?? 0}
+                {importReceipt.batch_id ? ` · batch ${importReceipt.batch_id}` : ""}
+              </span>
+            </div>
+            <button
+              type="button"
+              className={styles.linkButton}
+              onClick={() => setImportReceipt(null)}
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {/* Table */}
+        <section className={styles.tableCard} aria-label="Marks entry table">
+          {filtersLoading && !activeRoster && (
+            <div className={styles.stateBlock}>
+              <Spinner label="Loading examinations…" />
             </div>
           )}
 
-          {importResult && (
-            <div className="card">
-              <div className="section-label">Import result</div>
-              <div className="meta">
-                <span>
-                  Applied {importResult.applied} · updated drafts {importResult.updated_drafts} · skipped {importResult.skipped}
-                  {importResult.duplicate_receipt ? " · duplicate receipt — already committed, no new writes" : ""}
-                </span>
-                <button className="btn sm" onClick={() => setImportResult(null)}>Dismiss</button>
-              </div>
-              {importResult.skipped > 0 && (
-                <div className="meta">
-                  <span>{importResult.skipped} row(s) were invalid or stale and were not written — re-upload a fixed file for them.</span>
-                </div>
-              )}
+          {!filtersLoading && !sessionId && (
+            <div className={styles.stateBlock}>
+              <div className={styles.stateTitle}>Select an examination session</div>
+              <p className={styles.stateText}>
+                Choose an academic year, examination, session, class and subject
+                to load the student marks grid.
+              </p>
             </div>
           )}
 
-          {session && (
-            <div className="card">
-              <div className="section-label">
-                Students · {exam?.result_format_expectation === "grade" ? "grade entry" : `scores out of ${session.max_marks}`}
+          {sessionId && rosterLoading && (
+            <div className={styles.stateBlock}>
+              <Spinner label="Loading students…" />
+            </div>
+          )}
+
+          {sessionId && !rosterLoading && activeRoster && students.length === 0 && (
+            <div className={styles.stateBlock}>
+              <div className={styles.stateTitle}>No students in this class</div>
+              <p className={styles.stateText}>
+                This session's class has no active students to mark.
+              </p>
+            </div>
+          )}
+
+          {sessionId && !rosterLoading && activeRoster && students.length > 0 && (
+            <>
+              <div className={styles.tableScroll}>
+                <table className={styles.marksTable}>
+                  <thead>
+                    <tr>
+                      <th className={styles.checkboxCell} scope="col">
+                        <input
+                          type="checkbox"
+                          className={styles.checkbox}
+                          checked={allPageSelected}
+                          onChange={togglePage}
+                          aria-label="Select all students on this page"
+                        />
+                      </th>
+                      <th scope="col">#</th>
+                      <th scope="col">Student ID</th>
+                      <th scope="col">Student Name</th>
+                      <th scope="col">Attendance</th>
+                      <th scope="col">Maximum Marks</th>
+                      <th scope="col">Marks Obtained</th>
+                      <th scope="col">Percentage</th>
+                      <th scope="col">Grade</th>
+                      <th scope="col">Validation Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageRows.map((row, index) => {
+                      const rowLocked =
+                        examCancelled || row.workflow_status === "published";
+                      const active = focusedRow === row.student_id;
+                      const error = errors[row.student_id];
+                      const isSaving = saving[row.student_id];
+                      const displayPct =
+                        row.percentage != null
+                          ? `${Number(row.percentage).toFixed(2)}%`
+                          : "—";
+                      return (
+                        <tr
+                          key={row.student_id}
+                          className={active ? styles.rowActive : ""}
+                        >
+                          <td className={styles.checkboxCell}>
+                            <input
+                              type="checkbox"
+                              className={styles.checkbox}
+                              checked={selected.has(row.student_id)}
+                              onChange={() => toggleRow(row.student_id)}
+                              aria-label={`Select ${row.name}`}
+                            />
+                          </td>
+                          <td className={styles.indexCell}>
+                            {(page - 1) * perPage + index + 1}
+                          </td>
+                          <td className={styles.idCell}>{row.admission_no}</td>
+                          <td className={styles.nameCell}>{row.name}</td>
+                          <td>
+                            <select
+                              className={`${styles.pillBase} ${styles.attendanceSelect} ${attendanceClass(
+                                row.attendance
+                              )}`}
+                              value={row.attendance}
+                              onChange={(e) =>
+                                handleAttendanceChange(row, e.target.value)
+                              }
+                              disabled={rowLocked || isSaving}
+                              aria-label={`Attendance for ${row.name}`}
+                            >
+                              <option value="present">Present</option>
+                              <option value="absent">Absent</option>
+                              <option value="exempt">Exempt</option>
+                            </select>
+                          </td>
+                          <td className={`${styles.centerCell} ${styles.monoCell}`}>
+                            {row.max_marks}
+                          </td>
+                          <td>
+                            <div className={styles.inputWrap}>
+                              {isGradeFormat ? (
+                                <select
+                                  className={styles.marksInput}
+                                  value={row.grade || ""}
+                                  onChange={(e) =>
+                                    saveGrade(row.student_id, e.target.value)
+                                  }
+                                  disabled={rowLocked || isSaving}
+                                  aria-label={`Grade for ${row.name}`}
+                                >
+                                  <option value="">Select grade</option>
+                                  {(gradeLevels.data || []).map((g) => (
+                                    <option key={g.level_id} value={g.label}>
+                                      {g.label}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : row.attendance === "absent" ||
+                                row.attendance === "exempt" ? (
+                                <span className={styles.missingPlaceholder}>—</span>
+                              ) : (
+                                <input
+                                  type="text"
+                                  inputMode="numeric"
+                                  className={`${styles.marksInput} ${
+                                    error
+                                      ? styles.invalid
+                                      : row.status === "missing"
+                                        ? styles.missing
+                                        : ""
+                                  }`}
+                                  value={inputValue(row)}
+                                  placeholder="—"
+                                  disabled={rowLocked}
+                                  onFocus={() => setFocusedRow(row.student_id)}
+                                  onBlur={() => {
+                                    setFocusedRow(null);
+                                    flushRow(row.student_id);
+                                  }}
+                                  onChange={(e) =>
+                                    handleScoreChange(row, e.target.value)
+                                  }
+                                  aria-label={`Marks obtained by ${row.name}`}
+                                  aria-invalid={Boolean(error)}
+                                />
+                              )}
+                              {error && (
+                                <span className={styles.inputError}>{error}</span>
+                              )}
+                              {!error && isSaving && (
+                                <span className={styles.saveState}>Saving…</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className={`${styles.centerCell} ${styles.monoCell}`}>
+                            {displayPct}
+                          </td>
+                          <td className={styles.centerCell}>
+                            {row.grade ? (
+                              <span className={styles.gradePill}>{row.grade}</span>
+                            ) : (
+                              <span className={styles.gradeDash}>—</span>
+                            )}
+                          </td>
+                          <td>
+                            <div className={styles.statusCell}>
+                              <span
+                                className={`${styles.pillBase} ${statusClass(
+                                  row.status
+                                )}`}
+                              >
+                                <StatusIcon status={row.status} />
+                                {statusLabel(row.status)}
+                              </span>
+                              {row.mark_id && (
+                                <button
+                                  type="button"
+                                  className={styles.rowMenuButton}
+                                  onClick={() => setRowMenu(row)}
+                                  aria-label={`Actions for ${row.name}`}
+                                  title="Row actions"
+                                >
+                                  <MoreHorizontal size={16} aria-hidden="true" />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
-              {students.loading && <Spinner />}
-              <ErrorBanner message={friendlyApiMessage(students.error) || friendlyApiMessage(results.error)} />
-              {!students.loading && !studentList.length && <Empty>No students in this class.</Empty>}
-              {studentList.map((s) => {
-                const m = marksByStudent[s.student_id];
-                const isDraft = !m || m.workflow_status === "draft";
-                const dirty = isDirty(s.student_id);
-                const error = getCellError(s.student_id);
-                const showGradeDropdown = exam?.result_format_expectation === "grade" && (gradeLevels.data || []).length > 0;
-                return (
-                  <div key={s.student_id} className="listitem">
-                    <div className="meta">
-                      <b>{s.name}</b>
-                      <span>
-                        {m && (
-                          <>
-                            <span className={`${styles.workflowBadge} ${styles[m.workflow_status] || styles.mute}`}>
-                              {m.workflow_status}
-                            </span>
-                            {m.is_withheld && (
-                              <span className={`${styles.workflowBadge} ${styles.withheld}`}>withheld</span>
-                            )}
-                            {m.assessment_status !== "present" && (
-                              <span className={`${styles.workflowBadge} ${styles[m.assessment_status] || styles.mute}`}>{m.assessment_status}</span>
-                            )}
-                            {m.assessment_status === "present" && m.score != null && (
-                              <span className={styles.maxMarksHint}>· {m.score}/{m.max_marks}</span>
-                            )}
-                          </>
-                        )}
-                        {!m && "no entry yet"}
-                      </span>
-                    </div>
-                    {isDraft && (
-                      <div className={styles.cellWrapper}>
-                        {showGradeDropdown ? (
-                          <Select
-                            value={cellValue(s.student_id)}
-                            onChange={(e) => handleCellChange(s.student_id, e.target.value)}
-                            onBlur={() => handleCellBlur(s.student_id)}
-                            aria-label={`Grade for ${s.name}`}
-                            className={styles.gradeSelect}
+
+              {/* Pagination */}
+              <div className={styles.pagination}>
+                <span className={styles.paginationInfo}>
+                  Showing {(page - 1) * perPage + 1}–
+                  {Math.min(page * perPage, students.length)} of {students.length}{" "}
+                  students
+                </span>
+
+                <div className={styles.legend} aria-label="Status legend">
+                  <span className={`${styles.legendChip} ${styles.entered}`}>
+                    Entered: {summary.entered}
+                  </span>
+                  <span className={`${styles.legendChip} ${styles.missing}`}>
+                    Missing: {summary.missing}
+                  </span>
+                  <span className={`${styles.legendChip} ${styles.absent}`}>
+                    Absent: {summary.absent}
+                  </span>
+                </div>
+
+                <div className={styles.paginationRight}>
+                  <label className={styles.rowsPerPage} htmlFor="marks-per-page">
+                    Rows per page
+                    <select
+                      id="marks-per-page"
+                      className={styles.rowsSelect}
+                      value={perPage}
+                      onChange={(e) => {
+                        setPerPage(Number(e.target.value));
+                        setPage(1);
+                      }}
+                    >
+                      {PER_PAGE_OPTIONS.map((n) => (
+                        <option key={n} value={n}>
+                          {n}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <div className={styles.pageControls}>
+                    <button
+                      type="button"
+                      className={styles.pageButton}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      disabled={page === 1}
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft size={16} />
+                    </button>
+                    {pageButtons.map((p, i) => {
+                      const previous = pageButtons[i - 1];
+                      const gap = previous != null && p - previous > 1;
+                      return (
+                        <Fragment key={p}>
+                          {gap && <span className={styles.pageEllipsis}>…</span>}
+                          <button
+                            type="button"
+                            className={`${styles.pageButton} ${
+                              p === page ? styles.active : ""
+                            }`}
+                            onClick={() => setPage(p)}
+                            aria-label={`Page ${p}`}
+                            aria-current={p === page ? "page" : undefined}
                           >
-                            <option value="">Select grade</option>
-                            {(gradeLevels.data || []).map((g) => (
-                              <option key={g.level_id} value={g.label}>{g.label}</option>
-                            ))}
-                          </Select>
-                        ) : (
-                          <input
-                            value={cellValue(s.student_id)}
-                            onChange={(e) => handleCellChange(s.student_id, e.target.value)}
-                            onBlur={() => handleCellBlur(s.student_id)}
-                            onKeyDown={(e) => handleKeyDown(s.student_id, e)}
-                            placeholder="Score"
-                            className={`${styles.scoreInput} ${dirty ? styles.dirty : ""} ${error ? styles.error : ""}`}
-                            aria-label={`Score for ${s.name}`}
-                            maxLength={5}
-                          />
-                        )}
-                        {dirty && <span className={styles.dirtyIndicator} title="Unsaved changes" />}
-                        {error && <span className={styles.validationMessage}>{error}</span>}
-                        <Select
-                          value={m?.assessment_status || "present"}
-                          onChange={(e) => markStatus(s.student_id, e.target.value)}
-                          aria-label={`Status for ${s.name}`}
-                          className={styles.statusSelect}
-                        >
-                          {STATUSES.map((st) => <option key={st} value={st}>{st}</option>)}
-                        </Select>
-                      </div>
-                    )}
-                    {m?.workflow_status === "published" && !m.is_withheld && (
-                      <>
-                        <button
-                          className="btn sm"
-                          disabled={busy}
-                          onClick={() => run(
-                            () => marksApi.withholdMarks([m.mark_id], "Withheld by admin"),
-                            "Withheld (reversible, row preserved)"
-                          )}
-                        >
-                          Withhold
-                        </button>
-                        <button
-                          className="btn sm"
-                          disabled={busy}
-                          onClick={() => openCorrect(m, s)}
-                        >
-                          Correct
-                        </button>
-                      </>
-                    )}
-                    {m?.is_withheld && (
-                      <button
-                        className="btn sm"
-                        disabled={busy}
-                        onClick={() => run(() => marksApi.unwithholdMarks([m.mark_id]), "Withholding lifted")}
-                      >
-                        Unwithhold
-                      </button>
-                    )}
-                    {m && (
-                      <button
-                        className="btn sm"
-                        onClick={() => setHistory({ mark: m, student: s })}
-                      >
-                        History
-                      </button>
-                    )}
+                            {p}
+                          </button>
+                        </Fragment>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      className={styles.pageButton}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={page === totalPages}
+                      aria-label="Next page"
+                    >
+                      <ChevronRight size={16} />
+                    </button>
                   </div>
-                );
-              })}
-            </div>
+                </div>
+              </div>
+            </>
           )}
-        </>
+        </section>
+      </div>
+
+      {/* Submit / publish confirmations */}
+      <ConfirmDialog
+        open={dialog === "submit"}
+        title="Submit session"
+        destructive={false}
+        confirmLabel="Submit"
+        message={`Submit all draft marks for this session? ${
+          summary.missing
+            ? `${summary.missing} student(s) still have missing marks and will be reported.`
+            : "Every student has an entry."
+        }`}
+        onCancel={() => setDialog(null)}
+        onConfirm={doSubmit}
+      />
+      <ConfirmDialog
+        open={dialog === "publish"}
+        title="Publish session"
+        destructive={false}
+        confirmLabel="Publish"
+        message="Publish results for this session? Published marks become visible to parents and change only through the correction flow."
+        onCancel={() => setDialog(null)}
+        onConfirm={doPublish}
+      />
+
+      {/* Import preview */}
+      {importPreview && (
+        <Modal onClose={() => setImportPreview(null)} titleId="marks-import-title">
+          <div className="confirm-title" id="marks-import-title">
+            Import marks preview
+          </div>
+          <div className={styles.importSummary}>
+            <span className={styles.importStat}>
+              Valid: {importPreview.summary?.valid || 0}
+            </span>
+            <span className={styles.importStat}>
+              Invalid: {importPreview.summary?.invalid || 0}
+            </span>
+            <span className={styles.importStat}>
+              Warnings: {importPreview.summary?.warning || 0}
+            </span>
+          </div>
+          <ErrorBanner message={importNotice} />
+          {(importPreview.rows || [])
+            .filter((r) => r.verdict !== "valid")
+            .slice(0, 8)
+            .map((r) => (
+              <div key={r.row_no} className={styles.importRowError}>
+                Row {r.row_no} [{r.verdict}]: {(r.errors || []).join("; ")}
+              </div>
+            ))}
+          <p className={styles.previewNote}>
+            Nothing is written until you commit. Rows that fail validation are
+            never written.
+          </p>
+          {(importPreview.summary?.invalid || 0) > 0 && isAdmin && (
+            <label className={styles.partialToggle}>
+              <input
+                type="checkbox"
+                checked={applyPartial}
+                onChange={(e) => setApplyPartial(e.target.checked)}
+              />
+              <span>
+                Apply valid rows only — {importPreview.summary?.valid || 0}{" "}
+                applied, {importPreview.summary?.invalid || 0} skipped and
+                reported. Invalid rows are never written.
+              </span>
+            </label>
+          )}
+          <div className={styles.importActions}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setImportPreview(null)}
+              disabled={busy === "import"}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => setCommitConfirm(true)}
+              disabled={
+                busy === "import" ||
+                ((importPreview.summary?.invalid || 0) > 0 && !applyPartial)
+              }
+              title={
+                (importPreview.summary?.invalid || 0) > 0 && !applyPartial
+                  ? "Fix invalid rows or choose valid-rows-only before committing"
+                  : undefined
+              }
+            >
+              {busy === "import" ? <Spinner /> : "Review commit"}
+            </button>
+          </div>
+        </Modal>
       )}
+      <ConfirmDialog
+        open={commitConfirm}
+        title="Commit import"
+        destructive={false}
+        confirmLabel="Commit"
+        message={
+          !importPreview
+            ? ""
+            : applyPartial
+              ? `Partial commit: apply ${importPreview.summary?.valid || 0} valid row(s) and skip ${importPreview.summary?.invalid || 0} invalid row(s)? Skipped rows stay in the receipt and are never written.`
+              : `Commit ${importPreview.summary?.valid || 0} valid row(s)? Nothing is written until you confirm — drafts update, published rows are left alone.`
+        }
+        onCancel={() => setCommitConfirm(false)}
+        onConfirm={doCommit}
+      />
+
+      {/* Row actions: correction, withholding and audit history */}
+      {rowMenu && (
+        <Modal onClose={() => setRowMenu(null)} titleId="marks-row-actions-title">
+          <div className="confirm-title" id="marks-row-actions-title">
+            Row actions · {rowMenu.name}
+          </div>
+          <p className={styles.previewNote}>
+            {rowMenu.workflow_status === "published"
+              ? "This row is published. Changes are recorded as auditable corrections; the original value stays in history."
+              : "This row is still a draft — edit it directly in the grid."}
+            {rowMenu.is_withheld
+              ? " It is currently withheld from parent-facing results."
+              : ""}
+          </p>
+          <div className={styles.actionList}>
+            {rowMenu.workflow_status === "published" && (
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={() => openCorrect(rowMenu)}
+              >
+                <Pencil size={16} aria-hidden="true" /> Correct published mark
+              </button>
+            )}
+            {rowMenu.workflow_status === "published" && !rowMenu.is_withheld && (
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={() => setWithheld(rowMenu, true)}
+                disabled={Boolean(busy)}
+              >
+                <EyeOff size={16} aria-hidden="true" /> Withhold from results
+              </button>
+            )}
+            {rowMenu.is_withheld && (
+              <button
+                type="button"
+                className={styles.actionButton}
+                onClick={() => setWithheld(rowMenu, false)}
+                disabled={Boolean(busy)}
+              >
+                <Eye size={16} aria-hidden="true" /> Unwithhold
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.actionButton}
+              onClick={() => {
+                setHistoryRow(rowMenu);
+                setRowMenu(null);
+              }}
+            >
+              <History size={16} aria-hidden="true" /> Correction history
+            </button>
+          </div>
+          <div className={styles.importActions}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setRowMenu(null)}
+            >
+              Close
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {/* Published-mark correction */}
       {correcting && (
         <Modal onClose={() => setCorrecting(null)} titleId="correct-mark-title">
-          <div className="confirm-title" id="correct-mark-title">Correct published mark</div>
+          <div className="confirm-title" id="correct-mark-title">
+            Correct published mark · {correcting.name}
+          </div>
           <div className="confirm-message">
-            <b>{correcting.student.name}</b>
-            {" · current: "}
-            {exam?.result_format_expectation === "grade"
-              ? `grade ${gradeLabel(correcting.mark.grade_level_id)}`
-              : correcting.mark.score != null
-                ? `${correcting.mark.score}/${correcting.mark.max_marks ?? session?.max_marks ?? 100}`
-                : correcting.mark.assessment_status}
+            Current:{" "}
+            {isGradeFormat
+              ? correcting.grade || "—"
+              : correcting.marks_obtained != null
+                ? `${correcting.marks_obtained}/${correcting.max_marks ?? maxMarks}`
+                : correcting.attendance}
             {" → new value below. The original stays in history."}
           </div>
           <div className="field">
             <label>
-              Corrected value (
-              {exam?.result_format_expectation === "grade"
-                ? "grade label"
-                : `0–${session?.max_marks ?? 100}`}
-              )
+              Corrected value ({isGradeFormat ? "grade label" : `0–${maxMarks}`})
             </label>
             <input
               value={correctValue}
@@ -688,84 +1737,87 @@ export default function AdminMarksEntry() {
             />
           </div>
           <div className="confirm-message">
-            Self-approval: as an admin you approve your own correction —
-            no second approver exists under the current policy. Both the
-            correction and approval timestamps are recorded.
+            Self-approval: as an admin you approve your own correction — no
+            second approver exists under the current policy. Both the correction
+            and approval timestamps are recorded.
           </div>
           <ErrorBanner message={correctError} />
-          <div className="confirm-actions">
-            <button className="btn ghost" type="button" onClick={() => setCorrecting(null)}>Cancel</button>
-            <button className="btn primary" type="button" disabled={busy} onClick={submitCorrection}>
-              Record correction
+          <div className={styles.importActions}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setCorrecting(null)}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy === "correct"}
+              onClick={submitCorrection}
+            >
+              {busy === "correct" ? <Spinner /> : "Record correction"}
             </button>
           </div>
         </Modal>
       )}
-      {history && (
+
+      {historyRow && (
         <CorrectionHistoryModal
-          mark={history.mark}
-          student={history.student}
-          exam={exam}
-          onClose={() => setHistory(null)}
+          row={historyRow}
+          isGradeFormat={isGradeFormat}
+          onClose={() => setHistoryRow(null)}
         />
       )}
-      <ConfirmDialog
-        open={commitConfirm}
-        title="Commit import"
-        destructive={false}
-        confirmLabel="Commit"
-        message={
-          !importPreview
-            ? ""
-            : applyPartial
-              ? `Partial commit: apply ${importPreview.summary?.valid || 0} valid row(s) to session ${sessionId} and skip ${importPreview.summary?.invalid || 0} invalid row(s)? Skipped rows stay in the receipt and are never written.`
-              : `Commit ${importPreview.summary?.valid || 0} valid row(s) to session ${sessionId}? Nothing is written yet — drafts update, published rows are left alone.`
-        }
-        onCancel={() => setCommitConfirm(false)}
-        onConfirm={doCommit}
-      />
     </AdminShell>
   );
 }
 
-function CorrectionHistoryModal({ mark, student, exam, onClose }) {
-  const trail = useApi(() => marksApi.listCorrections(mark.mark_id), [mark.mark_id]);
-  const gradeFmt = exam?.result_format_expectation === "grade";
+function CorrectionHistoryModal({ row, isGradeFormat, onClose }) {
+  const trail = useApi(() => marksApi.listCorrections(row.mark_id), [row.mark_id]);
   return (
     <Modal onClose={onClose} titleId="correction-history-title">
       <div className="confirm-title" id="correction-history-title">
-        Correction history · {student.name}
+        Correction history · {row.name}
       </div>
       {trail.loading && <Spinner />}
       <ErrorBanner message={friendlyApiMessage(trail.error)} />
       {!trail.loading && !trail.error && !(trail.data || []).length && (
         <div className="confirm-message">
-          No corrections yet — this mark has never been changed after publication.
+          No corrections yet — this mark has never been changed after
+          publication.
         </div>
       )}
-      {!trail.loading && !trail.error && (trail.data || []).map((c) => (
-        <div key={c.correction_id} className="confirm-message">
-          <div className="meta">
-            <b>
-              {gradeFmt
-                ? `${c.old_grade ?? "—"} → ${c.new_grade ?? "—"}`
-                : `${c.old_score ?? "—"} → ${c.new_score ?? "—"}`}
-            </b>
-            <span>{c.reason}</span>
+      {!trail.loading &&
+        !trail.error &&
+        (trail.data || []).map((c) => (
+          <div key={c.correction_id} className="confirm-message">
+            <div className="meta">
+              <b>
+                {isGradeFormat
+                  ? `${c.old_grade ?? "—"} → ${c.new_grade ?? "—"}`
+                  : `${c.old_score ?? "—"} → ${c.new_score ?? "—"}`}
+              </b>
+              <span>{c.reason}</span>
+            </div>
+            <div className="meta">
+              <span>
+                Corrected by {c.corrected_by_name || `#${c.corrected_by}`} at{" "}
+                {fmtWhen(c.corrected_at) || "—"}
+                {" · approved "}
+                {c.approved_at
+                  ? `by ${c.approved_by_name || `#${c.approved_by}`} at ${
+                      fmtWhen(c.approved_at) || "—"
+                    }`
+                  : "— (recorded before the audit fix; approval time unavailable)"}
+              </span>
+            </div>
           </div>
-          <div className="meta">
-            <span>
-              Corrected by {c.corrected_by_name || `#${c.corrected_by}`} at {fmtTime(c.corrected_at)}
-              {" · approved "}
-              {c.approved_at
-                ? `by ${c.approved_by_name || `#${c.approved_by}`} at ${fmtTime(c.approved_at)}`
-                : "— (recorded before the audit fix; approval time unavailable)"}
-            </span>
-          </div>
-        </div>
-      ))}
-      <div className="confirm-actions">
-        <button className="btn ghost" type="button" onClick={onClose}>Close</button>
+        ))}
+      <div className={styles.importActions}>
+        <button type="button" className="btn ghost" onClick={onClose}>
+          Close
+        </button>
       </div>
     </Modal>
   );

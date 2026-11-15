@@ -16,6 +16,10 @@ export const submitSessionMarks = (sessionId) =>
   client.post(`/marks/sessions/${sessionId}/submit`).then((r) => r.data);
 export const publishSessionMarks = (sessionId) =>
   client.post(`/marks/sessions/${sessionId}/publish`).then((r) => r.data);
+// Entry-grid roster: every active student in the session's class with their
+// mark state plus whole-set summary counts (entered / missing / absent).
+export const sessionRoster = (sessionId) =>
+  client.get(`/marks/sessions/${sessionId}/roster`).then((r) => r.data);
 export const withholdMarks = (markIds, reason) =>
   client.post("/marks/withhold", { mark_ids: markIds, reason }).then((r) => r.data);
 export const unwithholdMarks = (markIds) =>
