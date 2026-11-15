@@ -129,7 +129,17 @@
   z-index: 100;
   display: flex;
   flex-direction: column;
+  overflow-y: auto;
   animation: slideIn 0.3s ease;
+}
+
+/* Keep the action buttons reachable at the bottom of the viewport even when
+   the subject list is taller than the screen. */
+.drawer-footer {
+  position: sticky;
+  bottom: 0;
+  background: #1e2331;
+  z-index: 1;
 }
 
 @keyframes slideIn {

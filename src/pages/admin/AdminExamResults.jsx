@@ -66,6 +66,8 @@ export default function AdminExamResults() {
     incompleteResults: 0,
     classAverage: 0,
     highestScore: 0,
+    publishedRate: 0,
+    incompleteRate: 0,
   });
 
   // State: Drawer
@@ -115,15 +117,25 @@ export default function AdminExamResults() {
       (r) => !(r.workflow_status === "published" && r.is_withheld === false)
     ).length;
 
-    // Calculate class average and highest score from present assessments
-    const presentMarks = examResults.flatMap((r) =>
-      r.subjects.filter((s) => s.assessment_status === "present" && s.score !== null)
+    // Calculate class average and highest score, normalized by max_marks so
+    // assessments marked out of e.g. 50 render as a true percentage (40/50 -> 80%).
+    const normalizedScores = examResults.flatMap((r) =>
+      r.subjects
+        .filter((s) => s.assessment_status === "present" && s.score !== null && s.max_marks)
+        .map((s) => (s.score / s.max_marks) * 100)
     );
-    const scores = presentMarks.map((m) => m.score || 0);
-    const classAverage = scores.length > 0
-      ? roundToTwo(scores.reduce((a, b) => a + b, 0) / scores.length)
+    const classAverage = normalizedScores.length > 0
+      ? roundToTwo(normalizedScores.reduce((a, b) => a + b, 0) / normalizedScores.length)
       : 0;
-    const highestScore = scores.length > 0 ? Math.max(...scores) : 0;
+    const highestScore = normalizedScores.length > 0 ? Math.max(...normalizedScores) : 0;
+
+    // Actual publication rate computed from this examination's results.
+    const publishedRate = totalStudents > 0
+      ? roundToTwo((publishedCount / totalStudents) * 100)
+      : 0;
+    const incompleteRate = totalStudents > 0
+      ? roundToTwo((incompleteCount / totalStudents) * 100)
+      : 0;
 
     setKpis({
       totalStudents,
@@ -131,6 +143,8 @@ export default function AdminExamResults() {
       incompleteResults: incompleteCount,
       classAverage,
       highestScore,
+      publishedRate,
+      incompleteRate,
     });
   }, [selectedExam, isLoading, results]);
 
@@ -139,6 +153,12 @@ export default function AdminExamResults() {
     setIsLoading(true);
     setResultsError(null);
     setResults([]);
+    // Close any open student detail drawer when the examination changes.
+    // selectedStudent becomes null while results clear, so the Summary
+    // panel must not dereference _summary without a guard.
+    setSelectedStudentId(null);
+    drawerClose();
+    setActiveTab("subject-wise");
 
     if (!selectedExam) {
       setIsLoading(false);
@@ -152,7 +172,7 @@ export default function AdminExamResults() {
       setResultsError(apiErrorMessage(err));
       setIsLoading(false);
     });
-  }, [selectedExam, isLoading, school_id]);
+  }, [selectedExam, isLoading, school_id, drawerClose]);
 
   // Search timeout ref for debouncing
   const searchTimeoutRef = useRef(null);
@@ -358,13 +378,13 @@ export default function AdminExamResults() {
             iconKey="award"
             label="Results Published"
             value={kpis.resultsPublished}
-            subtitle="95.8% of students"
+            subtitle={`${kpis.publishedRate > 0 ? kpis.publishedRate : 0}% of students`}
           />
           <SummaryCard
             iconKey="alert-triangle"
             label="Incomplete Results"
             value={kpis.incompleteResults}
-            subtitle="4.2% missing/partial marks"
+            subtitle={`${kpis.incompleteRate > 0 ? kpis.incompleteRate : 0}% missing/partial marks`}
           />
           <SummaryCard
             iconKey="bar-chart-2"
@@ -677,7 +697,7 @@ export default function AdminExamResults() {
               </div>
             </div>
 
-            <div className="p-6 border-t border-neutral-700 flex justify-end gap-2">
+            <div className="p-6 border-t border-neutral-700 flex justify-end gap-2 sticky bottom-0 bg-[#1e2331] z-10">
               <button
                 onClick={handlePrintReportCard}
                 className="btn-print flex items-center gap-2"
