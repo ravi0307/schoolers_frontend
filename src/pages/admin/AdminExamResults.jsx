@@ -46,6 +46,7 @@ export default function AdminExamResults() {
   const [selectedExam, setSelectedExam] = useState(null);
   const [exams, setExams] = useState([]);
   const [examLoading, setExamLoading] = useState(true);
+  const [examError, setExamError] = useState(null);
 
   // State: Filters
   const [academicYear, setAcademicYear] = useState(null);
@@ -58,6 +59,7 @@ export default function AdminExamResults() {
   // State: Results table
   const [results, setResults] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [resultsError, setResultsError] = useState(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [sortBy, setSortBy] = useState("student_id");
@@ -83,12 +85,16 @@ export default function AdminExamResults() {
   // Load exams
   useEffect(() => {
     setExamLoading(true);
+    setExamError(null);
     academicsApi.listExaminations().then((data) => {
       const published = data.filter((e) => e.status === "published");
       setExams(published);
       if (published.length > 0 && !selectedExam) {
         setSelectedExam(published[0].exam_id);
       }
+      setExamLoading(false);
+    }).catch((err) => {
+      setExamError(apiErrorMessage(err));
       setExamLoading(false);
     });
   }, [school_id]);
@@ -138,6 +144,7 @@ export default function AdminExamResults() {
   // Load results when exam changes
   useEffect(() => {
     setIsLoading(true);
+    setResultsError(null);
     setResults([]);
     setSelectedStudentId(null);
 
@@ -148,6 +155,9 @@ export default function AdminExamResults() {
 
     marksApi.examinationResults(selectedExam, school_id, "published").then((data) => {
       setResults(data.results);
+      setIsLoading(false);
+    }).catch((err) => {
+      setResultsError(apiErrorMessage(err));
       setIsLoading(false);
     });
   }, [selectedExam, isLoading, school_id]);
@@ -296,6 +306,9 @@ export default function AdminExamResults() {
           </>
         }
       />
+
+      {examLoading && <Spinner />}
+      {(examError || resultsError) && <ErrorBanner message={examError || resultsError} />}
 
       {/* Published Examination Selector */}
       <div className="mb-6">

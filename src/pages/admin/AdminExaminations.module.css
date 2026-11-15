@@ -700,6 +700,18 @@
   pointer-events: none;
 }
 
+.searchWrapper {
+  position: relative;
+}
+
+.searchInputWithIcon {
+  padding-left: 36px;
+}
+
+.btnWithMargin {
+  margin-top: var(--space-4);
+}
+
 /* ---- Form Fields (for drawer) ---- */
 .field {
   display: flex;

@@ -384,12 +384,12 @@ export default function AdminExamSettings() {
                     <table className={styles.typesTable}>
                       <thead>
                         <tr>
-                          <th style={{ width: "50px" }}>#</th>
+                          <th className={styles.thNumber}>#</th>
                           <th>TYPE</th>
                           <th>DESCRIPTION</th>
-                          <th style={{ width: "140px" }}>DEFAULT MAX MARKS</th>
-                          <th style={{ width: "100px" }}>STATUS</th>
-                          <th style={{ width: "100px" }}>ACTIONS</th>
+                          <th className={styles.thMedium}>DEFAULT MAX MARKS</th>
+                          <th className={styles.thSmall}>STATUS</th>
+                          <th className={styles.thSmall}>ACTIONS</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -546,10 +546,10 @@ export default function AdminExamSettings() {
                   {/* Scales List - Left Sidebar */}
                   <div className={styles.scalesList}>
                     {!scales.loading && !scales.error && (scales.data || []).length === 0 ? (
-                      <div className={styles.emptyState} style={{ padding: "var(--space-6) var(--space-3)" }}>
+                      <div className={`${styles.emptyState} ${styles.emptyStateCompact}`}>
                         <LayoutGrid className={styles.emptyStateIcon} size={32} />
                         <h3 className={styles.emptyStateTitle}>No grade scales</h3>
-                        <p className={styles.emptyStateText} style={{ fontSize: "var(--font-size-xs)" }}>
+                        <p className={`${styles.emptyStateText} ${styles.emptyStateTextSmall}`}>
                           Create a grade scale to use the Grades marking system.
                         </p>
                       </div>
@@ -629,8 +629,8 @@ export default function AdminExamSettings() {
                               <thead>
                                 <tr>
                                   <th>LABEL</th>
-                                  <th style={{ width: "80px" }}>RANK</th>
-                                  <th style={{ width: "140px" }}>SCORE RANGE</th>
+                                  <th className={styles.thRank}>RANK</th>
+                                  <th className={styles.thRange}>SCORE RANGE</th>
                                   <th>DESCRIPTION</th>
                                 </tr>
                               </thead>
@@ -809,8 +809,7 @@ export default function AdminExamSettings() {
 
           {/* Confirm Dialog for Marking System Switch */}
           <div
-            className={styles.confirmOverlay}
-            style={{ display: confirmSwitch ? "flex" : "none" }}
+            className={`${styles.confirmOverlay} ${confirmSwitch ? "" : styles.confirmOverlayHidden}`}
             onClick={() => setConfirmSwitch(null)}
           >
             <div className={styles.confirmDialog} onClick={(e) => e.stopPropagation()}>

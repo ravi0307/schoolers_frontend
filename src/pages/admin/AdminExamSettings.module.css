@@ -396,6 +396,27 @@
   font-size: var(--font-size-sm);
 }
 
+/* ---- Table Column Widths ---- */
+.thNumber {
+  width: 50px;
+}
+
+.thMedium {
+  width: 140px;
+}
+
+.thSmall {
+  width: 100px;
+}
+
+.thRank {
+  width: 80px;
+}
+
+.thRange {
+  width: 140px;
+}
+
 .typesTable th,
 .typesTable td {
   padding: var(--space-3) var(--space-4);
@@ -508,6 +529,10 @@
   color: var(--color-text-muted);
 }
 
+.emptyStateCompact {
+  padding: var(--space-6) var(--space-3);
+}
+
 .emptyStateIcon {
   margin-bottom: var(--space-3);
   color: var(--color-border);
@@ -524,6 +549,10 @@
   margin: 0;
   font-size: var(--font-size-sm);
   max-width: 24rem;
+}
+
+.emptyStateTextSmall {
+  font-size: var(--font-size-xs);
 }
 
 /* ---- Grade Scales Tab ---- */
@@ -997,6 +1026,10 @@
   justify-content: center;
   padding: var(--space-4);
   animation: fadeIn var(--transition-fast);
+}
+
+.confirmOverlayHidden {
+  display: none;
 }
 
 .confirmDialog {
