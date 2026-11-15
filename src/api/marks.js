@@ -16,6 +16,10 @@ export const submitSessionMarks = (sessionId) =>
   client.post(`/marks/sessions/${sessionId}/submit`).then((r) => r.data);
 export const publishSessionMarks = (sessionId) =>
   client.post(`/marks/sessions/${sessionId}/publish`).then((r) => r.data);
+// Entry-grid roster: every active student in the session's class with their
+// mark state plus whole-set summary counts (entered / missing / absent).
+export const sessionRoster = (sessionId) =>
+  client.get(`/marks/sessions/${sessionId}/roster`).then((r) => r.data);
 export const withholdMarks = (markIds, reason) =>
   client.post("/marks/withhold", { mark_ids: markIds, reason }).then((r) => r.data);
 export const unwithholdMarks = (markIds) =>
@@ -51,7 +55,9 @@ export const studentResults = (studentId, params) =>
 // view=published (default): parent/result consumers. view=entry: staff
 // entry grids — includes drafts, submitted rows, and withheld flags so
 // work in progress is visible instead of silently "missing".
-export const examinationResults = (examId, view) =>
+export const examinationResults = (examId, schoolId, view) =>
   client
-    .get(`/marks/results/examination/${examId}`, { params: view ? { view } : undefined })
+    .get(`/marks/results/examination/${examId}`, {
+      params: { school_id: schoolId, view },
+    })
     .then((r) => r.data);

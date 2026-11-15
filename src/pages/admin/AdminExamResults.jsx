@@ -1,277 +1,630 @@
-import { useState, useMemo } from "react";
-import { Download, Filter, Users, Award, AlertTriangle, BarChart2 } from "lucide-react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import {
+  Home,
+  Users,
+  Award,
+  BarChart2,
+  Search,
+  Download,
+  Printer,
+  ChevronLeft,
+  ChevronRight,
+  AlertTriangle,
+  Folder,
+  FileText,
+  Moon,
+  Sun,
+} from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
+import styles from "./AdminExamResults.module.css";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import * as marksApi from "../../api/marks";
 import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, Pill } from "../../components/ui/Primitives";
+import { useAuth } from "../../context/AuthContext";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
-import { apiErrorMessage } from "../../api/client";
+import Input from "../../components/ui/Input";
+import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 import SummaryCard from "../../components/reports/SummaryCard";
-import styles from "./AdminExamResults.module.css";
-
-/**
- * Published results: per-examination student rows with the missing list,
- * plus per-student lookup across examinations and legacy terms. Drafts,
- * unpublished, and withheld rows never appear here.
- */
+import { Spinner, ErrorBanner, Empty, Pill, Modal, Drawer, DrawerOverlay, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerFooter, DrawerClose, useDrawer } from "../../components/ui/Primitives";
+import Table from "../../components/ui/Table";
+import Badge from "../../components/ui/Badge";
+import Tabs from "../../components/ui/Tabs";
+import Tab from "../../components/ui/Tab";
+import Tooltip from "../../components/ui/Tooltip";
+import { useNavigate } from "react-router-dom";
 
 export default function AdminExamResults() {
-  const exams = useApi(() => academicsApi.listExaminations(), []);
-  const classes = useApi(() => academicsApi.listClasses(), []);
-  const [examId, setExamId] = useState("");
-  const [classId, setClassId] = useState("");
-  const [studentId, setStudentId] = useState("");
-  const [studentView, setStudentView] = useState(null);
-  const [studentDrawerOpen, setStudentDrawerOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
+  const { user } = useAuth();
+  const school_id = user?.schoolId;
+  const user_role = user?.role;
+  const navigate = useNavigate();
+  const { toast } = useToast();
 
-  const examResults = useApi(
-    () => (examId ? marksApi.examinationResults(examId) : Promise.resolve(null)),
-    [examId]
-  );
+  // State: Published Examination Selector
+  const [selectedExam, setSelectedExam] = useState(null);
+  const [exams, setExams] = useState([]);
+  const [examLoading, setExamLoading] = useState(true);
+  const [examError, setExamError] = useState(null);
 
-  // Compute summary stats from exam results
-  const summary = useMemo(() => {
-    const results = examResults.data?.results || [];
-    const total = results.length;
-    if (!total) return { total: 0, graded: 0, incomplete: 0, avgPercentage: 0, passRate: 0 };
-    
-    const graded = results.filter((r) => r.possible > 0 && r.percentage != null).length;
-    const incomplete = results.filter((r) => r.incomplete).length;
-    const withScores = results.filter((r) => r.possible > 0 && r.percentage != null);
-    const avgPercentage = withScores.length
-      ? Math.round(withScores.reduce((sum, r) => sum + (r.percentage || 0), 0) / withScores.length)
+  // State: Filters
+  const [academicYear, setAcademicYear] = useState(null);
+  const [selectedClass, setSelectedClass] = useState(null);
+  const [selectedSubject, setSelectedSubject] = useState(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [applyFilters, setApplyFilters] = useState(false);
+  const [clearFilters, setClearFilters] = useState(false);
+
+  // State: Results table
+  const [results, setResults] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [resultsError, setResultsError] = useState(null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+  const [sortBy, setSortBy] = useState("student_id");
+  const [sortDir, setSortDir] = useState("asc");
+  const [selectedStudentId, setSelectedStudentId] = useState(null);
+
+  // State: KPI cards
+  const [kpis, setKpis] = useState({
+    totalStudents: 0,
+    resultsPublished: 0,
+    incompleteResults: 0,
+    classAverage: 0,
+    highestScore: 0,
+  });
+
+  // State: Drawer
+  const [drawerRef, setDrawerRef] = useState(null);
+  const { open: drawerOpen, close: drawerClose, hasOpened, isOpen } = useDrawer();
+
+  // State: Active tab for drawer
+  const [activeTab, setActiveTab] = useState("subject-wise");
+
+  // Load exams
+  useEffect(() => {
+    setExamLoading(true);
+    setExamError(null);
+    academicsApi.listExaminations().then((data) => {
+      const published = data.filter((e) => e.status === "published");
+      setExams(published);
+      if (published.length > 0 && !selectedExam) {
+        setSelectedExam(published[0].exam_id);
+      }
+      setExamLoading(false);
+    }).catch((err) => {
+      setExamError(apiErrorMessage(err));
+      setExamLoading(false);
+    });
+  }, [school_id]);
+
+  // Compute KPIs and filtered results
+  useMemo(() => {
+    if (!selectedExam || isLoading) return;
+
+    const examResults = results.length > 0 ? results : [];
+
+    // Total unique students in the examination
+    const totalStudents = new Set(
+      examResults.map((r) => r.student_id).filter(Boolean)
+    ).size;
+
+    // Students with published, non-withheld results
+    const publishedCount = new Set(
+      examResults
+        .filter((r) => r.workflow_status === "published" && r.is_withheld === false)
+        .map((r) => r.student_id)
+    ).size;
+
+    // Students with incomplete results (not published or withheld)
+    const incompleteCount = examResults.filter(
+      (r) => !(r.workflow_status === "published" && r.is_withheld === false)
+    ).length;
+
+    // Calculate class average and highest score from present assessments
+    const presentMarks = examResults.flatMap((r) =>
+      r.subjects.filter((s) => s.assessment_status === "present" && s.score !== null)
+    );
+    const scores = presentMarks.map((m) => m.score || 0);
+    const classAverage = scores.length > 0
+      ? roundToTwo(scores.reduce((a, b) => a + b, 0) / scores.length)
       : 0;
-    const passRate = withScores.length
-      ? Math.round((withScores.filter((r) => (r.percentage || 0) >= 50).length / withScores.length) * 100)
-      : 0;
-    
-    return { total, graded, incomplete, avgPercentage, passRate };
-  }, [examResults.data]);
+    const highestScore = scores.length > 0 ? Math.max(...scores) : 0;
 
-  async function lookupStudent() {
-    if (!studentId.trim()) {
-      toast("Enter a student ID");
+    setKpis({
+      totalStudents,
+      resultsPublished: publishedCount,
+      incompleteResults: incompleteCount,
+      classAverage,
+      highestScore,
+    });
+  }, [selectedExam, isLoading, results]);
+
+  // Load results when exam changes
+  useEffect(() => {
+    setIsLoading(true);
+    setResultsError(null);
+    setResults([]);
+    setSelectedStudentId(null);
+
+    if (!selectedExam) {
+      setIsLoading(false);
       return;
     }
-    setBusy(true);
-    try {
-      const out = await marksApi.studentResults(studentId.trim());
-      setStudentView(out);
-      setStudentDrawerOpen(true);
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
 
-  async function openStudentDetail(studentIdToOpen) {
-    setBusy(true);
-    try {
-      const out = await marksApi.studentResults(String(studentIdToOpen));
-      setStudentView(out);
-      setStudentDrawerOpen(true);
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    } finally {
-      setBusy(false);
+    marksApi.examinationResults(selectedExam, school_id, "published").then((data) => {
+      setResults(data.results);
+      setIsLoading(false);
+    }).catch((err) => {
+      setResultsError(apiErrorMessage(err));
+      setIsLoading(false);
+    });
+  }, [selectedExam, isLoading, school_id]);
+
+  // Search timeout ref for debouncing
+  const searchTimeoutRef = useRef(null);
+
+  const handleSearchChange = useCallback((value) => {
+    if (searchTimeoutRef.current) {
+      clearTimeout(searchTimeoutRef.current);
     }
-  }
+    searchTimeoutRef.current = setTimeout(() => {
+      setSearchQuery(value);
+    }, 300);
+  }, []);
+
+  // Filter and sort results
+  const filteredResults = useMemo(() => {
+    if (!selectedExam || isLoading) return [];
+
+    let filtered = [...results];
+
+    // Filter by academic year
+    if (academicYear) {
+      filtered = filtered.filter((r) => r.year_id == academicYear);
+    }
+
+    // Filter by class
+    if (selectedClass) {
+      filtered = filtered.filter((r) => r.class_name === selectedClass);
+    }
+
+    // Filter by subject
+    if (selectedSubject) {
+      filtered = filtered.filter((r) =>
+        r.subjects.some((s) => s.subject_name === selectedSubject)
+      );
+    }
+
+    // Filter by search query
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter((r) =>
+        (r.admission_no && r.admission_no.toLowerCase().includes(query)) ||
+        (r.name && r.name.toLowerCase().includes(query))
+      );
+    }
+
+    // Sort
+    filtered.sort((a, b) => {
+      const aVal = a[sortBy] || a.name || a.admission_no;
+      const bVal = b[sortBy] || b.name || b.admission_no;
+      const comparison = String(aVal).localeCompare(String(bVal));
+      return sortDir === "asc" ? comparison : -comparison;
+    });
+
+    return filtered;
+  }, [selectedExam, isLoading, academicYear, selectedClass, selectedSubject, searchQuery, sortBy, sortDir]);
+
+  // Table columns definition
+  const columns = useMemo(
+    () => [
+      { key: "admission_no", label: "Student ID" },
+      { key: "name", label: "Student Name" },
+      { key: "class_name", label: "Class" },
+      { key: "obtained", label: "Marks Obtained" },
+      { key: "max_marks", label: "Maximum Marks" },
+      { key: "percentage", label: "Percentage" },
+      { key: "grade", label: "Grade" },
+      { key: "workflow_status", label: "Result Status" },
+      { key: "action", label: "Action", width: "120px" },
+    ],
+    [selectedExam]
+  );
+
+  // Look up student from results
+  const selectedStudent = useMemo(() => {
+    if (!selectedExam || !results) return null;
+    return results.find((r) => r.student_id === selectedStudentId) || null;
+  }, [selectedExam, selectedStudentId, results]);
+
+  // Handle student selection
+  const handleStudentSelect = useCallback((studentId) => {
+    setSelectedStudentId(studentId);
+    drawerOpen();
+  }, [drawerOpen, results]);
+
+  // Handle table action (View details)
+  const handleAction = useCallback((row, actionKey) => {
+    if (actionKey === "view" && row.student_id) {
+      handleStudentSelect(row.student_id);
+    }
+  }, [handleStudentSelect]);
+
+  // Handle drawer close
+  const handleDrawerClose = useCallback(() => {
+    setSelectedStudentId(null);
+    drawerClose();
+  }, [drawerClose]);
+
+  // Print report card
+  const handlePrintReportCard = useCallback((studentId, examId) => {
+    // Trigger print functionality
+    window.print();
+    toast({ title: "Print initiated", description: "Report card printing started", variant: "default" });
+  }, [toast]);
+
+  // Download PDF
+  const handleDownloadPDF = useCallback((studentId, examId) => {
+    // Trigger PDF download
+    window.open(`/api/marks/results/${examId}/student/${studentId}/report.pdf`, "_blank");
+    toast({ title: "Download started", description: "Report card PDF downloading...", variant: "default" });
+  }, [toast]);
 
   return (
     <AdminShell>
-      <PageHeader title="Results" subtitle="Published results only" />
-      {exams.loading && <Spinner />}
-      <ErrorBanner message={exams.error} />
-      {!exams.loading && !exams.error && (
-        <>
-          {/* Summary Cards */}
-          {examId && (
-            <div className={styles.summaryGrid}>
-              <SummaryCard
-                icon={Users}
-                title="Total Students"
-                value={summary.total}
-                subtitle="In this examination"
-              />
-              <SummaryCard
-                icon={Award}
-                title="Graded"
-                value={summary.graded}
-                subtitle={`${summary.total > 0 ? Math.round((summary.graded / summary.total) * 100) : 0}% of total`}
-              />
-              <SummaryCard
-                icon={AlertTriangle}
-                title="Incomplete"
-                value={summary.incomplete}
-                tone="warning"
-                subtitle="Pending marks"
-              />
-              <SummaryCard
-                icon={BarChart2}
-                title="Average Score"
-                value={`${summary.avgPercentage}%`}
-                subtitle={`Pass rate: ${summary.passRate}%`}
-              />
-            </div>
-          )}
+      <div className={styles["page-shell"]}>
+        {/* Page Header */}
+        <PageHeader
+        title="Exam Results"
+        subtitle="View and manage published examination results, student performance and reports"
+        badge={
+          <Badge variant="secondary" className="mr-2">
+            {selectedExam ? exams.find((e) => e.exam_id === selectedExam)?.name : ""}
+          </Badge>
+        }
+        action={
+          <>
+            <button
+              onClick={() => {
+                // Export functionality
+                toast({ title: "Export initiated", description: "Exporting results...", variant: "default" });
+              }}
+              className="btn-export"
+              aria-label="Export Results"
+            >
+              <Download className="mr-2" /> Export Results
+            </button>
+            <button
+              onClick={() => window.print()}
+              className="btn-print"
+              aria-label="Print Report Cards"
+            >
+              <Printer className="mr-2" /> Print Report Cards
+            </button>
+          </>
+        }
+      />
 
-          {/* Filters & Examination Selector */}
-          <div className={styles.card}>
-            <div className={styles.sectionLabel}>Examination & Filters</div>
-            <div className={styles.filterBar}>
-              <div className={styles.field}>
-                <label>Examination</label>
-                <Select value={examId} onChange={(e) => setExamId(e.target.value)} aria-label="Examination">
-                  <option value="">Select examination</option>
-                  {(exams.data || []).map((e) => (
-                    <option key={e.exam_id} value={e.exam_id}>{e.name} · {e.status}</option>
-                  ))}
-                </Select>
-              </div>
-              <div className={styles.field}>
-                <label>Class (filter)</label>
-                <Select value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class filter">
-                  <option value="">All classes</option>
-                  {(classes.data || []).map((c) => (
-                    <option key={c.class_id} value={c.class_id}>{c.name}</option>
-                  ))}
-                </Select>
-              </div>
-            </div>
+      {examLoading && <Spinner />}
+      {(examError || resultsError) && <ErrorBanner message={examError || resultsError} />}
+
+      {/* Published Examination Selector */}
+      <div className="mb-6">
+        <div className="flex items-center gap-4">
+          <span className="text-sm text-muted-foreground">
+            Published Examination:
+          </span>
+          <Select
+            placeholder="Select Examination"
+            value={selectedExam ? selectedExam : ""}
+            onValueChange={setSelectedExam}
+            loading={examLoading}
+            disabled={examLoading}
+            className="w-64"
+          >
+            {exams.map((exam) => (
+              <Select.Item
+                key={exam.exam_id}
+                value={exam.exam_id}
+                className="flex items-center gap-2"
+              >
+                <span>{exam.name}</span>
+                <span className="ml-auto text-xs opacity-60">
+                  {exam.status === "published" ? "Published" : "Draft"}
+                </span>
+              </Select.Item>
+            ))}
+          </Select>
+
+          {/* Academic Year Filter */}
+          <Select
+            placeholder="Academic Year"
+            value={academicYear || ""}
+            onValueChange={(val) => setAcademicYear(val || null)}
+            className="w-48"
+          >
+            <Select.Item value="">All Years</Select.Item>
+            {Array.from(new Set(exams.map((e) => e.year_id).filter(Boolean))).map((yearId) => {
+              const exam = exams.find((e) => e.year_id === yearId);
+              return (
+                <Select.Item key={yearId} value={yearId}>
+                  {exam?.year_name || `Year ${yearId}`}
+                </Select.Item>
+              );
+            })}
+          </Select>
+
+          {/* Class Filter */}
+          <Select
+            placeholder="Class"
+            value={selectedClass || ""}
+            onValueChange={(val) => setSelectedClass(val || null)}
+            className="w-48"
+          >
+            <Select.Item value="">All Classes</Select.Item>
+            {Array.from(new Set(results.map((r) => r.class_name).filter(Boolean))).map((cls) => (
+              <Select.Item key={cls} value={cls}>{cls}</Select.Item>
+            ))}
+          </Select>
+
+          {/* Subject Filter */}
+          <Select
+            placeholder="Subject"
+            value={selectedSubject || ""}
+            onValueChange={(val) => setSelectedSubject(val || null)}
+            className="w-48"
+          >
+            <Select.Item value="">All Subjects</Select.Item>
+            {Array.from(
+              new Set(
+                results.flatMap((r) =>
+                  r.subjects?.map((s) => s.subject_name).filter(Boolean) || []
+                )
+              )
+            ).map((subj) => (
+              <Select.Item key={subj} value={subj}>{subj}</Select.Item>
+            ))}
+          </Select>
+
+          {/* Search */}
+          <Input
+            placeholder="Search student by name or ID..."
+            value={searchQuery}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            className="w-64"
+            rightIcon={Search}
+          />
+        </div>
+      </div>
+
+      {/* KPI Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+        <SummaryCard
+          iconKey="students"
+          label="Total Students"
+          value={kpis.totalStudents}
+          subtitle="Active students in selected examination"
+        />
+        <SummaryCard
+          iconKey="award"
+          label="Results Published"
+          value={kpis.resultsPublished}
+          subtitle="Students with published results"
+        />
+        <SummaryCard
+          iconKey="alert-triangle"
+          label="Incomplete Results"
+          value={kpis.incompleteResults}
+          subtitle="Students with incomplete marks"
+        />
+        <SummaryCard
+          iconKey="bar-chart-2"
+          label="Class Average"
+          value={kpis.classAverage}
+          subtitle="Average percentage across all students"
+        />
+        <SummaryCard
+          iconKey="trophy"
+          label="Highest Score"
+          value={kpis.highestScore}
+          subtitle="Maximum marks obtained"
+        />
+      </div>
+
+      {/* Results Table */}
+      <div className="overflow-x-auto">
+        <Table
+          columns={columns}
+          data={filteredResults}
+          loading={isLoading}
+          emptyState={
+            <Empty
+              icon={Folder}
+              title="No Results Found"
+              description="No examination results match the selected filters."
+            />
+          }
+          onRowSelect={handleStudentSelect}
+          onAction={handleAction}
+          selectable={true}
+          multiSelectable={false}
+        />
+        <div className="mt-4 flex justify-between items-center">
+          <span className="text-sm text-muted-foreground">
+            Showing {filteredResults.length} of {results?.length || 0} results
+          </span>
+          <div>
+            <select
+              value={pageSize}
+              onChange={(e) => setPageSize(parseInt(e.target.value))}
+              className="select-sm"
+            >
+              <option value={10}>10</option>
+              <option value={20}>20</option>
+              <option value={50}>50</option>
+              <option value={100}>100</option>
+            </select>
           </div>
+        </div>
+      </div>
 
-          {/* Results */}
-          {examId && (
-            <div className={styles.card}>
-              <div className={styles.sectionLabel}>Results</div>
-              {examResults.loading && <Spinner />}
-              <ErrorBanner message={examResults.error} />
-              {!examResults.loading && examResults.data && (
-                <>
-                  {(examResults.data.results || []).map((r) => (
-                    <div key={r.student_id} className={`${styles.listitemClickable} clickable`} onClick={() => openStudentDetail(r.student_id)}>
-                      <div className={styles.meta}>
-                        <b>Student #{r.student_id}</b>
-                        <span>
-                          {r.possible > 0
-                            ? `${r.obtained}/{r.possible} ({r.percentage}%)`
-                            : "grade-based"}
-                          {r.incomplete ? " · Incomplete" : ""}
-                          {r.subjects?.some((s) => s.grade_level_id) ? " · graded" : ""}
-                        </span>
-                      </div>
-                      <div className={styles.actions}>
-                        <span className={styles.muted}>Click for details</span>
-                      </div>
-                    </div>
-                  ))}
-                  {!(examResults.data.results || []).length && <Empty>No published results yet.</Empty>}
-                  {(examResults.data.missing_student_ids || []).length > 0 && (
-                    <div className={styles.meta}>
-                      <span>Missing: student #{examResults.data.missing_student_ids.join(", student #")} have no published marks here</span>
-                    </div>
-                  )}
-                </>
+      {/* Result Details Drawer */}
+      {selectedStudentId && hasOpened && isOpen && (
+        <Drawer
+          ref={setDrawerRef}
+          open={isOpen}
+          onOpenChange={(open) => { if (!open) handleDrawerClose(); }}
+          className="w-full max-w-lg"
+        >
+          <DrawerOverlay className="bg-black/50" />
+
+          <DrawerContent>
+            <DrawerHeader>
+              <DrawerTitle>Student Result Details</DrawerTitle>
+              <DrawerDescription>
+                {selectedStudent ? selectedStudent.name : "Student"} -
+                {selectedStudent ? selectedStudent.class_name : ""}
+              </DrawerDescription>
+              <DrawerClose onClick={handleDrawerClose} />
+            </DrawerHeader>
+
+            <Tabs
+              hidePanel
+              variant="pills"
+              value={activeTab}
+              onChange={setActiveTab}
+              className="w-full"
+              tabs={[
+                { id: "subject-wise", label: "Subject-wise Result" },
+                { id: "summary", label: "Summary" },
+                { id: "history", label: "History" },
+              ]}
+            >
+              {activeTab === "subject-wise" && (
+                <div className="p-4">
+                  <h3 className="font-medium mb-3">Subject-wise Result</h3>
+                  {selectedStudent && selectedStudent.subjects && selectedStudent.subjects.length > 0
+                    ? selectedStudent.subjects.map((sub, idx) => (
+                        <div key={idx} className="border-b pb-3 mb-3 last:border-0">
+                          <div className="flex justify-between text-sm mb-1">
+                            <span>{sub.subject_name || "Subject"}</span>
+                            <span>{sub.score !== null ? `${sub.score}/${sub.max_marks}` : "N/A"}</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {sub.grade || "Ungraded"} • {sub.percentage !== null ? `${sub.percentage}%` : "N/A"}%
+                          </p>
+                        </div>
+                      ))
+                    : <p className="text-muted-foreground text-sm">No subjects found</p>}
+                </div>
               )}
-            </div>
-          )}
 
-          {/* By student lookup */}
-          <div className={styles.card}>
-            <div className={styles.sectionLabel}>Student Lookup</div>
-            <div className={styles.grid2}>
-              <div className={styles.field}>
-                <label>Student ID</label>
-                <input value={studentId} onChange={(e) => setStudentId(e.target.value)} placeholder="e.g. 12" />
-              </div>
-              <div className={styles.field}><label>&nbsp;</label><button className="btn primary" disabled={busy} onClick={lookupStudent}>Look up</button></div>
-            </div>
-          </div>
+              {activeTab === "summary" && (
+                <div className="p-4">
+                  <h3 className="font-medium mb-3">Overall Result</h3>
+                  {selectedStudent && selectedStudent._summary && selectedStudent._summary.percentage !== null && selectedStudent._summary.percentage !== undefined
+                    ? <div className="grid grid-cols-2 gap-2 mb-4">
+                        <div>
+                          <p className="text-muted-foreground">Total Marks Obtained</p>
+                          <p className="font-medium">{selectedStudent._summary.obtained || 0}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Maximum Marks</p>
+                          <p className="font-medium">{selectedStudent._summary.possible || 0}</p>
+                        </div>
+                      </div>
+                    : <p className="text-muted-foreground">No overall result data available</p>}
 
-          {/* Student Detail Drawer */}
-          {studentDrawerOpen && studentView && (
-            <div className={styles.drawerOverlay} onClick={() => setStudentDrawerOpen(false)}>
-              <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-                <div className={styles.drawerHeader}>
-                  <h3>Student #{studentView.student_id} Results</h3>
-                  <button className={styles.btnIcon} onClick={() => setStudentDrawerOpen(false)}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <path d="M18 6L6 18M6 6l12 12" />
-                    </svg>
-                  </button>
-                </div>
-                <div className={styles.drawerContent}>
-                  {(studentView.examinations || []).map((exam) => (
-                    <div key={exam.exam_id} className={styles.drawerSection}>
-                      <h4>{exam.name}</h4>
-                      {exam.subjects && exam.subjects.length > 0 ? (
-                        <div className={styles.subjectTable}>
-                          <table>
-                            <thead>
-                              <tr>
-                                <th>Subject</th>
-                                <th>Obtained</th>
-                                <th>Max</th>
-                                <th>%</th>
-                                <th>Grade</th>
-                                <th>Status</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {exam.subjects.map((s) => (
-                                <tr key={s.subject_id}>
-                                  <td>{s.subject_name || s.subject}</td>
-                                  <td>{s.obtained != null ? s.obtained : "—"}</td>
-                                  <td>{s.max_marks || s.possible || "—"}</td>
-                                  <td>{s.percentage != null ? `${s.percentage}%` : "—"}</td>
-                                  <td>{s.grade ? s.grade.label : "—"}</td>
-                                  <td>{s.assessment_status || "present"}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <div className={styles.meta}>
-                          {exam.possible > 0 ? `${exam.obtained}/{exam.possible} ({exam.percentage}%)` : "grade-based"}
-                          {exam.grade ? ` · Grade {exam.grade.label}` : ""}
-                          {exam.incomplete ? " · Incomplete" : ""}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {(studentView.legacy_terms || []).map((t) => (
-                    <div key={t.term} className={styles.drawerSection}>
-                      <h4>Earlier terms · {t.term}</h4>
-                      <div className={styles.meta}>
-                        {t.obtained}/{t.possible} ({t.percentage}%) <Pill tone="mute">legacy</Pill>
+                  <div>
+                    <p className="text-muted-foreground">Overall Percentage</p>
+                    <p className="font-medium text-lg">
+                      {selectedStudent._summary && selectedStudent._summary.percentage !== null
+                        ? `${selectedStudent._summary.percentage}%`
+                        : "N/A"}
+                    </p>
+                  </div>
+
+                  {selectedStudent && selectedStudent.grade
+                    ? <div>
+                        <p className="text-muted-foreground">Final Grade</p>
+                        <p className="font-medium text-2xl">
+                          <Badge variant={selectedStudent.grade.toLowerCase() === "a" ? "default" : "secondary"}>
+                            {selectedStudent.grade}
+                          </Badge>
+                        </p>
                       </div>
-                    </div>
-                  ))}
-                  {studentView.aggregate && studentView.aggregate.scope !== "grade-only" && studentView.aggregate.possible > 0 && (
-                    <div className={`${styles.drawerSection} aggregate`}>
-                      <h4>Overall Aggregate</h4>
-                      <div className={styles.meta}>
-                        <b>Overall: {studentView.aggregate.obtained}/{studentView.aggregate.possible} ({studentView.aggregate.percentage}%)</b>
-                        {studentView.aggregate.incomplete && <span> · Incomplete</span>}
-                      </div>
-                    </div>
-                  )}
-                  {!studentView.examinations?.length && !studentView.legacy_terms?.length && (
-                    <Empty>No published results for this student.</Empty>
-                  )}
+                    : null}
+
+                  <p className="text-muted-foreground mt-2">
+                    Publication Status:{" "}
+                    {selectedStudent && selectedStudent.workflow_status === "published"
+                      ? <span className="text-green-600 font-medium">Published</span>
+                      : <span className="text-red-600 font-medium">Incomplete</span>}
+                  </p>
                 </div>
-              </div>
-            </div>
-          )}
-        </>
+              )}
+
+              {activeTab === "history" && (
+                <div className="p-4">
+                  <h3 className="font-medium mb-3">History</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Examination history for {selectedStudent && selectedStudent.name || "this student"}
+                  </p>
+                  <div className="mt-3 pt-3 border-t">
+                    {/* History entries would be populated from exam data */}
+                    <p className="text-sm text-muted-foreground">No historical data available</p>
+                  </div>
+                </div>
+              )}
+            </Tabs>
+
+            <DrawerFooter className="justify-end pt-3">
+              <button
+                onClick={handlePrintReportCard}
+                className="btn-print mr-3"
+                disabled={!selectedStudent}
+              >
+                <Printer className="mr-2" /> Print Report Card
+              </button>
+              <button
+                onClick={handleDownloadPDF}
+                className="btn-download"
+                disabled={!selectedStudent}
+              >
+                <Download className="mr-2" /> Download PDF
+              </button>
+              <button
+                onClick={handleDrawerClose}
+                className="btn-secondary"
+              >
+                Close
+              </button>
+            </DrawerFooter>
+          </DrawerContent>
+        </Drawer>
       )}
+
+      {/* No student selected state */}
+      {selectedStudentId === null && (
+        <Empty
+          icon={Folder}
+          title="Select a Student"
+          description="Choose an examination and student to view detailed results."
+        />
+      )}
+      </div>
     </AdminShell>
   );
+}
+
+// Helper function
+function roundToTwo(num) {
+  return Math.round(num * 100) / 100;
+}
+
+// Helper to get student by ID
+function getStudentById(students, studentId) {
+  return students.find((s) => s.student_id === studentId);
 }

@@ -2,8 +2,16 @@ import EmptyState from "./EmptyState";
 import LoadingState from "./LoadingState";
 import Modal from "./Modal";
 import Select from "./Select";
+import Drawer, { useDrawer } from "./Drawer";
+import DrawerOverlay from "./DrawerOverlay";
+import DrawerContent from "./DrawerContent";
+import DrawerHeader from "./DrawerHeader";
+import DrawerTitle from "./DrawerTitle";
+import DrawerDescription from "./DrawerDescription";
+import DrawerClose from "./DrawerClose";
+import DrawerFooter from "./DrawerFooter";
 
-export { Modal, Select };
+export { Modal, Select, Drawer, DrawerOverlay, DrawerContent, DrawerHeader, DrawerTitle, DrawerDescription, DrawerClose, DrawerFooter, useDrawer };
 
 export function Avatar({ name, size = 40, className, src }) {
   const initials = name?.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() || "?";
@@ -47,8 +55,15 @@ export function ErrorBanner({ message }) {
   return <div className="error-banner" role="alert">{message}</div>;
 }
 
-export function Empty({ children = "Nothing here yet." }) {
-  return <EmptyState>{children}</EmptyState>;
+export function Empty({ icon, title, description, children }) {
+  return (
+    <EmptyState>
+      {icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+      {title && <h3 className="empty-title">{title}</h3>}
+      {description && <p className="empty-description">{description}</p>}
+      {children}
+    </EmptyState>
+  );
 }
 
 export function Kpi({ n, label, onClick }) {

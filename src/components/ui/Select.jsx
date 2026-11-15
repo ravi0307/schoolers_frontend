@@ -493,7 +493,7 @@ const Select = forwardRef(function Select(
               onMouseEnter={() => {
                 if (!option.disabled) setActiveIndex(index);
               }}
-              onClick={(event) => selectOption(option, event)}
+              onClick={() => selectOption(option)}
             >
               {option.label}
               {multiple && isSelected && <span className={styles.checkmark} aria-hidden="true">✓</span>}

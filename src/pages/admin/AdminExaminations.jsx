@@ -311,16 +311,15 @@ export default function AdminExaminations() {
           <div className={styles.filterBar} role="search" aria-label="Examination filters">
             <div className={`${styles.filterGroup} ${styles.search}`}>
               <label className={styles.filterLabel} htmlFor="search">Search</label>
-              <div style={{ position: "relative" }}>
-                <Search className={styles.searchIcon} style={{ position: "absolute", left: "10px", top: "50%", transform: "translateY(-50%)", width: 16, height: 16, color: "var(--color-text-muted)", pointerEvents: "none" }} />
+              <div className={styles.searchWrapper}>
+                <Search className={styles.searchIcon} />
                 <input
                   id="search"
                   type="text"
-                  className={styles.filterInput}
+                  className={`${styles.filterInput} ${styles.searchInputWithIcon}`}
                   placeholder="Search examinations..."
                   value={searchQuery}
                   onChange={(e) => { setSearchQuery(e.target.value); handleFilterChange(); }}
-                  style={{ paddingLeft: "36px" }}
                 />
               </div>
             </div>
@@ -425,7 +424,7 @@ export default function AdminExaminations() {
                     : "Create your first examination to get started."}
                 </div>
                 {!hasActiveFilters && (
-                  <button className="btn primary" style={{ marginTop: "var(--space-4)" }} onClick={() => setShowCreateDrawer(true)}>
+                  <button className={`${styles.btn} ${styles.btnWithMargin} ${styles.primary}`} onClick={() => setShowCreateDrawer(true)}>
                     <Plus size={16} /> Create Examination
                   </button>
                 )}
