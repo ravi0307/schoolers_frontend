@@ -49,9 +49,36 @@ export const deleteStudent = (id) => client.delete(`/students/${id}`);
 // moves plus exceptions without writing; commit applies enrollment rows
 // plus the class-cache update atomically under an idempotency key.
 export const previewPromotion = (data) => client.post("/promotions/preview", data).then((r) => r.data);
+export const previewPromotionWithKpis = (data) =>
+  client.post("/promotions/preview-with-kpis", data).then((r) => r.data);
 export const commitPromotion = (data) => client.post("/promotions/commit", data).then((r) => r.data);
-export const listPromotionBatches = () => client.get("/promotions/batches").then((r) => r.data);
+export const promoteIndividual = (data) => client.post("/promotions/individual", data).then((r) => r.data);
+export const listPromotionBatchesPaginated = (params) =>
+  client.get("/promotions/batches", { params }).then((r) => r.data);
+// Defaults for the promotion screen: the active year plus the next one. The
+// next year is provisioned idempotently, hence POST.
+export const promotionContext = () => client.post("/promotions/context").then((r) => r.data);
+// Saved source→destination class mappings for a promotion cycle.
+export const listClassMappings = (sourceYearId, targetYearId) =>
+  client
+    .get("/promotions/class-mappings", {
+      params: { source_year_id: sourceYearId, target_year_id: targetYearId },
+    })
+    .then((r) => r.data);
+export const upsertClassMapping = (data) =>
+  client.post("/promotions/class-mappings", data).then((r) => r.data);
+export const deleteClassMapping = (data) =>
+  client.delete("/promotions/class-mappings", { params: data }).then((r) => r.data);
+// `/promotions/batches` is served by the paginated route, so normalise the
+// envelope here: array call sites get `items`, paged call sites keep `total`.
+export const listPromotionBatches = () =>
+  client.get("/promotions/batches").then((r) => {
+    if (Array.isArray(r.data)) return r.data;
+    return Array.isArray(r.data?.items) ? r.data.items : [];
+  });
 export const getPromotionBatch = (id) => client.get(`/promotions/batches/${id}`).then((r) => r.data);
+export const getStudentEligibility = (data) =>
+  client.post("/promotions/individual-eligibility", data).then((r) => r.data);
 
 // Per-student subject enrollment (writes are admin-only server-side).
 export const enrollStudentSubject = (studentId, data) =>
