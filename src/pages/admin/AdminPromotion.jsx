@@ -86,7 +86,9 @@ function toServerOptions(options) {
 
 function csvCell(value) {
   const text = value == null ? "" : String(value);
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  // Prefix leading =/+/-/@ with ' to neutralize spreadsheet formula injection.
+  const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+  return /[",\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
 }
 
 function useDebounced(value, delay = 300) {
@@ -215,25 +217,33 @@ export default function AdminPromotion() {
     years.refetch();
   }, [context.data, defaultsApplied, years]);
 
+  // Track deleted mappings so they don't resurrect via suggestClassMap.
+  const [deletedMappings, setDeletedMappings] = useState(new Set());
+
   // Hydrate the map once per cycle: saved mappings win, suggestions fill the
-  // rest. Later saves update local state without re-running this.
+  // rest. Deleted mappings are excluded. Later saves update local state.
   useEffect(() => {
-    if (!sourceYear || !targetYear || !classes.data || savedMappings.loading) return;
+    if (!sourceYear || !targetYear || !classes.data) return;
+    if (savedMappings.loading) return;
     const key = `${sourceYear}:${targetYear}`;
     if (hydratedFor === key) return;
     const base = suggestClassMap(classes.data);
     for (const mapping of savedMappings.data || []) {
       if (mapping.from_class_id && mapping.to_class_id) {
-        base[mapping.from_class_id] = mapping.to_class_id;
+        const delKey = `${mapping.from_class_id}>${mapping.to_class_id}`;
+        if (!deletedMappings.has(delKey)) {
+          base[mapping.from_class_id] = mapping.to_class_id;
+        }
       }
     }
     setClassMap(base);
     setHydratedFor(key);
-  }, [sourceYear, targetYear, classes.data, savedMappings.loading, savedMappings.data, hydratedFor]);
+  }, [sourceYear, targetYear, classes.data, savedMappings.loading, savedMappings.data, hydratedFor, deletedMappings]);
 
   // Auto-preview: rises whenever the cycle, map, options, or manual refresh changes.
+  // For founding reconciliation (no sourceYear), mapKey can be empty — that's valid.
   useEffect(() => {
-    if (!targetYear || !mapKey || chronologyError) {
+    if (!targetYear || (sourceYear && !mapKey) || chronologyError) {
       setPreview(null);
       return undefined;
     }
@@ -390,11 +400,13 @@ export default function AdminPromotion() {
     if (targetYear && !enrollYear) setEnrollYear(targetYear);
   }, [targetYear, enrollYear]);
 
+  // Students for subject enrollment must come from the source year, not
+  // their current (post-promotion) class. Use the promotion's source_year_id.
   const enrollClassStudents = useApi(
-    () => (enrollClass
-      ? peopleApi.listStudents({ class_id: Number(enrollClass) })
+    () => (enrollClass && sourceYear
+      ? peopleApi.listStudents({ class_id: Number(enrollClass), academic_year_id: Number(sourceYear) })
       : Promise.resolve([])),
-    [enrollClass],
+    [enrollClass, sourceYear],
   );
 
   const destinationClassId = enrollClass ? classMap[enrollClass] : null;
@@ -524,6 +536,7 @@ export default function AdminPromotion() {
 
   async function removeMapping() {
     if (!mappingDrawer) return;
+    const delKey = `${mappingDrawer.class_id}>${classMap[mappingDrawer.class_id] || ""}`;
     setBusy(true);
     try {
       await peopleApi.deleteClassMapping({
@@ -536,6 +549,7 @@ export default function AdminPromotion() {
         delete next[mappingDrawer.class_id];
         return next;
       });
+      setDeletedMappings((prev) => new Set(prev).add(delKey));
       savedMappings.refetch();
       toast(`Mapping removed for ${mappingDrawer.name}`);
       setMappingDrawer(null);
@@ -1107,7 +1121,7 @@ export default function AdminPromotion() {
                         </tr>
                       </thead>
                       <tbody>
-                        {(students.data || []).slice(0, 50).map((student, index) => {
+                        {(students.data || []).map((student, index) => {
                           const tag = studentTag(student);
                           return (
                             <tr key={student.student_id}>
