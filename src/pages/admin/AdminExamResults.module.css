@@ -4,7 +4,7 @@
 
 /* Page Background */
 .page-shell {
-  background: #f8fafc;
+  background: var(--color-surface);
   min-height: 100vh;
   padding: var(--space-6);
   display: flex;
@@ -101,12 +101,6 @@
   background: #e0f2fe;
   color: #0369a1;
   font-weight: var(--font-weight-medium);
-}
-
-.exam-card .exam-info .exam-meta {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  margin-top: 4px;
 }
 
 /* KPI Grid */
@@ -871,7 +865,6 @@
   font-size: var(--font-size-xs);
   font-weight: 600;
   color: var(--color-text-muted);
-  text-transform: uppercase;
   letter-spacing: 0.05em;
   margin-bottom: var(--space-2);
 }
