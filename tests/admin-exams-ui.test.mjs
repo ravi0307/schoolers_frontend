@@ -30,9 +30,15 @@ test("admin exam pages are routed, navigated, and share page conventions", () =>
   for (const page of ["AdminAcademicCalendar", "AdminExamSettings", "AdminExaminations", "AdminMarksEntry", "AdminPromotion", "AdminExamResults"]) {
     const src = read(`src/pages/admin/${page}.jsx`);
     assert.match(src, /<AdminShell>/);
-    // AdminExaminations, AdminExamSettings and AdminPromotion use reference-specific
-    // custom headers (className={styles.pageHeader}) instead of the PageHeader component.
-    if (page === "AdminExaminations" || page === "AdminExamSettings" || page === "AdminPromotion") {
+    // AdminExaminations, AdminExamSettings, AdminPromotion and
+    // AdminAcademicCalendar use reference-specific custom headers
+    // (className={styles.pageHeader}) instead of the PageHeader component.
+    if (
+      page === "AdminExaminations" ||
+      page === "AdminExamSettings" ||
+      page === "AdminPromotion" ||
+      page === "AdminAcademicCalendar"
+    ) {
       assert.match(src, /className=\{styles\.pageHeader\}/);
     } else {
       assert.match(src, /<PageHeader\b/);
