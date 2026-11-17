@@ -80,4 +80,7 @@ export const exportExamResults = (examId, params) =>
   client.get(`/marks/exam-results/${examId}/export`, { params, responseType: "blob" }).then((r) => r.data);
 
 export const examResultsReportCard = (examId, studentId, schoolId) =>
-  client.get(`/marks/exam-results/${examId}/student/${studentId}/report-card`, { params: { school_id: schoolId } }).then((r) => r.data);
+  client.get(`/marks/exam-results/${examId}/student/${studentId}/report-card`, {
+    params: { school_id: schoolId },
+    responseType: "blob",
+  }).then((r) => r.data);

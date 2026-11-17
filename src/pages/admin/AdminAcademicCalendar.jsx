@@ -26,7 +26,7 @@ import {
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
-import { useToast } from "../../context/ToastContext";
+// import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty, ConfirmDialog, Select, Modal } from "../../components/ui/Primitives";
 import DatePicker from "../../components/ui/DatePicker";
 import { apiErrorMessage } from "../../api/client";
@@ -129,8 +129,6 @@ export default function AdminAcademicCalendar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [termsModalYear, setTermsModalYear] = useState(null);
-  const [selectedIso, setSelectedIso] = useState(todayIso());
-  const toast = useToast();
 
   const periods = useApi(
     () => (openYear ? academicsApi.listAcademicPeriods(openYear) : Promise.resolve([])),
@@ -557,6 +555,16 @@ export default function AdminAcademicCalendar() {
         {/* Light workspace: year rail, calendar and the details drawer. */}
         <div className={`${styles.workspace} ${drawerOpen ? styles.workspaceWithDrawer : ""}`}>
           <aside className={`${styles.rail} ${showSidebar ? styles.railOpen : ""}`}>
+            {showSidebar && (
+              <button
+                type="button"
+                className={styles.railClose}
+                onClick={() => setShowSidebar(false)}
+                aria-label="Close filters"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
             <section className={styles.panel} aria-labelledby="academic-years-title">
               <div className={styles.panelHead}>
                 <h2 className={styles.panelTitle} id="academic-years-title">Academic Years</h2>
@@ -577,23 +585,39 @@ export default function AdminAcademicCalendar() {
                 {sortedYears.map((year) => {
                   const status = yearStatus(year);
                   return (
-                    <button
-                      key={year.year_id}
-                      type="button"
-                      className={`${styles.yearRow} ${openYear === year.year_id ? styles.yearRowActive : ""}`}
-                      onClick={() => setOpenYear(year.year_id)}
-                      aria-pressed={openYear === year.year_id}
-                    >
-                      <span className={styles.yearRowMain}>
-                        <span className={styles.yearName}>{year.name}</span>
-                        <span className={`${styles.statusPill} ${styles[`status${status}`]}`}>
-                          {status}
+                    <div key={year.year_id} className={styles.yearRowWrap}>
+                      <button
+                        type="button"
+                        className={`${styles.yearRow} ${openYear === year.year_id ? styles.yearRowActive : ""}`}
+                        onClick={() => setOpenYear(year.year_id)}
+                        aria-pressed={openYear === year.year_id}
+                      >
+                        <span className={styles.yearRowMain}>
+                          <span className={styles.yearName}>{year.name}</span>
+                          <span className={`${styles.statusPill} ${styles[`status${status}`]}`}>
+                            {status}
+                          </span>
                         </span>
-                      </span>
-                      <span className={styles.yearDates}>
-                        {fmtDate(year.start_date)} – {fmtDate(year.end_date)}
-                      </span>
-                    </button>
+                        <span className={styles.yearDates}>
+                          {fmtDate(year.start_date)} – {fmtDate(year.end_date)}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        className={styles.yearToggle}
+                        disabled={busy}
+                        onClick={() =>
+                          run(
+                            () => academicsApi.updateAcademicYear(year.year_id, { is_active: !year.is_active }),
+                            year.is_active ? "Year deactivated" : "Year activated"
+                          )
+                        }
+                        title={year.is_active ? "Deactivate" : "Activate"}
+                        aria-label={`${year.is_active ? "Deactivate" : "Activate"} ${year.name}`}
+                      >
+                        {year.is_active ? "Deactivate" : "Activate"}
+                      </button>
+                    </div>
                   );
                 })}
               </div>

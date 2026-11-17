@@ -37,7 +37,7 @@ const PAGE_SIZE_OPTIONS = [10, 20, 50];
 export default function AdminExamResults() {
   const { user } = useAuth();
   const school_id = user?.schoolId;
-  const { toast } = useToast();
+  const toast = useToast();
 
   // Exam selector state
   const [exams, setExams] = useState([]);
@@ -59,6 +59,9 @@ export default function AdminExamResults() {
   const [results, setResults] = useState(null);
   const [resultsLoading, setResultsLoading] = useState(false);
   const [resultsError, setResultsError] = useState(null);
+  const [allClasses, setAllClasses] = useState([]);
+  const [allSubjects, setAllSubjects] = useState([]);
+  const [reportCardBusy, setReportCardBusy] = useState(false);
 
   // Pagination and sorting
   const [currentPage, setCurrentPage] = useState(1);
@@ -70,20 +73,22 @@ export default function AdminExamResults() {
   const [drawerTab, setDrawerTab] = useState("subject-wise");
 
   // Computed filter options (moved from renderFilterCard to useMemo properly)
+  // Filter options come from the full class/subject catalog, not just the
+// current page — otherwise classes and subjects that appear only on later
+// pages are unavailable until those pages are visited.
   const classOptions = useMemo(() => {
-    if (!results?.items) return [];
-    const classesSet = new Set(results.items.map(r => r.class_name).filter(Boolean));
-    return Array.from(classesSet).map(cls => ({ value: cls, label: cls }));
-  }, [results]);
+    if (!allClasses.length) return [];
+    return allClasses
+      .map((cls) => ({ value: String(cls.class_id), label: cls.name }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [allClasses]);
 
   const subjectOptions = useMemo(() => {
-    if (!results?.items) return [];
-    const subjectsSet = new Set();
-    results.items.forEach(r => {
-      r.subjects?.forEach(s => subjectsSet.add(s.subject_name));
-    });
-    return Array.from(subjectsSet).map(subj => ({ value: subj, label: subj }));
-  }, [results]);
+    if (!allSubjects.length) return [];
+    return allSubjects
+      .map((subj) => ({ value: String(subj.subject_id), label: subj.name }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [allSubjects]);
 
   const yearOptions = useMemo(() => {
     const years = new Set(exams.map((e) => e.year_name).filter(Boolean));
@@ -95,9 +100,15 @@ export default function AdminExamResults() {
   useEffect(() => {
     setExamLoading(true);
     setExamError(null);
-    academicsApi.listExaminations().then((data) => {
-      const published = data.filter((e) => e.status === "published");
+    Promise.all([
+      academicsApi.listExaminations(),
+      academicsApi.listClasses(),
+      academicsApi.listSubjects(),
+    ]).then(([examData, classData, subjectData]) => {
+      const published = examData.filter((e) => e.status === "published");
       setExams(published);
+      setAllClasses(classData || []);
+      setAllSubjects(subjectData || []);
       if (published.length > 0 && !selectedExam) {
         setSelectedExam(published[0]);
       }
@@ -112,12 +123,16 @@ export default function AdminExamResults() {
   // Load KPI overview when exam changes
   useEffect(() => {
     if (!selectedExam) return;
+    // Clear the previous examination's student selection so the open drawer
+    // cannot display stale scores while report requests target the new exam.
+    setSelectedStudent(null);
+    setDrawerTab("subject-wise");
     marksApi.examResultsOverview(selectedExam.exam_id, school_id).then((data) => {
       setKpiOverview(data);
     }).catch((err) => {
       setExamError(err.message || "Failed to load KPI overview");
     });
-  }, [selectedExam, school_id]);
+  }, [selectedExam, school_id, toast]);
 
   // Load results when exam changes or filters change
   useEffect(() => {
@@ -194,11 +209,7 @@ export default function AdminExamResults() {
     marksApi.examResultsStudentDetail(selectedExam.exam_id, student.student_id, school_id).then((data) => {
       setSelectedStudent((prev) => ({ ...prev, ...data }));
     }).catch((err) => {
-      toast({
-        title: "Error",
-        description: err.message || "Failed to load student details",
-        variant: "destructive"
-      });
+      toast(err.message || "Failed to load student details");
     });
   }, [selectedExam, school_id, toast]);
 
@@ -221,32 +232,48 @@ export default function AdminExamResults() {
     openStudentDrawer(results.items[newIndex]);
   }, [selectedStudent, results, openStudentDrawer]);
 
-  // Handle print report card
-  const handlePrintReportCard = useCallback(() => {
-    if (!selectedStudent) return;
-    toast({
-      title: "Print Report Card",
-      description: `Preparing report card for ${selectedStudent.name}...`,
-      variant: "default"
-    });
-  }, [selectedStudent, toast]);
+  // Handle print report card: fetch the PDF blob and open it in a new tab so
+  // the browser's own print dialog can render it.
+  const handlePrintReportCard = useCallback(async () => {
+    if (!selectedStudent || !selectedExam) return;
+    setReportCardBusy(true);
+    try {
+      const blob = await marksApi.examResultsReportCard(selectedExam.exam_id, selectedStudent.student_id, school_id);
+      const url = URL.createObjectURL(blob);
+      const printWindow = window.open(url, "_blank", "noopener,noreferrer");
+      if (!printWindow) {
+        toast("Print blocked — allow popups to print the report card.");
+        return;
+      }
+      printWindow.focus();
+      toast(`Report card opened for ${selectedStudent.name}.`);
+    } catch (err) {
+      toast(err.message || "Failed to generate report card");
+    } finally {
+      setReportCardBusy(false);
+    }
+  }, [selectedStudent, selectedExam, school_id, toast]);
 
-  // Handle download PDF
-  const handleDownloadPDF = useCallback(() => {
-    if (!selectedStudent) return;
-    marksApi.examResultsReportCard(selectedExam.exam_id, selectedStudent.student_id, school_id).then(() => {
-      toast({
-        title: "Download PDF",
-        description: `Generating PDF report card for ${selectedStudent.name}...`,
-        variant: "default"
-      });
-    }).catch((err) => {
-      toast({
-        title: "Download Failed",
-        description: err.message || "Failed to generate PDF report card",
-        variant: "destructive"
-      });
-    });
+  // Handle download PDF: fetch the blob and trigger a real file download.
+  const handleDownloadPDF = useCallback(async () => {
+    if (!selectedStudent || !selectedExam) return;
+    setReportCardBusy(true);
+    try {
+      const blob = await marksApi.examResultsReportCard(selectedExam.exam_id, selectedStudent.student_id, school_id);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `${selectedStudent.name.replace(/\s+/g, "_")}_report-card.pdf`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      URL.revokeObjectURL(url);
+      toast(`Report card downloaded for ${selectedStudent.name}.`);
+    } catch (err) {
+      toast(err.message || "Failed to generate PDF report card");
+    } finally {
+      setReportCardBusy(false);
+    }
   }, [selectedStudent, selectedExam, school_id, toast]);
 
   // Export results
@@ -267,17 +294,9 @@ export default function AdminExamResults() {
       link.click();
       window.URL.revokeObjectURL(url);
 
-      toast({
-        title: "Export Successful",
-        description: `${format.toUpperCase()} export completed`,
-        variant: "default"
-      });
+      toast(`${format.toUpperCase()} export completed`);
     }).catch((err) => {
-      toast({
-        title: "Export Failed",
-        description: err.message || "Failed to export results",
-        variant: "destructive"
-      });
+      toast(err.message || "Failed to export results");
     });
   }, [selectedExam, selectedClass, selectedSubject, searchQuery, toast]);
 
@@ -303,7 +322,8 @@ export default function AdminExamResults() {
     return items;
   }, [results, currentPage]);
 
-  const classLabel = selectedClass || results?.items?.find((r) => r.class_name)?.class_name || "All Classes";
+  const classNameById = (id) => allClasses.find((cls) => String(cls.class_id) === String(id))?.name || "All Classes";
+  const classLabel = classNameById(selectedClass);
 
   const formattedDate = useMemo(() => {
     try {
@@ -852,16 +872,16 @@ export default function AdminExamResults() {
           <button
             onClick={handlePrintReportCard}
             className={`${styles.btn} ${styles.btnPrint}`}
-            disabled={!selectedStudent}
+            disabled={!selectedStudent || reportCardBusy}
           >
-            <Printer size={15} /> Print Report Card
+            <Printer size={15} /> {reportCardBusy ? "Generating…" : "Print Report Card"}
           </button>
           <button
             onClick={handleDownloadPDF}
             className={`${styles.btn} ${styles.btnDownload}`}
-            disabled={!selectedStudent}
+            disabled={!selectedStudent || reportCardBusy}
           >
-            <Download size={15} /> Download PDF
+            <Download size={15} /> {reportCardBusy ? "Generating…" : "Download PDF"}
           </button>
           <button onClick={closeDrawer} className={`${styles.btn} ${styles.btnClose}`}>
             Close

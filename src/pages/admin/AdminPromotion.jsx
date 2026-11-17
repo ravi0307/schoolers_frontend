@@ -222,12 +222,26 @@ export default function AdminPromotion() {
 
   // Hydrate the map once per cycle: saved mappings win, suggestions fill the
   // rest. Deleted mappings are excluded. Later saves update local state.
+  //
+  // The effect must re-run when the cycle changes even if savedMappings is
+  // still carrying the previous cycle's data: useApi keeps the old response
+  // while refetching, so guarding on `hydratedFor` alone would stamp the new
+  // cycle "hydrated" before its mappings arrive and the old destinations
+  // would survive into a confirmation. Track the cycle key, not just the
+  // data, and reset the map when the key changes.
   useEffect(() => {
     if (!sourceYear || !targetYear || !classes.data) return;
     if (savedMappings.loading) return;
     const key = `${sourceYear}:${targetYear}`;
     if (hydratedFor === key) return;
     const base = suggestClassMap(classes.data);
+    // A deliberately removed mapping must not come back, neither from the
+    // saved set nor from the suggestion filler — filter the base too.
+    for (const cls of classes.data) {
+      if (deletedMappings.has(`${cls.class_id}>${base[cls.class_id] || ""}`)) {
+        delete base[cls.class_id];
+      }
+    }
     for (const mapping of savedMappings.data || []) {
       if (mapping.from_class_id && mapping.to_class_id) {
         const delKey = `${mapping.from_class_id}>${mapping.to_class_id}`;
@@ -239,6 +253,15 @@ export default function AdminPromotion() {
     setClassMap(base);
     setHydratedFor(key);
   }, [sourceYear, targetYear, classes.data, savedMappings.loading, savedMappings.data, hydratedFor, deletedMappings]);
+
+  // When the cycle changes, clear the map before the hydration effect above
+  // can rebuild it. This prevents the previous cycle's saved destinations from
+  // bleeding through while useApi is refetching the new cycle's mappings.
+  useEffect(() => {
+    if (!sourceYear || !targetYear) return;
+    const key = `${sourceYear}:${targetYear}`;
+    if (hydratedFor !== key) setClassMap({});
+  }, [sourceYear, targetYear, hydratedFor]);
 
   // Auto-preview: rises whenever the cycle, map, options, or manual refresh changes.
   // For founding reconciliation (no sourceYear), mapKey can be empty — that's valid.
