@@ -61,3 +61,26 @@ export const examinationResults = (examId, schoolId, view) =>
       params: { school_id: schoolId, view },
     })
     .then((r) => r.data);
+
+// Exam Results Dashboard (Phase 7): KPI overview, paginated listing,
+// student detail, history, export, and report card.
+export const examResultsOverview = (examId, schoolId) =>
+  client.get(`/marks/exam-results/overview/${examId}`, { params: { school_id: schoolId } }).then((r) => r.data);
+
+export const examResultsListing = (examId, params) =>
+  client.get(`/marks/exam-results/${examId}`, { params }).then((r) => r.data);
+
+export const examResultsStudentDetail = (examId, studentId, schoolId) =>
+  client.get(`/marks/exam-results/${examId}/student/${studentId}`, { params: { school_id: schoolId } }).then((r) => r.data);
+
+export const examResultsHistory = (studentId, schoolId) =>
+  client.get(`/marks/exam-results/student/${studentId}/history`, { params: { school_id: schoolId } }).then((r) => r.data);
+
+export const exportExamResults = (examId, params) =>
+  client.get(`/marks/exam-results/${examId}/export`, { params, responseType: "blob" }).then((r) => r.data);
+
+export const examResultsReportCard = (examId, studentId, schoolId) =>
+  client.get(`/marks/exam-results/${examId}/student/${studentId}/report-card`, {
+    params: { school_id: schoolId },
+    responseType: "blob",
+  }).then((r) => r.data);

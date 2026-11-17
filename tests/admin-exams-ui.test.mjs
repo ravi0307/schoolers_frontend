@@ -30,9 +30,15 @@ test("admin exam pages are routed, navigated, and share page conventions", () =>
   for (const page of ["AdminAcademicCalendar", "AdminExamSettings", "AdminExaminations", "AdminMarksEntry", "AdminPromotion", "AdminExamResults"]) {
     const src = read(`src/pages/admin/${page}.jsx`);
     assert.match(src, /<AdminShell>/);
-    // AdminExaminations and AdminExamSettings use custom headers with className={styles.pageHeader}
-    // while others use the PageHeader component
-    if (page === "AdminExaminations" || page === "AdminExamSettings") {
+    // AdminExaminations, AdminExamSettings, AdminPromotion and
+    // AdminAcademicCalendar use reference-specific custom headers
+    // (className={styles.pageHeader}) instead of the PageHeader component.
+    if (
+      page === "AdminExaminations" ||
+      page === "AdminExamSettings" ||
+      page === "AdminPromotion" ||
+      page === "AdminAcademicCalendar"
+    ) {
       assert.match(src, /className=\{styles\.pageHeader\}/);
     } else {
       assert.match(src, /<PageHeader\b/);
@@ -103,7 +109,7 @@ test("marks entry covers drafts, submit, publish, withhold, correct, and CSV", (
 test("promotion page covers preview, commit, batches, offerings, enrollment", () => {
   const src = read("src/pages/admin/AdminPromotion.jsx");
   for (const call of ["previewPromotion", "commitPromotion", "listPromotionBatches",
-      "setClassOffering", "deleteClassOffering", "enrollStudentSubject"]) {
+      "setOptions", "deleteClassOffering", "enrollStudentSubject"]) {
     assert.match(src, new RegExp(call));
   }
   assert.match(src, /founding-year reconciliation|Founding-year reconciliation/i);

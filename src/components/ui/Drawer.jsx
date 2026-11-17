@@ -1,13 +1,22 @@
 import styles from "./Drawer.module.css";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 
 export function useDrawer() {
   const [hasOpened, setHasOpened] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
+  const open = useCallback(() => {
+    setIsOpen(true);
+    setHasOpened(true);
+  }, []);
+
+  const close = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
   return {
-    open: () => { setIsOpen(true); setHasOpened(true); },
-    close: () => setIsOpen(false),
+    open,
+    close,
     hasOpened,
     isOpen,
   };
