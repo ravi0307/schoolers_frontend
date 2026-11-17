@@ -690,6 +690,7 @@
   border-radius: var(--radius-lg);
   padding: var(--space-4);
   min-width: 0;
+  box-shadow: var(--shadow-sm);
 }
 
 .scalesDetailEmpty {
@@ -700,6 +701,7 @@
   padding: var(--space-12) var(--space-6);
   text-align: center;
   color: var(--color-text-muted);
+  background: var(--color-neutral-0);
 }
 
 .scalesDetailHeader {
@@ -710,12 +712,14 @@
   gap: var(--space-3);
   padding-bottom: var(--space-3);
   border-bottom: var(--border-width-thin) solid var(--color-border);
+  padding-top: var(--space-3);
 }
 
-.scalesDetailTitle {
+.scalesDetailTitleRow {
   display: flex;
   align-items: center;
   gap: var(--space-3);
+  width: 100%;
 }
 
 .scalesDetailName {
@@ -723,6 +727,7 @@
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-semibold);
   color: var(--color-text);
+  flex: 1;
 }
 
 .scalesDetailVersion {
@@ -741,6 +746,92 @@
 .scalesDetailActions {
   display: flex;
   gap: var(--space-2);
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+}
+
+.scalesLevelRow {
+  display: flex;
+  align-items: center;
+  padding: var(--space-2);
+  border-bottom: var(--border-width-thin) solid var(--color-neutral-100);
+}
+
+.scalesLevelRow:last-child {
+  border-bottom: none;
+}
+
+.scalesLevelLabel {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  flex: 1;
+}
+
+.scalesLevelPoint {
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.scalesLevelRemark {
+  color: var(--color-text-muted);
+  max-width: 15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scalesLevelActions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: flex-end;
+}
+
+.scalesLevelAction {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.scalesLevelAction:hover {
+  background: var(--color-neutral-100);
+}
+
+.scalesLevelAction.delete:hover {
+  background: var(--color-error-light);
+}
+
+.scalesLevelAction.edit:hover {
+  background: var(--color-warning-light);
+}
+
+.scalesLevelAction.edit {
+  border: var(--border-width-thin) solid var(--color-warning);
+}
+
+.scalesLevelAction.delete {
+  border: var(--border-width-thin) solid var(--color-error);
+}
+
+.scalesLevelAction.new {
+  border: var(--border-width-thin) solid var(--color-primary);
+}
+
+.scalesLevelAction.new:hover {
+  background: var(--color-primary-light);
+}
+
+.scalesLevelAction.new {
+  background: var(--color-neutral-0);
+}
+
+.scalesLevelAction.new:hover {
+  background: var(--color-primary-light);
 }
 
 .btnScaleAction {

@@ -1,5 +1,5 @@
 import { useState, useCallback } from "react";
-import { LayoutGrid, List, Target, Plus, Pencil, Trash2, History, Info } from "lucide-react";
+import { LayoutGrid, List, Target, Plus, Pencil, Trash2, History, Info, Trophy, Award, GraduationCap, CalendarDays, ClipboardList, FileText, Layers, BookOpen } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
@@ -34,6 +34,7 @@ export default function AdminExamSettings() {
   const [editingType, setEditingType] = useState(null);
   const [drawerScale, setDrawerScale] = useState(false);
   const [drawerLevel, setDrawerLevel] = useState({ open: false, scaleId: null });
+  const [editingLevel, setEditingLevel] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState({ type: null, id: null, name: "" });
   const toast = useToast();
 
@@ -205,6 +206,8 @@ export default function AdminExamSettings() {
 
   const closeLevelDrawer = useCallback(() => {
     setDrawerLevel({ open: false, scaleId: null });
+    setEditingLevel(null);
+    setLevelDraft({});
   }, []);
 
   const handleCreateLevel = useCallback((e) => {
@@ -221,10 +224,60 @@ export default function AdminExamSettings() {
         min_score: d.min_score === "" || d.min_score == null ? null : Number(d.min_score),
         max_score: d.max_score === "" || d.max_score == null ? null : Number(d.max_score),
         description: d.description?.trim() || null,
+        grade_point: d.grade_point === "" || d.grade_point == null ? null : Number(d.grade_point),
+        remark: d.remark?.trim() || null,
       }).then(() => closeLevelDrawer()),
       "Grade added"
     );
   }, [drawerLevel, levelDraft, run, closeLevelDrawer, toast]);
+
+  const openEditLevelDrawer = useCallback((level) => {
+    setLevelDraft({ [level.level_id]: {
+      label: level.label,
+      rank: level.rank,
+      min_score: level.min_score ?? "",
+      max_score: level.max_score ?? "",
+      description: level.description || "",
+      grade_point: level.grade_point ?? "",
+      remark: level.remark || "",
+    }});
+    setEditingLevel(level);
+    setDrawerLevel({ open: true, scaleId: level.scale_id });
+  }, []);
+
+  const handleUpdateLevel = useCallback((e) => {
+    e.preventDefault();
+    if (!editingLevel) return;
+    const d = levelDraft[editingLevel.level_id] || {};
+    if (!d.label?.trim()) {
+      toast("Give the grade a label");
+      return;
+    }
+    run(
+      () => academicsApi.updateGradeLevel(editingLevel.level_id, {
+        label: d.label.trim(),
+        rank: Number(d.rank) || 0,
+        min_score: d.min_score === "" || d.min_score == null ? null : Number(d.min_score),
+        max_score: d.max_score === "" || d.max_score == null ? null : Number(d.max_score),
+        description: d.description?.trim() || null,
+        grade_point: d.grade_point === "" || d.grade_point == null ? null : Number(d.grade_point),
+        remark: d.remark?.trim() || null,
+      }).then(() => closeLevelDrawer()),
+      "Grade updated"
+    );
+  }, [editingLevel, levelDraft, run, closeLevelDrawer, toast]);
+
+  const confirmDeleteLevel = useCallback((level) => {
+    setConfirmDelete({ type: "gradeLevel", id: level.level_id, name: level.label, scaleId: level.scale_id });
+  }, []);
+
+  const executeDeleteLevel = useCallback(() => {
+    if (!confirmDelete.id) return;
+    run(
+      () => academicsApi.deleteGradeLevel(confirmDelete.id),
+      "Grade deleted"
+    ).then(() => setConfirmDelete({ type: null, id: null, name: "" }));
+  }, [confirmDelete.id, run]);
 
   // ---- Render ----
   return (
@@ -535,12 +588,35 @@ export default function AdminExamSettings() {
             {activeTab === "scales" && (
               <div className={styles.scalesTab}>
                 <div className={styles.scalesHeader}>
-                  <h2>Grade Scales</h2>
-                  <button className={styles.btnAddScale} onClick={openCreateScaleDrawer}>
-                    <Plus size={16} />
-                    Add Grade Scale
-                  </button>
+                  <div className={styles.headerLeft}>
+                    <Trophy className={styles.sectionIcon} size={20} />
+                    <h2>Grade Scales</h2>
+                    {(scales.data || []).length > 0 && (
+                      <span className={styles.countPill}>{(scales.data || []).length} scales</span>
+                    )}
+                  </div>
+                  <div className={styles.headerActions}>
+                    <button
+                      className={styles.btnOutline}
+                      onClick={() => openScale && handleNewScaleVersion(openScale)}
+                      disabled={busy || !openScale}
+                    >
+                      <Plus size={14} />
+                      New Scale Version
+                    </button>
+                    <button
+                      className={styles.btnOutline}
+                      onClick={() => openScale && openCreateLevelDrawer(openScale)}
+                      disabled={busy || !openScale}
+                    >
+                      <List size={14} />
+                      Manage Levels
+                    </button>
+                  </div>
                 </div>
+                <p className={styles.sectionSubtitle}>
+                  Create and manage grade scales for grade-based reporting.
+                </p>
 
                 <div className={styles.scalesLayout}>
                   {/* Scales List - Left Sidebar */}
@@ -552,32 +628,41 @@ export default function AdminExamSettings() {
                         <p className={`${styles.emptyStateText} ${styles.emptyStateTextSmall}`}>
                           Create a grade scale to use the Grades marking system.
                         </p>
+                        <button className={styles.btnAddScale} onClick={openCreateScaleDrawer}>
+                          <Plus size={16} />
+                          Add Grade Scale
+                        </button>
                       </div>
                     ) : (
-                      (scales.data || []).map((s) => (
-                        <div key={s.scale_id} className={`${styles.scaleItem} ${openScale === s.scale_id ? styles.scaleItemActive : ""}`} onClick={() => handleOpenLevels(s.scale_id)} >
-                          <span className={styles.scaleItemName}>{s.name}</span>
-                          <div className={styles.scaleItemMeta}>
-                            <span className={styles.scaleVersion}>v{s.version}</span>
-                            <span className={`${styles.scaleStatus} ${s.is_active ? "active" : "inactive"}`}>
-                              {s.is_active ? "Active" : "Inactive"}
-                            </span>
-                            <button
-                              className={styles.btnActionSmall}
-                              title={s.is_active ? "Deactivate" : "Activate"}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleToggleScaleStatus(s);
-                              }}
-                            >
-                              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                                <path d="M33 11.586L18.293 2.873a1 1 0 0 0-1.414-.895l-1.414 1.414L20 7.586l-6.293 6.292a1 1 0 0 0 0 1.415z"/>
-                                <path d="M7 11.586l6.293 6.292a1 1 0 0 0 1.414-.895l-1.414-1.414L4.707 7l6.293-6.292a1 1 0 0 0-.895-1.414z"/>
-                              </svg>
-                            </button>
+                      <>
+                        {(scales.data || []).map((s) => (
+                          <div
+                            key={s.scale_id}
+                            className={`${styles.scaleItem} ${Number(openScale) === s.scale_id ? styles.scaleItemActive : ""}`}
+                            onClick={() => handleOpenLevels(s.scale_id)}
+                          >
+                            <span className={`${styles.scaleRadio} ${Number(openScale) === s.scale_id ? styles.scaleRadioSelected : ""}`} />
+                            <div className={styles.scaleItemBody}>
+                              <div className={styles.scaleItemTitleRow}>
+                                <span className={styles.scaleItemName}>
+                                  {s.name} — v{s.version}
+                                </span>
+                                {s.is_active && <span className={styles.currentTag}>(Current)</span>}
+                              </div>
+                              <div className={styles.scaleItemMeta}>
+                                <span className={styles.scaleVersion}>Version {s.version}</span>
+                                <span className={`${styles.scaleStatus} ${s.is_active ? "active" : "inactive"}`}>
+                                  {s.is_active ? "Active" : "Inactive"}
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      ))
+                        ))}
+                        <button className={styles.btnAddScaleGhost} onClick={openCreateScaleDrawer}>
+                          <Plus size={14} />
+                          Add Grade Scale
+                        </button>
+                      </>
                     )}
                   </div>
 
@@ -587,33 +672,29 @@ export default function AdminExamSettings() {
                       <>
                         {levels.loading && <Spinner />}
                         <ErrorBanner message={levels.error} />
-                        <div className={styles.scalesDetailHeader}>
-                          <div className={styles.scalesDetailTitle}>
-                            <h3 className={styles.scalesDetailName}>
-                              {(scales.data || []).find((s) => s.scale_id === Number(openScale))?.name || "Scale"}
-                            </h3>
-                            <span className={styles.scalesDetailVersion}>
-                              v{(scales.data || []).find((s) => s.scale_id === Number(openScale))?.version || 1}
-                            </span>
-                          </div>
-                          <div className={styles.scalesDetailActions}>
-                            <button
-                              className={styles.btnScaleAction}
-                              onClick={() => handleNewScaleVersion(openScale)}
-                              disabled={busy}
-                            >
-                              New Scale Version
-                            </button>
-                            <button
-                              className={`${styles.btnScaleAction} ${styles.primary}`}
-                              onClick={() => openCreateLevelDrawer(openScale)}
-                              disabled={busy}
-                            >
-                              <Plus size={14} />
-                              Manage Levels
-                            </button>
-                          </div>
-                        </div>
+                        {(() => {
+                          const currentScale = (scales.data || []).find(
+                            (s) => s.scale_id === Number(openScale)
+                          );
+                          return (
+                            <div className={styles.scalesDetailHeader}>
+                              <div className={styles.scalesDetailTitleRow}>
+                                <h3 className={styles.scalesDetailName}>
+                                  {currentScale?.name || "Scale"} — v{currentScale?.version || 1}
+                                </h3>
+                                {currentScale?.is_active && (
+                                  <span className={styles.pillActive}>Active</span>
+                                )}
+                              </div>
+                              <p className={styles.scalesDetailMeta}>
+                                Version: {currentScale?.version || 1}
+                                {currentScale?.effective_from ? (
+                                  <> &nbsp;|&nbsp; Effective: {currentScale.effective_from}</>
+                                ) : null}
+                              </p>
+                            </div>
+                          );
+                        })()}
 
                         {!levels.loading && !levels.error && (levels.data || []).length === 0 ? (
                           <div className={styles.scalesDetailEmpty}>
@@ -628,23 +709,48 @@ export default function AdminExamSettings() {
                             <table className={styles.levelsTable}>
                               <thead>
                                 <tr>
-                                  <th>LABEL</th>
-                                  <th className={styles.thRank}>RANK</th>
-                                  <th className={styles.thRange}>SCORE RANGE</th>
-                                  <th>DESCRIPTION</th>
+                                  <th className={styles.thNumber}>#</th>
+                                  <th>PERCENTAGE RANGE</th>
+                                  <th>GRADE</th>
+                                  <th className={styles.thRank}>GRADE POINT</th>
+                                  <th>REMARKS</th>
+                                  <th className={styles.thSmall}>ACTIONS</th>
                                 </tr>
                               </thead>
                               <tbody>
-                                {(levels.data || []).map((l) => (
+                                {(levels.data || []).map((l, i) => (
                                   <tr key={l.level_id}>
-                                    <td className={styles.levelLabel}>{l.label}</td>
-                                    <td className={styles.levelRank}>{l.rank}</td>
+                                    <td className={styles.typeNumber}>{i + 1}</td>
                                     <td className={styles.levelRange}>
                                       {l.min_score != null && l.max_score != null
-                                        ? `${l.min_score}–${l.max_score}`
+                                        ? `${l.min_score.toFixed(2)}% – ${l.max_score.toFixed(2)}%`
                                         : "Direct grade"}
                                     </td>
-                                    <td className={styles.levelDescription}>{l.description || "—"}</td>
+                                    <td className={styles.levelLabel}>{l.label}</td>
+                                    <td className={styles.levelRank}>
+                                      {l.grade_point != null ? l.grade_point : "—"}
+                                    </td>
+                                    <td className={styles.levelDescription}>
+                                      {l.remark || l.description || "—"}
+                                    </td>
+                                    <td>
+                                      <div className={styles.typeActions}>
+                                        <button
+                                          className={styles.btnAction}
+                                          title="Edit grade"
+                                          onClick={() => openEditLevelDrawer(l)}
+                                        >
+                                          <Pencil size={14} />
+                                        </button>
+                                        <button
+                                          className={`${styles.btnAction} delete`}
+                                          title="Delete grade"
+                                          onClick={() => confirmDeleteLevel(l)}
+                                        >
+                                          <Trash2 size={14} />
+                                        </button>
+                                      </div>
+                                    </td>
                                   </tr>
                                 ))}
                               </tbody>
