@@ -158,7 +158,7 @@ test('Grade level form accepts fractional scores and grade points', async ({ pag
   await page.locator('[class*="drawerActions"] button:has-text("Cancel")').click();
 });
 
-test('The last examination-type row opens its menu inside the table wrapper', async ({ page }) => {
+test('The last examination-type row opens its menu in a portal outside the table wrapper', async ({ page }) => {
   await login(page);
   await page.goto(`${BASE_URL}/admin/exam-settings`);
   await page.waitForSelector('h1:has-text("Exam Settings")', { timeout: 30000 });

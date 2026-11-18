@@ -27,6 +27,7 @@ import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
+import Modal from "../../components/ui/Modal";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminExaminations.module.css";
 
@@ -264,6 +265,13 @@ export default function AdminExaminations() {
     const start = (currentPage - 1) * itemsPerPage;
     return filteredExams.slice(start, start + itemsPerPage);
   }, [filteredExams, currentPage, itemsPerPage]);
+
+  // A mutation can reduce the result count (delete / cancel). If the last
+  // page becomes empty, clamp back to the new final page so the empty state
+  // is only ever reached when there is genuinely nothing to show.
+  useEffect(() => {
+    setCurrentPage((p) => Math.min(p, totalPages));
+  }, [totalPages]);
 
   const shownFrom = filteredExams.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
   const shownTo = Math.min(currentPage * itemsPerPage, filteredExams.length);
@@ -623,7 +631,7 @@ export default function AdminExaminations() {
 
             {/* ---- Table ---- */}
             <div className={styles.tableCard}>
-              {paginatedExams.length === 0 ? (
+              {filteredExams.length === 0 ? (
                 <div className={styles.emptyState}>
                   <CalendarDays className={styles.emptyStateIcon} size={42} />
                   <h3 className={styles.emptyStateTitle}>No examinations found</h3>
@@ -665,7 +673,7 @@ export default function AdminExaminations() {
                         </tr>
                       </thead>
                       <tbody>
-                        {paginatedExams.map((exam, rowIndex) => {
+                        {paginatedExams.map((exam) => {
                           const display = getDisplayStatus(exam);
                           const chipTone = typeTone(exam.type_name);
                           const ExamIcon = examIcon(exam.name);
@@ -1073,55 +1081,56 @@ export default function AdminExaminations() {
 
         {/* ---- Cancel / delete confirmation ---- */}
         {confirm && (
-          <div className={styles.modalOverlay} onClick={() => setConfirm(null)}>
-            <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-              <div className={styles.modalHeader}>
-                <h3>{confirm.kind === "cancel" ? "Cancel Examination" : "Delete Draft"}</h3>
-              </div>
-              <div className={styles.modalBody}>
-                <p className={styles.modalText}>
-                  {confirm.kind === "cancel" ? (
-                    <>
-                      Cancel <strong>&ldquo;{confirm.exam.name}&rdquo;</strong>? Published results keep
-                      their original format; the reason is recorded in the audit trail.
-                    </>
-                  ) : (
-                    <>
-                      Delete draft <strong>&ldquo;{confirm.exam.name}&rdquo;</strong> and its sessions?
-                      This cannot be undone.
-                    </>
-                  )}
-                </p>
-                {confirm.kind === "cancel" && (
-                  <div className={styles.field}>
-                    <label className={styles.fieldLabel} htmlFor="cancelReason">Reason *</label>
-                    <textarea
-                      id="cancelReason"
-                      className={styles.fieldTextarea}
-                      rows={3}
-                      value={confirm.reason}
-                      onChange={(e) => setConfirm({ ...confirm, reason: e.target.value })}
-                      placeholder="Why is this examination being cancelled?"
-                      autoFocus
-                    />
-                  </div>
-                )}
-              </div>
-              <div className={styles.modalFooter}>
-                <button type="button" className={styles.btnClear} onClick={() => setConfirm(null)}>
-                  Keep it
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.btnApply} ${styles.btnDanger}`}
-                  onClick={submitConfirm}
-                  disabled={busy}
-                >
-                  {confirm.kind === "cancel" ? "Cancel Examination" : "Delete"}
-                </button>
-              </div>
+          <Modal
+            titleId="confirmExaminationTitle"
+            onClose={() => setConfirm(null)}
+            panelClassName={styles.confirmPanel}
+          >
+            <div className={styles.modalHeader}>
+              <h3 id="confirmExaminationTitle">{confirm.kind === "cancel" ? "Cancel Examination" : "Delete Draft"}</h3>
             </div>
-          </div>
+            <div className={styles.modalBody}>
+              <p className={styles.modalText}>
+                {confirm.kind === "cancel" ? (
+                  <>
+                    Cancel <strong>&ldquo;{confirm.exam.name}&rdquo;</strong>? Published results keep
+                    their original format; the reason is recorded in the audit trail.
+                  </>
+                ) : (
+                  <>
+                    Delete draft <strong>&ldquo;{confirm.exam.name}&rdquo;</strong> and its sessions?
+                    This cannot be undone.
+                  </>
+                )}
+              </p>
+              {confirm.kind === "cancel" && (
+                <div className={styles.field}>
+                  <label className={styles.fieldLabel} htmlFor="cancelReason">Reason *</label>
+                  <textarea
+                    id="cancelReason"
+                    className={styles.fieldTextarea}
+                    rows={3}
+                    value={confirm.reason}
+                    onChange={(e) => setConfirm({ ...confirm, reason: e.target.value })}
+                    placeholder="Why is this examination being cancelled?"
+                  />
+                </div>
+              )}
+            </div>
+            <div className={styles.modalFooter}>
+              <button type="button" className={styles.btnClear} onClick={() => setConfirm(null)}>
+                Keep it
+              </button>
+              <button
+                type="button"
+                className={`${styles.btnApply} ${styles.btnDanger}`}
+                onClick={submitConfirm}
+                disabled={busy}
+              >
+                {confirm.kind === "cancel" ? "Cancel Examination" : "Delete"}
+              </button>
+            </div>
+          </Modal>
         )}
       </div>
     </AdminShell>
