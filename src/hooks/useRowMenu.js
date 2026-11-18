@@ -49,6 +49,7 @@ export function useRowMenu(anchor, menuRef, close) {
       return;
     }
     if (event.key === "Tab") {
+      if (anchor?.isConnected) anchor.focus({ preventScroll: true });
       close();
       return;
     }

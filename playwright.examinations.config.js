@@ -8,7 +8,7 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 
 export default defineConfig({
   testDir: "./tests",
-  testMatch: ["examinations.spec.cjs"],
+  testMatch: ["examinations.spec.cjs", "examinations-focus.spec.cjs"],
   timeout: 120_000,
   expect: { timeout: 10_000 },
   workers: 1,

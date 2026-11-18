@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { useState, useMemo, useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import {
   Plus,
@@ -185,6 +185,12 @@ export default function AdminExaminations() {
   const [confirm, setConfirm] = useState(null); // { kind: 'cancel' | 'delete', exam, reason }
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
+  const keepConfirmRef = useRef(null);
+
+  // Keep a focusable control through the pending state and a failed request.
+  useLayoutEffect(() => {
+    keepConfirmRef.current?.focus({ preventScroll: true });
+  }, [busy]);
   // Mutation tokens: a late response only closes the dialog that started it.
   const requestId = useRef(0);
   const menuTriggerRef = useRef(null);
@@ -1100,7 +1106,7 @@ export default function AdminExaminations() {
               )}
             </div>
             <div className={styles.modalFooter}>
-              <button type="button" className={styles.btnClear} onClick={dismissConfirm} disabled={busy}>
+              <button type="button" ref={keepConfirmRef} className={styles.btnClear} onClick={dismissConfirm} aria-disabled={busy}>
                 Keep it
               </button>
               <button
