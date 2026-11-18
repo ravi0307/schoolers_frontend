@@ -48,6 +48,10 @@ export function useRowMenu(anchor, menuRef, close) {
       if (anchor?.isConnected) anchor.focus({ preventScroll: true });
       return;
     }
+    if (event.key === "Tab") {
+      close();
+      return;
+    }
     if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
     event.preventDefault();
     const items = [...event.currentTarget.querySelectorAll('[role="menuitem"]:not(:disabled)')];
@@ -55,7 +59,15 @@ export function useRowMenu(anchor, menuRef, close) {
     const index = items.indexOf(document.activeElement);
     const next = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
       : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
-    items[next].focus({ preventScroll: true });
+    const item = items[next];
+    const menu = event.currentTarget;
+    item.focus({ preventScroll: true });
+    const menuRect = menu.getBoundingClientRect();
+    const itemRect = item.getBoundingClientRect();
+    const visibleTop = menuRect.top + menu.clientTop;
+    const visibleBottom = visibleTop + menu.clientHeight;
+    if (itemRect.top < visibleTop) menu.scrollTop += itemRect.top - visibleTop;
+    else if (itemRect.bottom > visibleBottom) menu.scrollTop += itemRect.bottom - visibleBottom;
   };
 
   return {

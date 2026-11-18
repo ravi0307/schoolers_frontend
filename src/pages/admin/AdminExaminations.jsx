@@ -412,6 +412,10 @@ export default function AdminExaminations() {
     }
   }, [toast, exams]);
 
+  const dismissConfirm = useCallback(() => {
+    if (!busyRef.current) setConfirm(null);
+  }, []);
+
   const submitConfirm = useCallback(async () => {
     if (!confirm || busyRef.current) return;
     if (confirm.kind === "cancel" && !confirm.reason.trim()) {
@@ -1061,7 +1065,7 @@ export default function AdminExaminations() {
         {confirm && (
           <Modal
             titleId="confirmExaminationTitle"
-            onClose={() => setConfirm(null)}
+            onClose={dismissConfirm}
             panelClassName={styles.confirmPanel}
           >
             <div className={styles.modalHeader}>
@@ -1096,7 +1100,7 @@ export default function AdminExaminations() {
               )}
             </div>
             <div className={styles.modalFooter}>
-              <button type="button" className={styles.btnClear} onClick={() => setConfirm(null)}>
+              <button type="button" className={styles.btnClear} onClick={dismissConfirm} disabled={busy}>
                 Keep it
               </button>
               <button

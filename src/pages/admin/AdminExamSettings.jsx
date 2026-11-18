@@ -120,6 +120,7 @@ export default function AdminExamSettings() {
     try {
       await action();
       toast(message);
+      closeTypeMenu();
       school.refetch();
       types.refetch();
       scales.refetch();
