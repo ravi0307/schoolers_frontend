@@ -23,6 +23,7 @@ import {
   MoreHorizontal,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
+import { useRowMenu } from "../../hooks/useRowMenu";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
@@ -455,16 +456,8 @@ export default function AdminExaminations() {
     return (id) => map.get(id) || null;
   }, [filteredExams]);
 
-  // The portal menu opens upward when the trigger sits in the last two rows,
-  // so it clears the table wrapper's clipping boundary.
-  const menuUpFor = (examId) => {
-    const exam = examById(examId);
-    if (!exam) return false;
-    const index = filteredExams.indexOf(exam);
-    return index >= filteredExams.length - 2;
-  };
-
   const menuRef = useRef(null);
+  const { style: menuStyle, onKeyDown: onMenuKeyDown } = useRowMenu(menuAnchor, menuRef, closeMenu);
   useEffect(() => {
     if (openMenu == null) return undefined;
     const onDown = (e) => {
@@ -475,6 +468,10 @@ export default function AdminExaminations() {
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
   }, [openMenu, closeMenu]);
+
+  useEffect(() => {
+    if (exams.loading) closeMenu();
+  }, [exams.loading, closeMenu]);
 
   // ---- Render ----
   return (
@@ -752,26 +749,6 @@ export default function AdminExaminations() {
                   ---- clipping never hides it) ---- */}
                   {openMenu && menuAnchor && createPortal(
                     (() => {
-                      const rect = menuAnchor.getBoundingClientRect();
-                      const menuWidth = 180;
-                      const gap = 6;
-                      // Menu has up to 4 items (~180px). Use fixed estimate for
-                      // upward positioning since we can't measure before render.
-                      const menuHeight = 190;
-                      const openUp = menuUpFor(openMenu);
-                      const left = rect.right - menuWidth;
-                      // rect.top/bottom are viewport-relative; with position:fixed
-                      // the style top must also be viewport-relative.
-                      const top = openUp
-                        ? rect.top - gap - menuHeight
-                        : rect.bottom + gap;
-                      const style = {
-                        position: "fixed",
-                        top: `${top}px`,
-                        left: `${Math.max(8, left)}px`,
-                        width: `${menuWidth}px`,
-                        zIndex: 60,
-                      };
                       const exam = examById(openMenu);
                       if (!exam) return null;
                       const display = getDisplayStatus(exam);
@@ -779,7 +756,8 @@ export default function AdminExaminations() {
                         <div
                           ref={menuRef}
                           className={styles.rowMenuPortal}
-                          style={style}
+                          style={menuStyle}
+                          onKeyDown={onMenuKeyDown}
                           role="menu"
                         >
                           {display === "Draft" && (

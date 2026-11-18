@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from "react";
 import { apiErrorMessage } from "../api/client";
 
 /**
@@ -23,7 +23,9 @@ export function useApi(fetcher, deps = []) {
   // `run` was first memoised, so refetch() from a mutation always targets the
   // currently applied query.
   const latestFetcher = useRef(fetcher);
-  latestFetcher.current = fetcher;
+  useLayoutEffect(() => {
+    latestFetcher.current = fetcher;
+  });
 
   const run = useCallback(() => {
     const id = requestId.current + 1;

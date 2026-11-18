@@ -103,7 +103,7 @@ test('Status filter narrows the table to drafts', async ({ page }) => {
     await expect(rows.nth(i).locator('[class*="statusPill"]')).toContainText('Draft');
   }
   if (draftCount > 0) {
-    await expect(page.locator('[class*="footerInfo"]')).toContainText(`${draftCount} examinations`);
+    await expect(page.locator('[class*="footerInfo"]')).toHaveText(`Showing 1–${expected} of ${draftCount} examinations`);
   } else {
     await expect(page.locator('text=No examinations found')).toBeVisible();
   }
@@ -139,26 +139,29 @@ test('View drawer shows the examination details', async ({ page }) => {
 });
 
 test('Row actions menu opens with the available actions', async ({ page }) => {
+  await page.route('**/api/v1/examinations*', async (route) => {
+    await route.fulfill({ json: [{
+      exam_id: 987654, name: 'Menu fixture examination', status: 'draft',
+      year_id: 1, type_id: 1, classes: [],
+      start_date: '2026-01-01', end_date: '2026-01-02',
+    }] });
+  });
   await gotoExaminations(page);
 
-  // Pick the first row whose status actually exposes a menu action: a
-  // cancelled examination has no publish/edit/delete and its menu is empty.
-  const rows = page.locator('tbody tr');
-  let target = null;
-  for (let i = 0; i < await rows.count(); i += 1) {
-    const row = rows.nth(i);
-    const status = (await row.locator('[class*="statusPill"]').innerText()).trim();
-    if (status !== 'Cancelled') { target = row; break; }
-  }
-  if (!target) {
-    // Every examination is cancelled — nothing to assert here.
-    expect(await rows.count()).toBe(0);
-    return;
-  }
+  const target = page.locator('tbody tr').filter({ hasText: 'Menu fixture examination' });
+  await expect(target).toHaveCount(1);
 
   await target.locator('button[title="More actions"]').click();
   const menu = page.locator('[role="menu"]').first();
   await expect(menu).toBeVisible();
   await expect(menu.locator('[role="menuitem"]').first()).toBeVisible();
+  const items = menu.getByRole('menuitem');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.nth(1)).toBeFocused();
+  await page.keyboard.press('ArrowUp');
+  await expect(items.first()).toBeFocused();
   await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(target.locator('button[title="More actions"]')).toBeFocused();
 });

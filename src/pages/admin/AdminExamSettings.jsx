@@ -18,6 +18,7 @@ import {
   PowerOff,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
+import { useRowMenu } from "../../hooks/useRowMenu";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import * as academicsApi from "../../api/academics";
@@ -80,18 +81,11 @@ export default function AdminExamSettings() {
   }, []);
 
   const typeMenuRef = useRef(null);
+  const { style: menuStyle, onKeyDown: onMenuKeyDown } = useRowMenu(typeMenuAnchor, typeMenuRef, closeTypeMenu);
 
   // Look up an examination type by id so the portal can render the same menu
   // items without re-deriving them per row.
   const typeById = (id) => (types.data || []).find((t) => t.type_id === id) || null;
-
-  // The portal menu opens upward when the trigger sits in the last two rows,
-  // so it clears the table wrapper's clipping boundary.
-  const typeMenuUpFor = (typeId) => {
-    const list = types.data || [];
-    const idx = list.findIndex((t) => t.type_id === typeId);
-    return idx >= list.length - 2;
-  };
 
   useEffect(() => {
     if (openTypeMenu == null) return undefined;
@@ -387,16 +381,14 @@ export default function AdminExamSettings() {
   useEffect(() => {
     const anchor = sectionRefs.current.marking;
     if (!anchor) return undefined;
-    let scrollParent = anchor.parentElement;
-    while (scrollParent) {
-      const { overflowY } = window.getComputedStyle(scrollParent);
-      if (overflowY === "auto" || overflowY === "scroll") break;
-      scrollParent = scrollParent.parentElement;
-    }
-
-    // Below the desktop breakpoint the content pane stops scrolling and the
-    // document does instead, so pick whichever element actually scrolls now.
+    // Resolve overflow again after responsive layout changes.
     const readScroll = () => {
+      let scrollParent = anchor.parentElement;
+      while (scrollParent) {
+        const { overflowY } = window.getComputedStyle(scrollParent);
+        if (overflowY === "auto" || overflowY === "scroll") break;
+        scrollParent = scrollParent.parentElement;
+      }
       const paneScrolls = scrollParent && scrollParent.scrollHeight > scrollParent.clientHeight + 4;
       if (paneScrolls) {
         return {
@@ -670,34 +662,14 @@ export default function AdminExamSettings() {
                   ---- clipping never hides it) ---- */}
                   {openTypeMenu && typeMenuAnchor && createPortal(
                     (() => {
-                      const rect = typeMenuAnchor.getBoundingClientRect();
-                      const menuWidth = 180;
-                      const gap = 6;
-                      // Menu height is ~100px (2 items × ~40px + padding). Use a
-                      // fixed estimate for upward positioning since we can't
-                      // measure before render.
-                      const menuHeight = 110;
-                      const openUp = typeMenuUpFor(openTypeMenu);
-                      const left = rect.right - menuWidth;
-                      // rect.top/bottom are viewport-relative; with position:fixed
-                      // the style top must also be viewport-relative.
-                      const top = openUp
-                        ? rect.top - gap - menuHeight
-                        : rect.bottom + gap;
-                      const style = {
-                        position: "fixed",
-                        top: `${top}px`,
-                        left: `${Math.max(8, left)}px`,
-                        width: `${menuWidth}px`,
-                        zIndex: 60,
-                      };
                       const t = typeById(openTypeMenu);
                       if (!t) return null;
                       return (
                         <div
                           ref={typeMenuRef}
                           className={styles.rowMenuPortal}
-                          style={style}
+                          style={menuStyle}
+                          onKeyDown={onMenuKeyDown}
                           role="menu"
                         >
                           <button

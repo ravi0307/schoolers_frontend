@@ -118,9 +118,8 @@ test('Every grade scale exposes an activate/deactivate control', async ({ page }
   await page.goto(`${BASE_URL}/admin/exam-settings`);
   await page.waitForSelector('h1:has-text("Exam Settings")', { timeout: 30000 });
   await page.locator('button:has-text("Grade Scales")').first().click();
-  await page.waitForTimeout(1500);
-
   const rows = page.locator('[class*="scaleRow"]');
+  await expect(rows.first()).toBeVisible();
   const count = await rows.count();
   expect(count).toBeGreaterThan(0);
 
@@ -181,8 +180,17 @@ test('The last examination-type row opens its menu in a portal outside the table
   const menuInTypes = await page.locator('#types [class*="rowMenuPortal"]').count();
   expect(menuInTypes).toBe(0);
   // Verify menu items are present
-  await expect(menu.locator('[role="menuitem"]').first()).toBeVisible();
-  await expect(menu.locator('[role="menuitem"]').last()).toBeVisible();
+  for (const item of [menu.getByRole('menuitem').first(), menu.getByRole('menuitem').last()]) {
+    await expect(item).toBeInViewport({ ratio: 1 });
+    await item.click({ trial: true });
+  }
+  const items = menu.getByRole('menuitem');
+  await expect(items.first()).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(items.last()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(last.locator('[title="More actions"]')).toBeFocused();
 });
 
 test('Mobile scrolling keeps the section tab in sync', async ({ page }) => {
