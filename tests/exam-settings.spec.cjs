@@ -43,8 +43,28 @@ test('Marking System tab shows two cards with radio selection', async ({ page })
   await expect(gradesCard).toBeVisible();
   const currentSelection = await page.locator('text=Current Selection').first();
   await expect(currentSelection).toBeVisible();
-  const selectBtns = await page.locator('button:has-text("Select"), button:has-text("Currently Active")').all();
-  expect(selectBtns.length).toBeGreaterThanOrEqual(2);
+  // Selection happens by clicking the whole option card (the card footer
+  // "Select" buttons were removed in the redesign).
+  const optionCards = page.locator("main button[aria-pressed]");
+  await expect(optionCards).toHaveCount(2);
+  const activeCount = await optionCards.evaluateAll(
+    (els) => els.filter((e) => e.getAttribute('aria-pressed') === 'true').length
+  );
+  expect(activeCount).toBe(1);
+});
+
+test('Clicking the other marking option opens the switch confirmation', async ({ page }) => {
+  await login(page);
+  await page.goto(`${BASE_URL}/admin/exam-settings`);
+  await page.waitForSelector('h1:has-text("Exam Settings")', { timeout: 30000 });
+  const cards = page.locator("main button[aria-pressed]");
+  await expect(cards).toHaveCount(2);
+  const inactive = page.locator("main button[aria-pressed=\"false\"]").first();
+  await inactive.click();
+  await expect(page.locator('h3:has-text("Switch marking system")')).toBeVisible();
+  await expect(page.locator('text=published results keep their original format')).toBeVisible();
+  await page.click('button:has-text("Cancel")');
+  await expect(page.locator('h3:has-text("Switch marking system")')).toBeHidden();
 });
 
 test('Examination Types tab shows table with Add button', async ({ page }) => {
@@ -55,7 +75,7 @@ test('Examination Types tab shows table with Add button', async ({ page }) => {
   await page.waitForTimeout(1000);
   const addBtn = await page.locator('button:has-text("Add Examination Type")').first();
   await expect(addBtn).toBeVisible();
-  const headers = ['#', 'TYPE', 'DESCRIPTION', 'DEFAULT MAX MARKS', 'STATUS', 'ACTIONS'];
+  const headers = ['#', 'EXAMINATION TYPE', 'DESCRIPTION', 'DEFAULT MAX MARKS', 'STATUS', 'ACTIONS'];
   for (const header of headers) {
     const th = await page.locator(`th:has-text("${header}")`).first();
     await expect(th).toBeVisible();
