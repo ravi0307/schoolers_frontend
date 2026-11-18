@@ -129,6 +129,7 @@ export default function AdminAcademicCalendar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [yearModalOpen, setYearModalOpen] = useState(false);
   const [termsModalYear, setTermsModalYear] = useState(null);
+  const [selectedIso, setSelectedIso] = useState(todayIso());
 
   const periods = useApi(
     () => (openYear ? academicsApi.listAcademicPeriods(openYear) : Promise.resolve([])),
