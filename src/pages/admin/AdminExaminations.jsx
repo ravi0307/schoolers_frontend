@@ -1,4 +1,5 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   Plus,
   Search,
@@ -103,9 +104,31 @@ function examIcon(name) {
   return BookOpen;
 }
 
+// The API hands back calendar dates ("2026-11-18"), not instants. Parsing
+// those with `new Date` treats them as UTC midnight, which renders as the
+// previous day in any negative-UTC-offset browser, so split the value on its
+// own dash/slash parts and format the local calendar date directly.
 function formatDate(value) {
   if (!value) return "—";
-  const parsed = new Date(value);
+  const text = String(value).trim();
+  const match = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/)
+    || text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+  if (match) {
+    let year, month, day;
+    if (match[1].length === 4) {
+      [, year, month, day] = match;
+    } else {
+      [, day, month, year] = match;
+    }
+    const date = new Date(Number(year), Number(month) - 1, Number(day));
+    if (Number.isNaN(date.getTime())) return "—";
+    return date.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  }
+  const parsed = new Date(text);
   if (Number.isNaN(parsed.getTime())) return "—";
   return parsed.toLocaleDateString("en-GB", {
     day: "2-digit",
@@ -119,12 +142,19 @@ function formatClasses(classes) {
   const list = (classes || []).filter(Boolean);
   if (list.length === 0) return "All classes";
   const numbers = list
-    .map((c) => Number(String(c).replace(/[^0-9]/g, "")))
+    .map((c) => Number(String(c).replace(/^Grade\s+/i, "").replace(/[^0-9]/g, "")))
     .filter((n) => Number.isFinite(n) && n > 0);
+  // Only compress when every entry is an exact "Grade N" name and the set
+  // forms a contiguous sequence — gaps or suffixes like "Grade 1A" must keep
+  // their supplied names so the list never implies extra class membership.
   if (numbers.length === list.length) {
-    const min = Math.min(...numbers);
-    const max = Math.max(...numbers);
-    return min === max ? `Grade ${min}` : `Grades ${min} – ${max}`;
+    const sorted = [...numbers].sort((a, b) => a - b);
+    const contiguous = sorted.every((n, i) => i === 0 || n === sorted[i - 1] + 1);
+    if (contiguous) {
+      const min = sorted[0];
+      const max = sorted[sorted.length - 1];
+      return min === max ? `Grade ${min}` : `Grades ${min} – ${max}`;
+    }
   }
   if (list.length <= 3) return list.join(", ");
   return `${list.slice(0, 3).join(", ")} +${list.length - 3}`;
@@ -149,8 +179,25 @@ export default function AdminExaminations() {
   const [drawer, setDrawer] = useState(null); // 'create' | 'edit' | 'view'
   const [activeExam, setActiveExam] = useState(null);
   const [openMenu, setOpenMenu] = useState(null);
+  const [menuAnchor, setMenuAnchor] = useState(null); // DOM node of the trigger
   const [confirm, setConfirm] = useState(null); // { kind: 'cancel' | 'delete', exam, reason }
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
+  // Mutation tokens: a late response only closes the dialog that started it.
+  const requestId = useRef(0);
+  const menuTriggerRef = useRef(null);
+
+  // The row menu floats outside the table's clipping containers, so it is
+  // rendered in a portal positioned from the trigger's own bounding box.
+  const openMenuAt = useCallback((exam, trigger) => {
+    setMenuAnchor(trigger);
+    setOpenMenu(exam.exam_id);
+  }, []);
+
+  const closeMenu = useCallback(() => {
+    setMenuAnchor(null);
+    setOpenMenu(null);
+  }, []);
 
   const [examDraft, setExamDraft] = useState({
     type_id: "",
@@ -284,6 +331,8 @@ export default function AdminExaminations() {
       return;
     }
     setBusy(true);
+    busyRef.current = true;
+    const token = ++requestId.current;
     try {
       await academicsApi.createExamination({
         type_id: Number(examDraft.type_id),
@@ -293,14 +342,19 @@ export default function AdminExaminations() {
         description: examDraft.description.trim() || undefined,
       });
       toast("Draft examination created");
-      closeDrawer();
+      // Only close the drawer this request opened. A user who opened a
+      // different examination while this was saving keeps their dialog.
+      if (token === requestId.current && drawer === "create") {
+        closeDrawer();
+      }
       exams.refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
       setBusy(false);
+      busyRef.current = false;
     }
-  }, [examDraft, toast, closeDrawer, exams]);
+  }, [examDraft, toast, closeDrawer, exams, drawer, requestId]);
 
   const handleUpdate = useCallback(async (e) => {
     e.preventDefault();
@@ -310,25 +364,33 @@ export default function AdminExaminations() {
       return;
     }
     setBusy(true);
+    busyRef.current = true;
+    const token = ++requestId.current;
     try {
       await academicsApi.updateExamination(activeExam.exam_id, {
         name: examDraft.name.trim(),
         description: examDraft.description.trim() || null,
       });
       toast("Examination updated");
-      closeDrawer();
+      if (token === requestId.current && drawer === "edit") {
+        closeDrawer();
+      }
       exams.refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
       setBusy(false);
+      busyRef.current = false;
     }
-  }, [activeExam, examDraft, toast, closeDrawer, exams]);
+  }, [activeExam, examDraft, toast, closeDrawer, exams, drawer, requestId]);
 
   // ---- Row actions ----
   const publishExam = useCallback(async (exam) => {
+    if (busyRef.current) return;
     setOpenMenu(null);
     setBusy(true);
+    busyRef.current = true;
+    requestId.current += 1;
     try {
       await academicsApi.publishExamination(exam.exam_id);
       toast("Examination published");
@@ -337,16 +399,19 @@ export default function AdminExaminations() {
       toast(apiErrorMessage(err));
     } finally {
       setBusy(false);
+      busyRef.current = false;
     }
   }, [toast, exams]);
 
   const submitConfirm = useCallback(async () => {
-    if (!confirm) return;
+    if (!confirm || busyRef.current) return;
     if (confirm.kind === "cancel" && !confirm.reason.trim()) {
       toast("A reason is required");
       return;
     }
     setBusy(true);
+    busyRef.current = true;
+    requestId.current += 1;
     try {
       if (confirm.kind === "cancel") {
         await academicsApi.cancelExamination(confirm.exam.exam_id, confirm.reason.trim());
@@ -361,6 +426,7 @@ export default function AdminExaminations() {
       toast(apiErrorMessage(err));
     } finally {
       setBusy(false);
+      busyRef.current = false;
     }
   }, [confirm, toast, exams]);
 
@@ -373,15 +439,34 @@ export default function AdminExaminations() {
     return [...new Set(list)].sort((a, b) => a - b);
   }, [totalPages, currentPage]);
 
+  // Look up an examination by id so the portal can render the same menu items
+  // without re-deriving them per row.
+  const examById = useMemo(() => {
+    const map = new Map();
+    for (const e of filteredExams) map.set(e.exam_id, e);
+    return (id) => map.get(id) || null;
+  }, [filteredExams]);
+
+  // The portal menu opens upward when the trigger sits in the last two rows,
+  // so it clears the table wrapper's clipping boundary.
+  const menuUpFor = (examId) => {
+    const exam = examById(examId);
+    if (!exam) return false;
+    const index = filteredExams.indexOf(exam);
+    return index >= filteredExams.length - 2;
+  };
+
   const menuRef = useRef(null);
   useEffect(() => {
     if (openMenu == null) return undefined;
     const onDown = (e) => {
-      if (!menuRef.current?.contains(e.target)) setOpenMenu(null);
+      if (menuRef.current?.contains(e.target)) return;
+      if (menuTriggerRef.current?.contains(e.target)) return;
+      closeMenu();
     };
     document.addEventListener("mousedown", onDown);
     return () => document.removeEventListener("mousedown", onDown);
-  }, [openMenu]);
+  }, [openMenu, closeMenu]);
 
   // ---- Render ----
   return (
@@ -585,7 +670,6 @@ export default function AdminExaminations() {
                           const chipTone = typeTone(exam.type_name);
                           const ExamIcon = examIcon(exam.name);
                           const isDraft = display === "Draft";
-                          const menuUp = rowIndex >= paginatedExams.length - 2;
                           return (
                             <tr key={exam.exam_id}>
                               <td>
@@ -632,70 +716,20 @@ export default function AdminExaminations() {
                                   >
                                     <Pencil size={15} />
                                   </button>
-                                  <div className={styles.menuWrap} ref={openMenu === exam.exam_id ? menuRef : null}>
+                                  <div className={styles.menuWrap} ref={openMenu === exam.exam_id ? menuTriggerRef : null}>
                                     <button
                                       type="button"
                                       className={styles.iconBtn}
                                       title="More actions"
                                       aria-haspopup="menu"
                                       aria-expanded={openMenu === exam.exam_id}
-                                      onClick={() => setOpenMenu(openMenu === exam.exam_id ? null : exam.exam_id)}
+                                      onClick={(e) => {
+                                        if (openMenu === exam.exam_id) closeMenu();
+                                        else openMenuAt(exam, e.currentTarget);
+                                      }}
                                     >
                                       <MoreHorizontal size={17} />
                                     </button>
-                                    {openMenu === exam.exam_id && (
-                                      <div className={`${styles.rowMenu} ${menuUp ? styles.rowMenuUp : ""}`} role="menu">
-                                        {isDraft && (
-                                          <>
-                                            <button
-                                              type="button"
-                                              role="menuitem"
-                                              className={styles.rowMenuItem}
-                                              onClick={() => publishExam(exam)}
-                                            >
-                                              Publish
-                                            </button>
-                                            <button
-                                              type="button"
-                                              role="menuitem"
-                                              className={styles.rowMenuItem}
-                                              onClick={() => {
-                                                setOpenMenu(null);
-                                                openEdit(exam);
-                                              }}
-                                            >
-                                              Edit
-                                            </button>
-                                          </>
-                                        )}
-                                        {display !== "Cancelled" && (
-                                          <button
-                                            type="button"
-                                            role="menuitem"
-                                            className={styles.rowMenuItem}
-                                            onClick={() => {
-                                              setOpenMenu(null);
-                                              setConfirm({ kind: "cancel", exam, reason: "" });
-                                            }}
-                                          >
-                                            Cancel examination
-                                          </button>
-                                        )}
-                                        {isDraft && (
-                                          <button
-                                            type="button"
-                                            role="menuitem"
-                                            className={`${styles.rowMenuItem} ${styles.rowMenuDanger}`}
-                                            onClick={() => {
-                                              setOpenMenu(null);
-                                              setConfirm({ kind: "delete", exam, reason: "" });
-                                            }}
-                                          >
-                                            Delete draft
-                                          </button>
-                                        )}
-                                      </div>
-                                    )}
                                   </div>
                                 </div>
                               </td>
@@ -705,6 +739,98 @@ export default function AdminExaminations() {
                       </tbody>
                     </table>
                   </div>
+
+                  {/* ---- Row menu (rendered in a portal so the table wrapper's
+                  ---- clipping never hides it) ---- */}
+                  {openMenu && menuAnchor && createPortal(
+                    (() => {
+                      const rect = menuAnchor.getBoundingClientRect();
+                      const menuWidth = 180;
+                      const gap = 6;
+                      // Menu has up to 4 items (~180px). Use fixed estimate for
+                      // upward positioning since we can't measure before render.
+                      const menuHeight = 190;
+                      const openUp = menuUpFor(openMenu);
+                      const left = rect.right - menuWidth;
+                      // rect.top/bottom are viewport-relative; with position:fixed
+                      // the style top must also be viewport-relative.
+                      const top = openUp
+                        ? rect.top - gap - menuHeight
+                        : rect.bottom + gap;
+                      const style = {
+                        position: "fixed",
+                        top: `${top}px`,
+                        left: `${Math.max(8, left)}px`,
+                        width: `${menuWidth}px`,
+                        zIndex: 60,
+                      };
+                      const exam = examById(openMenu);
+                      if (!exam) return null;
+                      const display = getDisplayStatus(exam);
+                      return (
+                        <div
+                          ref={menuRef}
+                          className={styles.rowMenuPortal}
+                          style={style}
+                          role="menu"
+                        >
+                          {display === "Draft" && (
+                            <>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={styles.rowMenuItem}
+                                onClick={() => {
+                                  closeMenu();
+                                  publishExam(exam);
+                                }}
+                              >
+                                Publish
+                              </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className={styles.rowMenuItem}
+                                onClick={() => {
+                                  closeMenu();
+                                  openEdit(exam);
+                                }}
+                              >
+                                Edit
+                              </button>
+                            </>
+                          )}
+                          {display !== "Cancelled" && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className={styles.rowMenuItem}
+                              onClick={() => {
+                                closeMenu();
+                                setConfirm({ kind: "cancel", exam, reason: "" });
+                              }}
+                            >
+                              Cancel examination
+                            </button>
+                          )}
+                          {display === "Draft" && (
+                            <button
+                              type="button"
+                              role="menuitem"
+                              className={`${styles.rowMenuItem} ${styles.rowMenuDanger}`}
+                              onClick={() => {
+                                closeMenu();
+                                setConfirm({ kind: "delete", exam, reason: "" });
+                              }}
+                            >
+                              Delete draft
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })(),
+                    document.body
+                  )}
 
                   {/* ---- Pagination ---- */}
                   <div className={styles.tableFooter} role="navigation" aria-label="Pagination">

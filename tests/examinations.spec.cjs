@@ -91,9 +91,22 @@ test('Status filter narrows the table to drafts', async ({ page }) => {
   await page.click('button:has-text("Apply Filters")');
   await page.waitForTimeout(400);
 
+  // The stat card reports the full filtered count, but the default page size
+  // is 10, so compare against the page row count and assert every displayed
+  // row is actually a draft. The footer carries the full count when the
+  // table is non-empty; the empty state carries it when there are none.
   const rows = page.locator('tbody tr');
-  const count = (await page.locator('text=No examinations found').count()) ? 0 : await rows.count();
-  expect(count).toBe(draftCount);
+  const pageRows = await rows.count();
+  const expected = Math.min(draftCount, 10);
+  expect(pageRows).toBe(expected);
+  for (let i = 0; i < pageRows; i += 1) {
+    await expect(rows.nth(i).locator('[class*="statusPill"]')).toContainText('Draft');
+  }
+  if (draftCount > 0) {
+    await expect(page.locator('[class*="footerInfo"]')).toContainText(`${draftCount} examinations`);
+  } else {
+    await expect(page.locator('text=No examinations found')).toBeVisible();
+  }
 
   await page.click('button:has-text("Clear Filters")');
 });
@@ -127,7 +140,23 @@ test('View drawer shows the examination details', async ({ page }) => {
 
 test('Row actions menu opens with the available actions', async ({ page }) => {
   await gotoExaminations(page);
-  await page.locator('button[title="More actions"]').first().click();
+
+  // Pick the first row whose status actually exposes a menu action: a
+  // cancelled examination has no publish/edit/delete and its menu is empty.
+  const rows = page.locator('tbody tr');
+  let target = null;
+  for (let i = 0; i < await rows.count(); i += 1) {
+    const row = rows.nth(i);
+    const status = (await row.locator('[class*="statusPill"]').innerText()).trim();
+    if (status !== 'Cancelled') { target = row; break; }
+  }
+  if (!target) {
+    // Every examination is cancelled — nothing to assert here.
+    expect(await rows.count()).toBe(0);
+    return;
+  }
+
+  await target.locator('button[title="More actions"]').click();
   const menu = page.locator('[role="menu"]').first();
   await expect(menu).toBeVisible();
   await expect(menu.locator('[role="menuitem"]').first()).toBeVisible();

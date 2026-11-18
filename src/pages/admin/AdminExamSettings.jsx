@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   LayoutGrid,
   List,
@@ -13,6 +14,8 @@ import {
   ClipboardList,
   MoreHorizontal,
   GraduationCap,
+  Power,
+  PowerOff,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
@@ -61,7 +64,45 @@ export default function AdminExamSettings() {
   const [editingLevel, setEditingLevel] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState({ type: null, id: null, name: "" });
   const [openTypeMenu, setOpenTypeMenu] = useState(null);
+  const [typeMenuAnchor, setTypeMenuAnchor] = useState(null); // DOM node of the trigger
   const toast = useToast();
+
+  // The row menu floats outside the table's clipping containers, so it is
+  // rendered in a portal positioned from the trigger's own bounding box.
+  const openTypeMenuAt = useCallback((typeId, trigger) => {
+    setTypeMenuAnchor(trigger);
+    setOpenTypeMenu(typeId);
+  }, []);
+
+  const closeTypeMenu = useCallback(() => {
+    setTypeMenuAnchor(null);
+    setOpenTypeMenu(null);
+  }, []);
+
+  const typeMenuRef = useRef(null);
+
+  // Look up an examination type by id so the portal can render the same menu
+  // items without re-deriving them per row.
+  const typeById = (id) => (types.data || []).find((t) => t.type_id === id) || null;
+
+  // The portal menu opens upward when the trigger sits in the last two rows,
+  // so it clears the table wrapper's clipping boundary.
+  const typeMenuUpFor = (typeId) => {
+    const list = types.data || [];
+    const idx = list.findIndex((t) => t.type_id === typeId);
+    return idx >= list.length - 2;
+  };
+
+  useEffect(() => {
+    if (openTypeMenu == null) return undefined;
+    const onDown = (e) => {
+      if (typeMenuRef.current?.contains(e.target)) return;
+      if (typeMenuAnchor?.contains(e.target)) return;
+      closeTypeMenu();
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [openTypeMenu, typeMenuAnchor, closeTypeMenu]);
 
   const levels = useApi(
     () => (openScale ? academicsApi.listGradeLevels(openScale) : Promise.resolve([])),
@@ -227,9 +268,26 @@ export default function AdminExamSettings() {
     );
   }, [run]);
 
+  // A scale is only usable for new examinations while it is active, so the
+  // list keeps an explicit activate/deactivate control per scale.
+  const handleToggleScaleStatus = useCallback((scale) => {
+    run(
+      () => academicsApi.updateGradeScale(scale.scale_id, { is_active: !scale.is_active }),
+      scale.is_active ? "Scale deactivated" : "Scale activated"
+    );
+  }, [run]);
+
   const handleOpenLevels = useCallback((scaleId) => {
     setOpenScale(openScale === scaleId ? null : scaleId);
   }, [openScale]);
+
+  // Levels belong to exactly one scale; drop the previous selection's rows as
+  // soon as the selection changes so stale grades are never shown — or edited
+  // — under the new scale's heading.
+  const { setData: setLevelsData } = levels;
+  useEffect(() => {
+    setLevelsData(null);
+  }, [openScale, setLevelsData]);
 
   const openCreateLevelDrawer = useCallback((scaleId) => {
     setLevelDraft({ [scaleId]: { label: "", rank: 0, min_score: "", max_score: "", description: "" } });
@@ -335,7 +393,25 @@ export default function AdminExamSettings() {
       if (overflowY === "auto" || overflowY === "scroll") break;
       scrollParent = scrollParent.parentElement;
     }
-    if (!scrollParent) return undefined;
+
+    // Below the desktop breakpoint the content pane stops scrolling and the
+    // document does instead, so pick whichever element actually scrolls now.
+    const readScroll = () => {
+      const paneScrolls = scrollParent && scrollParent.scrollHeight > scrollParent.clientHeight + 4;
+      if (paneScrolls) {
+        return {
+          scrollTop: scrollParent.scrollTop,
+          clientHeight: scrollParent.clientHeight,
+          scrollHeight: scrollParent.scrollHeight,
+        };
+      }
+      const doc = document.scrollingElement || document.documentElement;
+      return {
+        scrollTop: window.scrollY || doc.scrollTop,
+        clientHeight: window.innerHeight || doc.clientHeight,
+        scrollHeight: doc.scrollHeight,
+      };
+    };
 
     let frame = 0;
     const onScroll = () => {
@@ -350,14 +426,17 @@ export default function AdminExamSettings() {
         }
         // The last section can never reach the top of the scroll box, so
         // treat "scrolled to the bottom" as "Grade Scales".
-        const { scrollTop, clientHeight, scrollHeight } = scrollParent;
+        const { scrollTop, clientHeight, scrollHeight } = readScroll();
         if (scrollTop + clientHeight >= scrollHeight - 8) current = "scales";
         setActiveTab(current);
       });
     };
-    scrollParent.addEventListener("scroll", onScroll, { passive: true });
+    // Scroll events do not bubble, so a capture-phase window listener sees
+    // both the desktop pane and the document at the mobile breakpoint — the
+    // tab therefore stays in sync even when the viewport is resized.
+    window.addEventListener("scroll", onScroll, { passive: true, capture: true });
     return () => {
-      scrollParent.removeEventListener("scroll", onScroll);
+      window.removeEventListener("scroll", onScroll, { capture: true });
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, [school.loading]);
@@ -535,7 +614,11 @@ export default function AdminExamSettings() {
                           </tr>
                         </thead>
                         <tbody>
-                          {(types.data || []).map((t, index) => (
+                          {(types.data || []).map((t, index) => {
+                            // The wrapper clips vertical overflow, so the last
+                            // rows open their menu upward instead.
+                            const menuUp = index >= (types.data || []).length - 2;
+                            return (
                             <tr key={t.type_id}>
                               <td className={styles.typeNumber}>{index + 1}</td>
                               <td className={styles.typeName}>{t.name}</td>
@@ -559,44 +642,84 @@ export default function AdminExamSettings() {
                                   <div className={styles.menuWrap}>
                                     <button
                                       className={styles.iconBtn}
-                                      onClick={() => setOpenTypeMenu(openTypeMenu === t.type_id ? null : t.type_id)}
+                                      onClick={(e) => {
+                                        if (openTypeMenu === t.type_id) closeTypeMenu();
+                                        else openTypeMenuAt(t.type_id, e.currentTarget);
+                                      }}
                                       title="More actions"
                                       aria-haspopup="menu"
                                       aria-expanded={openTypeMenu === t.type_id}
                                     >
                                       <MoreHorizontal size={18} />
                                     </button>
-                                    {openTypeMenu === t.type_id && (
-                                      <>
-                                        <div className={styles.menuBackdrop} onClick={() => setOpenTypeMenu(null)} />
-                                        <div className={styles.rowMenu} role="menu">
-                                          <button
-                                            type="button"
-                                            role="menuitem"
-                                            className={styles.rowMenuItem}
-                                            onClick={() => { setOpenTypeMenu(null); handleToggleTypeStatus(t); }}
-                                          >
-                                            {t.is_active ? "Deactivate" : "Activate"}
-                                          </button>
-                                          <button
-                                            type="button"
-                                            role="menuitem"
-                                            className={`${styles.rowMenuItem} ${styles.rowMenuDanger}`}
-                                            onClick={() => { setOpenTypeMenu(null); confirmDeleteType(t); }}
-                                          >
-                                            Delete
-                                          </button>
-                                        </div>
-                                      </>
+                                    {menuUp && openTypeMenu === t.type_id && (
+                                      <span className={styles.rowMenuUpMarker} aria-hidden="true" />
                                     )}
                                   </div>
                                 </div>
                               </td>
                             </tr>
-                          ))}
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
+                  )}
+
+                  {/* ---- Row menu (rendered in a portal so the table wrapper's
+                  ---- clipping never hides it) ---- */}
+                  {openTypeMenu && typeMenuAnchor && createPortal(
+                    (() => {
+                      const rect = typeMenuAnchor.getBoundingClientRect();
+                      const menuWidth = 180;
+                      const gap = 6;
+                      // Menu height is ~100px (2 items × ~40px + padding). Use a
+                      // fixed estimate for upward positioning since we can't
+                      // measure before render.
+                      const menuHeight = 110;
+                      const openUp = typeMenuUpFor(openTypeMenu);
+                      const left = rect.right - menuWidth;
+                      // rect.top/bottom are viewport-relative; with position:fixed
+                      // the style top must also be viewport-relative.
+                      const top = openUp
+                        ? rect.top - gap - menuHeight
+                        : rect.bottom + gap;
+                      const style = {
+                        position: "fixed",
+                        top: `${top}px`,
+                        left: `${Math.max(8, left)}px`,
+                        width: `${menuWidth}px`,
+                        zIndex: 60,
+                      };
+                      const t = typeById(openTypeMenu);
+                      if (!t) return null;
+                      return (
+                        <div
+                          ref={typeMenuRef}
+                          className={styles.rowMenuPortal}
+                          style={style}
+                          role="menu"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={styles.rowMenuItem}
+                            onClick={() => { closeTypeMenu(); handleToggleTypeStatus(t); }}
+                          >
+                            {t.is_active ? "Deactivate" : "Activate"}
+                          </button>
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className={`${styles.rowMenuItem} ${styles.rowMenuDanger}`}
+                            onClick={() => { closeTypeMenu(); confirmDeleteType(t); }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      );
+                    })(),
+                    document.body
                   )}
 
                   {/* Create/Edit Type Drawer */}
@@ -725,27 +848,38 @@ export default function AdminExamSettings() {
                       ) : (
                         <>
                           {(scales.data || []).map((s) => (
-                            <button
-                              key={s.scale_id}
-                              type="button"
-                              className={`${styles.scaleOption} ${Number(openScale) === s.scale_id ? styles.scaleOptionActive : ""}`}
-                              onClick={() => handleOpenLevels(s.scale_id)}
-                            >
-                              <span className={`${styles.scaleRadio} ${Number(openScale) === s.scale_id ? styles.scaleRadioActive : ""}`} />
-                              <span className={styles.scaleContent}>
-                                <span className={styles.scaleTitleRow}>
-                                  <span className={styles.scaleName}>{s.name} — v{s.version}</span>
-                                  {s.is_active && <span className={styles.currentTag}>(Current)</span>}
-                                  <span className={`${styles.statusPill} ${s.is_active ? styles.statusActive : styles.statusInactive}`}>
-                                    <span className={styles.statusDot} />
-                                    {s.is_active ? "Active" : "Inactive"}
+                            <div key={s.scale_id} className={styles.scaleRow}>
+                              <button
+                                type="button"
+                                className={`${styles.scaleOption} ${Number(openScale) === s.scale_id ? styles.scaleOptionActive : ""}`}
+                                onClick={() => handleOpenLevels(s.scale_id)}
+                              >
+                                <span className={`${styles.scaleRadio} ${Number(openScale) === s.scale_id ? styles.scaleRadioActive : ""}`} />
+                                <span className={styles.scaleContent}>
+                                  <span className={styles.scaleTitleRow}>
+                                    <span className={styles.scaleName}>{s.name} — v{s.version}</span>
+                                    {s.is_active && <span className={styles.currentTag}>(Current)</span>}
+                                    <span className={`${styles.statusPill} ${s.is_active ? styles.statusActive : styles.statusInactive}`}>
+                                      <span className={styles.statusDot} />
+                                      {s.is_active ? "Active" : "Inactive"}
+                                    </span>
+                                  </span>
+                                  <span className={styles.scaleDesc}>
+                                    {s.description || `Version ${s.version} grade scale`}
                                   </span>
                                 </span>
-                                <span className={styles.scaleDesc}>
-                                  {s.description || `Version ${s.version} grade scale`}
-                                </span>
-                              </span>
-                            </button>
+                              </button>
+                              <button
+                                type="button"
+                                className={`${styles.scaleToggle} ${s.is_active ? styles.scaleToggleActive : ""}`}
+                                onClick={() => handleToggleScaleStatus(s)}
+                                disabled={busy}
+                                title={s.is_active ? `Deactivate ${s.name} v${s.version}` : `Activate ${s.name} v${s.version}`}
+                                aria-label={s.is_active ? `Deactivate ${s.name} version ${s.version}` : `Activate ${s.name} version ${s.version}`}
+                              >
+                                {s.is_active ? <PowerOff size={14} /> : <Power size={14} />}
+                              </button>
+                            </div>
                           ))}
                           <button className={styles.btnAddScale} onClick={openCreateScaleDrawer}>
                             <Plus size={14} />
@@ -784,7 +918,8 @@ export default function AdminExamSettings() {
                             </p>
                           </div>
 
-                          {!levels.loading && !levels.error && (levels.data || []).length === 0 ? (
+                          {!levels.loading && !levels.error && (
+                            (levels.data || []).length === 0 ? (
                             <div className={styles.scalesDetailEmpty}>
                               <LayoutGrid className={styles.emptyStateIcon} size={32} />
                               <h3 className={styles.emptyStateTitle}>No levels yet</h3>
@@ -844,6 +979,7 @@ export default function AdminExamSettings() {
                                 </tbody>
                               </table>
                             </div>
+                          )
                           )}
                         </>
                       ) : (
@@ -978,6 +1114,7 @@ export default function AdminExamSettings() {
                     <input
                       className={styles.fieldInput}
                       type="number"
+                      step="any"
                       value={levelDraft[editingLevel ? editingLevel.level_id : drawerLevel.scaleId]?.min_score ?? ""}
                       onChange={(e) => setLevelDraft({
                         ...levelDraft,
@@ -993,6 +1130,7 @@ export default function AdminExamSettings() {
                     <input
                       className={styles.fieldInput}
                       type="number"
+                      step="any"
                       value={levelDraft[editingLevel ? editingLevel.level_id : drawerLevel.scaleId]?.max_score ?? ""}
                       onChange={(e) => setLevelDraft({
                         ...levelDraft,
@@ -1008,6 +1146,7 @@ export default function AdminExamSettings() {
                     <input
                       className={styles.fieldInput}
                       type="number"
+                      step="any"
                       value={levelDraft[editingLevel ? editingLevel.level_id : drawerLevel.scaleId]?.grade_point ?? ""}
                       onChange={(e) => setLevelDraft({
                         ...levelDraft,

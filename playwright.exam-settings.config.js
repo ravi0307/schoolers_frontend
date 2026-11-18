@@ -1,7 +1,10 @@
 import { defineConfig } from "@playwright/test";
 
-const executablePath =
-  "/Users/ravi/Library/Caches/ms-playwright/chromium_headless_shell-1223/chrome-headless-shell-mac-x64/chrome-headless-shell";
+// Use the managed Chromium by default. On hosts that cannot run the current
+// managed build, point PLAYWRIGHT_CHROMIUM_EXECUTABLE at a local browser —
+// Playwright Test reads the override from launchOptions, not from `use`
+// directly.
+const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE;
 
 export default defineConfig({
   testDir: "./tests",
@@ -13,7 +16,7 @@ export default defineConfig({
   use: {
     browserName: "chromium",
     headless: true,
-    executablePath,
+    ...(executablePath ? { launchOptions: { executablePath } } : {}),
     baseURL: "http://localhost:5174",
   },
   webServer: {

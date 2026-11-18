@@ -604,6 +604,22 @@
   box-shadow: 0 14px 32px rgb(4 22 33 / 22%);
 }
 
+/* The row menu is rendered in a portal (see .rowMenuPortal), so this legacy
+   class is kept only as a marker and is no longer used for positioning. */
+.rowMenuUp {
+  display: none;
+}
+
+.rowMenuPortal {
+  display: flex;
+  flex-direction: column;
+  padding: 0.3rem;
+  border: var(--border-width-thin) solid #e2ebf0;
+  border-radius: 0.65rem;
+  background: var(--color-neutral-0);
+  box-shadow: 0 14px 32px rgb(4 22 33 / 22%);
+}
+
 .rowMenuItem {
   padding: 0.5rem 0.65rem;
   border: none;

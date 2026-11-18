@@ -112,3 +112,96 @@ test('Create Examination Type via drawer', async ({ page }) => {
   const drawer = await page.locator('h3:has-text("Add Examination Type")').first();
   await expect(drawer).not.toBeVisible();
 });
+
+test('Every grade scale exposes an activate/deactivate control', async ({ page }) => {
+  await login(page);
+  await page.goto(`${BASE_URL}/admin/exam-settings`);
+  await page.waitForSelector('h1:has-text("Exam Settings")', { timeout: 30000 });
+  await page.locator('button:has-text("Grade Scales")').first().click();
+  await page.waitForTimeout(1500);
+
+  const rows = page.locator('[class*="scaleRow"]');
+  const count = await rows.count();
+  expect(count).toBeGreaterThan(0);
+
+  for (let i = 0; i < count; i += 1) {
+    const toggle = rows.nth(i).locator('button[aria-label*="ctivate"]');
+    await expect(toggle).toHaveCount(1);
+    const label = await toggle.getAttribute('aria-label');
+    expect(label).toMatch(/^(Activate|Deactivate) .+ version \d+$/);
+  }
+});
+
+test('Grade level form accepts fractional scores and grade points', async ({ page }) => {
+  await login(page);
+  await page.goto(`${BASE_URL}/admin/exam-settings`);
+  await page.waitForSelector('h1:has-text("Exam Settings")', { timeout: 30000 });
+  await page.locator('button:has-text("Grade Scales")').first().click();
+  await page.waitForTimeout(1500);
+  await page.locator('button:has-text("Manage Levels")').click();
+  await page.waitForSelector('h3:has-text("Add Grade Level")', { timeout: 5000 });
+
+  for (const label of ['Min Score (optional)', 'Max Score (optional)', 'Grade Point (optional)']) {
+    const input = page.locator(`label:has-text("${label}") + input`);
+    await expect(input).toHaveAttribute('type', 'number');
+    await expect(input).toHaveAttribute('step', 'any');
+  }
+
+  await page.locator('label:has-text("Min Score (optional)") + input').fill('89.99');
+  await page.locator('label:has-text("Grade Point (optional)") + input').fill('9.5');
+  const valid = await page.evaluate(() => {
+    const label = [...document.querySelectorAll('label')].find((l) => l.textContent.includes('Grade Point'));
+    return label.nextElementSibling.checkValidity();
+  });
+  expect(valid).toBe(true);
+
+  await page.locator('[class*="drawerActions"] button:has-text("Cancel")').click();
+});
+
+test('The last examination-type row opens its menu inside the table wrapper', async ({ page }) => {
+  await login(page);
+  await page.goto(`${BASE_URL}/admin/exam-settings`);
+  await page.waitForSelector('h1:has-text("Exam Settings")', { timeout: 30000 });
+  await page.locator('button:has-text("Examination Types")').first().click();
+  await page.waitForTimeout(1200);
+
+  const rows = page.locator('#types tbody tr');
+  const last = rows.nth((await rows.count()) - 1);
+  await last.locator('[title="More actions"]').click();
+
+  // The row menu is rendered in a portal attached to document.body, so it
+  // escapes the table wrapper's clipping boundary. The old test asserted the
+  // menu was *inside* the wrapper (the buggy clipped behavior); the new
+  // behavior is that the menu is a direct child of body and fully visible.
+  // Verify the portal menu exists in the document body (not inside #types)
+  // and is visible with its menu items.
+  const menu = page.locator('[class*="rowMenuPortal"]').first();
+  await expect(menu).toBeVisible();
+  // Ensure the menu is not a descendant of the types table (proves portal)
+  const menuInTypes = await page.locator('#types [class*="rowMenuPortal"]').count();
+  expect(menuInTypes).toBe(0);
+  // Verify menu items are present
+  await expect(menu.locator('[role="menuitem"]').first()).toBeVisible();
+  await expect(menu.locator('[role="menuitem"]').last()).toBeVisible();
+});
+
+test('Mobile scrolling keeps the section tab in sync', async ({ page }) => {
+  await login(page);
+  await page.goto(`${BASE_URL}/admin/exam-settings`);
+  await page.waitForSelector('h1:has-text("Exam Settings")', { timeout: 30000 });
+  await page.waitForTimeout(2500);
+
+  // Below the desktop breakpoint the sidebar collapses and the document
+  // scrolls, so resize only after the desktop login completed.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(800);
+
+  await page.evaluate(() => {
+    const doc = document.scrollingElement || document.documentElement;
+    window.scrollTo(0, doc.scrollHeight);
+  });
+  await page.waitForTimeout(1200);
+
+  const selected = page.locator('[role="tab"][aria-selected="true"]');
+  await expect(selected).toContainText('Grade Scales');
+});

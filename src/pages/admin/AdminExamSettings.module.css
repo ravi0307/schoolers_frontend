@@ -765,20 +765,41 @@
   position: relative;
 }
 
-.menuBackdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-}
-
 .rowMenu {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
-  z-index: 41;
+  z-index: 30;
   display: flex;
   flex-direction: column;
-  min-width: 9rem;
+  min-width: 11rem;
+  padding: 0.3rem;
+  border: var(--border-width-thin) solid #e2ebf0;
+  border-radius: 0.65rem;
+  background: var(--color-neutral-0);
+  box-shadow: 0 12px 30px rgb(7 28 47 / 16%);
+}
+
+/* The row menu is rendered in a portal (see .rowMenuPortal), so this legacy
+   class is kept only as a marker and is no longer used for positioning. */
+.rowMenuUp {
+  display: none;
+}
+
+.rowMenuUpMarker {
+  display: none;
+}
+
+.menuBackdrop {
+  display: none;
+}
+
+.rowMenuPortal {
+  position: fixed;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  min-width: 11rem;
   padding: 0.3rem;
   border: var(--border-width-thin) solid #e2ebf0;
   border-radius: 0.65rem;
@@ -799,6 +820,13 @@
 
 .rowMenuItem:hover {
   background: #f1f6f8;
+}
+
+/* Last rows in a table open their menu upward: the scroll wrapper clips
+   vertical overflow, which would otherwise hide Activate/Delete. */
+.rowMenuUp {
+  top: auto;
+  bottom: calc(100% + 4px);
 }
 
 .rowMenuDanger {
@@ -855,6 +883,46 @@
   flex-direction: column;
   gap: 0.6rem;
   min-width: 0;
+}
+
+.scaleRow {
+  position: relative;
+  display: flex;
+}
+
+/* Activation control sits beside (not inside) the row button so the markup
+   stays valid while the whole row remains clickable for selection. */
+.scaleToggle {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: var(--border-width-thin) solid var(--color-neutral-200);
+  border-radius: 0.4rem;
+  background: var(--color-neutral-0);
+  color: #46606d;
+  cursor: pointer;
+  transition: border-color var(--transition-fast), color var(--transition-fast), background var(--transition-fast);
+}
+
+.scaleToggle:hover:not(:disabled) {
+  border-color: #0f7b80;
+  color: #0f7b80;
+  background: #f0f8f9;
+}
+
+.scaleToggleActive:hover:not(:disabled) {
+  border-color: #b3261e;
+  color: #b3261e;
+  background: #fdeceb;
+}
+
+.scaleToggle:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 .scaleOption {
@@ -937,6 +1005,7 @@
 }
 
 .scaleDesc {
+  padding-right: 2.1rem;
   font-size: 0.76rem;
   line-height: 1.4;
   color: var(--color-text-muted);
