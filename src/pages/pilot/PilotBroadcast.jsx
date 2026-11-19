@@ -93,7 +93,7 @@ function splitBroadcast(item) {
     return { title: sentence[1].replace(/[.!?]+$/, ""), body: sentence[2] };
   }
   if (text.length > 68) {
-    return { title: `${text.slice(0, 65).trimEnd()}…`, body: text };
+    return { title: `${text.slice(0, 65).trimEnd()}…`, body: text, generatedTitle: true };
   }
   return { title: text, body: "" };
 }
@@ -221,10 +221,10 @@ export default function PilotBroadcast() {
   }
 
   async function copyBroadcast(item) {
-    const { title: itemTitle, body } = splitBroadcast(item);
+    const { title: itemTitle, body, generatedTitle } = splitBroadcast(item);
     setOpenMenu(null);
     try {
-      await navigator.clipboard.writeText(body ? `${itemTitle}\n\n${body}` : itemTitle);
+      await navigator.clipboard.writeText(generatedTitle ? body : body ? `${itemTitle}\n\n${body}` : itemTitle);
       toast("Broadcast copied");
     } catch {
       toast("Could not copy the broadcast");
