@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/client";
@@ -33,16 +33,16 @@ export default function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submittingOtp, setSubmittingOtp] = useState(false);
   const [identifier, setIdentifier] = useState("");
-  const [otp, setOtp] = useState("");
+  const [otp, setOtp] = useState(Array(6).fill(""));
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [resetMessage, setResetMessage] = useState("");
   const [resetSubmitting, setResetSubmitting] = useState(false);
+  const recoveryOperation = useRef(0);
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -52,6 +52,8 @@ export default function Login() {
     setStep("forgot");
   }
   function backToLogin() {
+    recoveryOperation.current += 1;
+    setSubmittingOtp(false);
     setError(null);
     setStep("login");
   }
@@ -82,22 +84,27 @@ export default function Login() {
       setError("Please enter your username or email address.");
       return;
     }
+    const operation = ++recoveryOperation.current;
+    const normalizedIdentifier = identifier.trim();
     setSubmittingOtp(true);
     try {
-      const result = await authApi.checkForgotPasswordIdentifier(identifier.trim());
-      setIdentifier(result.identifier || identifier.trim());
+      const result = await authApi.checkForgotPasswordIdentifier(normalizedIdentifier);
+      if (operation !== recoveryOperation.current) return;
+      setIdentifier(result.identifier || normalizedIdentifier);
       setResetMessage(
         "An OTP has been sent to the email on file. Enter it below to set a new password."
       );
       setStep("otp");
     } catch {
+      if (operation !== recoveryOperation.current) return;
+      setIdentifier(normalizedIdentifier);
       // Never reveal whether the identifier exists.
       setResetMessage(
         "If an account exists for this username or email, a 6-digit OTP has been sent to the email on file."
       );
       setStep("otp");
     } finally {
-      setSubmittingOtp(false);
+      if (operation === recoveryOperation.current) setSubmittingOtp(false);
     }
   }
 
@@ -105,14 +112,14 @@ export default function Login() {
   async function handleResetPassword(e) {
     e.preventDefault();
     setError(null);
-    const validationError = validatePasswordReset(otp, newPassword, confirmPassword);
+    const validationError = validatePasswordReset(otp.join(""), newPassword, confirmPassword);
     if (validationError) {
       setError(validationError);
       return;
     }
     setResetSubmitting(true);
     try {
-      const result = await authApi.resetForgotPassword(identifier, otp, newPassword);
+      const result = await authApi.resetForgotPassword(identifier, otp.join(""), newPassword);
       setResetMessage(result.message || "Your password has been reset successfully.");
       setStep("success");
     } catch (err) {
@@ -141,7 +148,7 @@ export default function Login() {
     setError(null);
     setStep("login");
     setIdentifier("");
-    setOtp("");
+    setOtp(Array(6).fill(""));
     setNewPassword("");
     setConfirmPassword("");
   }
@@ -171,10 +178,11 @@ export default function Login() {
             )}
             <form onSubmit={handleLogin} className="auth-form">
               <div className="field">
-                <label className="field-label">Username</label>
+                <label className="field-label" htmlFor="login-username">Username</label>
                 <div className="field-input-wrap">
                   <User size={16} className="field-icon" aria-hidden="true" />
                   <input
+                    id="login-username"
                     autoComplete="username"
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
@@ -184,10 +192,11 @@ export default function Login() {
                 </div>
               </div>
               <div className="field">
-                <label className="field-label">Password</label>
+                <label className="field-label" htmlFor="login-password">Password</label>
                 <div className="field-input-wrap">
                   <Lock size={16} className="field-icon" aria-hidden="true" />
                   <input
+                    id="login-password"
                     autoComplete="current-password"
                     type={passwordVisible ? "text" : "password"}
                     value={password}
@@ -207,16 +216,6 @@ export default function Login() {
                 </div>
               </div>
               <div className="field field-remember">
-                <label className="remember-label">
-                  <input
-                    type="checkbox"
-                    checked={rememberMe}
-                    onChange={(e) => setRememberMe(e.target.checked)}
-                    disabled={submitting}
-                    className="remember-checkbox"
-                  />
-                  <span>Remember me</span>
-                </label>
                 <a href="#" className="forgot-link" onClick={(e) => { e.preventDefault(); openForgotPassword(); }}>
                   Forgot password?
                 </a>
@@ -265,10 +264,11 @@ export default function Login() {
             )}
             <form onSubmit={handleContinue} className="auth-form">
               <div className="field">
-                <label className="field-label">Username or email address</label>
+                <label className="field-label" htmlFor="recovery-identifier">Username or email address</label>
                 <div className="field-input-wrap">
                   <Mail size={16} className="field-icon" aria-hidden="true" />
                   <input
+                    id="recovery-identifier"
                     autoComplete="username"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
@@ -333,28 +333,26 @@ export default function Login() {
                   {Array.from({ length: 6 }).map((_, i) => (
                     <input
                       key={i}
+                      aria-label={`OTP digit ${i + 1}`}
                       type="text"
                       inputMode="numeric"
                       maxLength="1"
                       autoComplete="one-time-code"
                       value={otp[i] ?? ""}
                       onChange={(e) => {
-                        const v = sanitizeOtp(e.target.value);
-                        setOtp((prev) => prev.slice(0, i) + v + prev.slice(i + 1));
+                        const v = sanitizeOtp(e.target.value).slice(0, 1);
+                        setOtp((prev) => prev.map((digit, index) => index === i ? v : digit));
                         if (v && i < 5) e.target.nextElementSibling?.focus();
                       }}
                       onKeyDown={(e) => {
                         if (e.key === "Backspace" && !e.target.value && i > 0) {
                           e.target.previousElementSibling?.focus();
                         }
-                        if (e.key >= "0" && e.key <= "9" && i < 5) {
-                          e.target.nextElementSibling?.focus();
-                        }
                       }}
                       onPaste={(e) => {
                         e.preventDefault();
                         const paste = (e.clipboardData?.getData("text") ?? "").replace(/[^0-9]/g, "").slice(0, 6);
-                        setOtp(paste);
+                        setOtp(Array.from({ length: 6 }, (_, index) => paste[index] || ""));
                       }}
                       disabled={resetSubmitting}
                     />
@@ -368,10 +366,11 @@ export default function Login() {
                 </p>
               </div>
               <div className="field">
-                <label className="field-label">New password</label>
+                <label className="field-label" htmlFor="recovery-password">New password</label>
                 <div className="field-input-wrap">
                   <Lock size={16} className="field-icon" aria-hidden="true" />
                   <input
+                    id="recovery-password"
                     type="password"
                     autoComplete="new-password"
                     value={newPassword}
@@ -382,10 +381,11 @@ export default function Login() {
                 </div>
               </div>
               <div className="field">
-                <label className="field-label">Confirm new password</label>
+                <label className="field-label" htmlFor="recovery-confirm-password">Confirm new password</label>
                 <div className="field-input-wrap">
                   <Lock size={16} className="field-icon" aria-hidden="true" />
                   <input
+                    id="recovery-confirm-password"
                     type="password"
                     autoComplete="new-password"
                     value={confirmPassword}

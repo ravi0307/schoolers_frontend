@@ -89,6 +89,6 @@ test("the login form exposes a password visibility toggle and six OTP boxes", ()
   // The OTP step renders exactly six single-character inputs.
   assert.match(login, /Array\.from\(\{ length: 6 \}\)/);
   assert.match(login, /maxLength="1"/);
-  // Remember Me is a real checkbox, not a decorative label.
-  assert.match(login, /type="checkbox"/);
+  // Authentication currently supports persistent sessions only.
+  assert.doesNotMatch(login, /rememberMe|Remember me/);
 });
