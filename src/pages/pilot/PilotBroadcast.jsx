@@ -93,7 +93,7 @@ function splitBroadcast(item) {
     return { title: sentence[1].replace(/[.!?]+$/, ""), body: sentence[2] };
   }
   if (text.length > 68) {
-    return { title: `${text.slice(0, 65).trimEnd()}…`, body: "" };
+    return { title: `${text.slice(0, 65).trimEnd()}…`, body: text };
   }
   return { title: text, body: "" };
 }
@@ -213,9 +213,6 @@ export default function PilotBroadcast() {
     setQuery("");
     setAudience("all");
     setPeriod("all");
-  }
-
-  function resetFilters() {
   }
 
   function openDetails(item) {
