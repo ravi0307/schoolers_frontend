@@ -1061,6 +1061,17 @@
   white-space: nowrap;
 }
 
+.summaryCurrentStop dt {
+  flex-shrink: 0;
+}
+
+.summaryCurrentStop dd {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
 .summaryBoarded {
   background: #eaf8ef;
 }
@@ -1278,6 +1289,10 @@
   }
 
   .mapPreview {
+    min-height: 3rem;
+  }
+
+  .mapCanvas {
     display: none;
   }
 }

@@ -765,6 +765,8 @@ export default function VehicleCurrentStatus() {
                         <RouteConnector complete={status !== "Scheduled" && currentStopIndex > 0} current={currentStopIndex === 0} />
                         {stops.map((stop, index) => {
                           const state = progressFor(stop, journey, students, activityMode);
+                          const scheduledTime = (activityMode === "pickup" ? stop.pickup_time : stop.drop_time) ||
+                            stop.pickup_time || stop.drop_time;
                           const current = index === currentStopIndex && ACTIVE_STATUSES.has(status) && !state.complete;
                           const tone = current ? styles.current : state.complete ? styles.done : styles.upcoming;
                           return (
@@ -776,8 +778,8 @@ export default function VehicleCurrentStatus() {
                                 <span className={styles.nodeName}>Stop {index + 1}</span>
                                 <small>{stop.stop_name}</small>
                                 {current && <span className={styles.currentTag}>(Current)</span>}
-                                {(stop.pickup_time || stop.drop_time) && (
-                                  <span className={styles.nodeTime}>{timeLabel(stop.pickup_time || stop.drop_time)}</span>
+                                {scheduledTime && (
+                                  <span className={styles.nodeTime}>{timeLabel(scheduledTime)}</span>
                                 )}
                               </div>
                               <RouteConnector
@@ -1029,7 +1031,7 @@ export default function VehicleCurrentStatus() {
                     <div className={styles.summaryPending}><dt>Pending</dt><dd>{pendingCount}</dd></div>
                     <div className={styles.summaryAbsent}><dt>Absent</dt><dd>{absentCount}</dd></div>
                     <div><dt>Completed Stops</dt><dd>{completedStops} / {stops.length}</dd></div>
-                    <div><dt>Current Stop</dt><dd>{currentStop?.stop_name || (status === "Scheduled" ? "Not started" : "—")}</dd></div>
+                    <div className={styles.summaryCurrentStop}><dt>Current Stop</dt><dd>{currentStop?.stop_name || (status === "Scheduled" ? "Not started" : "—")}</dd></div>
                     {duration != null && <div><dt>Duration</dt><dd>{duration} min</dd></div>}
                   </dl>
                 </section>
