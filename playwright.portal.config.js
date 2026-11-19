@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: "./tests",
   testMatch: [
     "portal-visual.spec.mjs",
+    "login-browser.spec.mjs",
     "dropdown-browser.spec.mjs",
     "date-picker-browser.spec.mjs",
   ],
