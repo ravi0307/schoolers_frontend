@@ -54,6 +54,7 @@ export default function Login() {
   function backToLogin() {
     recoveryOperation.current += 1;
     setSubmittingOtp(false);
+    setResetSubmitting(false);
     setError(null);
     setStep("login");
   }
@@ -117,36 +118,43 @@ export default function Login() {
       setError(validationError);
       return;
     }
+    const operation = recoveryOperation.current;
     setResetSubmitting(true);
     try {
       const result = await authApi.resetForgotPassword(identifier, otp.join(""), newPassword);
+      if (operation !== recoveryOperation.current) return;
       setResetMessage(result.message || "Your password has been reset successfully.");
       setStep("success");
     } catch (err) {
+      if (operation !== recoveryOperation.current) return;
       setError(apiErrorMessage(err));
     } finally {
-      setResetSubmitting(false);
+      if (operation === recoveryOperation.current) setResetSubmitting(false);
     }
   }
 
   function resendOtp() {
+    const operation = recoveryOperation.current;
     setError(null);
     setResetMessage("");
     setSubmittingOtp(true);
     authApi
       .checkForgotPasswordIdentifier(identifier.trim())
       .then(() => {
+        if (operation !== recoveryOperation.current) return;
         setResetMessage("A new OTP has been sent to the email on file.");
       })
       .catch(() => {
+        if (operation !== recoveryOperation.current) return;
         setResetMessage("A new OTP has been sent to the email on file, if an account exists.");
       })
-      .finally(() => setSubmittingOtp(false));
+      .finally(() => {
+        if (operation === recoveryOperation.current) setSubmittingOtp(false);
+      });
   }
 
   function backToSignIn() {
-    setError(null);
-    setStep("login");
+    backToLogin();
     setIdentifier("");
     setOtp(Array(6).fill(""));
     setNewPassword("");
