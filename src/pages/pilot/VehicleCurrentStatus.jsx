@@ -128,6 +128,19 @@ function latestJourneyTimes(journey) {
   };
 }
 
+// Route status history is a route-scoped audit trail with no direction or run
+// column, so it spans both pickup and drop runs. Slice it at the last
+// "Scheduled" administrative restart so the log only shows the current run;
+// without this boundary a delay recorded during a pickup run leaks into the
+// drop log.
+function currentRunHistory(journey) {
+  const history = [...(journey?.history || [])].sort(
+    (left, right) => new Date(left.changed_at) - new Date(right.changed_at),
+  );
+  const lastReset = history.findLastIndex((item) => item.to_status === "Scheduled");
+  return history.slice(lastReset + 1);
+}
+
 function localDateKey(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -519,15 +532,20 @@ export default function VehicleCurrentStatus() {
       });
     }
   });
-  (routeJourney?.history || []).forEach((item) => {
-    if (item.to_status === "Delayed") {
-      journeyLog.push({
-        key: `history-${item.history_id}`,
-        at: item.changed_at,
-        label: item.reason ? `Marked delayed · ${item.reason}` : "Marked delayed",
-      });
-    }
-  });
+  // Route history has no direction or run column, so scope it to the current
+  // run (the last "Scheduled" reset). Delays recorded during a pickup run
+  // must not leak into the drop log.
+  if (startedAt) {
+    currentRunHistory(routeJourney).forEach((item) => {
+      if (item.to_status === "Delayed") {
+        journeyLog.push({
+          key: `history-${item.history_id}`,
+          at: item.changed_at,
+          label: item.reason ? `Marked delayed · ${item.reason}` : "Marked delayed",
+        });
+      }
+    });
+  }
   if (endedAt) journeyLog.push({ key: "end", at: endedAt, label: "Journey completed" });
   journeyLog.sort((left, right) => new Date(left.at) - new Date(right.at));
   const visibleLog = logExpanded ? journeyLog : journeyLog.slice(-4);
@@ -954,42 +972,42 @@ export default function VehicleCurrentStatus() {
                                       {activityDone && !absent ? timeLabel(actualTime) : "—"}
                                     </td>
                                     <td data-label="Action">
-                                      {activityPending && activityMode === "pickup" && canPickUp ? (
-                                        <div className={styles.studentActions}>
-                                          <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "picked")}>
-                                            <Check size={14} /> Mark Picked Up
-                                          </button>
-                                          <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "did_not_board")}>
-                                            <X size={14} /> Mark Absent
-                                          </button>
-                                        </div>
-                                      ) : activityPending && activityMode === "drop" && canDropOff ? (
-                                        <div className={styles.studentActions}>
-                                          <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "dropped")}>
-                                            <Check size={14} /> Mark Dropped
-                                          </button>
-                                          <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "absent")}>
-                                            <X size={14} /> Mark Absent
-                                          </button>
-                                        </div>
-                                      ) : (
-                                        <div className={styles.rowActions}>
-                                          {contact && (
-                                            <a className={styles.iconAction} href={`tel:${contact}`} aria-label={`Call ${studentName}`}>
-                                              <Phone size={15} aria-hidden="true" />
-                                            </a>
-                                          )}
-                                          <button
-                                            type="button"
-                                            className={styles.iconAction}
-                                            aria-label={`Show details for ${studentName}`}
-                                            aria-expanded={expanded}
-                                            onClick={() => setExpandedStudentId(expanded ? null : student.student_id)}
-                                          >
-                                            <Info size={15} aria-hidden="true" />
-                                          </button>
-                                        </div>
-                                      )}
+                                      <div className={styles.rowActions}>
+                                        {contact && (
+                                          <a className={styles.iconAction} href={`tel:${contact}`} aria-label={`Call ${studentName}`}>
+                                            <Phone size={15} aria-hidden="true" />
+                                          </a>
+                                        )}
+                                        <button
+                                          type="button"
+                                          className={styles.iconAction}
+                                          aria-label={`Show details for ${studentName}`}
+                                          aria-expanded={expanded}
+                                          onClick={() => setExpandedStudentId(expanded ? null : student.student_id)}
+                                        >
+                                          <Info size={15} aria-hidden="true" />
+                                        </button>
+                                        {activityPending && activityMode === "pickup" && canPickUp && (
+                                          <div className={styles.studentActions}>
+                                            <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "picked")}>
+                                              <Check size={14} /> Mark Picked Up
+                                            </button>
+                                            <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "did_not_board")}>
+                                              <X size={14} /> Mark Absent
+                                            </button>
+                                          </div>
+                                        )}
+                                        {activityPending && activityMode === "drop" && canDropOff && (
+                                          <div className={styles.studentActions}>
+                                            <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "dropped")}>
+                                              <Check size={14} /> Mark Dropped
+                                            </button>
+                                            <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "absent")}>
+                                              <X size={14} /> Mark Absent
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
                                     </td>
                                   </tr>
                                   {expanded && (
