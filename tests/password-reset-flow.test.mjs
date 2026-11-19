@@ -80,3 +80,15 @@ test("login hint text uses the muted token for readable contrast", () => {
   const login = source("src/pages/Login.jsx");
   assert.match(login, /className="login-hint"/);
 });
+
+test("the login form exposes a password visibility toggle and six OTP boxes", () => {
+  const login = source("src/pages/Login.jsx");
+  // Password visibility toggle flips the input type without a second field.
+  assert.match(login, /passwordVisible \? "text" : "password"/);
+  assert.match(login, /Show password|Hide password/);
+  // The OTP step renders exactly six single-character inputs.
+  assert.match(login, /Array\.from\(\{ length: 6 \}\)/);
+  assert.match(login, /maxLength="1"/);
+  // Remember Me is a real checkbox, not a decorative label.
+  assert.match(login, /type="checkbox"/);
+});

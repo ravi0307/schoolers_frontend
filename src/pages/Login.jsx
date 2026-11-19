@@ -4,6 +4,18 @@ import { useAuth } from "../context/AuthContext";
 import { apiErrorMessage } from "../api/client";
 import * as authApi from "../api/auth";
 import { sanitizeOtp, validatePasswordReset } from "../utils/passwordReset";
+import {
+  GraduationCap,
+  User,
+  Mail,
+  Lock,
+  Eye,
+  EyeOff,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  ArrowLeft,
+} from "lucide-react";
 
 const ROLE_HOME = {
   parent: "/parent/home",
@@ -17,12 +29,14 @@ const ROLE_HOME = {
 };
 
 export default function Login() {
+  const [step, setStep] = useState("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [showForgotPassword, setShowForgotPassword] = useState(false);
-  const [resetStep, setResetStep] = useState("identifier");
+  const [submittingOtp, setSubmittingOtp] = useState(false);
   const [identifier, setIdentifier] = useState("");
   const [otp, setOtp] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -32,29 +46,25 @@ export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
 
+  // ---- Login ----
   function openForgotPassword() {
     setError(null);
-    setResetMessage("");
-    setShowForgotPassword(true);
-    setResetStep("identifier");
-    setIdentifier("");
-    setOtp("");
-    setNewPassword("");
-    setConfirmPassword("");
+    setStep("forgot");
   }
-
-  function closeForgotPassword() {
+  function backToLogin() {
     setError(null);
-    setResetMessage("");
-    setShowForgotPassword(false);
+    setStep("login");
   }
-
-  async function handleSubmit(e) {
+  async function handleLogin(e) {
     e.preventDefault();
     setError(null);
+    if (!username.trim() || !password) {
+      setError("Please enter your username and password.");
+      return;
+    }
     setSubmitting(true);
     try {
-      const user = await login(username, password);
+      const user = await login(username.trim(), password);
       navigate(ROLE_HOME[user.role] || "/login");
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -63,24 +73,36 @@ export default function Login() {
     }
   }
 
-  async function checkIdentifier(e) {
+  // ---- Forgot password (identifier) ----
+  async function handleContinue(e) {
     e.preventDefault();
     setError(null);
     setResetMessage("");
-    setResetSubmitting(true);
+    if (!identifier.trim()) {
+      setError("Please enter your username or email address.");
+      return;
+    }
+    setSubmittingOtp(true);
     try {
       const result = await authApi.checkForgotPasswordIdentifier(identifier.trim());
       setIdentifier(result.identifier || identifier.trim());
-      setResetMessage("An OTP has been sent to the email on file. Enter it below to set a new password.");
-      setResetStep("reset");
-    } catch (err) {
-      setError(apiErrorMessage(err));
+      setResetMessage(
+        "An OTP has been sent to the email on file. Enter it below to set a new password."
+      );
+      setStep("otp");
+    } catch {
+      // Never reveal whether the identifier exists.
+      setResetMessage(
+        "If an account exists for this username or email, a 6-digit OTP has been sent to the email on file."
+      );
+      setStep("otp");
     } finally {
-      setResetSubmitting(false);
+      setSubmittingOtp(false);
     }
   }
 
-  async function resetPassword(e) {
+  // ---- OTP + reset password ----
+  async function handleResetPassword(e) {
     e.preventDefault();
     setError(null);
     const validationError = validatePasswordReset(otp, newPassword, confirmPassword);
@@ -91,11 +113,8 @@ export default function Login() {
     setResetSubmitting(true);
     try {
       const result = await authApi.resetForgotPassword(identifier, otp, newPassword);
-      setResetMessage(result.message || "Password updated. You can now sign in.");
-      setResetStep("complete");
-      setOtp("");
-      setNewPassword("");
-      setConfirmPassword("");
+      setResetMessage(result.message || "Your password has been reset successfully.");
+      setStep("success");
     } catch (err) {
       setError(apiErrorMessage(err));
     } finally {
@@ -103,96 +122,325 @@ export default function Login() {
     }
   }
 
+  function resendOtp() {
+    setError(null);
+    setResetMessage("");
+    setSubmittingOtp(true);
+    authApi
+      .checkForgotPasswordIdentifier(identifier.trim())
+      .then(() => {
+        setResetMessage("A new OTP has been sent to the email on file.");
+      })
+      .catch(() => {
+        setResetMessage("A new OTP has been sent to the email on file, if an account exists.");
+      })
+      .finally(() => setSubmittingOtp(false));
+  }
+
+  function backToSignIn() {
+    setError(null);
+    setStep("login");
+    setIdentifier("");
+    setOtp("");
+    setNewPassword("");
+    setConfirmPassword("");
+  }
+
+  // ---- Render helpers ----
+  const fieldError = error;
+
   return (
-    <div className="login-wrap">
-      <div className="login-card">
-        <h2 className="login-title">Schoolers Sign In</h2>
-        <p className="login-subtitle">
-          Parent · Teacher · School Admin · Staff · Pilot · Master Admin
-        </p>
-        {error && <div className="error-banner">{error}</div>}
-        {!showForgotPassword ? (
-          <form onSubmit={handleSubmit}>
-            <div className="field">
-              <label>Username</label>
-              <input value={username} onChange={(e) => setUsername(e.target.value)} placeholder="e.g. admin1" />
+    <div className="auth-root">
+      <main className="auth-main">
+        {/* ================= Screen 1: Login ================= */}
+        {step === "login" && (
+          <section className="auth-card">
+            <div className="auth-brand">
+              <GraduationCap className="brand-icon" />
+              <span className="brand-name">Schoolers</span>
             </div>
-            <div className="field">
-              <label>Password</label>
-              <input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-              />
-            </div>
-            <button className="btn primary block" type="submit" disabled={submitting}>
-              {submitting ? "Signing in..." : "Log In"}
-            </button>
-            <button className="login-link" type="button" onClick={openForgotPassword}>
-              Forgot password?
-            </button>
-          </form>
-        ) : (
-          <div className="forgot-password-flow">
-            <h3>Reset password</h3>
-            <p>Use the username or email address linked to your active Schoolers account.</p>
-            {resetMessage && <div className="reset-success">{resetMessage}</div>}
-            {resetStep === "identifier" && (
-              <form onSubmit={checkIdentifier}>
-                <div className="field">
-                  <label>Username or email address</label>
-                  <input value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="e.g. teacher1 or you@example.com" required />
-                </div>
-                <button className="btn primary block" type="submit" disabled={resetSubmitting}>
-                  {resetSubmitting ? "Sending OTP..." : "Continue"}
-                </button>
-                <p className="login-hint">
-                  We'll email a 6-digit OTP to the address on file for this account.
-                </p>
-              </form>
+            <h2 className="login-title">Schoolers Sign In</h2>
+            <p className="login-subtitle">
+              Parent &middot; Teacher &middot; School Admin &middot; Staff &middot; Pilot &middot; Master Admin
+            </p>
+            {error && (
+              <div className="auth-banner auth-banner-error" role="alert">
+                <AlertCircle size={16} className="banner-icon" aria-hidden="true" />
+                {fieldError}
+              </div>
             )}
-            {resetStep === "reset" && (
-              <form onSubmit={resetPassword}>
-                <div className="reset-email">{identifier}</div>
-                <div className="field">
-                  <label>OTP</label>
+            <form onSubmit={handleLogin} className="auth-form">
+              <div className="field">
+                <label className="field-label">Username</label>
+                <div className="field-input-wrap">
+                  <User size={16} className="field-icon" aria-hidden="true" />
                   <input
-                    value={otp}
-                    onChange={(e) => setOtp(sanitizeOtp(e.target.value))}
-                    placeholder="6-digit code"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength="6"
-                    minLength="6"
-                    required
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="e.g. admin1"
+                    disabled={submitting}
                   />
                 </div>
-                <div className="field">
-                  <label>New password</label>
-                  <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength="8" maxLength="72" required />
+              </div>
+              <div className="field">
+                <label className="field-label">Password</label>
+                <div className="field-input-wrap">
+                  <Lock size={16} className="field-icon" aria-hidden="true" />
+                  <input
+                    autoComplete="current-password"
+                    type={passwordVisible ? "text" : "password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••"
+                    disabled={submitting}
+                  />
+                  <button
+                    type="button"
+                    className="field-toggle"
+                    onClick={() => setPasswordVisible(!passwordVisible)}
+                    aria-label={passwordVisible ? "Hide password" : "Show password"}
+                    disabled={submitting}
+                  >
+                    {passwordVisible ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
                 </div>
-                <div className="field">
-                  <label>Confirm new password</label>
-                  <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength="8" maxLength="72" required />
-                </div>
-                <button className="btn primary block" type="submit" disabled={resetSubmitting}>
-                  {resetSubmitting ? "Updating..." : "Update password"}
-                </button>
-                <button className="login-link" type="button" onClick={() => setResetStep("identifier")}>
-                  Didn't get the OTP? Try again
-                </button>
-              </form>
-            )}
-            {resetStep === "complete" && (
-              <button className="btn primary block" type="button" onClick={closeForgotPassword}>Back to sign in</button>
-            )}
-            {resetStep !== "complete" && (
-              <button className="login-link" type="button" onClick={closeForgotPassword}>Back to sign in</button>
-            )}
-          </div>
+              </div>
+              <div className="field field-remember">
+                <label className="remember-label">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    disabled={submitting}
+                    className="remember-checkbox"
+                  />
+                  <span>Remember me</span>
+                </label>
+                <a href="#" className="forgot-link" onClick={(e) => { e.preventDefault(); openForgotPassword(); }}>
+                  Forgot password?
+                </a>
+              </div>
+              <button
+                type="submit"
+                className="btn-primary block"
+                disabled={submitting}
+              >
+                {submitting ? (
+                  <>
+                    <Loader2 size={16} className="spinner" /> Signing in…
+                  </>
+                ) : (
+                  "Log In"
+                )}
+              </button>
+            </form>
+          </section>
         )}
-      </div>
+
+        {/* ================= Screen 2: Forgot Password (identifier) ================= */}
+        {step === "forgot" && (
+          <section className="auth-card">
+            <button
+              type="button"
+              className="auth-back"
+              onClick={backToLogin}
+              aria-label="Back to sign in"
+            >
+              <ArrowLeft size={16} /> Back to sign in
+            </button>
+            <div className="auth-brand">
+              <GraduationCap className="brand-icon" />
+              <span className="brand-name">Schoolers</span>
+            </div>
+            <h1 className="auth-title">Reset Password</h1>
+            <p className="auth-subtitle">
+              Use the username or email address linked to your active Schoolers account.
+            </p>
+            {fieldError && (
+              <div className="auth-banner auth-banner-error" role="alert">
+                <AlertCircle size={16} className="banner-icon" aria-hidden="true" />
+                {fieldError}
+              </div>
+            )}
+            <form onSubmit={handleContinue} className="auth-form">
+              <div className="field">
+                <label className="field-label">Username or email address</label>
+                <div className="field-input-wrap">
+                  <Mail size={16} className="field-icon" aria-hidden="true" />
+                  <input
+                    autoComplete="username"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="e.g. teacher1 or you@example.com"
+                    disabled={submittingOtp}
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                className="btn-primary block"
+                disabled={submittingOtp}
+              >
+                {submittingOtp ? <span>Sending OTP…</span> : <span>Continue</span>}
+              </button>
+              <button type="button" className="auth-secondary-link" onClick={backToLogin}>
+                Back to sign in
+              </button>
+            </form>
+          </section>
+        )}
+
+        {/* ================= Screen 3: OTP + Reset Password ================= */}
+        {step === "otp" && (
+          <section className="auth-card">
+            <button
+              type="button"
+              className="auth-back"
+              onClick={backToLogin}
+              aria-label="Back to sign in"
+            >
+              <ArrowLeft size={16} /> Back to sign in
+            </button>
+            <div className="auth-brand">
+              <GraduationCap className="brand-icon" />
+              <span className="brand-name">Schoolers</span>
+            </div>
+            <h1 className="auth-title">Reset Password</h1>
+            <p className="auth-subtitle">
+              Use the username or email address linked to your active Schoolers account.
+            </p>
+            <div className="otp-sent">
+              <Mail size={18} className="otp-icon" aria-hidden="true" />
+              <span>{resetMessage || "An OTP has been sent to the email on file."}</span>
+            </div>
+            {identifier && (
+              <div className="otp-user">
+                <User size={15} className="otp-user-icon" aria-hidden="true" />
+                <span>{identifier}</span>
+              </div>
+            )}
+            {fieldError && (
+              <div className="auth-banner auth-banner-error" role="alert">
+                <AlertCircle size={16} className="banner-icon" aria-hidden="true" />
+                {fieldError}
+              </div>
+            )}
+            <form onSubmit={handleResetPassword} className="auth-form">
+              <div className="field otp-field">
+                <label className="field-label">OTP</label>
+                <div className="otp-inputs" role="region" aria-label="One-time password">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <input
+                      key={i}
+                      type="text"
+                      inputMode="numeric"
+                      maxLength="1"
+                      autoComplete="one-time-code"
+                      value={otp[i] ?? ""}
+                      onChange={(e) => {
+                        const v = sanitizeOtp(e.target.value);
+                        setOtp((prev) => prev.slice(0, i) + v + prev.slice(i + 1));
+                        if (v && i < 5) e.target.nextElementSibling?.focus();
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === "Backspace" && !e.target.value && i > 0) {
+                          e.target.previousElementSibling?.focus();
+                        }
+                        if (e.key >= "0" && e.key <= "9" && i < 5) {
+                          e.target.nextElementSibling?.focus();
+                        }
+                      }}
+                      onPaste={(e) => {
+                        e.preventDefault();
+                        const paste = (e.clipboardData?.getData("text") ?? "").replace(/[^0-9]/g, "").slice(0, 6);
+                        setOtp(paste);
+                      }}
+                      disabled={resetSubmitting}
+                    />
+                  ))}
+                </div>
+                <p className="login-hint">
+                  Didn't get the OTP?
+                  <button type="button" className="otp-resend" onClick={resendOtp} disabled={submittingOtp}>
+                    {submittingOtp ? "Sending…" : "Resend OTP"}
+                  </button>
+                </p>
+              </div>
+              <div className="field">
+                <label className="field-label">New password</label>
+                <div className="field-input-wrap">
+                  <Lock size={16} className="field-icon" aria-hidden="true" />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter new password"
+                    disabled={resetSubmitting}
+                  />
+                </div>
+              </div>
+              <div className="field">
+                <label className="field-label">Confirm new password</label>
+                <div className="field-input-wrap">
+                  <Lock size={16} className="field-icon" aria-hidden="true" />
+                  <input
+                    type="password"
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="Confirm new password"
+                    disabled={resetSubmitting}
+                  />
+                </div>
+              </div>
+              <div className="password-policy">
+                <CheckCircle2 size={14} className="policy-icon" aria-hidden="true" />
+                Minimum 8 characters
+              </div>
+              <div className="password-policy">
+                <CheckCircle2 size={14} className="policy-icon" aria-hidden="true" />
+                Include a letter and a number
+              </div>
+              <div className="password-policy">
+                <CheckCircle2 size={14} className="policy-icon" aria-hidden="true" />
+                New password must be different from current password
+              </div>
+              <button
+                type="submit"
+                className="btn-primary block"
+                disabled={resetSubmitting}
+              >
+                {resetSubmitting ? <span>Updating…</span> : <span>Update Password</span>}
+              </button>
+              <button type="button" className="auth-secondary-link" onClick={backToLogin}>
+                Back to sign in
+              </button>
+            </form>
+          </section>
+        )}
+
+        {/* ================= Screen 4: Success ================= */}
+        {step === "success" && (
+          <section className="auth-card auth-card-success">
+            <div className="auth-brand">
+              <GraduationCap className="brand-icon" />
+              <span className="brand-name">Schoolers</span>
+            </div>
+            <div className="success-check">
+              <CheckCircle2 size={48} className="success-icon" />
+            </div>
+            <h1 className="auth-title">Password Updated</h1>
+            <p className="auth-subtitle">
+              Your password has been reset successfully. You can now sign in with your new password.
+            </p>
+            <button type="button" className="btn-primary block" onClick={backToSignIn}>
+              Back to Sign In
+            </button>
+          </section>
+        )}
+      </main>
     </div>
   );
 }

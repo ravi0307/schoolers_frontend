@@ -827,7 +827,10 @@ select option:disabled,
 
 .login-wrap {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
-  min-height: 100vh; padding: 30px; text-align: center; background: var(--chalk-green-dark);
+  min-height: 100vh; padding: 30px; text-align: center;
+  background:
+    radial-gradient(1200px 520px at 50% -10%, rgb(23 78 108 / 55%), transparent 70%),
+    var(--color-background);
 }
 .login-card {
   background: var(--paper-light); border-radius: 18px; padding: 32px 28px;
@@ -835,10 +838,13 @@ select option:disabled,
 }
 .login-title { margin: 0 0 4px; color: var(--ink); font-size: var(--font-size-section-title); line-height: var(--line-height-tight); }
 .login-subtitle { color: var(--ink-soft); font-size: var(--font-size-body); margin: 0 0 20px; }
-.login-hint { font-size: var(--font-size-meta); color: var(--ink-soft); margin-top: 10px; }
+.login-hint {
+  display: flex; align-items: center; gap: 6px; justify-content: center;
+  font-size: var(--font-size-meta); color: var(--ink-soft); margin-top: 10px;
+}
 .login-link {
   display: block; width: 100%; margin-top: 14px; border: 0; background: transparent;
-  color: var(--chalk-green); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  color: var(--color-primary); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer;
 }
 .forgot-password-flow { text-align: left; }
 .forgot-password-flow h3 { margin: 0 0 5px; color: var(--chalk-green-dark); }
@@ -850,6 +856,358 @@ select option:disabled,
 .reset-email {
   margin: 0 0 14px; padding: 10px 12px; border-radius: 9px; background: var(--paper);
   color: var(--ink); font-size: 12.5px; font-weight: 700; overflow-wrap: anywhere;
+}
+
+/* ============================================================
+   Authentication — Login / Forgot Password / OTP / Success
+   Deep navy canvas with a light, elevated auth card.
+   ============================================================ */
+.auth-root {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px 20px;
+  background:
+    radial-gradient(1200px 520px at 50% -10%, rgb(23 78 108 / 55%), transparent 70%),
+    var(--color-background);
+  color: var(--color-text);
+}
+.auth-main { width: 100%; max-width: 420px; }
+
+.auth-card {
+  background: var(--color-surface-raised);
+  border: 1px solid rgb(255 255 255 / 8%);
+  border-radius: 20px;
+  padding: 34px 30px 30px;
+  box-shadow: 0 28px 60px -24px rgb(0 0 0 / 62%), 0 2px 0 rgb(255 255 255 / 60%) inset;
+  text-align: center;
+  color: var(--color-text);
+}
+
+.auth-brand {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 18px;
+}
+.auth-brand .brand-icon { width: 26px; height: 26px; color: var(--color-primary); }
+.auth-brand .brand-name {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-primary);
+}
+
+.auth-title {
+  margin: 0 0 6px;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--color-text);
+}
+.auth-subtitle {
+  margin: 0 0 22px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
+
+.auth-form { text-align: left; }
+
+/* Banners ---------------------------------------------------- */
+.auth-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.45;
+  text-align: left;
+}
+.auth-banner .banner-icon { flex: none; margin-top: 1px; }
+.auth-banner-error {
+  background: #fdeceb;
+  border: 1px solid var(--color-danger-border);
+  color: var(--color-danger-strong);
+}
+
+/* Fields ----------------------------------------------------- */
+.auth-card .field { margin-bottom: 15px; }
+.auth-card .field-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--color-text);
+}
+.field-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.field-input-wrap .field-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--color-text-subtle);
+  pointer-events: none;
+  z-index: 1;
+}
+.field-input-wrap input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 40px 10px 38px;
+  border: 1.5px solid var(--color-border);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+  font-size: 13.5px;
+  color: var(--color-text);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.field-input-wrap input::placeholder { color: var(--color-text-placeholder); }
+.field-input-wrap input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgb(16 72 99 / 12%);
+}
+.field-input-wrap input:disabled { opacity: 0.6; cursor: not-allowed; }
+.field-toggle {
+  position: absolute;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-subtle);
+  cursor: pointer;
+}
+.field-toggle:hover { color: var(--color-primary); background: rgb(16 72 99 / 6%); }
+
+/* Remember me + forgot link ---------------------------------- */
+.auth-card .field-remember {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.auth-card .field .remember-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 0;
+}
+.remember-checkbox {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+/* .field input sizes every control, so the checkbox needs an explicit reset. */
+.auth-card .field input.remember-checkbox {
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  margin: 0;
+  border-radius: 4px;
+}
+.forgot-link {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-primary);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.forgot-link:hover { text-decoration: underline; }
+
+/* Primary button --------------------------------------------- */
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  transition: background 0.15s ease, transform 0.1s ease;
+}
+.btn-primary:hover:not(:disabled) { background: #0c3a51; }
+.btn-primary:active:not(:disabled) { transform: translateY(1px); }
+.btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
+.btn-primary .spinner { animation: auth-spin 0.9s linear infinite; }
+@keyframes auth-spin { to { transform: rotate(360deg); } }
+
+/* Secondary / back links ------------------------------------- */
+.auth-secondary-link {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+.auth-secondary-link:hover { text-decoration: underline; }
+
+.auth-back {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 14px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+.auth-back:hover { color: var(--color-primary); }
+
+/* OTP -------------------------------------------------------- */
+.otp-sent {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border: 1px solid #cfe8d7;
+  border-radius: 10px;
+  background: #eef8f1;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #1d6340;
+  text-align: left;
+}
+.otp-sent .otp-icon { flex: none; color: #2c8a58; }
+
+.otp-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 10px 13px;
+  border-radius: 9px;
+  background: var(--color-neutral-100);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.otp-user .otp-user-icon { flex: none; color: var(--color-text-muted); }
+
+.otp-inputs {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.otp-inputs input {
+  width: 100%;
+  height: 46px;
+  padding: 0;
+  border: 1.5px solid var(--color-border);
+  border-radius: 9px;
+  background: #fff;
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--color-text);
+}
+.otp-inputs input:focus {
+  outline: none;
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 3px rgb(16 72 99 / 12%);
+}
+.otp-hint {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+.otp-resend {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+.otp-resend:hover:not(:disabled) { text-decoration: underline; }
+.otp-resend:disabled { opacity: 0.6; cursor: progress; }
+
+/* Password policy -------------------------------------------- */
+.password-policy {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--color-text-muted);
+}
+.password-policy:last-of-type { margin-bottom: 18px; }
+.password-policy .policy-icon { flex: none; color: #2c8a58; }
+
+/* Success ---------------------------------------------------- */
+.auth-card-success { padding-bottom: 34px; }
+.success-check {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  margin: 6px auto 18px;
+  border-radius: 50%;
+  background: #e6f7ec;
+  border: 2px solid #bfe8cd;
+}
+.success-check .success-icon { color: #2c8a58; }
+.auth-card-success .auth-subtitle { margin-bottom: 24px; }
+
+/* Responsive ------------------------------------------------- */
+@media (max-width: 480px) {
+  .auth-root { padding: 20px 14px; align-items: flex-start; }
+  .auth-main { max-width: 100%; }
+  .auth-card { padding: 26px 20px 22px; border-radius: 16px; }
+  .auth-title { font-size: 20px; }
+  .otp-inputs { gap: 6px; }
+  .otp-inputs input { height: 42px; font-size: 16px; }
 }
 
 .image-upload-hint {
