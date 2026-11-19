@@ -224,7 +224,7 @@ export default function PilotBroadcast() {
     const { title: itemTitle, body, generatedTitle } = splitBroadcast(item);
     setOpenMenu(null);
     try {
-      await navigator.clipboard.writeText(generatedTitle ? body : body ? `${itemTitle}\n\n${body}` : itemTitle);
+      await navigator.clipboard.writeText(generatedTitle ? item.message : body ? `${itemTitle}\n\n${body}` : itemTitle);
       toast("Broadcast copied");
     } catch {
       toast("Could not copy the broadcast");
