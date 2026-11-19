@@ -1,16 +1,23 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   ArrowRight,
+  BarChart3,
   Bus,
   CalendarDays,
   Check,
+  CheckCircle2,
+  ChevronDown,
   Clock3,
+  ClipboardList,
   Flag,
   Hourglass,
+  Info,
+  Map as MapIcon,
   MapPin,
+  Pause,
+  Phone,
   Play,
   RefreshCw,
-  Square,
   Users,
   X,
 } from "lucide-react";
@@ -22,18 +29,18 @@ import * as transportApi from "../../api/transport";
 import * as tripsApi from "../../api/trips";
 import { apiErrorMessage } from "../../api/client";
 import { useToast } from "../../context/ToastContext";
-import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
+import { Empty, ErrorBanner, Spinner, initials } from "../../components/ui/Primitives";
 import styles from "./VehicleCurrentStatus.module.css";
 
 const ACTIVE_STATUSES = new Set(["Starting Soon", "Running", "Delayed", "At Stop"]);
-const STATUS_TONE = {
-  Scheduled: "info",
-  "Starting Soon": "info",
-  Running: "ok",
-  Delayed: "warn",
-  "At Stop": "info",
-  Completed: "ok",
-  Cancelled: "mute",
+const STATUS_LABEL = {
+  Scheduled: "Scheduled",
+  "Starting Soon": "Starting Soon",
+  Running: "In Progress",
+  Delayed: "Delayed",
+  "At Stop": "At Stop",
+  Completed: "Completed",
+  Cancelled: "Cancelled",
 };
 
 function timeLabel(value) {
@@ -59,6 +66,44 @@ function dateTimeLabel(value) {
     : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
+function todayLabel() {
+  return new Date().toLocaleDateString([], {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+// Parse a clock time such as "7:15 AM", "07:15" or an ISO timestamp.
+function parseTimeOfDay(value) {
+  if (!value) return null;
+  const text = String(value).trim();
+  const clock = text.match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([APap][Mm])?$/);
+  if (clock) {
+    let hours = Number(clock[1]);
+    const minutes = Number(clock[2]);
+    const meridiem = clock[3]?.toUpperCase();
+    if (meridiem === "PM" && hours < 12) hours += 12;
+    if (meridiem === "AM" && hours === 12) hours = 0;
+    const target = new Date();
+    target.setHours(hours, minutes, 0, 0);
+    return target;
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+}
+
+// Minutes until a clock time, used for the next-stop ETA.
+function minutesUntil(value) {
+  const target = parseTimeOfDay(value);
+  if (!target) return null;
+  return Math.round((target.getTime() - Date.now()) / 60000);
+}
+
+function statusClassKey(status) {
+  return `status${String(status || "").replace(/\s+/g, "")}`;
+}
+
 function minutesBetween(start, end) {
   if (!start || !end) return null;
   const minutes = Math.max(0, Math.round((new Date(end) - new Date(start)) / 60000));
@@ -81,6 +126,19 @@ function latestJourneyTimes(journey) {
         : null
     ),
   };
+}
+
+// Route status history is a route-scoped audit trail with no direction or run
+// column, so it spans both pickup and drop runs. Slice it at the last
+// "Scheduled" administrative restart so the log only shows the current run;
+// without this boundary a delay recorded during a pickup run leaks into the
+// drop log.
+function currentRunHistory(journey) {
+  const history = [...(journey?.history || [])].sort(
+    (left, right) => new Date(left.changed_at) - new Date(right.changed_at),
+  );
+  const lastReset = history.findLastIndex((item) => item.to_status === "Scheduled");
+  return history.slice(lastReset + 1);
 }
 
 function localDateKey(date = new Date()) {
@@ -216,8 +274,10 @@ export default function VehicleCurrentStatus() {
   const [dialog, setDialog] = useState(null);
   const [delayReason, setDelayReason] = useState("");
   const [busy, setBusy] = useState(false);
-  const [studentFilter, setStudentFilter] = useState("current");
+  const [studentFilter, setStudentFilter] = useState("all");
   const [activityMode, setActivityMode] = useState("pickup");
+  const [expandedStudentId, setExpandedStudentId] = useState(null);
+  const [logExpanded, setLogExpanded] = useState(false);
   const tripDate = localDateKey();
   const { data: routes, loading: routesLoading, error: routesError } = useApi(
     () => transportApi.listRoutes(),
@@ -430,16 +490,6 @@ export default function VehicleCurrentStatus() {
         : !["dropped", "drop_not_recorded"].includes(student.status)
     );
   };
-  const pickedActivityCount = currentStopStudents.filter((student) => student.status === "picked").length;
-  const absentActivityCount = currentStopStudents.filter((student) => (
-    activityMode === "pickup"
-      ? student.status === "did_not_board"
-      : student.status === "drop_not_recorded"
-  )).length;
-  const droppedActivityCount = currentStopStudents.filter((student) => student.status === "dropped").length;
-  const pendingActivityCount = currentStopStudents.filter(
-    (student) => hasPendingActivity(student, activeStop, activityMode),
-  ).length;
   const modeStudents = students;
   const visibleStudents = (studentFilter === "current"
     ? currentStopStudents
@@ -450,23 +500,55 @@ export default function VehicleCurrentStatus() {
   const originName = route.start_location || route.origin || route.from_location || "Route origin";
   const destinationName = route.school_name || route.destination || route.end_location || "School";
   const endJourneyAvailable = trip?.status === "in_progress" && pendingItems.length === 0;
-  const journeyAction = status === "Scheduled"
-    ? (
-      <button type="button" className="btn primary" disabled={busy} onClick={() => setDialog("start")}>
-        <Play size={17} fill="currentColor" /> Start Journey
-      </button>
-    )
-    : status === "Delayed"
-      ? (
-        <button type="button" className="btn primary" disabled={busy} onClick={() => perform(() => transportApi.startRoute(route.route_id), "Journey resumed")}>
-          Resume Journey
-        </button>
-      )
-      : status === "Completed"
-        ? <button type="button" className="btn ghost" disabled>Completed</button>
-        : status === "Cancelled"
-          ? <button type="button" className="btn ghost" disabled>Cancelled</button>
-          : null;
+  const expectedCount = students.length;
+  const boardedCount = students.filter((student) => (
+    activityMode === "pickup" ? student.status === "picked" : student.status === "dropped"
+  )).length;
+  const pendingCount = students.filter((student) => hasPendingActivity(student, null, activityMode)).length;
+  const absentCount = students.filter((student) => (
+    ["did_not_board", "drop_not_recorded"].includes(student.status)
+  )).length;
+  const nextStopTime = nextStop
+    ? (activityMode === "pickup" ? nextStop.pickup_time : nextStop.drop_time) ||
+      nextStop.pickup_time ||
+      nextStop.drop_time
+    : null;
+  const etaMinutes = minutesUntil(nextStopTime);
+  const etaLabel = etaMinutes == null ? "—" : etaMinutes <= 0 ? "Due" : `${etaMinutes} min`;
+  const mapQuery = [nextStop?.stop_name, route.school_name].filter(Boolean).join(", ") || route.name;
+  const mapHref = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`;
+  const journeyLog = [];
+  if (startedAt) journeyLog.push({ key: "start", at: startedAt, label: "Journey started" });
+  stops.forEach((stop, index) => {
+    const ids = [stop.stop_id, stop.pickup_stop_id, stop.drop_stop_id].filter((id) => id != null);
+    const arrival = (routeJourney?.stops || []).find(
+      (item) => ids.includes(item.stop_id) && item.arrived_at,
+    );
+    if (arrival?.arrived_at) {
+      journeyLog.push({
+        key: `stop-${stop.stop_id}`,
+        at: arrival.arrived_at,
+        label: `Reached Stop ${index + 1} – ${stop.stop_name}`,
+      });
+    }
+  });
+  // Route history has no direction or run column, so scope it to the current
+  // run (the last "Scheduled" reset). Delays recorded during a pickup run
+  // must not leak into the drop log.
+  if (startedAt) {
+    currentRunHistory(routeJourney).forEach((item) => {
+      if (item.to_status === "Delayed") {
+        journeyLog.push({
+          key: `history-${item.history_id}`,
+          at: item.changed_at,
+          label: item.reason ? `Marked delayed · ${item.reason}` : "Marked delayed",
+        });
+      }
+    });
+  }
+  if (endedAt) journeyLog.push({ key: "end", at: endedAt, label: "Journey completed" });
+  journeyLog.sort((left, right) => new Date(left.at) - new Date(right.at));
+  const visibleLog = logExpanded ? journeyLog : journeyLog.slice(-4);
 
   return (
     <PilotShell>
@@ -474,8 +556,25 @@ export default function VehicleCurrentStatus() {
         <PageHeader
           title="Vehicle Status"
           subtitle="Track and manage your vehicle journey, stops and student pickup/drop."
-          icon={<Bus size={23} />}
-          action={journeyAction}
+          action={(
+            <div className={styles.headerActions}>
+              <span
+                className={`${styles.livePill} ${ACTIVE_STATUSES.has(status) ? "" : styles.livePillIdle}`}
+              >
+                <span className={styles.liveDot} aria-hidden="true" />
+                Live Journey
+              </span>
+              <button
+                type="button"
+                className={styles.refreshButton}
+                onClick={refetch}
+                disabled={loading}
+                aria-label="Refresh journey status"
+              >
+                <RefreshCw size={18} aria-hidden="true" />
+              </button>
+            </div>
+          )}
         />
 
         <div className={styles.activityModeTabs} role="tablist" aria-label="Student activity">
@@ -488,7 +587,7 @@ export default function VehicleCurrentStatus() {
             className={activityMode === "pickup" ? styles.activityModeActive : ""}
             onClick={() => {
               setActivityMode("pickup");
-              setStudentFilter("current");
+              setStudentFilter("all");
             }}
           >
             Pickup
@@ -502,7 +601,7 @@ export default function VehicleCurrentStatus() {
             className={activityMode === "drop" ? styles.activityModeActive : ""}
             onClick={() => {
               setActivityMode("drop");
-              setStudentFilter("current");
+              setStudentFilter("all");
             }}
           >
             Drop
@@ -517,16 +616,28 @@ export default function VehicleCurrentStatus() {
                 <section className={styles.hero} aria-label="Assigned journey">
                   <div className={styles.heroTop}>
                     <div className={styles.routeIdentity}>
-                      <span className={styles.routeIcon}><Bus size={23} /></span>
-                      <div>
+                      <span className={styles.routeIcon}><Bus size={26} /></span>
+                      <div className={styles.routeText}>
                         <h2>{route.name}</h2>
-                        <span className={styles.vehicle}>Vehicle: <strong>{route.vehicle || "Not assigned"}</strong></span>
+                        <p className={styles.vehicle}>
+                          Vehicle: <strong>{route.vehicle || "Not assigned"}</strong>
+                          <span className={styles.metaDivider} aria-hidden="true" />
+                          Reg: <strong>{route.registration_no || route.registration || route.plate_number || "—"}</strong>
+                        </p>
                       </div>
                     </div>
-                    <Pill tone={STATUS_TONE[status] || "mute"}><span className={styles.statusIcon}>{status === "Running" ? <Play size={14} fill="currentColor" /> : null}</span>{status}</Pill>
+                    <span className={`${styles.statusPill} ${styles[statusClassKey(status)] || ""}`}>
+                      {STATUS_LABEL[status] || status}
+                    </span>
                     <div className={styles.heroProgress}>
-                      <strong>Progress: {progress}%</strong>
-                      <div className={styles.progressTrack} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
+                      <strong>Journey Progress: {progress}%</strong>
+                      <div
+                        className={styles.progressTrack}
+                        role="progressbar"
+                        aria-valuenow={progress}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                      >
                         <span style={{ width: `${progress}%` }} />
                       </div>
                     </div>
@@ -536,67 +647,124 @@ export default function VehicleCurrentStatus() {
                     <div className={styles.delayNote}><Clock3 size={16} /> {journey.delay_reason}</div>
                   )}
 
-                  <div className={styles.scheduleRow}>
-                    <div className={styles.scheduleItem}>
-                      <span className={styles.scheduleIcon}><CalendarDays size={20} /></span>
-                      <span>Scheduled</span><strong>{timeLabel(firstScheduled)}</strong>
-                    </div>
-                    <div className={styles.scheduleItem}>
-                      <span className={styles.scheduleIcon}><Flag size={20} /></span>
-                      <span>Expected Arrival</span><strong>{timeLabel(lastScheduled)}</strong>
-                    </div>
-                    <div className={styles.scheduleItem}>
-                      <span className={styles.scheduleIcon}><Play size={19} /></span>
-                      <span>Actual Start</span><strong>{timeLabel(startedAt)}</strong>
-                    </div>
-                    {endedAt && (
+                  <div className={styles.heroBottom}>
+                    <dl className={styles.scheduleRow}>
                       <div className={styles.scheduleItem}>
-                        <span className={styles.scheduleIcon}><Check size={19} /></span>
-                        <span>Actual End</span><strong>{timeLabel(endedAt)}</strong>
+                        <span className={`${styles.scheduleIcon} ${styles.scheduleIconInfo}`}>
+                          <CalendarDays size={20} />
+                        </span>
+                        <div>
+                          <dt>Today</dt>
+                          <dd>{todayLabel()}</dd>
+                        </div>
                       </div>
-                    )}
-                    {status === "Scheduled" && (
-                      <button type="button" className={`${styles.primaryAction} btn primary`} disabled={busy} onClick={() => setDialog("start")}>
-                        <Play size={17} fill="currentColor" /> Start Journey
-                      </button>
-                    )}
-                    {endJourneyAvailable && (
-                      <button type="button" className={`${styles.primaryAction} btn primary`} disabled={busy} onClick={() => setDialog("end")}>
-                        <Square size={16} fill="currentColor" /> End Journey
-                      </button>
-                    )}
+                      <div className={styles.scheduleItem}>
+                        <span className={`${styles.scheduleIcon} ${styles.scheduleIconInfo}`}>
+                          <Clock3 size={20} />
+                        </span>
+                        <div>
+                          <dt>Scheduled Start</dt>
+                          <dd>{timeLabel(firstScheduled)}</dd>
+                        </div>
+                      </div>
+                      <div className={styles.scheduleItem}>
+                        <span className={`${styles.scheduleIcon} ${styles.scheduleIconAccent}`}>
+                          <Play size={19} />
+                        </span>
+                        <div>
+                          <dt>Actual Start</dt>
+                          <dd>{timeLabel(startedAt)}</dd>
+                        </div>
+                      </div>
+                      <div className={styles.scheduleItem}>
+                        <span className={`${styles.scheduleIcon} ${styles.scheduleIconInfo}`}>
+                          <Flag size={19} />
+                        </span>
+                        <div>
+                          <dt>Expected Arrival</dt>
+                          <dd>{timeLabel(lastScheduled)}</dd>
+                        </div>
+                      </div>
+                      {endedAt && (
+                        <div className={styles.scheduleItem}>
+                          <span className={`${styles.scheduleIcon} ${styles.scheduleIconDone}`}>
+                            <Check size={19} />
+                          </span>
+                          <div>
+                            <dt>Actual End</dt>
+                            <dd>{timeLabel(endedAt)}</dd>
+                          </div>
+                        </div>
+                      )}
+                    </dl>
+
+                    <div className={styles.actionBar} aria-label="Journey actions">
+                      {status === "Scheduled" && (
+                        <button
+                          type="button"
+                          className={styles.completeAction}
+                          disabled={busy}
+                          onClick={() => setDialog("start")}
+                        >
+                          <Play size={16} fill="currentColor" /> Start Journey
+                        </button>
+                      )}
+                      {status === "Delayed" && (
+                        <button
+                          type="button"
+                          className={styles.completeAction}
+                          disabled={busy}
+                          onClick={() => perform(() => transportApi.startRoute(route.route_id), "Journey resumed")}
+                        >
+                          <Play size={16} fill="currentColor" /> Resume Journey
+                        </button>
+                      )}
+                      {["Starting Soon", "Running", "At Stop"].includes(status) && (
+                        <button
+                          type="button"
+                          className={styles.secondaryAction}
+                          aria-label="Mark Delayed"
+                          disabled={busy}
+                          onClick={() => setDialog("delay")}
+                        >
+                          <Pause size={16} /> Pause
+                        </button>
+                      )}
+                      {trip?.status === "in_progress" && (
+                        <button
+                          type="button"
+                          className={styles.completeAction}
+                          disabled={busy || !endJourneyAvailable}
+                          title={endJourneyAvailable
+                            ? "Complete this journey"
+                            : "Record every pending student activity before completing the journey."}
+                          onClick={() => setDialog("end")}
+                        >
+                          <CheckCircle2 size={16} /> Complete Journey
+                        </button>
+                      )}
+                      {status === "Completed" && (
+                        <span className={styles.terminalAction}><CheckCircle2 size={17} /> Journey Completed</span>
+                      )}
+                      {status === "Cancelled" && (
+                        <span className={styles.terminalAction}>Journey Cancelled</span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className={styles.heroMeta}>
-                    <div className={styles.metaChip}>
-                      <span>Vehicle</span>
-                      <strong>{route.vehicle || "Not assigned"}</strong>
-                    </div>
-                    <div className={styles.metaChip}>
-                      <span>Reg</span>
-                      <strong>{route.registration_no || route.registration || route.plate_number || "—"}</strong>
-                    </div>
-                    <div className={styles.metaChip}>
-                      <span>Scheduled Start</span>
-                      <strong>{timeLabel(firstScheduled)}</strong>
-                    </div>
-                    <div className={styles.metaChip}>
-                      <span>Expected Arrival</span>
-                      <strong>{timeLabel(lastScheduled)}</strong>
-                    </div>
-                  </div>
+                  {ACTIVE_STATUSES.has(status) && (
+                    <p className={styles.manualStatus}>Manual Pilot updates · no GPS tracking</p>
+                  )}
                 </section>
 
                 <section className={styles.routePanel} aria-labelledby="route-progress-heading">
                   <div className={styles.sectionHeading}>
-                    <div>
-                      <h2 id="route-progress-heading">Route Progress</h2>
-                    </div>
-                    <div className={styles.updated}>
-                      <span><Clock3 size={14} /> Updated: {dateTimeLabel(lastUpdated)}</span>
-                      <button type="button" className={styles.refreshButton} onClick={refetch} disabled={loading} aria-label="Refresh journey status">
-                        <RefreshCw size={17} aria-hidden="true" />
-                      </button>
+                    <h2 id="route-progress-heading">
+                      Route Progress <span className={styles.headingCount}>({stops.length} Stops)</span>
+                    </h2>
+                    <div className={styles.etaBox}>
+                      <Clock3 size={16} aria-hidden="true" />
+                      ETA to next stop: <strong>{etaLabel}</strong>
                     </div>
                   </div>
                   {stale && ACTIVE_STATUSES.has(status) && (
@@ -604,55 +772,88 @@ export default function VehicleCurrentStatus() {
                       This status was last updated over five minutes ago. Refresh before acting.
                     </div>
                   )}
-                  <div className={styles.routeScroller} tabIndex={0} aria-label="Scrollable route timeline">
-                    <div className={styles.routeTrack}>
-                      <div className={`${styles.node} ${status !== "Scheduled" ? styles.done : styles.upcoming}`}>
-                        <span className={styles.marker}><MapPin size={21} /></span>
-                        <span className={styles.nodeName}>A</span>
-                        <small>{originName}</small>
-                      </div>
-                      <RouteConnector complete={status !== "Scheduled" && currentStopIndex > 0} current={currentStopIndex === 0} />
-                      {stops.map((stop, index) => {
-                        const state = progressFor(stop, journey, students, activityMode);
-                        const current = index === currentStopIndex && ACTIVE_STATUSES.has(status) && !state.complete;
-                        const tone = current ? styles.current : state.complete ? styles.done : styles.upcoming;
-                        return (
-                          <div className={styles.nodeWrap} key={stop.stop_id}>
-                            <div className={`${styles.node} ${tone}`}>
-                              <span className={styles.marker}>
-                                {current ? <Bus size={20} /> : state.complete ? <Check size={17} /> : <MapPin size={16} />}
-                              </span>
-                              {current && <span className={styles.busLabel}><Bus size={18} /></span>}
-                              <span className={styles.nodeName}>Stop {index + 1}</span>
-                              <small>
-                                {stop.stop_name}
-                              </small>
-                              {(stop.pickup_time || stop.drop_time) && (
-                                <span className={styles.nodeTime}>{timeLabel(stop.pickup_time || stop.drop_time)}</span>
-                              )}
+                  <div className={styles.routeBody}>
+                    <div className={styles.routeScroller} tabIndex={0} aria-label="Scrollable route timeline">
+                      <div className={styles.routeTrack}>
+                        <div className={`${styles.node} ${status !== "Scheduled" ? styles.done : styles.upcoming}`}>
+                          <span className={styles.marker}><Check size={18} /></span>
+                          <span className={styles.nodeName}>A</span>
+                          <small>{originName}</small>
+                        </div>
+                        <RouteConnector complete={status !== "Scheduled" && currentStopIndex > 0} current={currentStopIndex === 0} />
+                        {stops.map((stop, index) => {
+                          const state = progressFor(stop, journey, students, activityMode);
+                          const scheduledTime = (activityMode === "pickup" ? stop.pickup_time : stop.drop_time) ||
+                            stop.pickup_time || stop.drop_time;
+                          const current = index === currentStopIndex && ACTIVE_STATUSES.has(status) && !state.complete;
+                          const tone = current ? styles.current : state.complete ? styles.done : styles.upcoming;
+                          return (
+                            <div className={styles.nodeWrap} key={stop.stop_id}>
+                              <div className={`${styles.node} ${tone}`}>
+                                <span className={styles.marker}>
+                                  {current ? <MapPin size={18} /> : state.complete ? <Check size={17} /> : <MapPin size={16} />}
+                                </span>
+                                <span className={styles.nodeName}>Stop {index + 1}</span>
+                                <small>{stop.stop_name}</small>
+                                {current && <span className={styles.currentTag}>(Current)</span>}
+                                {scheduledTime && (
+                                  <span className={styles.nodeTime}>{timeLabel(scheduledTime)}</span>
+                                )}
+                              </div>
+                              <RouteConnector
+                                complete={state.complete}
+                                current={currentStopIndex === index + 1 && ACTIVE_STATUSES.has(status)}
+                              />
                             </div>
-                            <RouteConnector
-                              complete={state.complete}
-                              current={currentStopIndex === index + 1 && ACTIVE_STATUSES.has(status)}
-                            />
-                          </div>
-                        );
-                      })}
-                      <div className={`${styles.node} ${status === "Completed" ? styles.done : styles.destination}`}>
-                        <span className={styles.marker}><Flag size={20} /></span>
-                        <span className={styles.nodeName}>B</span>
-                        <small>{destinationName}</small>
-                        <span className={styles.nodeTime}>{route.school_address || "Destination"}</span>
+                          );
+                        })}
+                        <div className={`${styles.node} ${status === "Completed" ? styles.done : styles.destination}`}>
+                          <span className={styles.marker}><Flag size={18} /></span>
+                          <span className={styles.nodeName}>B</span>
+                          <small>{destinationName}</small>
+                          <span className={styles.nodeTime}>{timeLabel(lastScheduled)}</span>
+                        </div>
                       </div>
                     </div>
+
+                    <div className={styles.mapPreview}>
+                      <svg className={styles.mapCanvas} viewBox="0 0 220 130" aria-hidden="true" focusable="false">
+                        <rect width="220" height="130" fill="#eef2ef" />
+                        <path d="M0 38 H220" stroke="#dfe6e2" strokeWidth="11" />
+                        <path d="M0 98 H220" stroke="#dfe6e2" strokeWidth="7" />
+                        <path d="M72 0 V130" stroke="#e6ebe8" strokeWidth="9" />
+                        <path d="M154 0 V130" stroke="#e6ebe8" strokeWidth="6" />
+                        <path
+                          d="M14 102 C56 98, 62 58, 108 56 S172 34, 206 30"
+                          fill="none"
+                          stroke="#1e88e5"
+                          strokeWidth="4"
+                          strokeLinecap="round"
+                        />
+                        <circle cx="14" cy="102" r="5" fill="#1e88e5" />
+                        <circle cx="108" cy="56" r="6" fill="#1e88e5" stroke="#fff" strokeWidth="2" />
+                        <circle cx="206" cy="30" r="6" fill="#e53935" stroke="#fff" strokeWidth="2" />
+                      </svg>
+                      <a
+                        className={styles.mapLink}
+                        href={mapHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <MapIcon size={15} aria-hidden="true" /> View Map
+                      </a>
+                    </div>
                   </div>
+
                   <div className={styles.routeStats}>
-                    <span><strong>{stops.length}</strong> Total stops</span>
-                    <span><strong>{completedStops}</strong> Completed</span>
-                    <span><strong>{Math.max(0, stops.length - completedStops - (isAtStop ? 1 : 0))}</strong> Upcoming</span>
-                    <span><strong>{currentStop?.stop_name || (status === "Scheduled" ? "Not started" : "—")}</strong> Current stop</span>
-                    <span><strong>{nextStop?.stop_name || "Destination"}</strong> Next stop</span>
-                    <span><strong>{timeLabel(lastScheduled)}</strong> Expected arrival</span>
+                    <span>Total stops <strong>{stops.length}</strong></span>
+                    <span>Completed <strong>{completedStops}</strong></span>
+                    <span>Upcoming <strong>{Math.max(0, stops.length - completedStops - (isAtStop ? 1 : 0))}</strong></span>
+                    <span>Current stop <strong>{currentStop?.stop_name || (status === "Scheduled" ? "Not started" : "—")}</strong></span>
+                    <span>Next stop <strong>{nextStop?.stop_name || "Destination"}</strong></span>
+                    <span className={styles.updated}>
+                      <Clock3 size={13} aria-hidden="true" /> Updated: {dateTimeLabel(lastUpdated)}
+                    </span>
                   </div>
                 </section>
 
@@ -664,43 +865,49 @@ export default function VehicleCurrentStatus() {
                 >
                   <div className={styles.sectionHeading}>
                     <div>
-                      <h2 id="student-activity-heading">{activityMode === "pickup" ? "Pickup Student Activity" : "Drop Student Activity"}</h2>
-                      {activeStop && (
-                        <p>
-                          {activeStop.stop_name} · Scheduled {timeLabel(activityMode === "pickup" ? activeStop.pickup_time : activeStop.drop_time)} · Arrived {timeLabel(activeProgress.arrivedAt)}
-                        </p>
-                      )}
+                      <h2 id="student-activity-heading">
+                        Student Activity{activeStop ? ` – ${activeStop.stop_name} (Stop ${currentStopIndex + 1})` : ""}
+                      </h2>
+                      <p className={styles.sectionMeta}>
+                        {activityMode === "pickup" ? "Pickup Student Activity" : "Drop Student Activity"}
+                        {activeStop && (
+                          <> · Scheduled {timeLabel(activityMode === "pickup" ? activeStop.pickup_time : activeStop.drop_time)} · Arrived {timeLabel(activeProgress.arrivedAt)}</>
+                        )}
+                      </p>
+                    </div>
+                    <div className={styles.studentFilters}>
+                      <select
+                        value={studentFilter}
+                        onChange={(event) => setStudentFilter(event.target.value)}
+                        aria-label="Filter student activity"
+                      >
+                        <option value="current">Current Stop{activeStop ? ` (Stop ${currentStopIndex + 1})` : ""}</option>
+                        <option value="all">All Stops</option>
+                        <option value="pending">Pending ({students.filter((student) => hasPendingActivity(student)).length})</option>
+                      </select>
+                      <ChevronDown size={15} aria-hidden="true" />
                     </div>
                   </div>
-                  <div className={styles.activityToolbar}>
-                    <div className={styles.studentFilters} role="group" aria-label="Filter student activity">
-                      <button type="button" className={studentFilter === "current" ? styles.filterActive : ""} aria-pressed={studentFilter === "current"} onClick={() => setStudentFilter("current")}>
-                        Current Stop{activeStop ? ` (Stop ${currentStopIndex + 1})` : ""}
-                      </button>
-                      <button type="button" className={studentFilter === "all" ? styles.filterActive : ""} aria-pressed={studentFilter === "all"} onClick={() => setStudentFilter("all")}>
-                        All Stops
-                      </button>
-                      <button type="button" className={studentFilter === "pending" ? styles.filterActive : ""} aria-pressed={studentFilter === "pending"} onClick={() => setStudentFilter("pending")}>
-                        Pending ({students.filter((student) => hasPendingActivity(student)).length})
-                      </button>
+
+                  <div className={styles.statGrid}>
+                    <div className={`${styles.statTile} ${styles.statExpected}`}>
+                      <span className={styles.statIcon}><Users size={18} /></span>
+                      <div><strong>{expectedCount}</strong><span>Expected</span></div>
                     </div>
-                    <div className={styles.activityCounts} aria-label="Current stop student activity summary">
-                      <span><Users size={17} /> {currentStopStudents.length} Students</span>
-                      <span className={styles.countDivider} />
-                      {activityMode === "pickup" ? (
-                        <>
-                          <span className={styles.countDone}><Check size={17} /> {pickedActivityCount} Picked</span>
-                          <span className={styles.countAbsent}><X size={15} /> {absentActivityCount} Absent</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className={styles.countDone}><Check size={17} /> {droppedActivityCount} Dropped</span>
-                          <span className={styles.countAbsent}><X size={15} /> {absentActivityCount} Absent</span>
-                        </>
-                      )}
-                      <span className={styles.countPending}><Hourglass size={16} /> {pendingActivityCount} Pending</span>
+                    <div className={`${styles.statTile} ${styles.statBoarded}`}>
+                      <span className={styles.statIcon}><Check size={18} /></span>
+                      <div><strong>{boardedCount}</strong><span>{activityMode === "pickup" ? "Boarded" : "Dropped"}</span></div>
+                    </div>
+                    <div className={`${styles.statTile} ${styles.statPending}`}>
+                      <span className={styles.statIcon}><Hourglass size={17} /></span>
+                      <div><strong>{pendingCount}</strong><span>Pending</span></div>
+                    </div>
+                    <div className={`${styles.statTile} ${styles.statAbsent}`}>
+                      <span className={styles.statIcon}><X size={18} /></span>
+                      <div><strong>{absentCount}</strong><span>Absent</span></div>
                     </div>
                   </div>
+
                   {stops.length ? (
                     visibleStudents.length ? (
                       <div className={styles.studentTableScroller}>
@@ -709,17 +916,8 @@ export default function VehicleCurrentStatus() {
                             <tr>
                               <th scope="col">Student</th>
                               <th scope="col">Class</th>
-                              {activityMode === "pickup" ? (
-                                <>
-                                  <th scope="col">Pickup</th>
-                                  <th scope="col">Pickup Time</th>
-                                </>
-                              ) : (
-                                <>
-                                  <th scope="col">Drop</th>
-                                  <th scope="col">Drop Time</th>
-                                </>
-                              )}
+                              <th scope="col">Status</th>
+                              <th scope="col">{activityMode === "pickup" ? "Boarded At" : "Dropped At"}</th>
                               <th scope="col">Action</th>
                             </tr>
                           </thead>
@@ -738,51 +936,93 @@ export default function VehicleCurrentStatus() {
                               const activityPending = activityMode === "pickup"
                                 ? student.status === "pending"
                                 : !["dropped", "drop_not_recorded"].includes(student.status);
+                              const absent = activityMode === "pickup"
+                                ? student.status === "did_not_board"
+                                : student.status === "drop_not_recorded";
                               const scheduledTime = activityMode === "pickup"
                                 ? activityStop?.pickup_time
                                 : activityStop?.drop_time;
                               const actualTime = activityMode === "pickup"
                                 ? student.tripStudent?.boarding_at || student.picked_at || student.pickup_recorded_at || student.boarding_at
                                 : student.tripStudent?.drop_at || student.dropped_at || student.drop_recorded_at || student.drop_at;
+                              const contact = student.guardian_phone || student.parent_phone || student.phone || student.contact_no;
+                              const studentName = student.student_name || `Student #${student.student_id}`;
+                              const expanded = expandedStudentId === student.student_id;
                               return (
-                                <tr key={student.student_id}>
-                                  <td data-label="Student"><strong>{student.student_name || `Student #${student.student_id}`}</strong></td>
-                                  <td data-label="Class">{student.class_name || student.grade_level || student.class || "—"}</td>
-                                  <td data-label={activityMode === "pickup" ? "Pickup" : "Drop"}>
-                                    <span className={`${styles.activityStatus} ${["did_not_board", "drop_not_recorded"].includes(student.status) ? styles.activityAbsent : activityDone ? styles.activityDone : styles.activityPending}`}>
-                                      {["did_not_board", "drop_not_recorded"].includes(student.status) ? <X size={15} /> : activityDone ? <Check size={15} /> : <Hourglass size={14} />}
+                                <Fragment key={student.student_id}>
+                                  <tr>
+                                    <td data-label="Student">
+                                      <div className={styles.studentCell}>
+                                        <span className={styles.avatar} aria-hidden="true">{initials(studentName)}</span>
+                                        <strong>{studentName}</strong>
+                                      </div>
+                                    </td>
+                                    <td data-label="Class">{student.class_name || student.grade_level || student.class || "—"}</td>
+                                    <td data-label="Status">
+                                      <span className={`${styles.activityStatus} ${["did_not_board", "drop_not_recorded"].includes(student.status) ? styles.activityAbsent : activityDone ? styles.activityDone : styles.activityPending}`}>
+                                        {["did_not_board", "drop_not_recorded"].includes(student.status) ? <X size={14} /> : activityDone ? <Check size={14} /> : <Hourglass size={13} />}
                                         {activityDone
                                           ? ["did_not_board", "drop_not_recorded"].includes(student.status)
                                             ? "Absent"
                                             : activityMode === "pickup" ? "Picked" : "Dropped"
                                           : "Pending"}
-                                    </span>
-                                  </td>
-                                  <td data-label={activityMode === "pickup" ? "Pickup Time" : "Drop Time"}>
-                                    {activityDone ? timeLabel(actualTime || scheduledTime) : timeLabel(scheduledTime)}
-                                  </td>
-                                  <td data-label="Action">
-                                    {activityPending && activityMode === "pickup" && canPickUp ? (
-                                      <div className={styles.studentActions}>
-                                        <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "picked")}>
-                                          <Check size={15} /> Mark Picked Up
+                                      </span>
+                                    </td>
+                                    <td data-label={activityMode === "pickup" ? "Boarded At" : "Dropped At"}>
+                                      {activityDone && !absent ? timeLabel(actualTime) : "—"}
+                                    </td>
+                                    <td data-label="Action">
+                                      <div className={styles.rowActions}>
+                                        {contact && (
+                                          <a className={styles.iconAction} href={`tel:${contact}`} aria-label={`Call ${studentName}`}>
+                                            <Phone size={15} aria-hidden="true" />
+                                          </a>
+                                        )}
+                                        <button
+                                          type="button"
+                                          className={styles.iconAction}
+                                          aria-label={`Show details for ${studentName}`}
+                                          aria-expanded={expanded}
+                                          onClick={() => setExpandedStudentId(expanded ? null : student.student_id)}
+                                        >
+                                          <Info size={15} aria-hidden="true" />
                                         </button>
-                                        <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "did_not_board")}>
-                                          <X size={15} /> Mark Absent
-                                        </button>
+                                        {activityPending && activityMode === "pickup" && canPickUp && (
+                                          <div className={styles.studentActions}>
+                                            <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "picked")}>
+                                              <Check size={14} /> Mark Picked Up
+                                            </button>
+                                            <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "did_not_board")}>
+                                              <X size={14} /> Mark Absent
+                                            </button>
+                                          </div>
+                                        )}
+                                        {activityPending && activityMode === "drop" && canDropOff && (
+                                          <div className={styles.studentActions}>
+                                            <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "dropped")}>
+                                              <Check size={14} /> Mark Dropped
+                                            </button>
+                                            <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "absent")}>
+                                              <X size={14} /> Mark Absent
+                                            </button>
+                                          </div>
+                                        )}
                                       </div>
-                                    ) : activityPending && activityMode === "drop" && canDropOff ? (
-                                      <div className={styles.studentActions}>
-                                        <button type="button" className={styles.studentAction} disabled={busy} onClick={() => updateStudent(student, "dropped")}>
-                                          <Check size={15} /> Mark Dropped
-                                        </button>
-                                        <button type="button" className={`${styles.studentAction} ${styles.absentAction}`} disabled={busy} onClick={() => updateStudent(student, "absent")}>
-                                          <X size={15} /> Mark Absent
-                                        </button>
-                                      </div>
-                                    ) : "—"}
-                                  </td>
-                                </tr>
+                                    </td>
+                                  </tr>
+                                  {expanded && (
+                                    <tr className={styles.detailRow}>
+                                      <td colSpan={5}>
+                                        <dl>
+                                          <div><dt>Stop</dt><dd>{activityStop?.stop_name || "—"}</dd></div>
+                                          <div><dt>Scheduled</dt><dd>{timeLabel(scheduledTime)}</dd></div>
+                                          <div><dt>Recorded</dt><dd>{actualTime ? timeLabel(actualTime) : "—"}</dd></div>
+                                          <div><dt>Guardian</dt><dd>{contact || "Not on file"}</dd></div>
+                                        </dl>
+                                      </td>
+                                    </tr>
+                                  )}
+                                </Fragment>
                               );
                             })}
                           </tbody>
@@ -799,78 +1039,60 @@ export default function VehicleCurrentStatus() {
 
               <aside className={styles.sideColumn}>
                 <section className={styles.summaryPanel} aria-label="Journey summary">
-                  <h3>Journey Summary</h3>
-                  <div className={styles.summaryGrid}>
-                    <div className={styles.summaryMetric}>
-                      <span>Expected</span>
-                      <strong>{students.length}</strong>
-                    </div>
-                    <div className={styles.summaryMetric}>
-                      <span>{activityMode === "pickup" ? "Boarded" : "Dropped"}</span>
-                      <strong>{students.filter((student) => student.status === "picked" || student.status === "dropped").length}</strong>
-                    </div>
-                    <div className={styles.summaryMetric}>
-                      <span>Pending</span>
-                      <strong>{students.filter((student) => student.status === "pending").length}</strong>
-                    </div>
-                    <div className={styles.summaryMetric}>
-                      <span>Absent</span>
-                      <strong>{students.filter((student) => ["did_not_board", "drop_not_recorded"].includes(student.status)).length}</strong>
-                    </div>
+                  <div className={styles.panelHeading}>
+                    <span className={styles.panelIcon}><BarChart3 size={17} /></span>
+                    <h3>Journey Summary</h3>
                   </div>
-                  <div className={styles.currentStopCard}>
-                    <span>Current stop</span>
-                    <strong>{currentStop?.stop_name || (status === "Scheduled" ? "Not started" : "—")}</strong>
-                  </div>
+                  <dl className={styles.summaryList}>
+                    <div><dt>Total Students</dt><dd>{expectedCount}</dd></div>
+                    <div className={styles.summaryBoarded}><dt>Boarded</dt><dd>{boardedCount}</dd></div>
+                    <div className={styles.summaryPending}><dt>Pending</dt><dd>{pendingCount}</dd></div>
+                    <div className={styles.summaryAbsent}><dt>Absent</dt><dd>{absentCount}</dd></div>
+                    <div><dt>Completed Stops</dt><dd>{completedStops} / {stops.length}</dd></div>
+                    <div className={styles.summaryCurrentStop}><dt>Current Stop</dt><dd>{currentStop?.stop_name || (status === "Scheduled" ? "Not started" : "—")}</dd></div>
+                    {duration != null && <div><dt>Duration</dt><dd>{duration} min</dd></div>}
+                  </dl>
                 </section>
 
-                {journey?.history?.length > 0 && (
-                  <section className={styles.history} aria-label="Recent journey events">
-                    <h3>Journey history</h3>
-                    <ol>
-                      {[...journey.history].reverse().map((item) => (
-                        <li key={item.history_id}>
-                          <strong>{item.action || `${item.from_status || "Created"} → ${item.to_status}`}</strong>
-                          <span>
-                            {dateTimeLabel(item.changed_at)}
-                            {item.changed_by_name ? ` · ${item.changed_by_name}` : item.changed_by ? ` · User #${item.changed_by}` : ""}
-                            {item.reason ? ` · ${item.reason}` : ""}
-                          </span>
-                        </li>
-                      ))}
+                <section className={styles.history} aria-label="Journey history">
+                  <div className={styles.panelHeading}>
+                    <span className={styles.panelIcon}><ClipboardList size={17} /></span>
+                    <h3 id="journey-log-title">Journey Log</h3>
+                    {journeyLog.length > 4 && (
+                      <button
+                        type="button"
+                        className={styles.viewAll}
+                        aria-expanded={logExpanded}
+                        onClick={() => setLogExpanded((value) => !value)}
+                      >
+                        {logExpanded ? "Show less" : "View All"}
+                      </button>
+                    )}
+                  </div>
+                  {visibleLog.length ? (
+                    <ol className={styles.logList}>
+                      {visibleLog.map((item) => {
+                        const current = ACTIVE_STATUSES.has(status) && item.key === journeyLog.at(-1)?.key;
+                        return (
+                          <li key={item.key} className={current ? styles.logCurrent : ""}>
+                            <span className={styles.logMarker} aria-hidden="true">
+                              {current ? <MapPin size={13} /> : <Check size={13} />}
+                            </span>
+                            <span className={styles.logTime}>{timeLabel(item.at)}</span>
+                            <span className={styles.logLabel}>
+                              {item.label}
+                              {current && <em> (Current)</em>}
+                            </span>
+                          </li>
+                        );
+                      })}
                     </ol>
-                  </section>
-                )}
+                  ) : (
+                    <p className={styles.logEmpty}>Journey events will appear here once the journey starts.</p>
+                  )}
+                </section>
               </aside>
             </div>
-
-            <section className={styles.actionBar} aria-label="Journey actions">
-              {status === "Scheduled" && (
-                <button type="button" className={`${styles.primaryAction} btn primary`} disabled={busy} onClick={() => setDialog("start")}>
-                  <Bus size={18} /> Start Journey
-                </button>
-              )}
-              {status === "Delayed" && (
-                <button type="button" className={`${styles.primaryAction} btn primary`} disabled={busy} onClick={() => perform(() => transportApi.startRoute(route.route_id), "Journey resumed")}>
-                  Resume Journey
-                </button>
-              )}
-              {["Running", "At Stop"].includes(status) && (
-                <button type="button" className={`btn ghost ${styles.delayAction}`} disabled={busy} onClick={() => setDialog("delay")}>
-                  Mark Delayed
-                </button>
-              )}
-              {endJourneyAvailable && (
-                <button type="button" className={`${styles.primaryAction} btn primary`} disabled={busy} onClick={() => setDialog("end")}>
-                  End Journey
-                </button>
-              )}
-              {status === "Completed" && <span className={styles.terminalAction}><Check size={17} /> Journey Completed</span>}
-              {status === "Cancelled" && <span className={styles.terminalAction}>Journey Cancelled</span>}
-              {ACTIVE_STATUSES.has(status) && (
-                <span className={styles.manualStatus}>Manual Pilot updates · no GPS tracking</span>
-              )}
-            </section>
 
             <ConfirmationDialog
               kind={dialog}
