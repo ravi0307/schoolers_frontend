@@ -75,7 +75,7 @@ test("trip detail prefers historical snapshots and explicitly maps legacy route 
   });
 });
 
-test("pilot completed trip cards expand inline and load pilot detail plus route stops", () => {
+test("pilot completed trip cards open a trip details drawer and load pilot detail plus route stops", () => {
   const page = source("src/pages/pilot/PilotTrips.jsx");
   const styles = source("src/pages/pilot/PilotTrips.module.css");
 
@@ -89,14 +89,19 @@ test("pilot completed trip cards expand inline and load pilot detail plus route 
   assert.match(page, /transportApi\.listRouteStudents\(trip\.route_id\)/);
   assert.match(page, /isCurrentRouteRoster/);
   assert.match(page, /not a historical snapshot/);
-  assert.match(page, /STOPS TRACKING/);
+  assert.match(page, /Stops &amp; Timing/);
+  assert.match(page, /Student Activity/);
   assert.match(page, /STUDENTS \(\{students\.length\} EXPECTED · \{boarded\} BOARDED · \{absentOrMissing\} ABSENT\/MISSING\)/);
   assert.match(page, /aria-label="Stop logged"/);
-  assert.match(page, /Total Time:/);
+  assert.match(page, /Duration/);
   assert.match(page, /student\.boarding_at/);
   assert.match(page, /student\.drop_at/);
+  assert.match(page, /drawerPanel/);
+  assert.match(page, /stopStepper/);
   assert.match(styles, /\.expandedDetails\s*\{[^}]*background:\s*#f8fbfc/s);
   assert.match(styles, /\.detailsTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
+  assert.match(styles, /\.drawerPanel\s*\{[^}]*position:\s*fixed/s);
+  assert.match(styles, /\.stopStepper\s*\{/);
   assert.match(styles, /\.refreshRow\s*\{/);
 });
 
