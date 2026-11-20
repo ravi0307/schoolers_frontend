@@ -339,7 +339,9 @@ function PilotTripDetails({ trip }) {
     };
   });
   const currentIndex = stopRows.findIndex((row) => !row.logged);
-  const allStopsLogged = stopRows.length > 0 && currentIndex === -1;
+  // A route with no scheduled stops still has a destination — the trip ends
+  // when the pilot marks it finished, so don't leave it pending forever.
+  const allStopsLogged = stopRows.length === 0 || currentIndex === -1;
   const destinationDone = allStopsLogged && Boolean(details.ended_at);
   const destinationTime = details.ended_at ? clockTime(details.ended_at) : null;
 
