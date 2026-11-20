@@ -1,12 +1,17 @@
 /** Status pill tone mapping */
 export const statusPill = (status) => {
-  const map = { completed: "ok", cancelled: "mute", ongoing: "info" };
+  const map = { completed: "ok", cancelled: "mute", in_progress: "warn", ongoing: "info" };
   return map[status] || "mute";
 };
 
 /** Status enum -> human label */
 export const statusLabel = (status) => {
-  const map = { completed: "Completed", cancelled: "Cancelled", ongoing: "Ongoing" };
+  const map = {
+    completed: "Completed",
+    cancelled: "Cancelled",
+    in_progress: "Incomplete",
+    ongoing: "Ongoing",
+  };
   return map[status] || status || "—";
 };
 

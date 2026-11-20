@@ -1,5 +1,15 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { Bus, Check, Clock3, X } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Bus,
+  CalendarDays,
+  Check,
+  Clock3,
+  ClipboardCheck,
+  Navigation,
+  Search,
+  Users,
+  X,
+} from "lucide-react";
 import PilotShell from "../../components/layout/PilotShell";
 import PageHeader from "../../components/ui/PageHeader";
 import { useApi } from "../../hooks/useApi";
@@ -20,15 +30,38 @@ import styles from "./PilotTrips.module.css";
 /**
  * My Trips: a pilot's own record of what they drove.
  *
- * Trip details are read-only. Selecting a completed trip opens a right-side
- * drawer so a pilot can review the operational record and student outcomes
- * without leaving the trip list.
+ * The page mirrors the pilot portal design: range chips, a summary strip,
+ * search and filters, then a table of trips. Selecting a trip opens a
+ * right-side drawer with the operational record and student outcomes.
  */
 
+const TRIPS_PER_PAGE = 5;
+
 const RANGES = [
-  { key: "week", label: "Last 7 days", days: 7 },
-  { key: "month", label: "Last 30 days", days: 30 },
-  { key: "term", label: "Last 90 days", days: 90 },
+  { key: "7", label: "Last 7 days", days: 7 },
+  { key: "30", label: "Last 30 days", days: 30 },
+  { key: "90", label: "Last 90 days", days: 90 },
+];
+
+const TYPE_OPTIONS = [
+  { value: "all", label: "All Types" },
+  { value: "pickup", label: "Pickup" },
+  { value: "drop", label: "Drop" },
+];
+
+const STATUS_OPTIONS = [
+  { value: "all", label: "All Statuses" },
+  { value: "completed", label: "Completed" },
+  { value: "in_progress", label: "Incomplete" },
+  { value: "cancelled", label: "Cancelled" },
+];
+
+const STAT_CARDS = [
+  { key: "total", label: "Total trips", Icon: Users, tone: "blue" },
+  { key: "pickup", label: "Pickup", Icon: ClipboardCheck, tone: "green" },
+  { key: "drop", label: "Drop", Icon: Navigation, tone: "violet" },
+  { key: "completed", label: "Completed", Icon: Check, tone: "green" },
+  { key: "incomplete", label: "Incomplete", Icon: X, tone: "red" },
 ];
 
 function daysAgo(n) {
@@ -77,6 +110,13 @@ function minutesOf(value) {
   return Number.isNaN(date.getTime()) ? null : date.getHours() * 60 + date.getMinutes();
 }
 
+/**
+ * Scheduled times come from the route plan while actual times come from the
+ * trip log, so a large gap usually means the trip ran off its plan rather than
+ * "the pilot was four hours late". Only report a variance we can trust.
+ */
+const MAX_REPORTED_VARIANCE = 60;
+
 function variance(scheduled, actual) {
   if (!scheduled || !actual) return "—";
   const planned = minutesOf(scheduled);
@@ -84,7 +124,25 @@ function variance(scheduled, actual) {
   if (planned === null || arrived === null) return "—";
   const delta = arrived - planned;
   if (!delta) return "On time";
+  if (Math.abs(delta) > MAX_REPORTED_VARIANCE) return "";
   return `${Math.abs(delta)} min ${delta > 0 ? "late" : "early"}`;
+}
+
+function directionLabel(trip) {
+  if (trip.direction) return trip.direction[0].toUpperCase() + trip.direction.slice(1);
+  return trip.trip_type || "Trip";
+}
+
+function tripWindow(trip) {
+  if (!trip.started_at && !trip.ended_at) return "—";
+  if (!trip.ended_at) return clockTime(trip.started_at);
+  if (!trip.started_at) return clockTime(trip.ended_at);
+  return `${clockTime(trip.started_at)} – ${clockTime(trip.ended_at)}`;
+}
+
+function tripDuration(trip) {
+  const minutes = elapsedMinutes(trip.started_at, trip.ended_at);
+  return minutes === null ? "—" : formatDuration(minutes) || "—";
 }
 
 function boardingLabel(status) {
@@ -212,7 +270,10 @@ function PilotTripDetails({ trip }) {
     .sort((left, right) => (left[scheduledOrderKey] || 0) - (right[scheduledOrderKey] || 0));
   const boarded = students.filter((student) => student.boarding_status === "picked").length;
   const absentOrMissing = students.filter((student) => student.boarding_status !== "picked").length;
+  const dropped = students.filter((student) => student.drop_status === "dropped").length;
   const duration = elapsedMinutes(details.started_at, details.ended_at);
+  const driver = details.driver_name || trip.driver_name;
+  const vehicle = details.vehicle || trip.vehicle || "School Bus";
 
   const stopRows = routeStops.map((stop, index) => {
     const stopId = stop[configuredStopIdKey] ?? stop.stop_id;
@@ -232,6 +293,7 @@ function PilotTripDetails({ trip }) {
       scheduled: stop[scheduledTimeKey],
       actual: visits[0],
       logged: matchingStudents.length > 0,
+      count: matchingStudents.length,
       index,
     };
   });
@@ -246,8 +308,9 @@ function PilotTripDetails({ trip }) {
     {
       key: "route-origin",
       name: isDrop ? "School (Origin)" : "Route Origin",
-      meta: "—",
+      meta: details.started_at ? `Departed ${clockTime(details.started_at)}` : "—",
       state: details.started_at ? "done" : "pending",
+      count: boarded,
     },
     ...stopRows.map((row) => {
       const state = row.logged
@@ -263,6 +326,7 @@ function PilotTripDetails({ trip }) {
           ? `${clockTime(row.actual) || clockTime(row.scheduled)}${delta && delta !== "—" ? ` (${delta})` : ""}`
           : `${clockTime(row.scheduled)} (${state === "current" ? "On time" : "Pending"})`,
         state,
+        count: row.count,
       };
     }),
     {
@@ -272,6 +336,7 @@ function PilotTripDetails({ trip }) {
         ? `${destinationTime}${destinationDone ? "" : " (Pending)"}`
         : "—",
       state: destinationDone ? "done" : "pending",
+      count: dropped,
     },
   ];
 
@@ -284,11 +349,23 @@ function PilotTripDetails({ trip }) {
         <div className={styles.tripIdentityText}>
           <b>{trip.route_name || `Route ${trip.route_id}`}</b>
           <span>
-            {formatTripDate(trip.trip_date)} • {details.vehicle || trip.vehicle || "School Bus"}
+            {formatTripDate(trip.trip_date)} • {vehicle}
           </span>
+          {driver && <span className={styles.tripIdentityDriver}>Driver · {driver}</span>}
         </div>
         <Pill tone={statusPill(trip.status)}>{statusLabel(trip.status)}</Pill>
       </div>
+
+      {details.cancellation_reason && (
+        <p className={`${styles.notice} ${styles.noticeWarn}`} role="note">
+          Cancelled: {details.cancellation_reason}
+        </p>
+      )}
+      {details.reopen_reason && (
+        <p className={styles.notice} role="note">
+          Reopened: {details.reopen_reason}
+        </p>
+      )}
 
       <div className={styles.timingRow}>
         <div className={styles.timingCell}>
@@ -314,7 +391,7 @@ function PilotTripDetails({ trip }) {
         </div>
       </div>
 
-      <div className={styles.drawerTabs} role="tablist" aria-label="Trip details sections">
+      <div className={styles.tabBar} role="tablist" aria-label="Trip details sections">
         <button
           type="button"
           role="tab"
@@ -347,25 +424,43 @@ function PilotTripDetails({ trip }) {
           className={styles.tabSection}
         >
           {stopRows.length ? (
-            <ol className={styles.stopStepper}>
-              {stepperNodes.map((node) => (
-                <li key={node.key} className={`${styles.stopStep} ${stopTone(node.state)}`}>
-                  {node.state === "done" ? (
-                    <span className={styles.stopMarker} role="img" aria-label="Stop logged">
-                      <Check size={12} strokeWidth={3} />
+            <>
+              <p className={styles.helperNote}>
+                {stopRows.length} scheduled stops · {stopRows.filter((row) => row.logged).length} recorded by the pilot
+              </p>
+              <ol className={styles.stopStepper}>
+                {stepperNodes.map((node) => (
+                  <li key={node.key} className={`${styles.stopStep} ${stopTone(node.state)}`}>
+                    {node.state === "done" ? (
+                      <span className={styles.stopMarker} role="img" aria-label="Stop logged">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    ) : (
+                      <span className={styles.stopMarker} aria-hidden="true">
+                        {node.state === "current" ? <span className={styles.stopDot} /> : null}
+                      </span>
+                    )}
+                    <span className={styles.stopBody}>
+                      <b className={styles.stopName}>{node.name}</b>
+                      <span className={styles.stopMeta}>{node.meta}</span>
                     </span>
-                  ) : (
-                    <span className={styles.stopMarker} aria-hidden="true">
-                      {node.state === "current" ? <span className={styles.stopDot} /> : null}
-                    </span>
-                  )}
-                  <span className={styles.stopBody}>
-                    <b className={styles.stopName}>{node.name}</b>
-                    <span className={styles.stopMeta}>{node.meta}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
+                    {node.count > 0 && (
+                      <span
+                        className={styles.stopCount}
+                        aria-label={`${node.count} student${node.count === 1 ? "" : "s"} recorded`}
+                      >
+                        {node.count}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+              {currentIndex !== -1 && details.ended_at && (
+                <p className={styles.rosterNotice} role="note">
+                  Stop outcomes stop at {stopRows[currentIndex].name}. Later stops show the scheduled plan because the pilot did not mark anyone there.
+                </p>
+              )}
+            </>
           ) : (
             <p className={styles.emptyDetails}>No scheduled stops are recorded for this route.</p>
           )}
@@ -383,29 +478,47 @@ function PilotTripDetails({ trip }) {
             </p>
           )}
           <h3 className={styles.sectionLabel}>
-            STUDENTS ({students.length} EXPECTED · {boarded} BOARDED · {absentOrMissing} ABSENT/MISSING)
+            {isDrop
+              ? <>STUDENTS ({students.length} EXPECTED · {dropped} DROPPED · {students.length - dropped} NOT RECORDED)</>
+              : <>STUDENTS ({students.length} EXPECTED · {boarded} BOARDED · {absentOrMissing} ABSENT/MISSING)</>}
           </h3>
           <div className={styles.detailsTableWrap}>
             <ul className={styles.studentList}>
-              {students.map((student) => (
-                <li key={student.student_id} className={styles.studentRow}>
-                  <div className={styles.studentIdentity}>
-                    <b>{student.student_name || `Student #${student.student_id}`}</b>
-                    <span>{student.class_name || student.grade_level || student.class || "—"}</span>
-                  </div>
-                  <div className={styles.studentOutcomes}>
-                    <span className={`${styles.outcomeBadge} ${outcomeTone(student.boarding_status, "boarding")}`}>
-                      {boardingLabel(student.boarding_status)}
-                    </span>
-                    {student.boarding_at && <span className={styles.outcomeTime}>{clockTime(student.boarding_at)}</span>}
-                    <span className={styles.outcomeSep} aria-hidden="true">→</span>
-                    <span className={`${styles.outcomeBadge} ${outcomeTone(student.drop_status, "drop")}`}>
-                      {dropLabel(student.drop_status)}
-                    </span>
-                    {student.drop_at && <span className={styles.outcomeTime}>{clockTime(student.drop_at)}</span>}
-                  </div>
-                </li>
-              ))}
+              {students.map((student) => {
+                const stopLine = [
+                  student.boarding_stop_name ? `Boarded at ${student.boarding_stop_name}` : null,
+                  student.drop_stop_name ? `Drop at ${student.drop_stop_name}` : null,
+                ].filter(Boolean).join(" · ");
+                const outcomes = isDrop
+                  ? [{ kind: "drop", status: student.drop_status, at: student.drop_at }]
+                  : [
+                      { kind: "boarding", status: student.boarding_status, at: student.boarding_at },
+                      ...(student.drop_status && student.drop_status !== "pending"
+                        ? [{ kind: "drop", status: student.drop_status, at: student.drop_at }]
+                        : []),
+                    ];
+                return (
+                  <li key={student.student_id} className={styles.studentRow}>
+                    <div className={styles.studentIdentity}>
+                      <b>{student.student_name || `Student #${student.student_id}`}</b>
+                      {stopLine && <span className={styles.studentStops}>{stopLine}</span>}
+                    </div>
+                    <div className={styles.studentOutcomes}>
+                      {outcomes.map((outcome, index) => (
+                        <Fragment key={outcome.kind}>
+                          {index > 0 && <span className={styles.outcomeSep} aria-hidden="true">→</span>}
+                          <span className={`${styles.outcomeBadge} ${outcomeTone(outcome.status, outcome.kind)}`}>
+                            {outcome.kind === "boarding"
+                              ? boardingLabel(outcome.status)
+                              : dropLabel(outcome.status)}
+                          </span>
+                          {outcome.at && <span className={styles.outcomeTime}>{clockTime(outcome.at)}</span>}
+                        </Fragment>
+                      ))}
+                    </div>
+                  </li>
+                );
+              })}
               {!students.length && (
                 <li className={styles.emptyDetails}>No student outcomes are recorded for this trip.</li>
               )}
@@ -418,130 +531,267 @@ function PilotTripDetails({ trip }) {
 }
 
 export default function PilotTrips() {
-  const [rangeKey, setRangeKey] = useState("week");
-  const range = RANGES.find((item) => item.key === rangeKey) || RANGES[0];
+  const [rangeKey, setRangeKey] = useState("30");
+  const [customFrom, setCustomFrom] = useState(daysAgo(30));
+  const [customTo, setCustomTo] = useState(daysAgo(0));
+  const [query, setQuery] = useState("");
+  const [routeFilter, setRouteFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [openId, setOpenId] = useState(null);
 
-  const { data: listData, loading, error, refetch } = useApi(
-    () =>
-      tripsApi.listMyTrips({
-        from_date: daysAgo(range.days),
-        to_date: new Date().toISOString().slice(0, 10),
-      }),
-    [rangeKey]
+  const range = RANGES.find((item) => item.key === rangeKey);
+  const fromDate = rangeKey === "custom" ? customFrom : daysAgo(range.days);
+  const toDate = rangeKey === "custom" ? customTo : daysAgo(0);
+
+  const { data: listData, loading, error } = useApi(
+    () => tripsApi.listMyTrips({ from_date: fromDate, to_date: toDate }),
+    [fromDate, toDate]
   );
 
   const items = normalizeTripList(listData);
   const totalTrips = Array.isArray(listData)
     ? items.length
     : listData?.total ?? items.length;
-  const pager = usePagination(items);
 
-  function toggleTrip(trip) {
-    if (trip.status !== "completed") return;
-    setOpenId((current) => current === trip.trip_id ? null : trip.trip_id);
-  }
+  const stats = useMemo(() => {
+    const completed = items.filter((trip) => trip.status === "completed").length;
+    return {
+      total: totalTrips,
+      pickup: items.filter((trip) => trip.direction === "pickup").length,
+      drop: items.filter((trip) => trip.direction === "drop").length,
+      completed,
+      incomplete: Math.max(0, items.length - completed),
+    };
+  }, [items, totalTrips]);
 
+  const routeOptions = useMemo(
+    () => [...new Set(items.map((trip) => trip.route_name).filter(Boolean))].sort(),
+    [items]
+  );
+
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return items.filter((trip) => {
+      if (term) {
+        const haystack = `${trip.route_name || ""} ${trip.vehicle || ""}`.toLowerCase();
+        if (!haystack.includes(term)) return false;
+      }
+      if (routeFilter !== "all" && trip.route_name !== routeFilter) return false;
+      if (typeFilter !== "all" && trip.direction !== typeFilter) return false;
+      if (statusFilter !== "all" && trip.status !== statusFilter) return false;
+      return true;
+    });
+  }, [items, query, routeFilter, typeFilter, statusFilter]);
+
+  const pager = usePagination(filtered, TRIPS_PER_PAGE);
+  const openTrip = items.find((trip) => trip.trip_id === openId) || null;
   const closeTrip = useCallback(() => setOpenId(null), []);
-
-  function handleCardKeyDown(event, trip) {
-    if (trip.status !== "completed" || (event.key !== "Enter" && event.key !== " ")) return;
-    if (event.target !== event.currentTarget) return;
-    event.preventDefault();
-    toggleTrip(trip);
-  }
 
   return (
     <PilotShell>
-      <PageHeader
-        title="My Trips"
-        subtitle={listData ? `${totalTrips} trip${totalTrips === 1 ? "" : "s"} · ${range.label.toLowerCase()}` : range.label}
-      />
+      <PageHeader title="My Trips" subtitle="View your past journeys and trip details." />
 
-      <div className={styles.ranges} role="group" aria-label="Date range">
-        {RANGES.map((item) => (
+      <div className={styles.panel}>
+        <div className={styles.ranges} role="group" aria-label="Date range">
+          {RANGES.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={styles.rangeChip}
+              aria-pressed={item.key === rangeKey}
+              onClick={() => {
+                setOpenId(null);
+                setRangeKey(item.key);
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
           <button
-            key={item.key}
             type="button"
-            className={styles.rangeChip}
-            aria-pressed={item.key === rangeKey}
+            className={`${styles.rangeChip} ${styles.rangeChipIcon}`}
+            aria-pressed={rangeKey === "custom"}
             onClick={() => {
               setOpenId(null);
-              setRangeKey(item.key);
+              setRangeKey("custom");
             }}
           >
-            {item.label}
+            <CalendarDays size={15} aria-hidden="true" />
+            Custom range
           </button>
-        ))}
+        </div>
+
+        {rangeKey === "custom" && (
+          <div className={styles.customRange}>
+            <label className={styles.customField}>
+              <span>From</span>
+              <input
+                type="date"
+                value={customFrom}
+                max={customTo}
+                onChange={(event) => {
+                  setOpenId(null);
+                  setCustomFrom(event.target.value);
+                }}
+              />
+            </label>
+            <label className={styles.customField}>
+              <span>To</span>
+              <input
+                type="date"
+                value={customTo}
+                min={customFrom}
+                onChange={(event) => {
+                  setOpenId(null);
+                  setCustomTo(event.target.value);
+                }}
+              />
+            </label>
+          </div>
+        )}
+
+        <div className={styles.stats}>
+          {STAT_CARDS.map(({ key, label, Icon, tone }) => (
+            <div key={key} className={`${styles.statCard} ${styles[`stat${tone[0].toUpperCase()}${tone.slice(1)}`]}`}>
+              <span className={styles.statIcon} aria-hidden="true"><Icon size={18} /></span>
+              <span className={styles.statText}>
+                <b>{stats[key]}</b>
+                <span>{label}</span>
+              </span>
+            </div>
+          ))}
+        </div>
+
+        <div className={styles.filters}>
+          <label className={styles.searchBox}>
+            <Search size={16} aria-hidden="true" />
+            <input
+              type="search"
+              value={query}
+              placeholder="Search by route or vehicle..."
+              aria-label="Search by route or vehicle"
+              onChange={(event) => {
+                setOpenId(null);
+                setQuery(event.target.value);
+              }}
+            />
+          </label>
+          <label className={styles.selectField}>
+            <span className={styles.srOnly}>Route</span>
+            <select
+              value={routeFilter}
+              aria-label="Filter by route"
+              onChange={(event) => {
+                setOpenId(null);
+                setRouteFilter(event.target.value);
+              }}
+            >
+              <option value="all">All Routes</option>
+              {routeOptions.map((name) => (
+                <option key={name} value={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span className={styles.srOnly}>Type</span>
+            <select
+              value={typeFilter}
+              aria-label="Filter by type"
+              onChange={(event) => {
+                setOpenId(null);
+                setTypeFilter(event.target.value);
+              }}
+            >
+              {TYPE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+          <label className={styles.selectField}>
+            <span className={styles.srOnly}>Status</span>
+            <select
+              value={statusFilter}
+              aria-label="Filter by status"
+              onChange={(event) => {
+                setOpenId(null);
+                setStatusFilter(event.target.value);
+              }}
+            >
+              {STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+
+        {loading && <div className={styles.loadingRow}><Spinner /></div>}
+        <ErrorBanner message={error} />
+
+        {!loading && !error && (
+          <>
+            <div className={styles.tableWrap}>
+              <table className={styles.table}>
+                <thead>
+                  <tr>
+                    <th scope="col">Date</th>
+                    <th scope="col">Route</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Start – End</th>
+                    <th scope="col">Duration</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pager.pageItems.map((trip) => (
+                    <tr
+                      key={trip.trip_id}
+                      className={styles.tableRow}
+                      onClick={() => setOpenId(trip.trip_id)}
+                    >
+                      <td className={styles.dateCell}>{formatTripDate(trip.trip_date)}</td>
+                      <td className={styles.routeCell}>
+                        <b>{trip.route_name || `Route ${trip.route_id}`}</b>
+                      </td>
+                      <td>{directionLabel(trip)}</td>
+                      <td className={styles.timeCell}>{tripWindow(trip)}</td>
+                      <td>{tripDuration(trip)}</td>
+                      <td>
+                        <Pill tone={statusPill(trip.status)}>{statusLabel(trip.status)}</Pill>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className={styles.viewButton}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            setOpenId(trip.trip_id);
+                          }}
+                          aria-label={`View details for ${trip.route_name || `route ${trip.route_id}`} on ${formatTripDate(trip.trip_date)}`}
+                        >
+                          View
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {filtered.length === 0 ? (
+              <Empty>No trips match these filters.</Empty>
+            ) : (
+              <Pagination {...pager} className={styles.tripPager} label="trips" />
+            )}
+          </>
+        )}
       </div>
 
-      {loading && <Spinner />}
-      <ErrorBanner message={error} />
-
-      {!loading && !error && (
-        <>
-          {items.length === 0 ? (
-            <Empty>No trips in this range.</Empty>
-          ) : (
-            <>
-              <ul className={styles.list}>
-                {pager.pageItems.map((trip) => {
-                  const completed = trip.status === "completed";
-                  const expanded = openId === trip.trip_id;
-                  const directionLabel = trip.direction
-                    ? trip.direction[0].toUpperCase() + trip.direction.slice(1)
-                    : trip.trip_type || "Trip";
-                  return (
-                    <Fragment key={trip.trip_id}>
-                      <li className={styles.row}>
-                        <article
-                          className={`${styles.tripCard} ${completed ? styles.tripCardInteractive : ""}`}
-                          role={completed ? "button" : undefined}
-                          tabIndex={completed ? 0 : undefined}
-                          aria-expanded={completed ? expanded : undefined}
-                          aria-haspopup={completed ? "dialog" : undefined}
-                          onClick={() => toggleTrip(trip)}
-                          onKeyDown={(event) => handleCardKeyDown(event, trip)}
-                        >
-                          <div className={styles.rowHead}>
-                            <span className={styles.rowTitle}>
-                              <b>{trip.route_name || `Route ${trip.route_id}`}</b>
-                              <span>
-                                {formatTripDate(trip.trip_date)} · {directionLabel}
-                                {trip.started_at && trip.ended_at
-                                  ? ` · ${clockTime(trip.started_at)} – ${clockTime(trip.ended_at)}`
-                                  : ""}
-                              </span>
-                            </span>
-                            <span className={styles.rowActions}>
-                              <Pill tone={statusPill(trip.status)}>{statusLabel(trip.status)}</Pill>
-                              {completed && (
-                                <span className={styles.detailsLink}>
-                                  {expanded ? "Hide Details" : "View Details"}
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        </article>
-                        {expanded && (
-                          <TripDetailsDrawer onClose={closeTrip}>
-                            <PilotTripDetails trip={trip} />
-                          </TripDetailsDrawer>
-                        )}
-                      </li>
-                    </Fragment>
-                  );
-                })}
-              </ul>
-              <Pagination {...pager} />
-            </>
-          )}
-          <div className={styles.refreshRow}>
-            <button type="button" className="btn ghost block" onClick={refetch}>
-              Refresh
-            </button>
-          </div>
-        </>
+      {openTrip && (
+        <TripDetailsDrawer onClose={closeTrip}>
+          <PilotTripDetails trip={openTrip} />
+        </TripDetailsDrawer>
       )}
     </PilotShell>
   );
