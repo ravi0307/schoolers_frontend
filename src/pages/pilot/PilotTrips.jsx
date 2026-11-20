@@ -180,18 +180,58 @@ function stopTone(state) {
 
 /**
  * Right-side drawer shell. The panel slides in from the right, closes on
- * Escape or a backdrop click, and locks background scroll while open.
+ * Escape or a backdrop click, locks background scroll while open, and traps
+ * keyboard focus within the panel.
  */
 function TripDetailsDrawer({ onClose, children }) {
   const closeRef = useRef(null);
+  const panelRef = useRef(null);
+  const firstFocusableRef = useRef(null);
+  const lastFocusableRef = useRef(null);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
+
+    // Find first and last focusable elements in the drawer
+    const panel = panelRef.current;
+    if (panel) {
+      const focusable = panel.querySelectorAll(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+      );
+      if (focusable.length) {
+        firstFocusableRef.current = focusable[0];
+        lastFocusableRef.current = focusable[focusable.length - 1];
+      }
+    }
+
     closeRef.current?.focus();
+
     const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+        return;
+      }
+      if (event.key === "Tab") {
+        const focusable = panel?.querySelectorAll(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+        );
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey) {
+          if (document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else {
+          if (document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
+      }
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
@@ -205,6 +245,7 @@ function TripDetailsDrawer({ onClose, children }) {
     <>
       <div className={styles.drawerBackdrop} onClick={onClose} aria-hidden="true" />
       <aside
+        ref={panelRef}
         className={styles.drawerPanel}
         role="dialog"
         aria-modal="true"
@@ -324,7 +365,7 @@ function PilotTripDetails({ trip }) {
         name: row.name,
         meta: row.logged
           ? `${clockTime(row.actual) || clockTime(row.scheduled)}${delta && delta !== "—" ? ` (${delta})` : ""}`
-          : `${clockTime(row.scheduled)} (${state === "current" ? "On time" : "Pending"})`,
+          : `${clockTime(row.scheduled)} (${state === "current" ? "Pending" : "Pending"})`,
         state,
         count: row.count,
       };
@@ -556,12 +597,13 @@ export default function PilotTrips() {
 
   const stats = useMemo(() => {
     const completed = items.filter((trip) => trip.status === "completed").length;
+    const incomplete = items.filter((trip) => trip.status === "in_progress").length;
     return {
       total: totalTrips,
       pickup: items.filter((trip) => trip.direction === "pickup").length,
       drop: items.filter((trip) => trip.direction === "drop").length,
       completed,
-      incomplete: Math.max(0, items.length - completed),
+      incomplete,
     };
   }, [items, totalTrips]);
 
@@ -569,6 +611,14 @@ export default function PilotTrips() {
     () => [...new Set(items.map((trip) => trip.route_name).filter(Boolean))].sort(),
     [items]
   );
+
+  // Reset route filter when the available routes change (e.g., range change)
+  // so a stale selection never hides all trips.
+  useEffect(() => {
+    if (routeFilter !== "all" && !routeOptions.includes(routeFilter)) {
+      setRouteFilter("all");
+    }
+  }, [routeOptions, routeFilter]);
 
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
