@@ -75,29 +75,48 @@ test("trip detail prefers historical snapshots and explicitly maps legacy route 
   });
 });
 
-test("pilot completed trip cards expand inline and load pilot detail plus route stops", () => {
+test("pilot trips page renders summary tiles, filters, and a trip table that opens a drawer", () => {
   const page = source("src/pages/pilot/PilotTrips.jsx");
   const styles = source("src/pages/pilot/PilotTrips.module.css");
 
   assert.match(page, /const items = normalizeTripList\(listData\)/);
-  assert.match(page, /trip\.status !== "completed"/);
-  assert.match(page, /role=\{completed \? "button" : undefined\}/);
-  assert.match(page, /aria-expanded=\{completed \? expanded : undefined\}/);
-  assert.match(page, /\{expanded && \([\s\S]*?<PilotTripDetails trip=\{trip\} \/>/);
+  assert.match(page, /const filtered = useMemo\(/);
+  assert.match(page, /const stats = useMemo\(/);
+  assert.match(page, /Search by route or vehicle/);
+  assert.match(page, /All Routes/);
+  assert.match(page, /All Types/);
+  assert.match(page, /All Statuses/);
+  assert.match(page, /Custom range/);
+  assert.match(page, /<th scope="col">Start – End<\/th>/);
+  assert.match(page, /<th scope="col">Duration<\/th>/);
+  assert.match(page, /<th scope="col">Status<\/th>/);
+  assert.match(page, /<th scope="col">Action<\/th>/);
+  assert.match(page, /\{openTrip && \([\s\S]*?<PilotTripDetails trip=\{openTrip\} \/>/);
   assert.match(page, /tripsApi\.getMyTripDetails\(trip\.trip_id\)/);
   assert.match(page, /transportApi\.listStops\(trip\.route_id\)/);
   assert.match(page, /transportApi\.listRouteStudents\(trip\.route_id\)/);
   assert.match(page, /isCurrentRouteRoster/);
   assert.match(page, /not a historical snapshot/);
-  assert.match(page, /STOPS TRACKING/);
+  assert.match(page, /Stops &amp; Timing/);
+  assert.match(page, /Student Activity/);
   assert.match(page, /STUDENTS \(\{students\.length\} EXPECTED · \{boarded\} BOARDED · \{absentOrMissing\} ABSENT\/MISSING\)/);
   assert.match(page, /aria-label="Stop logged"/);
-  assert.match(page, /Total Time:/);
   assert.match(page, /student\.boarding_at/);
   assert.match(page, /student\.drop_at/);
+  assert.match(page, /student\.boarding_stop_name/);
+  assert.match(page, /student\.drop_stop_name/);
+  assert.match(page, /details\.driver_name/);
+  assert.match(page, /stopCount/);
   assert.match(styles, /\.expandedDetails\s*\{[^}]*background:\s*#f8fbfc/s);
   assert.match(styles, /\.detailsTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(styles, /\.refreshRow\s*\{/);
+  assert.match(styles, /\.drawerPanel\s*\{[^}]*position:\s*fixed/s);
+  assert.match(styles, /\.stopStepper\s*\{/);
+  assert.match(styles, /\.stats\s*\{[^}]*grid/s);
+  assert.match(styles, /\.table\s*\{/);
+  assert.match(page, /<Pagination \{\.\.\.pager\} className=\{styles\.tripPager\} label="trips" \/>/);
+  assert.match(styles, /\.tripPager\s*\{/);
+  assert.match(styles, /\.tripPager :global\(\.pager-num\.is-active\)/);
+  assert.doesNotMatch(page, /Refresh/);
 });
 
 test("parent trip history renders normalized records and pickup/drop details", () => {

@@ -1,12 +1,17 @@
 /** Status pill tone mapping */
 export const statusPill = (status) => {
-  const map = { completed: "ok", cancelled: "mute", ongoing: "info" };
+  const map = { completed: "ok", cancelled: "mute", in_progress: "warn", ongoing: "info" };
   return map[status] || "mute";
 };
 
 /** Status enum -> human label */
 export const statusLabel = (status) => {
-  const map = { completed: "Completed", cancelled: "Cancelled", ongoing: "Ongoing" };
+  const map = {
+    completed: "Completed",
+    cancelled: "Cancelled",
+    in_progress: "Incomplete",
+    ongoing: "Ongoing",
+  };
   return map[status] || status || "—";
 };
 
@@ -57,14 +62,22 @@ export const tripSummaryLine = (trip) => {
   return parts.join(" ") || "— trip";
 };
 
-/** Format ISO date string to display format */
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * Format a date string as "10 Nov 2026".
+ *
+ * Date-only values are parsed from their parts so a UTC-midnight timestamp
+ * cannot shift the day in a negative-offset timezone.
+ */
 export const formatTripDate = (dateStr) => {
   if (!dateStr) return "—";
-  try {
-    return new Date(dateStr).toLocaleDateString();
-  } catch {
-    return String(dateStr).slice(0, 10);
-  }
+  const parts = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const date = parts
+    ? new Date(Number(parts[1]), Number(parts[2]) - 1, Number(parts[3]))
+    : new Date(dateStr);
+  if (Number.isNaN(date.getTime())) return String(dateStr).slice(0, 10);
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
 };
 
 /** Format duration in minutes to HH:MM or "XXm" */
