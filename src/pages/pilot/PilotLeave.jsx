@@ -341,6 +341,10 @@ export default function PilotLeave() {
   }
 
   async function pickAttachment(event) {
+    if (submitting) {
+      event.target.value = "";
+      return;
+    }
     const file = event.target.files?.[0];
     if (!file) return;
     const gen = ++uploadGenRef.current;
@@ -501,13 +505,14 @@ export default function PilotLeave() {
                     type="file"
                     accept=".pdf,.doc,.docx,image/png,image/jpeg"
                     onChange={pickAttachment}
+                    disabled={submitting}
                     hidden
                   />
                   <button
                     type="button"
                     className={styles.attachButton}
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={uploading}
+                    disabled={submitting || uploading}
                   >
                     <Paperclip size={15} aria-hidden="true" />
                     {uploading ? "Uploading..." : attachment ? "Replace file" : "Add supporting document"}
