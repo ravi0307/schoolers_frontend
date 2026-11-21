@@ -309,7 +309,7 @@ export default function PilotLeave() {
   const [reason, setReason] = useState("");
   const [attachment, setAttachment] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [uploadGen, setUploadGen] = useState(0);
+  const uploadGenRef = useRef(0);
   const [submitting, setSubmitting] = useState(false);
   const [statusFilter, setStatusFilter] = useState("all");
   const [openId, setOpenId] = useState(null);
@@ -337,24 +337,23 @@ export default function PilotLeave() {
     setToDate("");
     setReason("");
     setAttachment(null);
-    setUploadGen((g) => g + 1);
+    uploadGenRef.current += 1;
   }
 
   async function pickAttachment(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    const gen = uploadGen + 1;
-    setUploadGen(gen);
+    const gen = ++uploadGenRef.current;
     setUploading(true);
     try {
       const { url } = await leaveApi.uploadLeaveAttachment(file);
-      if (uploadGen === gen) {
+      if (uploadGenRef.current === gen) {
         setAttachment({ url, name: file.name });
       }
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      if (uploadGen === gen) {
+      if (uploadGenRef.current === gen) {
         setUploading(false);
       }
       event.target.value = "";
