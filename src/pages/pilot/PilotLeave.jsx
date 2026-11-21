@@ -178,7 +178,7 @@ function LeaveDetailsDrawer({ onClose, children }) {
             <X size={20} />
           </button>
         </div>
-        <div className={styles.drawerScroll}>{children}</div>
+        <div className={styles.drawerScroll} tabIndex={0}>{children}</div>
       </aside>
     </>
   );
@@ -355,6 +355,7 @@ export default function PilotLeave() {
 
   async function submit(event) {
     event.preventDefault();
+    if (uploading) return;
     if (!fromDate || !toDate) {
       toast("Pick a start and end date");
       return;
@@ -528,16 +529,16 @@ export default function PilotLeave() {
                   type="button"
                   className={styles.secondary}
                   onClick={resetForm}
-                  disabled={submitting}
+                  disabled={submitting || uploading}
                 >
                   Clear
                 </button>
                 <button
                   type="submit"
                   className={styles.primary}
-                  disabled={submitting}
+                  disabled={submitting || uploading}
                 >
-                  {submitting ? "Sending..." : "Submit Request"}
+                  {submitting ? "Sending..." : uploading ? "Uploading..." : "Submit Request"}
                 </button>
               </div>
             </form>
