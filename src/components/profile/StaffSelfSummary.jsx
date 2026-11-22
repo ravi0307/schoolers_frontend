@@ -703,7 +703,7 @@ export default function StaffSelfSummary() {
     }
   }
 
-  const ready = Boolean(data) && !loading;
+  const ready = Boolean(data) && !loading && !error;
   const scopeLabel = scope === "all" ? "All time" : monthLabel(month);
 
   return (
@@ -716,7 +716,7 @@ export default function StaffSelfSummary() {
             type="button"
             className={styles.downloadButton}
             onClick={downloadReport}
-            disabled={!data || loading}
+            disabled={!ready}
           >
             <Download size={16} aria-hidden="true" />
             Download Report

@@ -65,8 +65,20 @@ export function downloadSalarySlip(record, staff, docFactory, options = {}) {
     ? docFactory()
     : new jsPDF({ unit: "pt", format: "a4", compress: true });
 
+  // Helvetica only supports Latin-1 (U+0000..U+00FF). Warn if non-Latin chars
+  // appear in staff name, designation, or remark so the product can decide
+  // whether to embed a Unicode font (e.g. Noto Sans) or validate on input.
+  const textFields = `${model.staffName}${model.designation}${model.remark}`;
+  if (/[\u0100-\uFFFF]/.test(textFields)) {
+    console.warn(
+      "Salary slip contains non-Latin characters which Helvetica cannot render. " +
+        "Embed a Unicode font (e.g. Noto Sans) or validate input to Latin-1."
+    );
+  }
+
   const margin = 56;
   const width = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   let y = 64;
 
   doc.setFont("helvetica", "bold");
@@ -113,11 +125,18 @@ export function downloadSalarySlip(record, staff, docFactory, options = {}) {
     theme: "grid",
   });
 
+  // Footer: measure full height before drawing; add page if it won't fit
   y = doc.lastAutoTable.finalY + 18;
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(110, 120, 130);
-  for (const line of doc.splitTextToSize(model.note, width - margin * 2)) {
+  const noteLines = doc.splitTextToSize(model.note, width - margin * 2);
+  const footerHeight = noteLines.length * 12 + 8 + 12; // note lines + gap + generated line
+  if (y + footerHeight > pageHeight - margin) {
+    doc.addPage();
+    y = margin;
+  }
+  for (const line of noteLines) {
     doc.text(line, margin, y);
     y += 12;
   }

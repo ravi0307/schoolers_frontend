@@ -261,14 +261,15 @@ export function isFutureMonth(month, now = currentMonth()) {
 /** The single month's salary in the same shape as /reports/staff/me. */
 function salaryForMonth(salary, month) {
   const record = salaryRecordForMonth(salary, month);
+  const isPaid = record && record.paid_on;
   return {
     window: [month],
     window_size: 1,
     records: record ? [record] : [],
-    months_paid: record ? 1 : 0,
-    outstanding_months: record ? 0 : 1,
-    total_paid: record ? Number(record.amount) || 0 : 0,
-    average_monthly: record ? Number(record.amount) || 0 : null,
+    months_paid: isPaid ? 1 : 0,
+    outstanding_months: record ? (isPaid ? 0 : 1) : 1,
+    total_paid: isPaid ? Number(record.amount) || 0 : 0,
+    average_monthly: isPaid ? Number(record.amount) || 0 : null,
     from_month: record ? month : null,
     to_month: record ? month : null,
   };
