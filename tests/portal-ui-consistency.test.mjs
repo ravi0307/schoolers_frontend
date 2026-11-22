@@ -168,8 +168,17 @@ test("staff navigation and profile/sign-out use the shared shell configuration",
 });
 
 test("staff and parent screens use semantic shared page headers", () => {
+  // A page may compose a shared profile/report component that renders the
+  // header itself; that keeps one <h1> and one Download action rather than a
+  // duplicate header at the route and in the component.
+  const selfSummary = read("src/components/profile/StaffSelfSummary.jsx");
   for (const page of pageFiles) {
-    assert.match(read(page), /<PageHeader\b/, `${page} should render the shared page header`);
+    const text = read(page);
+    const delegatesHeader = /<StaffSelfSummary\b/.test(text) && /<PageHeader\b/.test(selfSummary);
+    assert.ok(
+      /<PageHeader\b/.test(text) || delegatesHeader,
+      `${page} should render the shared page header`
+    );
   }
   assert.match(read("src/pages/UserProfile.jsx"), /<PageHeader\b/);
 });

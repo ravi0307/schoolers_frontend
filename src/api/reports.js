@@ -41,15 +41,24 @@ export const staffReport = (staffId, params = {}) =>
  *
  * There is deliberately no staff id: the server resolves the record from the
  * session, so a staff member cannot read a colleague's pay by editing the URL.
- * `attendanceMonth` narrows the register to one month and `salaryEnd` pages the
- * six-month pay window; both are omitted so the server uses its defaults.
+ * `attendanceMonth` narrows the register to one month, `salaryEnd` anchors the
+ * pay window, `months` sets how many months the window spans, and `salaryAll`
+ * asks for every payment on record instead of a window. Omitted values let the
+ * server use its defaults.
  */
-export const myStaffSummary = ({ attendanceMonth, salaryEnd } = {}) =>
+export const myStaffSummary = ({
+  attendanceMonth,
+  salaryEnd,
+  months,
+  salaryAll,
+} = {}) =>
   client
     .get("/reports/staff/me", {
       params: {
         ...(attendanceMonth ? { attendance_month: attendanceMonth } : {}),
         ...(salaryEnd ? { salary_end: salaryEnd } : {}),
+        ...(months ? { months } : {}),
+        ...(salaryAll ? { salary_all: true } : {}),
       },
     })
     .then((r) => r.data);

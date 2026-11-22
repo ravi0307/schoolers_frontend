@@ -1987,7 +1987,13 @@ test("the profile page lays its cards out in a grid, not one tall stack", () => 
   // A grid item defaults to min-width:auto, so the salary table's min-width
   // would widen the track and overflow the page instead of scrolling.
   assert.match(css, /\.profile-grid > \* \{ min-width: 0; \}/);
-  assertContains("src/components/profile/StaffSelfSummary.jsx", [/<div className="table-scroll">/]);
+  const summaryCss = source("src/components/profile/StaffSelfSummary.module.css");
+  // The salary table keeps a min-width so its columns stay readable; the card
+  // scrolls it internally rather than letting it widen the page.
+  assert.match(summaryCss, /\.tableScroll \{[^}]*overflow-x: auto/);
+  assertContains("src/components/profile/StaffSelfSummary.jsx", [
+    /<div className=\{styles\.tableScroll\}>/,
+  ]);
 });
 
 test("the account and details are one card, with the password form beside it", () => {
@@ -2009,20 +2015,21 @@ test("the account and details are one card, with the password form beside it", (
 });
 
 test("attendance and pay are two separate sections side by side", () => {
-  // The pay section carries the history table; attendance is the summary only.
+  // The two summary cards sit side by side above the calendar, then the
+  // calendar and its legend split the row below.
   const component = source("src/components/profile/StaffSelfSummary.jsx");
-  assert.match(component, /<div className="profile-summary">/);
+  assert.match(component, /<div className=\{styles\.summaryGrid\}>/);
   assertContains("src/components/profile/StaffSelfSummary.jsx", [
-    /<div className="section-label">Your attendance<\/div>/,
-    /<div className="section-label">Your pay<\/div>/,
+    /<h2 id="report-attendance-title"/,
+    /<h2 id="report-salary-title"/,
   ]);
-  // Spanning the page grid is what puts them beside each other rather than in
-  // the left column alone.
-  const css = source("src/styles/global.css");
-  assert.match(css, /\.profile-summary \{[^}]*grid-column: 1 \/ -1/);
-  assert.match(css, /\.profile-summary \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  // The day list is the pay table's job now; attendance shows figures only.
-  assert.match(component, /<h5 className="sr-h5">History<\/h5>/);
+  const css = source("src/components/profile/StaffSelfSummary.module.css");
+  assert.match(css, /\.summaryGrid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 900px\) \{[\s\S]*\.summaryGrid \{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  // Calendar on the left, legend on the right, stacking below 1080px.
+  assert.match(css, /\.calendarLayout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 17rem/);
+  assert.match(css, /@media \(max-width: 1080px\) \{[\s\S]*\.calendarLayout \{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(component, /<h2 className=\{styles\.cardTitle\}>Salary History<\/h2>/);
   assert.doesNotMatch(component, /attendanceDays|profile-avatar/);
 });
 
