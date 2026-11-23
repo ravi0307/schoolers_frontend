@@ -14,7 +14,7 @@ import DatePicker from "../../components/ui/DatePicker";
 import { apiErrorMessage } from "../../api/client";
 
 export default function ParentLeave() {
-  const { selectedChild } = useParentContext();
+  const { selectedChild, notifyLeaveChanged } = useParentContext();
   const toast = useToast();
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -40,6 +40,7 @@ export default function ParentLeave() {
         to_date: toDate,
         reason,
       });
+      notifyLeaveChanged();
       toast("Leave request sent to School Admin");
       setFromDate("");
       setToDate("");

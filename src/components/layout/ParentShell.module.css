@@ -365,6 +365,17 @@
 }
 
 @media (max-width: 30rem) {
+  .bellWrap {
+    position: static;
+  }
+
+  .notificationPanel {
+    width: auto;
+    max-width: 20rem;
+    inset-inline: var(--content-padding);
+    margin-inline-start: auto;
+  }
+
   .portalTag {
     display: none;
   }

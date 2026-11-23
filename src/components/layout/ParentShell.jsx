@@ -6,6 +6,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
 import { ErrorBanner, Spinner, initials } from "../ui/Primitives";
 import EmptyState from "../ui/EmptyState";
+import Button from "../ui/Button";
 import * as leaveApi from "../../api/leave";
 import styles from "./ParentShell.module.css";
 import {
@@ -44,10 +45,15 @@ const TABS = [
 ];
 
 export default function ParentShell({ children }) {
-  const { kids, selectedChild, selectedChildId, setSelectedChildId, loading, error } =
+  const { kids, selectedChild, selectedChildId, setSelectedChildId, loading, error, leaveRevision } =
     useParentContext();
   const { user } = useAuth();
-  const { data: leaves } = useApi(() => leaveApi.listMine(), []);
+  const {
+    data: leaves,
+    loading: leavesLoading,
+    error: leavesError,
+    refetch: refetchLeaves,
+  } = useApi(() => leaveApi.listMine(), [leaveRevision]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsRef = useRef(null);
 
@@ -55,11 +61,19 @@ export default function ParentShell({ children }) {
   const parentName = user?.displayName || user?.name || "Parent";
 
   const pendingLeaves = useMemo(() => {
-    const names = new Set(kids.map((kid) => kid.name));
-    return (leaves || []).filter(
-      (leave) => leave.status === "Pending" && names.has(leave.requester_name)
-    );
-  }, [leaves, kids]);
+    if (loading || error || leavesLoading || leavesError) return [];
+    return (leaves || []).flatMap((leave) => {
+      if (leave.status !== "Pending") return [];
+      const [kid, otherMatch] = kids.filter((item) => item.name === leave.requester_name);
+      // Leave records identify children by name only. Avoid guessing between siblings.
+      return kid ? [{ leave, childId: otherMatch ? null : kid.student_id }] : [];
+    });
+  }, [leaves, kids, loading, error, leavesLoading, leavesError]);
+
+  function toggleNotifications() {
+    if (!notificationsOpen && !leavesLoading && !leavesError) refetchLeaves();
+    setNotificationsOpen(!notificationsOpen);
+  }
 
   useEffect(() => {
     setNotificationsOpen(false);
@@ -109,15 +123,26 @@ export default function ParentShell({ children }) {
       <span className={styles.portalTag}>Parent Portal</span>
     );
 
-  const notifications =
-    pendingLeaves.length > 0 ? (
+  const notifications = leavesError ? (
+    <>
+      <ErrorBanner message={`Couldn't load notifications. ${leavesError}`} />
+      <Button variant="outline" onClick={refetchLeaves}>Retry</Button>
+    </>
+  ) : error ? (
+    <ErrorBanner message={error} />
+  ) : leavesLoading || loading ? (
+    <Spinner label="Loading notifications" />
+  ) : pendingLeaves.length > 0 ? (
       <ul className={styles.notificationList}>
-        {pendingLeaves.slice(0, 5).map((leave) => (
+        {pendingLeaves.slice(0, 5).map(({ leave, childId }) => (
           <li key={leave.leave_id}>
             <Link
               to="/parent/leave"
               className={styles.notificationItem}
-              onClick={() => setNotificationsOpen(false)}
+              onClick={() => {
+                if (childId != null) setSelectedChildId(childId);
+                setNotificationsOpen(false);
+              }}
             >
               <span className={styles.notificationDot} aria-hidden="true" />
               <span className={styles.notificationCopy}>
@@ -161,7 +186,7 @@ export default function ParentShell({ children }) {
                 }
                 aria-haspopup="dialog"
                 aria-expanded={notificationsOpen}
-                onClick={() => setNotificationsOpen((value) => !value)}
+                onClick={toggleNotifications}
               >
                 <Bell aria-hidden="true" />
                 {pendingLeaves.length > 0 && (

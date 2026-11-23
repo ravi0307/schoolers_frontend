@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   AlertCircle,
@@ -15,6 +15,7 @@ import {
   Trophy,
 } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
+import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner, Pill, Spinner, initials } from "../../components/ui/Primitives";
@@ -117,12 +118,32 @@ function StatusCard({ to, icon: Icon, title, value, detail, tone = "mute" }) {
   );
 }
 
+function PanelError({ message, onRetry, retryLabel }) {
+  return (
+    <>
+      <ErrorBanner message={message} />
+      <Button variant="outline" onClick={onRetry}>{retryLabel}</Button>
+    </>
+  );
+}
+
 export default function ParentHome() {
   const { selectedChild } = useParentContext();
-  const now = useMemo(() => new Date(), []);
+  const [now, setNow] = useState(() => new Date());
   const todayKey = localDateKey(now);
   const [showAllAnnouncements, setShowAllAnnouncements] = useState(false);
   const [showAllNotifications, setShowAllNotifications] = useState(false);
+
+  useEffect(() => {
+    let timeout;
+    function tick() {
+      const current = new Date();
+      setNow(current);
+      timeout = window.setTimeout(tick, 60_000 - (current.getTime() % 60_000));
+    }
+    tick();
+    return () => window.clearTimeout(timeout);
+  }, []);
 
   const {
     data: broadcasts,
@@ -131,16 +152,24 @@ export default function ParentHome() {
   } = useApi(() => communicationApi.listBroadcasts(), []);
 
   const {
-    data: day,
-    loading: timetableLoading,
+    data: timetableResult,
+    loading: timetableFetching,
     error: timetableError,
   } = useApi(
-    () =>
+    async () =>
       selectedChild
-        ? timetableApi.classTimetableDay(selectedChild.class_id, todayKey)
-        : Promise.resolve(null),
+        ? {
+            classId: selectedChild.class_id,
+            date: todayKey,
+            day: await timetableApi.classTimetableDay(selectedChild.class_id, todayKey),
+          }
+        : null,
     [selectedChild?.class_id, todayKey]
   );
+  const currentTimetable =
+    timetableResult?.classId === selectedChild?.class_id && timetableResult?.date === todayKey;
+  const day = currentTimetable ? timetableResult.day : null;
+  const timetableLoading = timetableFetching || (!currentTimetable && !timetableError);
 
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
   const { data: periods } = useApi(() => academicsApi.listPeriods(), []);
@@ -155,19 +184,36 @@ export default function ParentHome() {
   );
 
   const {
-    data: marks,
+    data: marksResult,
     loading: marksLoading,
+    error: marksError,
+    refetch: refetchMarks,
   } = useApi(
-    () => (selectedChild ? marksApi.studentMarks(selectedChild.student_id) : Promise.resolve([])),
+    async () =>
+      selectedChild
+        ? {
+            studentId: selectedChild.student_id,
+            rows: await marksApi.studentMarks(selectedChild.student_id),
+          }
+        : null,
     [selectedChild?.student_id]
   );
+  const currentMarks = marksResult != null && marksResult.studentId === selectedChild?.student_id;
+  const marks = currentMarks ? marksResult.rows : null;
 
   const { data: gallery, loading: galleryLoading } = useApi(() => galleryApi.listGallery(), []);
-  const { data: leaves, loading: leaveLoading } = useApi(() => leaveApi.listMine(), []);
-  const { data: pickdrop, loading: pickdropLoading } = useApi(
-    () => transportApi.getMyPickdropStatus(),
-    []
-  );
+  const {
+    data: leaves,
+    loading: leaveLoading,
+    error: leaveError,
+    refetch: refetchLeave,
+  } = useApi(() => leaveApi.listMine(), []);
+  const {
+    data: pickdrop,
+    loading: pickdropLoading,
+    error: pickdropError,
+    refetch: refetchPickdrop,
+  } = useApi(() => transportApi.getMyPickdropStatus(), []);
 
   const subjectNames = useMemo(
     () => new Map((subjects || []).map((item) => [String(item.subject_id), item.name])),
@@ -231,9 +277,19 @@ export default function ParentHome() {
     ? pickdrop.find((row) => row.student_id === selectedChild.student_id)
     : null;
   const transport = transportStatus(pickdropRow);
-  const transportValue = pickdropLoading ? LOADING : transport.label;
+  const transportValue = pickdropLoading ? LOADING : pickdropError ? "Unavailable" : transport.label;
   const transportDetail =
-    !pickdropLoading && pickdropRow ? pickdropStopText(pickdropRow, now) : "";
+    !pickdropLoading && !pickdropError && pickdropRow ? pickdropStopText(pickdropRow, now) : "";
+  const transportCard = (
+    <StatusCard
+      to="/parent/vehicle-status"
+      icon={Bus}
+      title="Transport Status"
+      value={transportValue}
+      detail={transportDetail}
+      tone={pickdropError ? "mute" : transport.tone}
+    />
+  );
 
   const nextValue = timetableLoading
     ? LOADING
@@ -300,14 +356,12 @@ export default function ParentHome() {
             detail={attendanceSummary.total ? `${attendanceSummary.percent}% this year` : ""}
             tone={attendanceTone}
           />
-          <StatusCard
-            to="/parent/vehicle-status"
-            icon={Bus}
-            title="Transport Status"
-            value={transportValue}
-            detail={transportDetail}
-            tone={transport.tone}
-          />
+          {pickdropError ? (
+            <div>
+              {transportCard}
+              <PanelError message={pickdropError} onRetry={refetchPickdrop} retryLabel="Retry transport" />
+            </div>
+          ) : transportCard}
           <StatusCard
             to="/parent/timetable"
             icon={Clock3}
@@ -356,8 +410,10 @@ export default function ParentHome() {
             to="/parent/report"
             linkLabel="View Report"
           />
-          {marksLoading ? (
+          {marksLoading || (!currentMarks && !marksError) ? (
             <Spinner label="Loading performance" />
+          ) : marksError ? (
+            <PanelError message={marksError} onRetry={refetchMarks} retryLabel="Retry marks" />
           ) : !performance.scored ? (
             <EmptyState>No marks have been published yet.</EmptyState>
           ) : (
@@ -412,13 +468,17 @@ export default function ParentHome() {
               </ul>
             </div>
           )}
-          {performance.term && <p className={styles.panelNote}>{performance.term}</p>}
+          {!marksLoading && !marksError && performance.term && (
+            <p className={styles.panelNote}>{performance.term}</p>
+          )}
         </Card>
 
         <Card className={styles.panel}>
           <PanelHead icon={FileText} title="Pending Leave Requests" to="/parent/leave" />
           {leaveLoading ? (
             <Spinner label="Loading leave requests" />
+          ) : leaveError ? (
+            <PanelError message={leaveError} onRetry={refetchLeave} retryLabel="Retry leave requests" />
           ) : (
             <div className={styles.leaveBody}>
               <div className={styles.leaveCount}>
