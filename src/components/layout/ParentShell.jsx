@@ -1,15 +1,34 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Link, Outlet } from "react-router-dom";
 import WebLayout from "../layout/WebLayout";
-import { Outlet } from "react-router-dom";
 import { useParentContext } from "../../context/ParentContext";
-import { ErrorBanner, Spinner } from "../ui/Primitives";
-import Card from "../ui/Card";
+import { useAuth } from "../../context/AuthContext";
+import { useApi } from "../../hooks/useApi";
+import { ErrorBanner, Spinner, initials } from "../ui/Primitives";
 import EmptyState from "../ui/EmptyState";
-import Select from "../ui/Select";
+import * as leaveApi from "../../api/leave";
 import styles from "./ParentShell.module.css";
-import { Activity, Backpack, BarChart3, Bus, CalendarDays, CalendarRange, Check, History, House, Image, Trophy } from "lucide-react";
+import {
+  Activity,
+  Backpack,
+  BarChart3,
+  Bell,
+  Bus,
+  CalendarDays,
+  CalendarRange,
+  Check,
+  ChevronDown,
+  History,
+  House,
+  Image,
+  Trophy,
+} from "lucide-react";
 
 const TABS = [
   { to: "/parent/home", icon: House, label: "Home" },
+  { to: "/parent/marks", icon: Trophy, label: "Marks" },
+  { to: "/parent/report", icon: BarChart3, label: "My Report" },
+  { to: "/parent/attendance", icon: Check, label: "Attendance" },
   {
     label: "Transport",
     icon: Bus,
@@ -18,49 +37,167 @@ const TABS = [
       { to: "/parent/trips", icon: History, label: "Transport History" },
     ],
   },
-  { to: "/parent/attendance", icon: Check, label: "Attendance" },
   { to: "/parent/timetable", icon: CalendarRange, label: "Timetable" },
-  { to: "/parent/marks", icon: Trophy, label: "Marks" },
-  { to: "/parent/report", icon: BarChart3, label: "My Report" },
   { to: "/parent/gallery", icon: Image, label: "Gallery" },
   { to: "/parent/leave", icon: CalendarDays, label: "Leave" },
   { to: "/parent/barter", icon: Backpack, label: "Barter" },
 ];
 
 export default function ParentShell({ children }) {
-  const { kids, selectedChildId, setSelectedChildId, loading, error } = useParentContext();
+  const { kids, selectedChild, selectedChildId, setSelectedChildId, loading, error } =
+    useParentContext();
+  const { user } = useAuth();
+  const { data: leaves } = useApi(() => leaveApi.listMine(), []);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const notificationsRef = useRef(null);
 
-  const childPicker =
-    !loading && kids.length > 1 ? (
-      <Card className={`card white ${styles.childPicker}`}>
-        <label htmlFor="parent-child-select">Viewing</label>
-        <Select id="parent-child-select" value={selectedChildId || ""} onChange={(e) => setSelectedChildId(Number(e.target.value))}>
-          {kids.map((k) => (
-            <option key={k.student_id} value={k.student_id}>
-              {k.name} · {k.class_name || `Class ${k.class_id}`}
+  const child = selectedChild || kids[0] || null;
+  const parentName = user?.displayName || user?.name || "Parent";
+
+  const pendingLeaves = useMemo(() => {
+    const names = new Set(kids.map((kid) => kid.name));
+    return (leaves || []).filter(
+      (leave) => leave.status === "Pending" && names.has(leave.requester_name)
+    );
+  }, [leaves, kids]);
+
+  useEffect(() => {
+    setNotificationsOpen(false);
+  }, [selectedChildId]);
+
+  useEffect(() => {
+    if (!notificationsOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (notificationsRef.current?.contains(event.target)) return;
+      setNotificationsOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setNotificationsOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [notificationsOpen]);
+
+  const childSelector =
+    kids.length > 0 ? (
+      <div className={styles.childPill}>
+        <span className={styles.childAvatar} aria-hidden="true">
+          {initials(child?.name || "")}
+        </span>
+        <label htmlFor="parent-child-select" className={styles.srOnly}>
+          Viewing child
+        </label>
+        <select
+          id="parent-child-select"
+          className={styles.childSelect}
+          value={selectedChildId || ""}
+          onChange={(e) => setSelectedChildId(Number(e.target.value))}
+        >
+          {kids.map((kid) => (
+            <option key={kid.student_id} value={kid.student_id}>
+              {kid.name} — {kid.class_name || `Class ${kid.class_id}`}
             </option>
           ))}
-        </Select>
-      </Card>
-    ) : null;
-
-  const body =
-    loading ? (
-      <Spinner />
-    ) : error ? (
-      <ErrorBanner message={error} />
-    ) : kids.length === 0 ? (
-      <EmptyState>No children linked to this parent account yet.</EmptyState>
+        </select>
+        <ChevronDown className={styles.childChevron} aria-hidden="true" />
+      </div>
     ) : (
-      <>
-        {childPicker}
-        {children ?? <Outlet />}
-      </>
+      <span className={styles.portalTag}>Parent Portal</span>
     );
+
+  const notifications =
+    pendingLeaves.length > 0 ? (
+      <ul className={styles.notificationList}>
+        {pendingLeaves.slice(0, 5).map((leave) => (
+          <li key={leave.leave_id}>
+            <Link
+              to="/parent/leave"
+              className={styles.notificationItem}
+              onClick={() => setNotificationsOpen(false)}
+            >
+              <span className={styles.notificationDot} aria-hidden="true" />
+              <span className={styles.notificationCopy}>
+                <b>Leave request pending</b>
+                <small>
+                  {leave.from_date} → {leave.to_date}
+                </small>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    ) : (
+      <p className={styles.notificationEmpty}>You&apos;re all caught up.</p>
+    );
+
+  const body = loading ? (
+    <Spinner />
+  ) : error ? (
+    <ErrorBanner message={error} />
+  ) : kids.length === 0 ? (
+    <EmptyState>No children linked to this parent account yet.</EmptyState>
+  ) : (
+    (children ?? <Outlet />)
+  );
 
   return (
     <WebLayout navItems={TABS} portalLabel="PARENT PORTAL">
-      {body}
+      <div className={styles.portal}>
+        <header className={styles.topbar}>
+          <div className={styles.topbarStart}>{childSelector}</div>
+          <div className={styles.topbarEnd}>
+            <div className={styles.bellWrap} ref={notificationsRef}>
+              <button
+                type="button"
+                className={styles.bell}
+                aria-label={
+                  pendingLeaves.length
+                    ? `Notifications, ${pendingLeaves.length} pending leave request`
+                    : "Notifications"
+                }
+                aria-haspopup="dialog"
+                aria-expanded={notificationsOpen}
+                onClick={() => setNotificationsOpen((value) => !value)}
+              >
+                <Bell aria-hidden="true" />
+                {pendingLeaves.length > 0 && (
+                  <span className={styles.bellBadge}>
+                    {pendingLeaves.length > 9 ? "9+" : pendingLeaves.length}
+                  </span>
+                )}
+              </button>
+              {notificationsOpen && (
+                <div className={styles.notificationPanel} role="dialog" aria-label="Notifications">
+                  <p className={styles.notificationTitle}>Notifications</p>
+                  {notifications}
+                  <Link
+                    to="/parent/home"
+                    className={styles.notificationAll}
+                    onClick={() => setNotificationsOpen(false)}
+                  >
+                    View all notifications
+                  </Link>
+                </div>
+              )}
+            </div>
+            <Link to="/parent/profile" className={styles.userChip}>
+              <span className={styles.userAvatar} aria-hidden="true">
+                {initials(parentName)}
+              </span>
+              <span className={styles.userMeta}>
+                <b>{parentName}</b>
+                <small>Parent Portal</small>
+              </span>
+              <ChevronDown aria-hidden="true" />
+            </Link>
+          </div>
+        </header>
+        <div className={styles.body}>{body}</div>
+      </div>
     </WebLayout>
   );
 }
