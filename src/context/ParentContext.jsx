@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useCallback, useContext, useState, useEffect } from "react";
 import { useAuth } from "./AuthContext";
 import * as peopleApi from "../api/people";
 import { apiErrorMessage } from "../api/client";
@@ -11,6 +11,8 @@ export function ParentProvider({ children }) {
   const [selectedChildId, setSelectedChildId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [leaveRevision, setLeaveRevision] = useState(0);
+  const notifyLeaveChanged = useCallback(() => setLeaveRevision((value) => value + 1), []);
 
   useEffect(() => {
     let active = true;
@@ -42,7 +44,7 @@ export function ParentProvider({ children }) {
   const selectedChild = kids.find((k) => k.student_id === selectedChildId) || null;
 
   return (
-    <ParentContext.Provider value={{ kids, selectedChild, selectedChildId, setSelectedChildId, loading, error }}>
+    <ParentContext.Provider value={{ kids, selectedChild, selectedChildId, setSelectedChildId, loading, error, leaveRevision, notifyLeaveChanged }}>
       {children}
     </ParentContext.Provider>
   );

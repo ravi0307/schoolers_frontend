@@ -1,10 +1,24 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
+import {
+  AlertCircle,
+  ArrowRight,
+  Bell,
+  Bus,
+  CalendarDays,
+  CheckCircle2,
+  Clock3,
+  FileText,
+  House,
+  Image as ImageIcon,
+  Megaphone,
+  Trophy,
+} from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
+import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
-import DataTable from "../../components/ui/DataTable";
-import { ArrowUpRight, Bus, CalendarDays, Check, Image as ImageIcon, Megaphone, Trophy, Video } from "lucide-react";
-import styles from "./ParentHome.module.css";
-import BroadcastFeed from "../../components/ui/BroadcastFeed";
+import EmptyState from "../../components/ui/EmptyState";
+import { ErrorBanner, Pill, Spinner, initials } from "../../components/ui/Primitives";
 import { useParentContext } from "../../context/ParentContext";
 import { useApi } from "../../hooks/useApi";
 import * as communicationApi from "../../api/communication";
@@ -15,117 +29,191 @@ import * as marksApi from "../../api/marks";
 import * as galleryApi from "../../api/gallery";
 import * as leaveApi from "../../api/leave";
 import * as transportApi from "../../api/transport";
-import { Pill, initials, Spinner } from "../../components/ui/Primitives";
-import EmptyState from "../../components/ui/EmptyState";
-import { useNavigate } from "react-router-dom";
 import { resolveMediaUrl } from "../../api/client";
-import { TIMETABLE_DAYS as DAYS, toTimeInput, displayTime } from "../../utils/timetableFlow";
+import {
+  academicPerformance,
+  announcementView,
+  attendanceOverview,
+  derivedNotifications,
+  formatDashboardDate,
+  greetingFor,
+  leaveOverview,
+  localDateKey,
+  nextClass,
+  pickdropStopText,
+  todaySchedule,
+  transportStatus,
+} from "../../utils/parentDashboard";
+import styles from "./ParentHome.module.css";
 
 const LOADING = "Loading…";
-function GalleryCard({ title, summary, items, onNavigate, className }) {
+
+const TONE_CLASS = {
+  ok: styles.toneOk,
+  warn: styles.toneWarn,
+  mute: styles.toneMute,
+  info: styles.toneInfo,
+};
+
+const ICON_TONE_CLASS = {
+  ok: styles.iconOk,
+  warn: styles.iconWarn,
+  mute: styles.iconMute,
+  info: styles.iconInfo,
+};
+
+const BAR_TONE_CLASS = [styles.barTone0, styles.barTone1, styles.barTone2];
+
+const NOTIFICATION_ICON = {
+  check: CheckCircle2,
+  alert: AlertCircle,
+  image: ImageIcon,
+};
+
+const NOTIFICATION_TONE_CLASS = {
+  ok: styles.notifOk,
+  danger: styles.notifDanger,
+  info: styles.notifInfo,
+};
+
+function PanelHead({ icon: Icon, title, to, linkLabel = "View All", onToggle, expanded, count = 0 }) {
   return (
-    <Card
-      as="button"
-      type="button"
-      className={`${styles.summaryCard} ${className || ""}`}
-      onClick={onNavigate}
-    >
-      <div className={styles.summaryHead}>
-        <b className={styles.summaryTitle}>{title}</b>
-        <span className={styles.openLink}>Open <ArrowUpRight aria-hidden="true" /></span>
-      </div>
-      <div className={styles.summaryText}>{summary}</div>
-      {items.length > 0 && (
-        <div className={styles.previewList}>
-          {items.map((item) => (
-            <div key={item.media_id} className={styles.previewItem}>
-              {item.media_kind === "video" ? (
-                <div className={styles.previewPlaceholder}>
-                  <Video aria-label="Video" />
-                </div>
-              ) : (
-                <img
-                  src={resolveMediaUrl(item.file_url)}
-                  alt={item.title}
-                  loading="lazy"
-                  className={styles.previewImage}
-                />
-              )}
-              <span className={styles.previewTitle}>
-                {item.title}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
+    <div className={styles.panelHead}>
+      <h2 className={styles.panelTitle}>
+        <Icon aria-hidden="true" className={styles.panelIcon} />
+        {title}
+      </h2>
+      {to ? (
+        <Link to={to} className={styles.panelLink}>
+          {linkLabel}
+          <ArrowRight aria-hidden="true" />
+        </Link>
+      ) : count > 3 ? (
+        <button
+          type="button"
+          className={styles.panelLink}
+          onClick={onToggle}
+          aria-expanded={expanded}
+        >
+          {expanded ? "Show less" : "View All"}
+        </button>
+      ) : null}
+    </div>
   );
 }
 
-const PICKDROP_LABEL = {
-  pending: "Pickup pending",
-  picked: "Picked up",
-  dropped: "Dropped",
-  not_assigned: "No route assigned yet",
-};
-
-// Resolve a timetable entry's start/end time to normalized "HH:MM" keys for the
-// weekly summary (admin-portal convention): new entries carry SQL times that
-// may include seconds, legacy entries reference a period whose period_time
-// holds the schedule. Both are normalized with toTimeInput so they dedupe.
-function summaryEntryTimes(entry, periodById) {
-  if (entry.period_start_time && entry.period_end_time) {
-    return [toTimeInput(entry.period_start_time), toTimeInput(entry.period_end_time)];
-  }
-  const period = periodById.get(String(entry.period_id));
-  if (period?.period_time) {
-    const [start, end] = period.period_time.split(" - ");
-    return [toTimeInput(start), toTimeInput(end)];
-  }
-  return [null, null];
+function StatusCard({ to, icon: Icon, title, value, detail, tone = "mute" }) {
+  return (
+    <Link to={to} className={styles.statusCard}>
+      <span className={`${styles.statusIcon} ${ICON_TONE_CLASS[tone] || ""}`.trim()}>
+        <Icon aria-hidden="true" />
+      </span>
+      <span className={styles.statusBody}>
+        <span className={styles.statusLabel}>{title}</span>
+        <span className={styles.statusValue}>{value}</span>
+        {detail && <span className={styles.statusDetail}>{detail}</span>}
+      </span>
+      <span className={`${styles.statusDot} ${TONE_CLASS[tone] || ""}`.trim()} aria-hidden="true" />
+    </Link>
+  );
 }
 
-function QuickCard({ icon: Icon, title, summary, rows, onNavigate }) {
+function PanelError({ message, onRetry, retryLabel }) {
   return (
-    <Card as="button" type="button" className={styles.summaryCard} onClick={onNavigate}>
-      <div className={styles.summaryHead}>
-        <b className={styles.summaryTitle}>
-          <Icon aria-hidden="true" className={styles.summaryIcon} /> {title}
-        </b>
-        <span className={styles.openLink}>Open <ArrowUpRight aria-hidden="true" /></span>
-      </div>
-      <div className={styles.summaryText}>{summary}</div>
-      {rows && rows.length > 0 && (
-        <div className={styles.historyList}>
-          <div className={styles.historyLabel}>Recent</div>
-          {rows.map((row, i) => (
-            <div key={i} className={styles.historyRow}>
-              <span className={styles.historyName}>
-                {row.label}
-              </span>
-              <span className={`${styles.historyValue} ${styles[`tone${row.tone[0].toUpperCase()}${row.tone.slice(1)}`] || ""}`}>
-                {row.value}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
-    </Card>
+    <>
+      <ErrorBanner message={message} />
+      <Button variant="outline" onClick={onRetry}>{retryLabel}</Button>
+    </>
   );
 }
 
 export default function ParentHome() {
   const { selectedChild } = useParentContext();
-  const navigate = useNavigate();
+  const [now, setNow] = useState(() => new Date());
+  const todayKey = localDateKey(now);
+  const [showAllAnnouncements, setShowAllAnnouncements] = useState(false);
+  const [showAllNotifications, setShowAllNotifications] = useState(false);
 
-  const { data: broadcasts, loading, error } = useApi(() => communicationApi.listBroadcasts(), []);
+  useEffect(() => {
+    let timeout;
+    function tick() {
+      const current = new Date();
+      setNow(current);
+      timeout = window.setTimeout(tick, 60_000 - (current.getTime() % 60_000));
+    }
+    tick();
+    return () => window.clearTimeout(timeout);
+  }, []);
 
-  const { data: timetable, loading: ttLoading } = useApi(
-    () => (selectedChild ? timetableApi.classTimetable(selectedChild.class_id) : Promise.resolve([])),
-    [selectedChild?.class_id]
+  const {
+    data: broadcasts,
+    loading: broadcastsLoading,
+    error: broadcastsError,
+  } = useApi(() => communicationApi.listBroadcasts(), []);
+
+  const {
+    data: timetableResult,
+    loading: timetableFetching,
+    error: timetableError,
+  } = useApi(
+    async () =>
+      selectedChild
+        ? {
+            classId: selectedChild.class_id,
+            date: todayKey,
+            day: await timetableApi.classTimetableDay(selectedChild.class_id, todayKey),
+          }
+        : null,
+    [selectedChild?.class_id, todayKey]
   );
+  const currentTimetable =
+    timetableResult?.classId === selectedChild?.class_id && timetableResult?.date === todayKey;
+  const day = currentTimetable ? timetableResult.day : null;
+  const timetableLoading = timetableFetching || (!currentTimetable && !timetableError);
+
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
   const { data: periods } = useApi(() => academicsApi.listPeriods(), []);
+
+  const {
+    data: attendance,
+    loading: attendanceLoading,
+  } = useApi(
+    () =>
+      selectedChild ? attendanceApi.getAttendance(selectedChild.student_id) : Promise.resolve([]),
+    [selectedChild?.student_id]
+  );
+
+  const {
+    data: marksResult,
+    loading: marksLoading,
+    error: marksError,
+    refetch: refetchMarks,
+  } = useApi(
+    async () =>
+      selectedChild
+        ? {
+            studentId: selectedChild.student_id,
+            rows: await marksApi.studentMarks(selectedChild.student_id),
+          }
+        : null,
+    [selectedChild?.student_id]
+  );
+  const currentMarks = marksResult != null && marksResult.studentId === selectedChild?.student_id;
+  const marks = currentMarks ? marksResult.rows : null;
+
+  const { data: gallery, loading: galleryLoading } = useApi(() => galleryApi.listGallery(), []);
+  const {
+    data: leaves,
+    loading: leaveLoading,
+    error: leaveError,
+    refetch: refetchLeave,
+  } = useApi(() => leaveApi.listMine(), []);
+  const {
+    data: pickdrop,
+    loading: pickdropLoading,
+    error: pickdropError,
+    refetch: refetchPickdrop,
+  } = useApi(() => transportApi.getMyPickdropStatus(), []);
 
   const subjectNames = useMemo(
     () => new Map((subjects || []).map((item) => [String(item.subject_id), item.name])),
@@ -135,284 +223,361 @@ export default function ParentHome() {
     () => new Map((periods || []).map((item) => [String(item.period_id), item])),
     [periods]
   );
-  const timeSlots = useMemo(
-    () => [...new Set((timetable || []).map((e) => summaryEntryTimes(e, periodById)[0]).filter(Boolean))].sort(),
-    [timetable, periodById]
+  const schedule = useMemo(
+    () => todaySchedule(day, subjectNames, periodById),
+    [day, subjectNames, periodById]
   );
-  const ttEntryMap = useMemo(() => {
-    const map = new Map();
-    (timetable || []).forEach((entry) => {
-      const [start] = summaryEntryTimes(entry, periodById);
-      if (start) map.set(`${entry.day_of_week}|${start}`, entry);
-    });
-    return map;
-  }, [timetable, periodById]);
-  const today = new Date().toLocaleDateString("en-US", { weekday: "short" });
-
-  const { data: attendance, loading: attLoading } = useApi(
-    () => (selectedChild ? attendanceApi.getAttendance(selectedChild.student_id) : Promise.resolve([])),
-    [selectedChild?.student_id]
+  const upcoming = useMemo(() => nextClass(schedule, now), [schedule, now]);
+  const attendanceSummary = useMemo(
+    () => attendanceOverview(attendance, selectedChild, now),
+    [attendance, selectedChild, now]
   );
-  const { data: marks, loading: marksLoading } = useApi(
-    () => (selectedChild ? marksApi.studentMarks(selectedChild.student_id) : Promise.resolve([])),
-    [selectedChild?.student_id]
+  const performance = useMemo(
+    () => academicPerformance(marks, subjectNames),
+    [marks, subjectNames]
   );
-  const { data: gallery, loading: galleryLoading } = useApi(() => galleryApi.listGallery(), []);
-  const { data: leaves, loading: leaveLoading } = useApi(() => leaveApi.listMine(), []);
-  const { data: pickdrop, loading: pdLoading } = useApi(() => transportApi.getMyPickdropStatus(), []);
-
-  const attendanceStats = useMemo(() => {
-    const rows = attendance || [];
-    return {
-      present: rows.filter((a) => a.status === "Present").length,
-      absent: rows.filter((a) => a.status === "Absent").length,
-      total: rows.length,
-    };
-  }, [attendance]);
-
-  const marksSummary = useMemo(() => {
-    const rows = marks || [];
-    if (!rows.length) return "No marks yet";
-    const terms = [...new Set(rows.map((m) => m.term))].sort();
-    const latestRows = rows.filter((m) => m.term === terms[terms.length - 1]);
-    // null scores (grade rows, absent/missing) must not count as zero
-    const scored = latestRows.filter((m) => typeof m.score === "number");
-    if (!scored.length) return `${latestRows.length} subjects · no numeric scores`;
-    const avg = Math.round(scored.reduce((sum, m) => sum + m.score, 0) / scored.length);
-    return `Latest ${avg}/100 avg · ${scored.length} subjects`;
-  }, [marks]);
-
-  const childLeaves = useMemo(
-    () => (leaves || []).filter((l) => l.requester_name === selectedChild?.name),
+  const leaveSummary = useMemo(
+    () => leaveOverview(leaves, selectedChild?.name),
     [leaves, selectedChild?.name]
   );
-  const leavePending = childLeaves.filter((l) => l.status === "Pending").length;
+  const announcements = useMemo(
+    () => (broadcasts || []).map(announcementView),
+    [broadcasts]
+  );
+  const notifications = useMemo(
+    () =>
+      derivedNotifications({
+        leaves,
+        attendance,
+        gallery,
+        childName: selectedChild?.name,
+        now,
+        limit: 12,
+      }),
+    [leaves, attendance, gallery, selectedChild?.name, now]
+  );
 
-  const pickdropRow = pickdrop && selectedChild ? pickdrop.find((r) => r.student_id === selectedChild.student_id) : null;
+  if (!selectedChild) return <Spinner label="Loading your dashboard" />;
 
-  // "Route 1 / Picked up" alone tells a parent nothing about where or when, so
-  // pair the status with the next boarding stop and its time. The stop schedule
-  // rides along on the snapshot, so this needs no extra request.
-  const pickdropStopText = (row) => {
-    const stops = row?.stops || [];
-    if (!stops.length) return "";
-    const now = new Date();
-    const nowMin = now.getHours() * 60 + now.getMinutes();
-    const minutes = (hhmm) => {
-      if (!hhmm) return null;
-      const [h, m] = hhmm.split(":").map(Number);
-      return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m;
-    };
-    // Stops are in boarding order; the first one still ahead of the clock is next.
-    const next = stops.find((s) => {
-      const t = minutes(s.pickup_time);
-      return t == null || t > nowMin;
-    });
-    const stop = next || stops[stops.length - 1];
-    const when = next ? `next ${stop.pickup_time || "—"}` : `last pickup ${stop.pickup_time || "—"}`;
-    return `${stop.stop_name} · ${when}`;
-  };
+  const firstName = selectedChild.name?.split(" ")[0] || selectedChild.name;
+  const photo = selectedChild.photo_url ? resolveMediaUrl(selectedChild.photo_url) : "";
+  const classLabel = selectedChild.class_name || `Class ${selectedChild.class_id}`;
 
-  const attendanceHistory = [...(attendance || [])]
-    .sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    .slice(0, 100)
-    .map((a) => ({ label: a.date, value: a.status, tone: a.status === "Present" ? "ok" : "warn" }));
-
-  const marksHistory = [...(marks || [])]
-    .sort((a, b) => b.term.localeCompare(a.term))
-    .slice(0, 100)
-    .map((m) => ({
-      label: subjectNames.get(String(m.subject_id)) || `Subject #${m.subject_id}`,
-      value: m.score != null
-        ? `${m.score}/100`
-        : (m.grade?.label
-          ? `Grade ${m.grade.label}`
-          : (m.assessment_status && m.assessment_status !== "present"
-            ? m.assessment_status[0].toUpperCase() + m.assessment_status.slice(1)
-            : "—")),
-      tone: m.score == null ? "mute" : m.score >= 75 ? "ok" : m.score >= 50 ? "mute" : "warn",
-    }));
-
-  const leaveHistory = childLeaves.slice(0, 100).map((l) => ({
-    label: `${l.from_date} → ${l.to_date}`,
-    value: l.status,
-    tone: l.status === "Approved" ? "ok" : l.status === "Rejected" ? "warn" : "mute",
-  }));
-
-  const galleryItems = (gallery || []).filter((i) => i.file_url);
-  const galleryText = galleryLoading
+  const attendanceTone =
+    attendanceSummary.today === "Present"
+      ? "ok"
+      : attendanceSummary.today === "Absent"
+        ? "warn"
+        : "mute";
+  const attendanceValue = attendanceLoading
     ? LOADING
-    : galleryItems.length === 0
-      ? "No photos yet"
-      : `${galleryItems.length} photo${galleryItems.length === 1 ? "" : "s"} & video${galleryItems.length === 1 ? "" : "s"}`;
+    : attendanceSummary.today || "Not marked";
 
-  const pickdropHistory = (pickdrop || [])
-    .filter((r) => r.student_id === selectedChild?.student_id)
-    .slice(0, 100)
-    .map((r) => {
-      const where = pickdropStopText(r);
-      return {
-        label: r.student_name,
-        value: `${PICKDROP_LABEL[r.status] || r.status}${where ? ` · ${where}` : ""}`,
-        tone: r.status === "picked" ? "ok" : r.status === "dropped" ? "mute" : r.status === "pending" ? "warn" : "mute",
-      };
-    });
+  const pickdropRow = pickdrop
+    ? pickdrop.find((row) => row.student_id === selectedChild.student_id)
+    : null;
+  const transport = transportStatus(pickdropRow);
+  const transportValue = pickdropLoading ? LOADING : pickdropError ? "Unavailable" : transport.label;
+  const transportDetail =
+    !pickdropLoading && !pickdropError && pickdropRow ? pickdropStopText(pickdropRow, now) : "";
+  const transportCard = (
+    <StatusCard
+      to="/parent/vehicle-status"
+      icon={Bus}
+      title="Transport Status"
+      value={transportValue}
+      detail={transportDetail}
+      tone={pickdropError ? "mute" : transport.tone}
+    />
+  );
 
-  const attendanceText = attLoading
+  const nextValue = timetableLoading
     ? LOADING
-    : attendanceStats.total === 0
-      ? "No attendance history"
-      : `${attendanceStats.present}/${attendanceStats.total} present`;
-  const marksText = marksLoading ? LOADING : marksSummary;
-  const leaveText = leaveLoading
-    ? LOADING
-    : leavePending > 0
-      ? `${leavePending} pending request${leavePending === 1 ? "" : "s"}`
-      : childLeaves.length > 0
-        ? `${childLeaves.length} request${childLeaves.length === 1 ? "" : "s"}`
-        : "No requests yet";
-  const pickdropText = pdLoading
-    ? LOADING
-    : !pickdropRow
-      ? "Not linked to a route"
-      : pickdropRow.status === "not_assigned"
-        ? "Not linked to a route"
-        : [PICKDROP_LABEL[pickdropRow.status] || pickdropRow.status, pickdropStopText(pickdropRow)]
-            .filter(Boolean)
-            .join(" · ");
+    : upcoming
+      ? upcoming.subject
+      : day?.is_holiday
+        ? day.holiday_name || "Holiday"
+        : schedule.length
+          ? "No more classes"
+          : "No classes today";
+  const nextDetail = !timetableLoading && upcoming ? upcoming.startLabel : "";
+  const nextTone = upcoming ? "info" : "mute";
 
-  const quickLinks = [
-    {
-      to: "/parent/vehicle-status",
-      icon: Bus,
-      title: "Vehicle Status",
-      summary: pickdropText,
-      rows: pdLoading ? [] : pickdropHistory,
-    },
-    {
-      to: "/parent/attendance",
-      icon: Check,
-      title: "Attendance",
-      summary: attendanceText,
-      rows: attLoading ? [] : attendanceHistory,
-    },
-    {
-      to: "/parent/marks",
-      icon: Trophy,
-      title: "Report Card",
-      summary: marksText,
-      rows: marksLoading ? [] : marksHistory,
-    },
-    {
-      to: "/parent/leave",
-      icon: CalendarDays,
-      title: "Leave Request",
-      summary: leaveText,
-      rows: leaveLoading ? [] : leaveHistory,
-    },
-  ];
+  const pendingCount = leaveSummary.pendingCount;
+  const leaveButtonLabel = pendingCount > 0 ? "Track Request" : "Request Leave";
 
-  if (!selectedChild) return null;
+  const visibleAnnouncements = showAllAnnouncements
+    ? announcements
+    : announcements.slice(0, 3);
+  const visibleNotifications = showAllNotifications
+    ? notifications
+    : notifications.slice(0, 3);
 
   return (
-    <>
+    <div className={styles.page}>
       <PageHeader
-        title="Good day"
-        subtitle={`Here's what's happening with ${selectedChild.name.split(" ")[0]} today`}
+        className={styles.pageHeader}
+        title="Home"
+        subtitle="Welcome back! Here's what's happening at school."
+        icon={<House aria-hidden="true" />}
+        action={
+          <span className={styles.dateChip}>
+            <CalendarDays aria-hidden="true" />
+            {formatDashboardDate(now)}
+          </span>
+        }
       />
 
-      <Card className={`card white ${styles.studentCard}`}>
-          <div className="avatar">{initials(selectedChild.name)}</div>
-          <div className={styles.studentDetails}>
-            <b className={styles.studentName}>{selectedChild.name}</b>
-            <div className={styles.studentStatus}>
-              <Pill tone={selectedChild.present_today ? "ok" : "warn"}>
-                {selectedChild.present_today ? "Present today" : "Marked absent"}
-              </Pill>
-            </div>
+      <div className={styles.heroRow}>
+        <section className={styles.welcome}>
+          <div className={styles.welcomeMedia}>
+            {photo ? (
+              <img src={photo} alt="" className={styles.welcomePhoto} loading="lazy" />
+            ) : (
+              <span className={styles.welcomeMonogram} aria-hidden="true">
+                {initials(selectedChild.name)}
+              </span>
+            )}
           </div>
-      </Card>
+          <div className={styles.welcomeCopy}>
+            <p className={styles.welcomeGreeting}>{greetingFor(now)},</p>
+            <h2 className={styles.welcomeName}>{firstName}!</h2>
+            <p className={styles.welcomeNote}>Have a great day at school.</p>
+            <span className={styles.welcomeClass}>{classLabel}</span>
+          </div>
+        </section>
 
-      <div className="section-label">Quick access</div>
-      <div className={`grid2 ${styles.quickGrid}`}>
-        {quickLinks.map((q) => (
-          <QuickCard
-            key={q.to}
-            icon={q.icon}
-            title={q.title}
-            summary={q.summary}
-            rows={q.rows}
-            onNavigate={() => navigate(q.to)}
+        <div className={styles.statusRow}>
+          <StatusCard
+            to="/parent/attendance"
+            icon={CheckCircle2}
+            title="Today's Attendance"
+            value={attendanceValue}
+            detail={attendanceSummary.total ? `${attendanceSummary.percent}% this year` : ""}
+            tone={attendanceTone}
           />
-        ))}
+          {pickdropError ? (
+            <div>
+              {transportCard}
+              <PanelError message={pickdropError} onRetry={refetchPickdrop} retryLabel="Retry transport" />
+            </div>
+          ) : transportCard}
+          <StatusCard
+            to="/parent/timetable"
+            icon={Clock3}
+            title="Next Class"
+            value={nextValue}
+            detail={nextDetail}
+            tone={nextTone}
+          />
+        </div>
       </div>
 
-      <div className="section-label">Announcements & timetable</div>
-      <div className={styles.updatesGrid}>
-        <Card className={`card ${styles.announcements}`}>
-          <b className={styles.summaryTitle}><Megaphone aria-hidden="true" className={styles.summaryIcon} /> Announcements</b>
-          <div className={styles.announcementFeed}>
-            <BroadcastFeed
-              data={broadcasts}
-              loading={loading}
-              error={error}
-              limit={12}
-              bare
-              empty="No announcements for your children yet."
-            />
-          </div>
-        </Card>
-        {ttLoading && <Spinner />}
-        {!ttLoading &&
-          (timetable && timetable.length ? (
-            <Card className={`card white ${styles.timetable} ${styles.timetableCard}`}>
-              <span className={styles.timetableTitle}>Weekly summary</span>
-              <DataTable label="Weekly timetable summary" className={styles.timetableViewport}>
-              <table className={styles.timetableTable}>
-                <thead>
-                  <tr>
-                    <th className={styles.timeHeader} scope="col">Time</th>
-                    {DAYS.map((day) => (
-                      <th key={day} className={day === today ? styles.today : undefined}>
-                        {day}
-                        {day === today ? " · today" : ""}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {timeSlots.map((start) => (
-                    <tr key={start}>
-                      <th className={styles.timeCell} scope="row">{displayTime(start)}</th>
-                      {DAYS.map((day) => {
-                        const entry = ttEntryMap.get(`${day}|${start}`);
-                        return (
-                          <td key={day} className={entry ? styles.activeCell : ""}>
-                            {entry
-                              ? subjectNames.get(String(entry.subject_id)) || `Subject #${entry.subject_id}`
-                              : ""}
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              </DataTable>
-            </Card>
+      <div className={styles.midRow}>
+        <Card className={styles.panel}>
+          <PanelHead icon={CalendarDays} title="Today's Timetable" to="/parent/timetable" />
+          {timetableLoading ? (
+            <Spinner label="Loading timetable" />
+          ) : timetableError ? (
+            <ErrorBanner message={timetableError} />
+          ) : schedule.length === 0 ? (
+            <EmptyState>
+              {day?.is_holiday
+                ? day.holiday_name || "No classes today."
+                : "No timetable has been published for this class yet."}
+            </EmptyState>
           ) : (
-            <Card className={`card ${styles.timetable}`}>
-              <EmptyState>No timetable has been published for this class yet.</EmptyState>
-            </Card>
-          ))}
-        <GalleryCard
-          title={<><ImageIcon aria-hidden="true" className={styles.summaryIcon} /> Gallery</>}
-          summary={galleryText}
-          items={galleryLoading ? [] : galleryItems}
-          onNavigate={() => navigate("/parent/gallery")}
-          className={styles.gallery}
-        />
+            <ol className={styles.periodList}>
+              {schedule.slice(0, 3).map((row, index) => (
+                <li key={row.id} className={styles.periodRow}>
+                  <span
+                    className={`${styles.periodNumber} ${styles[`periodTone${index % 3}`]}`.trim()}
+                  >
+                    {row.number}
+                  </span>
+                  <span className={styles.periodSubject}>{row.subject}</span>
+                  <span className={styles.periodTime}>{row.timeLabel || "Time not set"}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+
+        <Card className={styles.panel}>
+          <PanelHead
+            icon={Trophy}
+            title="Latest Academic Performance"
+            to="/parent/report"
+            linkLabel="View Report"
+          />
+          {marksLoading || (!currentMarks && !marksError) ? (
+            <Spinner label="Loading performance" />
+          ) : marksError ? (
+            <PanelError message={marksError} onRetry={refetchMarks} retryLabel="Retry marks" />
+          ) : !performance.scored ? (
+            <EmptyState>No marks have been published yet.</EmptyState>
+          ) : (
+            <div className={styles.performanceBody}>
+              <div className={styles.donutWrap}>
+                <svg
+                  viewBox="0 0 36 36"
+                  className={styles.donut}
+                  role="img"
+                  aria-label={`Overall ${performance.overall}%`}
+                >
+                  <circle
+                    className={styles.donutTrack}
+                    cx="18"
+                    cy="18"
+                    r="15.9155"
+                    fill="none"
+                  />
+                  <circle
+                    className={styles.donutValue}
+                    cx="18"
+                    cy="18"
+                    r="15.9155"
+                    fill="none"
+                    pathLength="100"
+                    strokeDasharray={`${performance.overall} ${100 - performance.overall}`}
+                    strokeDashoffset="25"
+                  />
+                </svg>
+                <span className={styles.donutLabel}>
+                  <b>{performance.overall}%</b>
+                  <small>Overall</small>
+                </span>
+              </div>
+              <ul className={styles.subjectList}>
+                {performance.subjects.slice(0, 3).map((subject, index) => (
+                  <li key={subject.name} className={styles.subjectRow}>
+                    <div className={styles.subjectHead}>
+                      <span>{subject.name}</span>
+                      <b>{subject.percent}%</b>
+                    </div>
+                    <progress
+                      className={`${styles.subjectBar} ${BAR_TONE_CLASS[index % 3]}`.trim()}
+                      value={subject.percent}
+                      max="100"
+                      aria-label={`${subject.name} ${subject.percent}%`}
+                    >
+                      {subject.percent}%
+                    </progress>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!marksLoading && !marksError && performance.term && (
+            <p className={styles.panelNote}>{performance.term}</p>
+          )}
+        </Card>
+
+        <Card className={styles.panel}>
+          <PanelHead icon={FileText} title="Pending Leave Requests" to="/parent/leave" />
+          {leaveLoading ? (
+            <Spinner label="Loading leave requests" />
+          ) : leaveError ? (
+            <PanelError message={leaveError} onRetry={refetchLeave} retryLabel="Retry leave requests" />
+          ) : (
+            <div className={styles.leaveBody}>
+              <div className={styles.leaveCount}>
+                <b>{pendingCount}</b>
+                <span>
+                  {pendingCount === 1 ? "Request pending" : "Requests pending"}
+                </span>
+              </div>
+              <Link to="/parent/leave" className={styles.trackButton}>
+                {leaveButtonLabel}
+              </Link>
+              {leaveSummary.total > 0 && (
+                <p className={styles.panelNote}>
+                  {leaveSummary.total} request{leaveSummary.total === 1 ? "" : "s"} submitted
+                </p>
+              )}
+            </div>
+          )}
+        </Card>
       </div>
-    </>
+
+      <div className={styles.bottomRow}>
+        <Card className={styles.panel}>
+          <PanelHead
+            icon={Megaphone}
+            title="School Announcements"
+            count={announcements.length}
+            expanded={showAllAnnouncements}
+            onToggle={() => setShowAllAnnouncements((value) => !value)}
+          />
+          {broadcastsLoading ? (
+            <Spinner label="Loading announcements" />
+          ) : broadcastsError ? (
+            <ErrorBanner message={broadcastsError} />
+          ) : announcements.length === 0 ? (
+            <EmptyState>No announcements have been published yet.</EmptyState>
+          ) : (
+            <ul className={styles.announcementList}>
+              {visibleAnnouncements.map((item) => (
+                <li key={item.id} className={styles.announcementRow}>
+                  <span className={styles.announcementIcon} aria-hidden="true">
+                    <Megaphone />
+                  </span>
+                  <span className={styles.announcementCopy}>
+                    <b>{item.title}</b>
+                    {item.body && <small>{item.body}</small>}
+                  </span>
+                  <span className={styles.announcementMeta}>
+                    <Pill tone={item.tone}>{item.category}</Pill>
+                    <time className={styles.announcementDate} dateTime={item.date || undefined}>
+                      {item.dateLabel}
+                    </time>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+
+        <Card className={styles.panel} id="recent-notifications">
+          <PanelHead
+            icon={Bell}
+            title="Recent Notifications"
+            count={notifications.length}
+            expanded={showAllNotifications}
+            onToggle={() => setShowAllNotifications((value) => !value)}
+          />
+          {galleryLoading ? (
+            <Spinner label="Loading notifications" />
+          ) : notifications.length === 0 ? (
+            <EmptyState>No new notifications.</EmptyState>
+          ) : (
+            <ul className={styles.notificationList}>
+              {visibleNotifications.map((event) => {
+                const Icon = NOTIFICATION_ICON[event.icon] || AlertCircle;
+                return (
+                  <li key={event.id} className={styles.notificationRow}>
+                    <Link to={event.to} className={styles.notificationLink}>
+                      <span
+                        className={`${styles.notificationIcon} ${NOTIFICATION_TONE_CLASS[event.tone] || ""}`.trim()}
+                        aria-hidden="true"
+                      >
+                        <Icon />
+                      </span>
+                      <span className={styles.notificationCopy}>
+                        <b>{event.title}</b>
+                        {event.detail && <small>{event.detail}</small>}
+                      </span>
+                      <time className={styles.notificationTime} dateTime={event.at || undefined}>
+                        {event.timeLabel}
+                      </time>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Card>
+      </div>
+    </div>
   );
 }

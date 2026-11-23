@@ -61,13 +61,20 @@ async function installApiFixtures(context, role) {
         school_logo_url: null,
         linked_person_id: role === "parent" ? 3 : 2,
       };
-    } else if (pathname.endsWith("/parents/3/children")) {
+    } else if (pathname.endsWith("/parents/me/children") || pathname.endsWith("/parents/3/children")) {
       body = [{
         student_id: 10,
-        name: "Aarav Sharma",
-        admission_no: "BHA-010",
+        school_id: 1,
         class_id: 1,
+        class_name: "Grade 6",
+        admission_no: "BHA-010",
+        roll_number: "10",
+        name: "Aarav Sharma",
+        date_of_birth: "2014-05-10",
+        gender: "F",
+        photo_url: null,
         present_today: true,
+        attendance_status: "present",
       }];
     } else if (pathname.endsWith("/teachers/2/load")) {
       body = [{ class_id: 1, subject_id: 1, teacher_id: 2, is_class_teacher: true }];
@@ -76,6 +83,58 @@ async function installApiFixtures(context, role) {
         attendance: { marked_days: 0, present: 0, absent: 0 },
         salary: { window_size: 0, window: [], records: [] },
       };
+    }
+
+    // Parent dashboard endpoints
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+    if (pathname.includes("/timetable/class/1/day")) {
+      body = {
+        class_id: 1, school_id: 1, date: iso, day_of_week: "Mon",
+        is_holiday: false, is_school_day: true, holiday_name: null,
+        academic_events: [], regular_entries: [],
+        active_entries: [
+          { entry_id: 1, period_id: 1, subject_id: 1, period_start_time: "09:00:00", period_end_time: "09:40:00" },
+          { entry_id: 2, period_id: 2, subject_id: 2, period_start_time: "09:50:00", period_end_time: "10:30:00" },
+          { entry_id: 3, period_id: 3, subject_id: 3, period_start_time: "10:40:00", period_end_time: "11:20:00" },
+        ],
+      };
+    } else if (pathname.endsWith("/subjects")) {
+      body = [
+        { subject_id: 1, name: "Mathematics", is_active: true },
+        { subject_id: 2, name: "Science", is_active: true },
+        { subject_id: 3, name: "English", is_active: true },
+      ];
+    } else if (pathname.endsWith("/periods")) {
+      body = [];
+    } else if (pathname.includes("/attendance") && url.searchParams.get("student_id") === "10") {
+      body = [
+        { attendance_id: 1, student_id: 10, class_id: 1, date: iso, status: "Present" },
+        { attendance_id: 2, student_id: 10, class_id: 1, date: "2026-11-21", status: "Absent" },
+        { attendance_id: 3, student_id: 10, class_id: 1, date: "2026-11-20", status: "Present" },
+      ];
+    } else if (pathname.includes("/marks/student/10")) {
+      body = [
+        { mark_id: 1, student_id: 10, subject_id: 1, term: "Term 2", score: 96, max_marks: 100 },
+        { mark_id: 2, student_id: 10, subject_id: 2, term: "Term 2", score: 94, max_marks: 100 },
+        { mark_id: 3, student_id: 10, subject_id: 3, term: "Term 2", score: 92, max_marks: 100 },
+      ];
+    } else if (pathname.endsWith("/media")) {
+      body = [{ media_id: 1, school_id: 1, title: "Sports Day", media_kind: "image", file_url: null, created_at: "2026-11-21T09:00:00" }];
+    } else if (pathname.endsWith("/leave/mine")) {
+      body = [
+        { leave_id: 1, school_id: 1, requester_type: "Student", requester_name: "Aarav Sharma", from_date: "2026-11-24", to_date: "2026-11-25", reason: "Fever", status: "Pending", created_at: "2026-11-22T10:00:00" },
+        { leave_id: 2, school_id: 1, requester_type: "Student", requester_name: "Aarav Sharma", from_date: "2026-11-10", to_date: "2026-11-11", reason: "Family", status: "Approved", created_at: "2026-11-08T10:00:00", reviewed_at: "2026-11-09T10:00:00" },
+      ];
+    } else if (pathname.endsWith("/routes/mine")) {
+      body = [{ student_id: 10, student_name: "Aarav Sharma", admission_no: "BHA-010", route_name: "Route 1", status: "picked", stops: [{ stop_name: "MG Road", pickup_time: "08:00" }, { stop_name: "Central Park", pickup_time: "08:30" }] }];
+    } else if (pathname.endsWith("/broadcasts")) {
+      body = [
+        { broadcast_id: 1, school_id: 1, scope: "school", role_name: "Principal", sender_name: "Principal", message: "Annual Sports Day is on 25 Nov. All students should participate.", created_at: "2026-11-20T09:00:00" },
+        { broadcast_id: 2, school_id: 1, scope: "school", role_name: "Principal", sender_name: "Principal", message: "Winter vacation notice. School will remain closed from 24 Dec to 1 Jan.", created_at: "2026-11-15T09:00:00" },
+        { broadcast_id: 3, school_id: 1, scope: "class", role_name: "Teacher", sender_name: "Meera Nair", message: "Science exhibition registrations are open. Please submit projects by Friday.", created_at: "2026-11-10T09:00:00" },
+      ];
     }
 
     await route.fulfill({

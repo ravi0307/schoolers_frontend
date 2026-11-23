@@ -346,7 +346,7 @@ test("parent vehicle status is selected-child scoped and shows persisted route a
   const shell = source("src/components/layout/ParentShell.jsx");
   assert.match(shell, /to: "\/parent\/vehicle-status"/, "ParentShell lacks Vehicle Status");
   const home = source("src/pages/parent/ParentHome.jsx");
-  assert.match(home, /to: "\/parent\/vehicle-status"/);
+  assert.match(home, /\/parent\/vehicle-status/);
 });
 
 test("parent vehicle status is read-only and has no sibling roster or operations", () => {
@@ -435,27 +435,24 @@ test("admin broadcast history uses direction tabs while teacher history keeps it
   ]);
 });
 
-test("teacher and parent homes render the broadcast feed", () => {
+test("parent home renders school announcements from real broadcasts", () => {
   assertContains("src/components/ui/BroadcastFeed.jsx", [/listitem/, /sender_name/, /broadcast_id/]);
-  assertContains("src/pages/parent/ParentHome.jsx", [/BroadcastFeed/, /communicationApi\.listBroadcasts\(\)/]);
+  assertContains("src/pages/parent/ParentHome.jsx", [
+    /communicationApi\.listBroadcasts\(\)/,
+    /announcementView/,
+    /School Announcements/,
+  ]);
 });
 
-test("parent home shows the selected child's timetable as an admin-style weekly summary", () => {
+test("parent home shows the selected child's timetable for today", () => {
   assertContains("src/pages/parent/ParentHome.jsx", [
-    /timetableApi\.classTimetable\(selectedChild\.class_id\)/,
-    /Announcements & timetable/,
-    /TIMETABLE_DAYS as DAYS/,
-    /summaryEntryTimes\(entry, periodById\)/,
-    /styles\.timetableCard/,
-    /styles\.timetableTable/,
-    /styles\.activeCell/,
-    /displayTime\(start\)/,
-    /toTimeInput/,
-    /subjectNames\.get\(String\(entry\.subject_id\)\)/,
+    /timetableApi\.classTimetableDay\(selectedChild\.class_id, todayKey\)/,
     /academicsApi\.listSubjects\(\)/,
     /academicsApi\.listPeriods\(\)/,
-    /day === today/,
-    /toLocaleDateString\("en-US", \{ weekday: "short" \}\)/,
+    /todaySchedule\(day, subjectNames, periodById\)/,
+    /nextClass\(schedule, now\)/,
+    /Today's Timetable/,
+    /row\.timeLabel/,
     /No timetable has been published for this class yet\./,
   ]);
 });
@@ -474,85 +471,68 @@ test("parent timetable page shows the selected child's class week", () => {
   assert.match(shell, /to: "\/parent\/timetable"/, "ParentShell lacks the Timetable tab");
 });
 
-test("parent home groups announcements with the timetable and stretches the gallery beside both", () => {
-  assertContains("src/components/ui/BroadcastFeed.jsx", [/bare = false/]);
+test("parent home lays out the timetable, performance and leave panels beside announcements and notifications", () => {
   const home = source("src/pages/parent/ParentHome.jsx");
-  assert.match(home, /<Megaphone/);
-  assert.match(home, /limit=\{12\}/);
-  assert.match(home, /\bbare\b/);
-  // Announcements flow under the quick links, then the timetable joins the same grid.
-  assert.ok(
-    home.indexOf('title: "Leave Request"') < home.indexOf("> Announcements"),
-    "announcements must follow the Leave Request card"
-  );
-  assert.ok(
-    home.indexOf("Announcements & timetable") < home.indexOf("> Announcements"),
-    "announcements sit inside the combined section"
-  );
-  // Timetable is pinned to the left column; gallery spans both rows on the right,
-  // so its height equals Announcements + Timetable.
   const styles = source("src/pages/parent/ParentHome.module.css");
-  assert.match(styles, /\.updatesGrid\s*\{[^}]*grid-template-rows:\s*auto auto/s);
-  assert.match(styles, /\.timetable\s*\{[^}]*grid-column:\s*1/s, "timetable must sit on the left column");
-  assert.match(styles, /\.timetableTable\s*\{[^}]*min-width:/s, "weekly timetable needs its own scrollable table sizing");
-  assert.match(styles, /\.gallery\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/s, "gallery must span announcements + timetable rows");
-  assert.match(home, /<GalleryCard[\s\S]*<\/div>\s+<\/>\s+\);/, "gallery card closes the timetable row");
+  for (const heading of [
+    "Today's Timetable",
+    "Latest Academic Performance",
+    "Pending Leave Requests",
+    "School Announcements",
+    "Recent Notifications",
+  ]) {
+    assert.ok(home.includes(heading), `parent home is missing the ${heading} panel`);
+  }
+  // The mid row carries timetable + performance + leave, the bottom row pairs
+  // announcements with notifications.
+  assert.match(home, /styles\.midRow/);
+  assert.match(home, /styles\.bottomRow/);
+  assert.match(styles, /\.midRow\s*\{[^}]*grid-template-columns:/s);
+  assert.match(
+    styles,
+    /\.bottomRow\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1\.2fr\)\s+minmax\(0,\s*1fr\)/s
+  );
+  // "View All" expands the in-card list instead of routing to a page that the
+  // parent portal does not have.
+  assert.match(home, /showAllAnnouncements/);
+  assert.match(home, /showAllNotifications/);
+  assert.match(styles, /@media \(max-width: 68rem\)/);
+  assert.match(styles, /@media \(max-width: 48rem\)/);
 });
 
-test("parent home quick access cards show live summary + history for each portal", () => {
+test("parent home status cards and panels derive live data for the selected child", () => {
   const home = source("src/pages/parent/ParentHome.jsx");
-  const styles = source("src/pages/parent/ParentHome.module.css");
-  // Every card converges on real API data for the selected child.
+  const helpers = source("src/utils/parentDashboard.js");
+  // Every panel converges on real API data for the selected child.
   assert.match(home, /attendanceApi\.getAttendance\(selectedChild\.student_id\)/);
   assert.match(home, /marksApi\.studentMarks\(selectedChild\.student_id\)/);
   assert.match(home, /galleryApi\.listGallery\(\)/);
   assert.match(home, /leaveApi\.listMine\(\)/);
   assert.match(home, /transportApi\.getMyPickdropStatus\(\)/);
-  // Barter is no longer on the home page.
+  // Barter is not part of the dashboard.
   assert.doesNotMatch(home, /barter|Barter/);
-  // Summaries derive from fetched records, not static copy.
-  assert.match(home, /\.filter\(\(a\) => a\.status === "Present"\)\.length/);
-  assert.match(home, /\.filter\(\(m\) => m\.term === terms\[terms\.length - 1\]\)/);
-  assert.match(home, /childLeaves\.filter\(\(l\) => l\.status === "Pending"\)\.length/);
-  assert.match(home, /pickdrop\.find\(\(r\) => r\.student_id === selectedChild\.student_id\)/);
-  // History lists derive from the same records (sorted, capped, scrollable).
-  assert.match(home, /\.sort\(\(a, b\) => String\(b\.date\)\.localeCompare\(String\(a\.date\)\)\)/);
-  assert.match(home, /\.sort\(\(a, b\) => b\.term\.localeCompare\(a\.term\)\)/);
-  assert.match(home, /\.slice\(0, 100\)/);
-  assert.match(styles, /\.previewList,\s*\.historyList\s*\{[^}]*max-height:/s, "cards need a max-height scroll area");
-  assert.match(styles, /\.previewList,\s*\.historyList\s*\{[^}]*overflow-y:\s*auto/s, "cards need a vertical scrollbar");
-  // Announcements scroll too.
-  assert.match(home, /limit=\{12\}/);
-  assert.match(home, /childLeaves\.slice\(0, 100\)/);
-  assert.match(
-    home,
-    /label: `\$\{l\.from_date\} → \$\{l\.to_date\}`/,
-    "leave history must show request dates"
-  );
-  assert.match(home, /\.filter\(\(r\) => r\.student_id === selectedChild\?\.student_id\)/);
-  assert.match(home, /PICKDROP_LABEL\[r\.status\]/);
-  // Summary + Recent list render together in each card, and the gallery shows ALL media.
-  assert.match(home, /function QuickCard/);
-  assert.match(home, /function GalleryCard/);
-  assert.match(home, /<QuickCard\n            key=\{q\.to\}/);
-  assert.match(home, /<GalleryCard/);
-  assert.match(home, /items=\{galleryLoading \? \[\] : galleryItems\}/, "gallery card must list every media item");
-  assert.doesNotMatch(home, /slice\(0, 4\)/, "gallery must not cap its thumbnails");
-  assert.match(home, /Recent/);
-  assert.match(home, /onNavigate=\{\(\) => navigate\(q\.to\)\}/);
-  assert.match(home, /resolveMediaUrl\(item\.file_url\)/);
-  assert.match(home, /media_kind === "video"/);
-  assert.match(styles, /\.previewList,\s*\.historyList\s*\{[^}]*flex-direction:\s*column/s, "gallery media list must stack vertically");
-  // Each card keeps navigating to its portal section.
+  // Summaries are computed from fetched records, never static copy.
+  assert.match(home, /attendanceOverview\(attendance, selectedChild, now\)/);
+  assert.match(home, /academicPerformance\(marks, subjectNames\)/);
+  assert.match(home, /leaveOverview\(leaves, selectedChild\?\.name\)/);
+  assert.match(home, /transportStatus\(pickdropRow\)/);
+  assert.match(home, /derivedNotifications\(/);
+  assert.match(home, /pickdropStopText\(pickdropRow, now\)/);
+  assert.match(helpers, /\.filter\(\(row\) => normalizeAttendance\(row\.status\) === "Present"\)/);
+  assert.match(helpers, /typeof mark\.score !== "number"/);
+  assert.match(helpers, /leave\.status === "Pending"/);
+  // Each panel links to the real parent route that owns the full record.
   for (const route of [
     "/parent/vehicle-status",
     "/parent/attendance",
-    "/parent/marks",
+    "/parent/timetable",
+    "/parent/report",
     "/parent/leave",
-    "/parent/gallery",
   ]) {
-    assert.ok(home.includes(`navigate("${route}")`) || home.includes(`to: "${route}"`), `missing quick links to ${route}`);
+    assert.ok(home.includes(route), `missing dashboard link to ${route}`);
   }
+  assert.match(helpers, /\/parent\/gallery/);
+  assert.match(home, /resolveMediaUrl\(selectedChild\.photo_url\)/);
 });
 
 test("parent leave history reads the parent-scoped /leave/mine endpoint", () => {
@@ -1139,20 +1119,21 @@ test("parent, teacher, pilot and master sidebars stay flat", () => {
 // Parent transport status: child-specific route progress and activity.
 // ---------------------------------------------------------------------------
 
-test("parent home pairs pick & drop status with a stop and time", () => {
+test("parent dashboard pairs pick & drop status with a stop and time", () => {
   const home = source("src/pages/parent/ParentHome.jsx");
-  // The card summary must include the stop, not just the status label.
-  assert.match(home, /pickdropStopText/);
+  const helpers = source("src/utils/parentDashboard.js");
+  assert.match(helpers, /pickdropStopText/);
   assert.match(
-    home,
+    helpers,
     /\$\{stop\.stop_name\} · \$\{when\}/,
     "the pick & drop summary must name the stop and its time"
   );
-  assert.match(home, /stop\.pickup_time/);
+  assert.match(helpers, /stop\.pickup_time/);
+  assert.match(home, /transportStatus\(pickdropRow\)/);
   assert.match(
     home,
-    /PICKDROP_LABEL\[pickdropRow\.status\][\s\S]{0,200}pickdropStopText\(pickdropRow\)/,
-    "status and stop must be shown together on the quick card"
+    /transportStatus\(pickdropRow\)[\s\S]{0,400}pickdropStopText\(pickdropRow, now\)/,
+    "status and stop must be shown together on the transport card"
   );
 });
 
@@ -1987,7 +1968,13 @@ test("the profile page lays its cards out in a grid, not one tall stack", () => 
   // A grid item defaults to min-width:auto, so the salary table's min-width
   // would widen the track and overflow the page instead of scrolling.
   assert.match(css, /\.profile-grid > \* \{ min-width: 0; \}/);
-  assertContains("src/components/profile/StaffSelfSummary.jsx", [/<div className="table-scroll">/]);
+  const summaryCss = source("src/components/profile/StaffSelfSummary.module.css");
+  // The salary table keeps a min-width so its columns stay readable; the card
+  // scrolls it internally rather than letting it widen the page.
+  assert.match(summaryCss, /\.tableScroll \{[^}]*overflow-x: auto/);
+  assertContains("src/components/profile/StaffSelfSummary.jsx", [
+    /<div className=\{styles\.tableScroll\}>/,
+  ]);
 });
 
 test("the account and details are one card, with the password form beside it", () => {
@@ -2009,20 +1996,21 @@ test("the account and details are one card, with the password form beside it", (
 });
 
 test("attendance and pay are two separate sections side by side", () => {
-  // The pay section carries the history table; attendance is the summary only.
+  // The two summary cards sit side by side above the calendar, then the
+  // calendar and its legend split the row below.
   const component = source("src/components/profile/StaffSelfSummary.jsx");
-  assert.match(component, /<div className="profile-summary">/);
+  assert.match(component, /<div className=\{styles\.summaryGrid\}>/);
   assertContains("src/components/profile/StaffSelfSummary.jsx", [
-    /<div className="section-label">Your attendance<\/div>/,
-    /<div className="section-label">Your pay<\/div>/,
+    /<h2 id="report-attendance-title"/,
+    /<h2 id="report-salary-title"/,
   ]);
-  // Spanning the page grid is what puts them beside each other rather than in
-  // the left column alone.
-  const css = source("src/styles/global.css");
-  assert.match(css, /\.profile-summary \{[^}]*grid-column: 1 \/ -1/);
-  assert.match(css, /\.profile-summary \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  // The day list is the pay table's job now; attendance shows figures only.
-  assert.match(component, /<h5 className="sr-h5">History<\/h5>/);
+  const css = source("src/components/profile/StaffSelfSummary.module.css");
+  assert.match(css, /\.summaryGrid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 900px\) \{[\s\S]*\.summaryGrid \{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  // Calendar on the left, legend on the right, stacking below 1080px.
+  assert.match(css, /\.calendarLayout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 17rem/);
+  assert.match(css, /@media \(max-width: 1080px\) \{[\s\S]*\.calendarLayout \{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(component, /<h2 className=\{styles\.cardTitle\}>Salary History<\/h2>/);
   assert.doesNotMatch(component, /attendanceDays|profile-avatar/);
 });
 
