@@ -365,7 +365,8 @@ export default function ParentPerformance() {
   const aggregate = results ? getAggregateSummary(results) : null;
   const gradeOnly = results ? isGradeOnly(results) : false;
   const examList = results?.examinations || EMPTY_LIST;
-  const loading = parentLoading || yearsQuery.loading || resultsQuery.loading || !results;
+  const loading =
+    parentLoading || yearsQuery.loading || resultsQuery.loading || (!results && !resultsQuery.error);
   const errorMessage =
     yearsQuery.error || subjectsQuery.error || periodsQuery.error || resultsQuery.error;
 

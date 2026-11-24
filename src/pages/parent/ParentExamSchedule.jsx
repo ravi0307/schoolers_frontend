@@ -397,6 +397,7 @@ export default function ParentExamSchedule() {
     () => filterExamRows(rows, { periodId, examId }),
     [rows, periodId, examId]
   );
+  const validScopedRows = classId && scopedRows.every((row) => row.className === selectedChild?.class_name) ? scopedRows : EMPTY_LIST;
   const visibleRows = useMemo(
     () => filterExamRows(scopedRows, { status: statusFilter, search }),
     [scopedRows, statusFilter, search]
@@ -473,7 +474,6 @@ export default function ParentExamSchedule() {
 
   // Guard against stale data: only show data for the current class/child
   const validRows = classId && rows.every((row) => row.className === selectedChild?.class_name) ? rows : EMPTY_LIST;
-  const validScopedRows = classId && scopedRows.every((row) => row.className === selectedChild?.class_name) ? scopedRows : EMPTY_LIST;
   const validSortedRows = classId && sortedRows.every((row) => row.className === selectedChild?.class_name) ? sortedRows : EMPTY_LIST;
 
   const yearLabel = yearLabelFor(years, yearId);
