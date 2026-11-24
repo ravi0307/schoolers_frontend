@@ -25,6 +25,7 @@ import ParentGallery from "./pages/parent/ParentGallery";
 import ParentTimetable from "./pages/parent/ParentTimetable";
 import ParentReport from "./pages/parent/ParentReport";
 import ParentPerformance from "./pages/parent/ParentPerformance";
+import ParentExamSchedule from "./pages/parent/ParentExamSchedule";
 import ParentTripHistory from "./pages/parent/ParentTripHistory";
 
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
@@ -124,6 +125,7 @@ export default function App() {
               <Route path="timetable" element={<ParentTimetable />} />
               <Route path="marks" element={<ParentMarks />} />
               <Route path="report" element={<ParentReport />} />
+              <Route path="exams" element={<ParentExamSchedule />} />
               <Route path="performance" element={<ParentPerformance />} />
               <Route path="leave" element={<ParentLeave />} />
               <Route path="barter" element={<ParentBarter />} />
