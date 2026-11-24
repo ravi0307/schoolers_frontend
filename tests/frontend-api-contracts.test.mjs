@@ -380,12 +380,13 @@ test("pilot and parent shells use the shared drawer-based web layout on every sc
   assertContains("src/hooks/useIsWide.js", [/min-width: \$\{breakpoint\}px/]);
   for (const file of ["src/components/layout/PilotShell.jsx", "src/components/layout/ParentShell.jsx"]) {
     const shell = source(file);
-    assert.match(shell, /<WebLayout navItems=\{TABS\} portalLabel="(?:PILOT|PARENT) PORTAL">/);
+    assert.match(shell, /<WebLayout[^>]*navItems=\{/);
+    assert.match(shell, /portalLabel="(?:PILOT|PARENT) PORTAL"/);
     assert.doesNotMatch(shell, /MobileLayout/);
     assert.doesNotMatch(shell, /useIsWide\(\)/);
   }
   assertContains("src/components/layout/PilotShell.jsx", [/WebLayout/, /portalLabel="PILOT PORTAL"/]);
-  assertContains("src/components/layout/ParentShell.jsx", [/WebLayout/, /portalLabel="PARENT PORTAL"/, /TABS/]);
+  assertContains("src/components/layout/ParentShell.jsx", [/WebLayout/, /portalLabel="PARENT PORTAL"/, /NAV/]);
 });
 
 test("parent pages keep per-child selection in every layout", () => {
