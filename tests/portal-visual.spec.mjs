@@ -15,6 +15,8 @@ const screens = [
   { role: "parent", path: "/parent/timetable" },
   { role: "parent", path: "/parent/marks" },
   { role: "parent", path: "/parent/report" },
+  { role: "parent", path: "/parent/exams" },
+  { role: "parent", path: "/parent/performance" },
   { role: "parent", path: "/parent/leave" },
   { role: "parent", path: "/parent/barter" },
   { role: "parent", path: "/parent/gallery" },
@@ -88,6 +90,11 @@ async function installApiFixtures(context, role) {
     // Parent dashboard endpoints
     const today = new Date();
     const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const shiftIso = (days) => {
+      const date = new Date(today);
+      date.setDate(date.getDate() + days);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
 
     if (pathname.includes("/timetable/class/1/day")) {
       body = {
@@ -129,6 +136,36 @@ async function installApiFixtures(context, role) {
       ];
     } else if (pathname.endsWith("/routes/mine")) {
       body = [{ student_id: 10, student_name: "Aarav Sharma", admission_no: "BHA-010", route_name: "Route 1", status: "picked", stops: [{ stop_name: "MG Road", pickup_time: "08:00" }, { stop_name: "Central Park", pickup_time: "08:30" }] }];
+    } else if (pathname.endsWith("/academic-years")) {
+      body = [
+        { year_id: 1, school_id: 1, name: "2026 – 2027", start_date: "2026-04-01", end_date: "2027-03-31", is_active: true, is_founding: false },
+      ];
+    } else if (pathname.endsWith("/academic-periods")) {
+      body = [
+        { period_id: 1, year_id: 1, name: "Term 1", start_date: "2026-04-01", end_date: "2026-09-30", is_active: true },
+        { period_id: 2, year_id: 1, name: "Term 2", start_date: "2026-10-01", end_date: "2027-03-31", is_active: true },
+      ];
+    } else if (pathname.endsWith("/examinations/timetable")) {
+      body = [
+        { session_id: 1, exam_id: 10, class_id: 1, subject_id: 1, date: shiftIso(1), start_time: "09:00:00", end_time: "11:00:00", venue: "Main Hall", max_marks: 100, status: "scheduled", exam_name: "Mid-Term Examination", exam_type_name: "Term", class_name: "Grade 6", subject_name: "Mathematics" },
+        { session_id: 2, exam_id: 10, class_id: 1, subject_id: 2, date: shiftIso(3), start_time: "09:00:00", end_time: "10:30:00", venue: "Science Lab", max_marks: 50, status: "scheduled", exam_name: "Mid-Term Examination", exam_type_name: "Term", class_name: "Grade 6", subject_name: "Science" },
+        { session_id: 3, exam_id: 10, class_id: 1, subject_id: 3, date: shiftIso(-2), start_time: "09:00:00", end_time: "09:45:00", venue: "Room 12", max_marks: 25, status: "completed", exam_name: "Mid-Term Examination", exam_type_name: "Term", class_name: "Grade 6", subject_name: "English" },
+        { session_id: 4, exam_id: 10, class_id: 1, subject_id: 4, date: shiftIso(4), start_time: "09:00:00", end_time: "11:00:00", venue: "Main Hall", max_marks: 100, status: "cancelled", exam_name: "Mid-Term Examination", exam_type_name: "Term", class_name: "Grade 6", subject_name: "Hindi" },
+        { session_id: 5, exam_id: 10, class_id: 1, subject_id: 5, date: shiftIso(2), start_time: "11:00:00", end_time: "12:00:00", venue: "Computer Lab", max_marks: 50, status: "rescheduled", exam_name: "Mid-Term Examination", exam_type_name: "Term", class_name: "Grade 6", subject_name: "Computer" },
+        { session_id: 6, exam_id: 11, class_id: 1, subject_id: 1, date: shiftIso(-6), start_time: "09:00:00", end_time: "10:30:00", venue: "Main Hall", max_marks: 40, status: "completed", exam_name: "Unit Test", exam_type_name: "Unit Test", class_name: "Grade 6", subject_name: "Mathematics" },
+      ];
+    } else if (pathname.endsWith("/examinations")) {
+      body = [
+        { exam_id: 10, school_id: 1, type_id: 1, year_id: 1, period_id: 2, name: "Mid-Term Examination", description: null, result_format_expectation: "marks", grade_scale_id: null, status: "published", created_by: 1, start_date: shiftIso(-2), end_date: shiftIso(4), classes: ["Grade 6"], type_name: "Term", year_name: "2026 – 2027", display_status: "published", sessions_count: 5 },
+        { exam_id: 11, school_id: 1, type_id: 2, year_id: 1, period_id: 1, name: "Unit Test", description: null, result_format_expectation: "marks", grade_scale_id: null, status: "published", created_by: 1, start_date: shiftIso(-6), end_date: shiftIso(-6), classes: ["Grade 6"], type_name: "Unit Test", year_name: "2026 – 2027", display_status: "published", sessions_count: 1 },
+      ];
+    } else if (pathname.includes("/marks/exam-results/student/10/history")) {
+      body = {
+        history: [
+          { exam_id: 10, exam_name: "Mid-Term Examination", overall_percentage: 88, overall_grade: "A", result_status: "published" },
+          { exam_id: 11, exam_name: "Unit Test", overall_percentage: 92, overall_grade: "A+", result_status: "published" },
+        ],
+      };
     } else if (pathname.endsWith("/broadcasts")) {
       body = [
         { broadcast_id: 1, school_id: 1, scope: "school", role_name: "Principal", sender_name: "Principal", message: "Annual Sports Day is on 25 Nov. All students should participate.", created_at: "2026-11-20T09:00:00" },

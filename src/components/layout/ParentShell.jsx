@@ -15,6 +15,7 @@ import {
   BarChart3,
   Bell,
   Bus,
+  CalendarClock,
   CalendarDays,
   CalendarRange,
   Check,
@@ -22,6 +23,7 @@ import {
   History,
   House,
   Image,
+  LineChart,
   Trophy,
 } from "lucide-react";
 
@@ -29,6 +31,8 @@ const TABS = [
   { to: "/parent/home", icon: House, label: "Home" },
   { to: "/parent/marks", icon: Trophy, label: "Marks" },
   { to: "/parent/report", icon: BarChart3, label: "My Report" },
+  { to: "/parent/exams", icon: CalendarClock, label: "Examination Schedule" },
+  { to: "/parent/performance", icon: LineChart, label: "Academic Performance" },
   { to: "/parent/attendance", icon: Check, label: "Attendance" },
   {
     label: "Transport",
