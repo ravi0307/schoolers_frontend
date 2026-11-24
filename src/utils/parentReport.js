@@ -65,31 +65,29 @@ export function getSubjectInitial(name) {
   return words.map((w) => w.charAt(0)).join("").toUpperCase().slice(0, 2);
 }
 
+const FINAL_EXAM_TYPES = new Set([
+  "final", "final exam", "final examination",
+  "end term", "end term exam", "end term examination",
+  "term end", "term end exam", "term end examination",
+  "annual", "annual exam", "annual examination",
+]);
+
 /** Filter examinations by type. */
 export function filterExaminationsByType(examinations, typeFilter) {
   if (!typeFilter || typeFilter === "all") return examinations;
   return examinations.filter((exam) => {
-    const typeName = (exam.type_name || "").toLowerCase();
+    const typeName = (exam.type_name || "").toLowerCase().trim().replace(/[-_\s]+/g, " ");
     if (typeFilter === "unit") return typeName.includes("unit");
     if (typeFilter === "mid") return typeName.includes("mid");
-    if (typeFilter === "final") return typeName.includes("final") || typeName.includes("term");
+    if (typeFilter === "final") return FINAL_EXAM_TYPES.has(typeName);
     return true;
   });
 }
 
 /** Filter examinations by term/period. */
-export function filterExaminationsByPeriod(examinations, periodId, academicPeriods) {
+export function filterExaminationsByPeriod(examinations, periodId) {
   if (!periodId || periodId === "all") return examinations;
-  const period = academicPeriods?.find((p) => String(p.period_id) === String(periodId));
-  if (!period) return examinations;
-  const periodStart = parseDate(period.start_date);
-  const periodEnd = parseDate(period.end_date);
-  return examinations.filter((exam) => {
-    const examStart = parseDate(exam.start_date);
-    const examEnd = parseDate(exam.end_date);
-    if (!examStart || !examEnd) return false;
-    return examStart >= periodStart && examEnd <= periodEnd;
-  });
+  return examinations.filter((exam) => String(exam.period_id) === String(periodId));
 }
 
 /** Build subject-wise performance from examinations (latest or all). */
@@ -98,21 +96,34 @@ export function buildSubjectPerformance(examinations, subjectNames) {
 
   for (const exam of examinations) {
     for (const subject of exam.subjects || []) {
-      if (subject.assessment_status !== "present" || subject.score == null) continue;
+      const grade = subject.grade?.label;
+      if (subject.assessment_status !== "present" || (subject.score == null && !grade)) continue;
 
       const key = String(subject.subject_id);
       const name = subjectNames?.get?.(key) || subject.subject_name || `Subject #${key}`;
       const existing = subjectMap.get(key) || {
         subject_id: key,
         name,
-        scores: [],
-        maxMarks: 0,
-        grades: [],
+        scoreTotal: 0,
+        scoreCount: 0,
+        pairedScoreTotal: 0,
+        maxMarksTotal: 0,
+        pairedCount: 0,
+        grade: null,
+        examCount: 0,
       };
 
-      existing.scores.push(subject.score);
-      existing.maxMarks = Math.max(existing.maxMarks, subject.max_marks || 0);
-      if (subject.grade?.label) existing.grades.push(subject.grade.label);
+      if (subject.score != null) {
+        existing.scoreTotal += Number(subject.score);
+        existing.scoreCount++;
+        if (subject.max_marks > 0) {
+          existing.pairedScoreTotal += Number(subject.score);
+          existing.maxMarksTotal += Number(subject.max_marks);
+          existing.pairedCount++;
+        }
+      }
+      if (grade) existing.grade = grade;
+      existing.examCount++;
 
       subjectMap.set(key, existing);
     }
@@ -120,23 +131,24 @@ export function buildSubjectPerformance(examinations, subjectNames) {
 
   return [...subjectMap.values()]
     .map((s) => {
-      const avgScore = s.scores.reduce((a, b) => a + b, 0) / s.scores.length;
-      const percentage = s.maxMarks > 0 ? Math.round((avgScore / s.maxMarks) * 100) : null;
-      const latestGrade = s.grades[s.grades.length - 1] || null;
+      // Keep the table's average marks on the same sample as the percentage.
+      const avgScore = s.pairedCount
+        ? s.pairedScoreTotal / s.pairedCount
+        : s.scoreCount ? s.scoreTotal / s.scoreCount : null;
       return {
         subject_id: s.subject_id,
         name: s.name,
         initial: getSubjectInitial(s.name),
-        avgScore: Math.round(avgScore),
-        maxMarks: s.maxMarks,
-        percentage,
-        grade: latestGrade,
-        gradeTone: getGradeTone(latestGrade),
-        isPassing: isPassingGrade(latestGrade),
-        examCount: s.scores.length,
+        avgScore: avgScore == null ? null : Math.round(avgScore),
+        maxMarks: s.pairedCount ? s.maxMarksTotal / s.pairedCount : null,
+        percentage: calculatePercentage(s.pairedScoreTotal, s.maxMarksTotal),
+        grade: s.grade,
+        gradeTone: getGradeTone(s.grade),
+        isPassing: isPassingGrade(s.grade),
+        examCount: s.examCount,
       };
     })
-    .sort((a, b) => (b.percentage || 0) - (a.percentage || 0));
+    .sort((a, b) => (b.percentage ?? -Infinity) - (a.percentage ?? -Infinity));
 }
 
 /** Build performance trend data for chart. */
@@ -151,12 +163,15 @@ export function buildPerformanceTrend(examinations) {
       grade: exam.grade?.label || null,
       type: exam.type_name || "Examination",
     }))
-    .sort((a, b) => parseDate(a.date).getTime() - parseDate(b.date).getTime());
+    .map((point) => ({ point, date: parseDate(point.date) }))
+    .filter(({ date }) => date !== null)
+    .sort((a, b) => a.date - b.date)
+    .map(({ point }) => point);
 }
 
 /** Build subject comparison data. */
 export function buildSubjectComparison(subjectPerformance) {
-  return subjectPerformance.map((s) => ({
+  return subjectPerformance.filter((s) => s.percentage != null).map((s) => ({
     name: s.name,
     initial: s.initial,
     percentage: s.percentage,

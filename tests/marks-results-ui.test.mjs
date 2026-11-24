@@ -49,11 +49,11 @@ test("parent marks filters results by year and term using school data", () => {
 test("parent report uses real subjects and each mark's own maximum", () => {
   const report = fs.readFileSync("src/pages/parent/ParentReport.jsx", "utf8");
   assert.match(report, /row\.subject_name/);
-  assert.match(report, /row\.max_marks \?\? 100/);
+  assert.match(report, /formatValue\(row\.max_marks\)/);
   assert.doesNotMatch(report, /row\.score\}\/100/);
-  // Non-score rows fall back to grade label, then a humanized assessment
-  // status ("Absent"), never a raw "present" string or an empty cell.
-  assert.match(report, /row\.grade\?\.label/);
+  // Detail rows already carry a flattened grade label and show non-present
+  // assessment statuses with readable capitalization.
+  assert.match(report, /\{row\.grade \? \(/);
   assert.match(report, /row\.assessment_status && row\.assessment_status !== "present"/);
   assert.match(report, /row\.assessment_status\[0\]\.toUpperCase\(\)/);
 });

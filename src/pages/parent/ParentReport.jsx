@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   BarChart3,
@@ -31,6 +31,9 @@ import {
   buildSubjectPerformance,
   calculatePercentage,
   countSubjectStatus,
+  filterExaminationsByPeriod,
+  filterExaminationsByType,
+  formatDate,
   getAggregateSummary,
   getClassRank,
   getGradeLabel,
@@ -38,6 +41,7 @@ import {
   hasPublishedResults,
   isGradeOnly,
   isPassingGrade,
+  parseDate,
 } from "../../utils/parentReport.js";
 import styles from "./ParentReport.module.css";
 
@@ -72,24 +76,6 @@ function formatValue(value) {
 function formatPercentage(value) {
   if (value === null || value === undefined || value === "") return "—";
   return `${value}%`;
-}
-
-function formatFullDate(value) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "—";
-  const day = String(date.getDate()).padStart(2, "0");
-  const month = date.toLocaleString("en-US", { month: "short" });
-  return `${day} ${month} ${date.getFullYear()}`;
-}
-
-function isValidExamType(type, filter) {
-  if (!filter || filter === "all") return true;
-  const typeLower = String(type || "").toLowerCase();
-  if (filter === "unit") return typeLower.includes("unit");
-  if (filter === "mid") return typeLower.includes("mid");
-  if (filter === "final") return typeLower.includes("final") || typeLower.includes("term");
-  return true;
 }
 
 function splitTrendLabel(name) {
@@ -189,12 +175,15 @@ function TrendChart({ points }) {
 export default function ParentReport() {
   const { selectedChild, loading: parentLoading, error: parentError } = useParentContext();
   const studentId = selectedChild?.student_id;
+  const schoolId = selectedChild?.school_id;
 
   const [yearId, setYearId] = useState("");
   const [periodId, setPeriodId] = useState("");
   const [selectedExamId, setSelectedExamId] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [openExamId, setOpenExamId] = useState(null);
+  const [downloadError, setDownloadError] = useState(null);
+  const downloadAttempt = useRef({ id: 0 });
 
   const yearsQuery = useApi(() => academicsApi.listAcademicYears(), []);
   const subjectsQuery = useApi(() => academicsApi.listSubjects(), []);
@@ -206,27 +195,40 @@ export default function ParentReport() {
     () => (yearId ? academicsApi.listExaminations(Number(yearId)) : Promise.resolve([])),
     [yearId]
   );
-  const resultsQuery = useApi(
-    () =>
-      studentId
-        ? marksApi.studentResults(studentId, {
-            year_id: yearId ? Number(yearId) : undefined,
-            period_id: periodId ? Number(periodId) : undefined,
-            exam_id: selectedExamId ? Number(selectedExamId) : undefined,
-          })
-        : Promise.resolve(null),
-    [studentId, yearId, periodId, selectedExamId]
-  );
-
   const years = yearsQuery.data || EMPTY_LIST;
   const periods = periodsQuery.data || EMPTY_LIST;
-  const examinations = examsQuery.data || EMPTY_LIST;
+  const examinations = filterExaminationsByPeriod(examsQuery.data || EMPTY_LIST, periodId);
+  const examId = examinations.some((exam) => String(exam.exam_id) === selectedExamId)
+    ? selectedExamId
+    : "";
+
+  const selection = useMemo(
+    () => ({ studentId, schoolId, yearId, periodId, examId }),
+    [studentId, schoolId, yearId, periodId, examId]
+  );
+  const resultsQuery = useApi(async () => {
+    if (!selection.studentId) return null;
+    const results = await marksApi.studentResults(selection.studentId, {
+      year_id: selection.yearId ? Number(selection.yearId) : undefined,
+      period_id: selection.periodId ? Number(selection.periodId) : undefined,
+      exam_id: selection.examId ? Number(selection.examId) : undefined,
+    });
+    return { selection, results };
+  }, [selection]);
+
+  useLayoutEffect(() => {
+    setDownloadError(null);
+    const attempt = downloadAttempt.current;
+    return () => { attempt.id++; };
+  }, [selection]);
 
   useEffect(() => {
     if (!yearId && years.length > 0) setYearId(String(years[0].year_id));
   }, [years, yearId]);
 
-  const results = resultsQuery.data || EMPTY_OBJECT;
+  // useApi retains the last successful response while a new request runs.
+  const response = resultsQuery.data?.selection === selection ? resultsQuery.data : null;
+  const results = response?.results || EMPTY_OBJECT;
   const loading = parentLoading || yearsQuery.loading || resultsQuery.loading;
   const queryError =
     parentError || yearsQuery.error || examsQuery.error || periodsQuery.error || resultsQuery.error;
@@ -263,7 +265,7 @@ export default function ParentReport() {
       exam_id: exam.exam_id,
       name: exam.name || "—",
       date: exam.end_date || exam.start_date || null,
-      type: exam.type_name || "Examination",
+      type_name: exam.type_name || "Examination",
       total: exam.possible ?? null,
       obtained: exam.obtained ?? null,
       percentage: exam.percentage ?? null,
@@ -271,11 +273,11 @@ export default function ParentReport() {
       incomplete: Boolean(exam.incomplete),
     }));
     return rows.sort(
-      (a, b) => (new Date(a.date || 0).getTime() || 0) - (new Date(b.date || 0).getTime() || 0)
+      (a, b) => (parseDate(a.date)?.getTime() ?? -Infinity) - (parseDate(b.date)?.getTime() ?? -Infinity)
     );
   }, [examinationsData]);
 
-  const visibleExamSummaries = examSummaries.filter((exam) => isValidExamType(exam.type, typeFilter));
+  const visibleExamSummaries = filterExaminationsByType(examSummaries, typeFilter);
 
   const overallPercentage = aggregate?.percentage ?? null;
   const overallGrade = getGradeLabel(aggregate?.grade);
@@ -310,13 +312,7 @@ export default function ParentReport() {
     return Number.isFinite(diff) ? diff : null;
   }, [trendData]);
 
-  const lastUpdated = useMemo(() => {
-    const dates = examSummaries
-      .map((exam) => exam.date)
-      .filter(Boolean)
-      .sort((a, b) => new Date(a).getTime() - new Date(b).getTime());
-    return dates.length ? dates[dates.length - 1] : null;
-  }, [examSummaries]);
+  const latestExamDate = examSummaries.at(-1)?.date;
 
   const feedback = useMemo(() => {
     const strengths = [];
@@ -339,8 +335,8 @@ export default function ParentReport() {
           `${passedCount}/${totalSubjects} ${tr("subjectsAtPassing", "subjects at or above the passing mark")}.`
         );
       }
-      if (subjectPerformance[0]) {
-        const top = subjectPerformance[0];
+      const top = subjectPerformance.find((subject) => subject.percentage != null);
+      if (top) {
         strengths.push(
           `${top.name}: ${formatPercentage(top.percentage)} — ${tr("strongestSubject", "strongest subject")}.`
         );
@@ -383,8 +379,8 @@ export default function ParentReport() {
     feedback.improvements.length > 0 ||
     feedback.recommendations.length > 0;
 
-  const downloadExamId = selectedExamId || (examSummaries[examSummaries.length - 1]?.exam_id ?? "");
-  const canDownload = examPublished && Boolean(downloadExamId);
+  const downloadExamId = examId || (examSummaries[examSummaries.length - 1]?.exam_id ?? "");
+  const canDownload = examPublished && Boolean(schoolId && downloadExamId);
 
   const donutRadius = 42;
   const donutCircumference = 2 * Math.PI * donutRadius;
@@ -392,22 +388,36 @@ export default function ParentReport() {
   const donutOffset = donutCircumference * (1 - Math.min(100, Math.max(0, donutPercent)) / 100);
 
   const handleDownloadPdf = async (examId) => {
-    if (!studentId || !examId) return;
+    if (!canDownload || !examId) return;
+    const attempt = ++downloadAttempt.current.id;
+    setDownloadError(null);
     try {
-      const pdfBlob = await marksApi.examResultsReportCard(examId, studentId, results.school_id || 1);
+      const pdfBlob = await marksApi.examResultsReportCard(examId, studentId, schoolId);
+      if (attempt !== downloadAttempt.current.id) return;
       const url = URL.createObjectURL(pdfBlob);
       const link = document.createElement("a");
       link.href = url;
       link.download = `${selectedChild?.name || "report"}-${examId || "full"}.pdf`;
       link.click();
       URL.revokeObjectURL(url);
-    } catch (error) {
-      console.error("PDF download failed:", error);
+    } catch {
+      if (attempt === downloadAttempt.current.id) {
+        setDownloadError(tr("pdfDownloadError", "Could not download the report. Please try again."));
+      }
     }
   };
 
   const handlePrintReport = () => {
     window.print();
+  };
+
+  const handlePeriodChange = (event) => {
+    const nextPeriodId = event.target.value;
+    setPeriodId(nextPeriodId);
+    const nextExaminations = filterExaminationsByPeriod(examsQuery.data || EMPTY_LIST, nextPeriodId);
+    if (!nextExaminations.some((exam) => String(exam.exam_id) === selectedExamId)) {
+      setSelectedExamId("");
+    }
   };
 
   const handleYearChange = (event) => {
@@ -446,6 +456,7 @@ export default function ParentReport() {
             <Printer className={styles.btnIcon} aria-hidden="true" />
             {tr("printReport", "Print Report")}
           </button>
+          <ErrorBanner message={downloadError} />
         </div>
       }
     />
@@ -512,7 +523,7 @@ export default function ParentReport() {
             id="report-term"
             className={styles.filterSelect}
             value={periodId}
-            onChange={(event) => setPeriodId(event.target.value)}
+            onChange={handlePeriodChange}
             disabled={periodsQuery.loading}
           >
             <option value="">{tr("allTerms", "All Terms")}</option>
@@ -531,7 +542,7 @@ export default function ParentReport() {
           <select
             id="report-exam"
             className={styles.filterSelect}
-            value={selectedExamId}
+            value={examId}
             onChange={(event) => setSelectedExamId(event.target.value)}
             disabled={examsQuery.loading}
           >
@@ -549,7 +560,7 @@ export default function ParentReport() {
         <div className={styles.loadingContainer}>
           <Spinner label={tr("loading", "Loading")} />
         </div>
-      ) : !examPublished ? (
+      ) : !response ? null : !examPublished ? (
         <EmptyState>
           {`${tr("noResultsTitle", "No Results Published Yet")} — ${tr(
             "noResultsDescription",
@@ -720,12 +731,14 @@ export default function ParentReport() {
                             </span>
                           </td>
                           <td className={styles.barCell}>
-                            <progress
-                              className={`${styles.meter} ${barClass(index)}`}
-                              max={100}
-                              value={subject.percentage != null ? Math.min(100, subject.percentage) : 0}
-                              aria-label={`${subject.name} ${formatPercentage(subject.percentage)}`}
-                            />
+                            {subject.percentage != null && (
+                              <progress
+                                className={`${styles.meter} ${barClass(index)}`}
+                                max={100}
+                                value={Math.min(100, subject.percentage)}
+                                aria-label={`${subject.name} ${formatPercentage(subject.percentage)}`}
+                              />
+                            )}
                           </td>
                         </tr>
                       ))
@@ -767,7 +780,7 @@ export default function ParentReport() {
                       <progress
                         className={`${styles.meter} ${barClass(index)}`}
                         max={100}
-                        value={subject.percentage != null ? Math.min(100, subject.percentage) : 0}
+                        value={Math.min(100, subject.percentage)}
                         aria-label={`${subject.name} ${formatPercentage(subject.percentage)}`}
                       />
                       <span className={styles.comparisonValue}>
@@ -784,7 +797,7 @@ export default function ParentReport() {
             </section>
           </div>
 
-          {/* Examination results + teacher feedback --------------------- */}
+          {/* Examination results + generated feedback --------------------- */}
           <div className={styles.bottomRow}>
             <section className={styles.panel}>
               <div className={styles.panelHead}>
@@ -794,7 +807,7 @@ export default function ParentReport() {
                 </h2>
               </div>
 
-              <div className={styles.examTabs} role="tablist" aria-label={tr("examinationResults", "Examination Results")}>
+              <div className={styles.examTabs} role="group" aria-label={tr("examinationType", "Examination type")}>
                 {[
                   { id: "all", label: tr("allExaminations", "All Examinations") },
                   { id: "unit", label: tr("unitTests", "Unit Tests") },
@@ -804,8 +817,7 @@ export default function ParentReport() {
                   <button
                     key={tab.id}
                     type="button"
-                    role="tab"
-                    aria-selected={typeFilter === tab.id}
+                    aria-pressed={typeFilter === tab.id}
                     className={`${styles.examTab} ${typeFilter === tab.id ? styles.examTabActive : ""}`.trim()}
                     onClick={() => setTypeFilter(tab.id)}
                   >
@@ -863,7 +875,7 @@ export default function ParentReport() {
                                 </button>
                               </td>
                               <td>{exam.name}</td>
-                              <td className={styles.dateCell}>{formatFullDate(exam.date)}</td>
+                              <td className={styles.dateCell}>{formatDate(exam.date)}</td>
                               <td className={styles.numeric}>{formatValue(exam.total)}</td>
                               <td className={styles.numeric}>{formatValue(exam.obtained)}</td>
                               <td className={styles.numeric}>{formatPercentage(exam.percentage)}</td>
@@ -908,16 +920,16 @@ export default function ParentReport() {
                                         >
                                           <span>{row.subject_name}</span>
                                           <span className={styles.detailMeta}>
-                                            {formatValue(row.score)} / {formatValue(row.max_marks ?? 100)}
+                                            {formatValue(row.score)} / {formatValue(row.max_marks)}
                                           </span>
                                           <span className={styles.detailMeta}>
                                             {formatPercentage(row.percentage)}
                                           </span>
-                                          {row.grade?.label ? (
+                                          {row.grade ? (
                                             <span
-                                              className={`${styles.gradePill} ${TONE_CLASS[getGradeTone(row.grade?.label)]}`}
+                                              className={`${styles.gradePill} ${TONE_CLASS[getGradeTone(row.grade)]}`}
                                             >
-                                              {row.grade?.label}
+                                              {row.grade}
                                             </span>
                                           ) : null}
                                           {row.assessment_status && row.assessment_status !== "present" ? (
@@ -946,10 +958,10 @@ export default function ParentReport() {
               <div className={styles.panelHead}>
                 <h2 className={styles.panelTitle}>
                   <Lightbulb aria-hidden="true" />
-                  {tr("teacherFeedback", "Teacher Feedback")}
+                  {tr("resultsFeedback", "Feedback Generated from Results")}
                 </h2>
                 <span className={styles.feedbackUpdated}>
-                  {`${tr("lastUpdated", "Last Updated")}: ${formatFullDate(lastUpdated)}`}
+                  {`${tr("latestExamDate", "Latest Examination Date")}: ${formatDate(latestExamDate)}`}
                 </span>
               </div>
 
@@ -957,7 +969,7 @@ export default function ParentReport() {
                 <EmptyState>
                   {tr(
                     "noFeedback",
-                    "Feedback will appear once examinations are published and reviewed."
+                    "Feedback will appear once examination results are published."
                   )}
                 </EmptyState>
               ) : (
@@ -1000,7 +1012,7 @@ export default function ParentReport() {
                     <div className={`${styles.feedbackBlock} ${styles.fbRecommend}`}>
                       <h3 className={styles.feedbackTitle}>
                         <Lightbulb aria-hidden="true" />
-                        {tr("teacherRecommendations", "Teacher Recommendations")}
+                        {tr("generatedRecommendations", "Generated Recommendations")}
                       </h3>
                       <ul className={styles.feedbackList}>
                         {feedback.recommendations.map((item) => (
