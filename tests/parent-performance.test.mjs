@@ -287,9 +287,9 @@ test("buildExamComparison marks the first exam as baseline", () => {
 
 test("buildYearComparison compares the selected year with the previous one", () => {
   const history = [
-    { academic_year: "2026 – 2027", overall_percentage: 93.5 },
-    { academic_year: "2026 – 2027", overall_percentage: 92.5 },
-    { academic_year: "2025 – 2026", overall_percentage: 90 },
+    { academic_year: "2026 – 2027", overall_percentage: 93.5, result_status: "published" },
+    { academic_year: "2026 – 2027", overall_percentage: 92.5, result_status: "published" },
+    { academic_year: "2025 – 2026", overall_percentage: 90, result_status: "published" },
   ];
   const comparison = buildYearComparison(history, "2026 – 2027");
   assert.equal(comparison.current.average, 93);

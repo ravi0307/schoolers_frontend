@@ -254,10 +254,13 @@ export function buildImprovement(series) {
 /**
  * Current-vs-previous academic-year averages from the history endpoint.
  * History arrives newest-first; groups keep their first-seen order.
+ * Only includes records where result_status is "published".
  */
 export function buildYearComparison(history, currentYearName) {
   const entries = (history || []).filter(
-    (item) => toNumber(item.overall_percentage) != null
+    (item) =>
+      toNumber(item.overall_percentage) != null &&
+      item.result_status === "published"
   );
   if (!entries.length) return null;
 

@@ -351,16 +351,19 @@ export function calendarWeekdays() {
 /**
  * Build a Map(exam_id -> published result) from the exam-results history API.
  * Used only to decide whether a completed examination has a result to link to.
+ * Only includes items where result_status is explicitly "published".
  */
 export function buildPublishedResultsMap(historyResponse) {
   const map = new Map();
   const list = Array.isArray(historyResponse?.history) ? historyResponse.history : [];
   for (const item of list) {
     if (!item || item.exam_id == null) continue;
+    // Only include published results - do not default to published
+    if (item.result_status !== "published") continue;
     map.set(Number(item.exam_id), {
       percentage: item.overall_percentage ?? null,
       grade: item.overall_grade ?? null,
-      status: item.result_status || "published",
+      status: item.result_status,
     });
   }
   return map;
