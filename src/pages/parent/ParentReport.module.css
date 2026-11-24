@@ -1,37 +1,1041 @@
-.reportGrid {
+/* ========================================================================== */
+/* Report Card — parent portal                                                */
+/* Light academic-performance surface that mirrors the report-card reference. */
+/* ========================================================================== */
+
+/* -------------------------------------------------------------------------- */
+/* Page + header                                                              */
+/* -------------------------------------------------------------------------- */
+
+.page {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+  color: var(--color-text);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* Light header buttons sit on the dark portal shell, mirroring the reference. */
+.headerActions .headerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-4);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-primary-dark);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.headerActions .headerBtn:hover:not(:disabled) {
+  background: var(--color-surface);
+  border-color: var(--color-primary);
+}
+
+.headerActions .headerBtn:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.125rem;
+}
+
+.headerActions .headerBtn:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+.headerActions .headerBtnPrimary {
+  border-color: transparent;
+  background: var(--color-text-on-dark);
+  color: var(--color-primary-dark);
+}
+
+.btnIcon {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Filter bar                                                                 */
+/* -------------------------------------------------------------------------- */
+
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.filterGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.filterLabel {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+}
+
+.filterSelect {
+  min-height: 2.5rem;
+  padding: var(--space-1) var(--space-8) var(--space-1) var(--space-3);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-input-bg);
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.filterSelect:hover {
+  border-color: var(--color-primary);
+}
+
+.filterSelect:focus-visible {
+  outline: 0.125rem solid var(--color-focus);
+  outline-offset: 0.125rem;
+  border-color: var(--color-primary);
+}
+
+.filterSelect:disabled {
+  opacity: 0.75;
+  cursor: not-allowed;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Summary KPI cards                                                          */
+/* -------------------------------------------------------------------------- */
+
+.summaryCards {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: var(--space-4);
+}
+
+.kpiCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.summaryCards .kpiCard {
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+
+.kpiTop {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.kpiIcon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+}
+
+.kpiIcon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.iconPrimary {
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.iconInfo {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.iconSuccess {
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+}
+
+.iconGold {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.kpiTitle {
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.kpiBody {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.kpiValueRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.kpiValue {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+}
+
+.kpiValueMuted {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+}
+
+.kpiNote {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.delta {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.delta svg {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+
+.deltaDown {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+/* Donut ring ---------------------------------------------------------------- */
+
+.donutRing {
+  position: relative;
+  width: 5.5rem;
+  height: 5.5rem;
+  flex-shrink: 0;
+}
+
+.donutRing svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.donutTrack {
+  fill: none;
+  stroke: var(--color-neutral-100);
+  stroke-width: 10;
+}
+
+.donutFill {
+  fill: none;
+  stroke: var(--color-success);
+  stroke-width: 10;
+  stroke-linecap: round;
+  transition: stroke-dashoffset var(--transition-normal);
+}
+
+.donutCenter {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.donutValue {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+}
+
+.donutCaption {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* Grade pills --------------------------------------------------------------- */
+
+.gradePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.toneOk {
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+}
+
+.toneInfo {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.toneWarn {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.toneDanger {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+.toneMute {
+  background: var(--color-neutral-100);
+  color: var(--color-text-muted);
+}
+
+/* Progress meters ----------------------------------------------------------- */
+
+.meter {
+  width: 100%;
+  height: 0.5rem;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-100);
+  appearance: none;
+  -webkit-appearance: none;
+  overflow: hidden;
+}
+
+.meter::-webkit-progress-bar {
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-100);
+}
+
+.meter::-webkit-progress-value {
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+}
+
+.meter::-moz-progress-bar {
+  border-radius: var(--radius-full);
+  background-color: var(--color-primary);
+}
+
+.meterRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.meterValue {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+/* Per-index bar colours mirror the multi-colour reference bars. */
+.bar0::-webkit-progress-value { background-color: var(--cal-icon-blue); }
+.bar0::-moz-progress-bar { background-color: var(--cal-icon-blue); }
+.bar1::-webkit-progress-value { background-color: var(--cal-icon-green); }
+.bar1::-moz-progress-bar { background-color: var(--cal-icon-green); }
+.bar2::-webkit-progress-value { background-color: var(--cal-icon-purple); }
+.bar2::-moz-progress-bar { background-color: var(--cal-icon-purple); }
+.bar3::-webkit-progress-value { background-color: var(--cal-dot-other); }
+.bar3::-moz-progress-bar { background-color: var(--cal-dot-other); }
+.bar4::-webkit-progress-value { background-color: var(--cal-dot-event); }
+.bar4::-moz-progress-bar { background-color: var(--cal-dot-event); }
+.bar5::-webkit-progress-value { background-color: var(--cal-dot-holiday); }
+.bar5::-moz-progress-bar { background-color: var(--cal-dot-holiday); }
+
+/* Subject pass / need-attention counts ------------------------------------- */
+
+.subjectStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.stat {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.stat svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.statOk {
+  color: var(--color-success-dark);
+}
+
+.statWarn {
+  color: var(--color-error-dark);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Panels + grid rows                                                         */
+/* -------------------------------------------------------------------------- */
+
+.analyticsRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2.1fr) minmax(0, 1.08fr) minmax(0, 0.92fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.bottomRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1.15fr);
   gap: var(--space-4);
   align-items: start;
 }
 
-.reportCard {
+.panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.panelTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.panelTitle svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+
+.chartChip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Tables                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.tableScroll {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-table);
+}
+
+.dataTable th {
+  padding: var(--space-2);
+  border-bottom: 0.0625rem solid var(--color-border);
+  background: var(--color-neutral-50);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
+  line-height: var(--line-height-tight);
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.dataTable td {
+  padding: var(--space-2);
+  border-bottom: 0.0625rem solid var(--color-border);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+.dataTable tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.dataTable tbody tr:hover td {
+  background: var(--color-row-hover);
+}
+
+.numeric {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dateCell {
+  white-space: nowrap;
+}
+
+.barCell {
+  width: 20%;
+  min-width: 3.5rem;
+}
+
+/* The wide subject table carries six columns; a tighter type scale keeps
+ * Percentage, Grade and the progress bar visible without clipping. */
+.subjectPanel .dataTable {
+  font-size: var(--font-size-xs);
+}
+
+.subjectPanel .dataTable th,
+.subjectPanel .dataTable td {
+  padding: var(--space-2) var(--space-1);
+}
+
+.subjectPanel .dataTable th:first-child,
+.subjectPanel .dataTable td:first-child {
+  padding-left: var(--space-2);
+}
+
+.subjectPanel .dataTable th:last-child,
+.subjectPanel .dataTable td:last-child {
+  padding-right: var(--space-2);
+}
+
+.subjectCell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   min-width: 0;
 }
 
-.reportCard :global(.section-label) {
-  margin-top: 0;
+.subjectTile {
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
+  flex-shrink: 0;
 }
 
-.reportCard :global(.cta-row) {
-  justify-content: flex-start;
+.tile0 {
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.tile1 {
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+}
+
+.tile2 {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.tile3 {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.tile4 {
+  background: var(--cal-exam-surface);
+  color: var(--cal-exam-text);
+}
+
+.tile5 {
+  background: var(--cal-holiday-surface);
+  color: var(--cal-holiday-text);
+}
+
+.subjectName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--font-weight-medium);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Performance trend chart                                                    */
+/* -------------------------------------------------------------------------- */
+
+.trendSvg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.trendGrid {
+  stroke: var(--color-border);
+  stroke-width: 1;
+  stroke-dasharray: 3 3;
+}
+
+.trendArea {
+  fill: var(--color-primary);
+  opacity: 0.1;
+}
+
+.trendLine {
+  fill: none;
+  stroke: var(--color-primary);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.trendDot {
+  fill: var(--color-primary);
+  stroke: var(--color-surface-raised);
+  stroke-width: 2;
+}
+
+.trendValue {
+  fill: var(--color-text);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.trendAxis {
+  fill: var(--color-text-muted);
+  font-size: 0.5625rem;
+}
+
+.trendEmpty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 10rem;
+  padding: var(--space-4);
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Subject comparison                                                         */
+/* -------------------------------------------------------------------------- */
+
+.comparisonList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comparisonRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.comparisonName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.comparisonValue {
+  min-width: 2.75rem;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  text-align: right;
+}
+
+.comparisonEmpty {
+  padding: var(--space-4);
+  border: 0.0625rem dashed var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Examination results                                                        */
+/* -------------------------------------------------------------------------- */
+
+.examTabs {
+  display: inline-flex;
   flex-wrap: wrap;
-  margin: 0 0 var(--space-3);
+  gap: var(--space-1);
+  margin-bottom: var(--space-3);
+  padding: var(--space-1);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-50);
 }
 
-.reportCard :global(.data-table) {
-  min-width: 31.25rem;
-}
-
-.reportCard :global(.data-table th),
-.reportCard :global(.data-table td) {
-  min-height: 2.375rem;
+.examTab {
   padding: var(--space-2) var(--space-3);
-  overflow-wrap: anywhere;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
 }
 
-@media (max-width: 48rem) {
-  .reportGrid {
-    grid-template-columns: minmax(0, 1fr);
+.examTab:hover {
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+
+.examTabActive,
+.examTabActive:hover {
+  background: var(--color-primary);
+  color: var(--color-text-on-dark);
+}
+
+.expandCell {
+  width: 1.75rem;
+}
+
+.expandButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.expandButton svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  transition: transform var(--transition-fast);
+}
+
+.expandButton:hover {
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
+/* The examination table carries eight columns; a tighter scale keeps the
+ * status pill visible inside the split bottom row. */
+.examTable {
+  font-size: var(--font-size-xs);
+}
+
+.examTable th,
+.examTable td {
+  padding: var(--space-2) var(--space-1);
+}
+
+.examTable th:first-child,
+.examTable td:first-child {
+  padding-left: var(--space-2);
+}
+
+.examTable th:last-child,
+.examTable td:last-child {
+  padding-right: var(--space-2);
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-success-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.status svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+}
+
+.statusPending {
+  color: var(--color-warning-text);
+}
+
+.detailCell {
+  background: var(--color-neutral-50);
+}
+
+.detailList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.detailItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+}
+
+.detailMeta {
+  color: var(--color-text-muted);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Teacher feedback                                                           */
+/* -------------------------------------------------------------------------- */
+
+.feedbackUpdated {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+}
+
+.feedbackBlock {
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+}
+
+.feedbackBlock + .feedbackBlock {
+  margin-top: var(--space-3);
+}
+
+.fbStrengths {
+  background: var(--color-success-light);
+}
+
+.fbImprove {
+  background: var(--color-warning-surface);
+}
+
+.fbRecommend {
+  background: var(--cal-exam-surface);
+}
+
+.feedbackTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.feedbackTitle svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+}
+
+.fbStrengths .feedbackTitle {
+  color: var(--color-success-dark);
+}
+
+.fbImprove .feedbackTitle {
+  color: var(--color-warning-text);
+}
+
+.fbRecommend .feedbackTitle {
+  color: var(--cal-exam-text);
+}
+
+.feedbackList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.feedbackItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.feedbackItem svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.15rem;
+  flex-shrink: 0;
+  color: var(--color-success-dark);
+}
+
+.fbImprove .feedbackItem svg {
+  color: var(--color-warning-text);
+}
+
+.fbRecommend .feedbackItem svg {
+  color: var(--cal-exam-text);
+}
+
+/* -------------------------------------------------------------------------- */
+/* States                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.loadingContainer {
+  display: grid;
+  place-items: center;
+  padding: var(--space-8);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.emptyPanel {
+  padding: var(--space-4);
+  border: 0.0625rem solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Responsive                                                                 */
+/* -------------------------------------------------------------------------- */
+
+@media (max-width: 94rem) {
+  .analyticsRow {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .subjectPanel {
+    grid-column: 1 / -1;
+  }
+
+  /* Eight exam columns need the full content width on laptop screens. */
+  .bottomRow {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 56rem) {
+  .analyticsRow {
+    grid-template-columns: 1fr;
+  }
+
+  .subjectPanel {
+    grid-column: auto;
+  }
+
+  .bottomRow {
+    grid-template-columns: 1fr;
+  }
+
+  .filterBar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filterGroup {
+    justify-content: space-between;
+  }
+
+  .filterSelect {
+    flex: 1;
+  }
+
+  .barCell {
+    min-width: 4rem;
+  }
+}
+
+@media print {
+  .filterBar,
+  .headerActions {
+    display: none;
   }
 }
