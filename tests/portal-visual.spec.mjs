@@ -15,6 +15,7 @@ const screens = [
   { role: "parent", path: "/parent/timetable" },
   { role: "parent", path: "/parent/marks" },
   { role: "parent", path: "/parent/report" },
+  { role: "parent", path: "/parent/performance" },
   { role: "parent", path: "/parent/leave" },
   { role: "parent", path: "/parent/barter" },
   { role: "parent", path: "/parent/gallery" },
