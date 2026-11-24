@@ -411,7 +411,7 @@ export default function ParentPerformance() {
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
   const attention = useMemo(
-    () => buildAttention(visibleSubjects, filteredExams[filteredExams.length - 1]),
+    () => buildAttention(visibleSubjects, filteredExams),
     [visibleSubjects, filteredExams]
   );
   const milestones = useMemo(
@@ -428,8 +428,10 @@ export default function ParentPerformance() {
   );
 
   const latestPoint = series.length ? series[series.length - 1] : null;
-  const overallPercentage = latestPoint?.percentage ?? aggregate?.percentage ?? null;
-  const overallGrade = latestPoint?.grade ?? aggregate?.grade ?? null;
+  // When a subject is selected, only show the filtered selection's data
+  // For unfiltered view, latestPoint takes precedence over aggregate
+  const overallPercentage = latestPoint?.percentage ?? (subjectId ? null : aggregate?.percentage) ?? null;
+  const overallGrade = latestPoint?.grade ?? (subjectId ? null : aggregate?.grade) ?? null;
 
   const totalSubjects = visibleSubjects.length;
   const strongSubjects = visibleSubjects.filter(
@@ -472,7 +474,7 @@ export default function ParentPerformance() {
   };
 
   const downloadSummary = () => {
-    if (!hasResults) return;
+    if (!hasResults || (!series.length && !visibleSubjects.length)) return;
     const { filename, content } = buildPerformanceCsv({
       studentName: selectedChild?.name,
       className: selectedChild?.class_name,
