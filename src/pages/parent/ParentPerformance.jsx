@@ -360,11 +360,12 @@ export default function ParentPerformance() {
     }
   }, [years, yearId]);
 
-  const results = resultsQuery.data || EMPTY_OBJECT;
-  const aggregate = getAggregateSummary(results);
-  const gradeOnly = isGradeOnly(results);
-  const examList = results.examinations || EMPTY_LIST;
-  const loading = parentLoading || yearsQuery.loading || resultsQuery.loading;
+  // Guard against stale data when child changes: only use results for the current student
+  const results = resultsQuery.data?.student_id === studentId ? resultsQuery.data : null;
+  const aggregate = results ? getAggregateSummary(results) : null;
+  const gradeOnly = results ? isGradeOnly(results) : false;
+  const examList = results?.examinations || EMPTY_LIST;
+  const loading = parentLoading || yearsQuery.loading || resultsQuery.loading || !results;
   const errorMessage =
     yearsQuery.error || subjectsQuery.error || periodsQuery.error || resultsQuery.error;
 
@@ -421,8 +422,8 @@ export default function ParentPerformance() {
     [visibleSubjects, consistency, series]
   );
   const yearComparison = useMemo(
-    () => buildYearComparison(historyQuery.data?.history, currentYear?.name),
-    [historyQuery.data, currentYear]
+    () => buildYearComparison(historyQuery.data?.student_id === studentId ? historyQuery.data?.history : null, currentYear?.name),
+    [historyQuery.data, studentId, currentYear]
   );
 
   const latestPoint = series.length ? series[series.length - 1] : null;

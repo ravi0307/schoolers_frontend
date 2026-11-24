@@ -390,7 +390,7 @@ export default function ParentExamSchedule() {
         examinations: yearExams,
         now,
       }),
-    [timetableQuery.data, yearExams, now]
+    [timetableQuery.data, yearExams, now, classId]
   );
 
   const scopedRows = useMemo(
@@ -406,19 +406,19 @@ export default function ParentExamSchedule() {
     [visibleRows, sortDirection]
   );
 
-  const summary = useMemo(() => summarizeExamRows(scopedRows, now), [scopedRows, now]);
+  const summary = useMemo(() => summarizeExamRows(validScopedRows, now), [validScopedRows, now]);
   const publishedByExamId = useMemo(
-    () => buildPublishedResultsMap(historyQuery.data),
-    [historyQuery.data]
+    () => buildPublishedResultsMap(historyQuery.data?.student_id === studentId && historyQuery.data?.school_id === schoolId ? historyQuery.data : null),
+    [historyQuery.data, studentId, schoolId]
   );
   const historyRows = useMemo(
-    () => buildExamHistory(scopedRows, publishedByExamId),
-    [scopedRows, publishedByExamId]
+    () => buildExamHistory(validScopedRows, publishedByExamId),
+    [validScopedRows, publishedByExamId]
   );
-  const scheduleUpdates = useMemo(() => buildScheduleUpdates(scopedRows), [scopedRows]);
+  const scheduleUpdates = useMemo(() => buildScheduleUpdates(validScopedRows), [validScopedRows]);
   const configuredInstructions = useMemo(
-    () => collectExamInstructions(scopedRows),
-    [scopedRows]
+    () => collectExamInstructions(validScopedRows),
+    [validScopedRows]
   );
   const announcements = useMemo(
     () => (broadcastsQuery.data || EMPTY_LIST).map(announcementView),
@@ -430,10 +430,10 @@ export default function ParentExamSchedule() {
       buildCalendarMonth({
         year: calendarCursor.year,
         month: calendarCursor.month,
-        rows: scopedRows,
+        rows: validScopedRows,
         now,
       }),
-    [calendarCursor, scopedRows, now]
+    [calendarCursor, validScopedRows, now]
   );
   const selectedCell = useMemo(
     () => calendar.weeks.flat().find((cell) => cell.dateKey === selectedDateKey) || null,
@@ -471,6 +471,11 @@ export default function ParentExamSchedule() {
     parentError || timetableError || examsQuery.error || yearsQuery.error || periodsQuery.error;
   const historyUnavailable = historyQuery.error;
 
+  // Guard against stale data: only show data for the current class/child
+  const validRows = classId && rows.every((row) => row.className === selectedChild?.class_name) ? rows : EMPTY_LIST;
+  const validScopedRows = classId && scopedRows.every((row) => row.className === selectedChild?.class_name) ? scopedRows : EMPTY_LIST;
+  const validSortedRows = classId && sortedRows.every((row) => row.className === selectedChild?.class_name) ? sortedRows : EMPTY_LIST;
+
   const yearLabel = yearLabelFor(years, yearId);
   const termLabel =
     periods.find((period) => String(period.period_id) === String(periodId))?.name || "All Terms";
@@ -495,7 +500,7 @@ export default function ParentExamSchedule() {
 
   function downloadCsv() {
     const { filename, content } = buildExamScheduleCsv({
-      rows: sortedRows.length ? sortedRows : scopedRows,
+      rows: validSortedRows.length ? validSortedRows : validScopedRows,
       studentName: selectedChild?.name,
       className: selectedChild?.class_name,
       yearLabel,
@@ -511,12 +516,12 @@ export default function ParentExamSchedule() {
   }
 
   async function downloadPdf() {
-    if (!sortedRows.length && !scopedRows.length) return;
+    if (!validSortedRows.length && !validScopedRows.length) return;
     setPdfBusy(true);
     setDownloadError(null);
     try {
       const model = buildExamSchedulePdfModel({
-        rows: sortedRows.length ? sortedRows : scopedRows,
+        rows: validSortedRows.length ? validSortedRows : validScopedRows,
         studentName: selectedChild?.name,
         className: selectedChild?.class_name,
         yearLabel,
@@ -531,7 +536,7 @@ export default function ParentExamSchedule() {
     }
   }
 
-  const hasSchedule = rows.length > 0;
+  const hasSchedule = validRows.length > 0;
   const rawSessions = timetableQuery.data || EMPTY_LIST;
   const allDrafts = rawSessions.length > 0 && rows.length === 0;
   const noFilters = !periodId && !examId && statusFilter === "all" && !search;

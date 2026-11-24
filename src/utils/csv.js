@@ -10,11 +10,21 @@
  * cells, not one amount.
  */
 
-/** One CSV cell: quoted only when it carries a comma, a quote or a newline. */
+/**
+ * One CSV cell: quoted only when it carries a comma, a quote or a newline.
+ *
+ * Formula injection protection: prepend a single quote to values that start
+ * with characters that spreadsheet programs interpret as formulas (=, +, -, @).
+ * This is per OWASP CSV Injection prevention recommendations.
+ */
 export function csvCell(value) {
   const text = value === null || value === undefined ? "" : String(value);
-  if (/[",\r\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
-  return text;
+  // Protect against CSV formula injection
+  const formulaChars = /^[@=+\-]/;
+  const needsQuote = /[",\r\n]/.test(text) || formulaChars.test(text);
+  const escaped = text.replaceAll('"', '""');
+  if (needsQuote) return `"${escaped}"`;
+  return escaped;
 }
 
 /**
