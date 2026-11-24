@@ -188,16 +188,18 @@ export default function ParentReport() {
   const yearsQuery = useApi(() => academicsApi.listAcademicYears(), []);
   const subjectsQuery = useApi(() => academicsApi.listSubjects(), []);
   const periodsQuery = useApi(
-    () => (yearId ? academicsApi.listAcademicPeriods(Number(yearId)) : Promise.resolve([])),
+    async () => (yearId ? { yearId, options: await academicsApi.listAcademicPeriods(Number(yearId)) } : null),
     [yearId]
   );
   const examsQuery = useApi(
-    () => (yearId ? academicsApi.listExaminations(Number(yearId)) : Promise.resolve([])),
+    async () => (yearId ? { yearId, options: await academicsApi.listExaminations(Number(yearId)) } : null),
     [yearId]
   );
   const years = yearsQuery.data || EMPTY_LIST;
-  const periods = periodsQuery.data || EMPTY_LIST;
-  const examinations = filterExaminationsByPeriod(examsQuery.data || EMPTY_LIST, periodId);
+  // useApi retains the last successful catalogs across year changes.
+  const periods = (periodsQuery.data?.yearId === yearId ? periodsQuery.data.options : null) || EMPTY_LIST;
+  const yearExaminations = (examsQuery.data?.yearId === yearId ? examsQuery.data.options : null) || EMPTY_LIST;
+  const examinations = filterExaminationsByPeriod(yearExaminations, periodId);
   const examId = examinations.some((exam) => String(exam.exam_id) === selectedExamId)
     ? selectedExamId
     : "";
@@ -414,7 +416,7 @@ export default function ParentReport() {
   const handlePeriodChange = (event) => {
     const nextPeriodId = event.target.value;
     setPeriodId(nextPeriodId);
-    const nextExaminations = filterExaminationsByPeriod(examsQuery.data || EMPTY_LIST, nextPeriodId);
+    const nextExaminations = filterExaminationsByPeriod(yearExaminations, nextPeriodId);
     if (!nextExaminations.some((exam) => String(exam.exam_id) === selectedExamId)) {
       setSelectedExamId("");
     }
