@@ -16,6 +16,7 @@ import {
   buildSubjectAnalytics,
   buildYearComparison,
   filterPerformanceExaminations,
+  latestSubjectGrade,
   performanceCategory,
   sortSubjectComparison,
 } from "../src/utils/parentPerformance.js";
@@ -380,4 +381,25 @@ test("filterPerformanceExaminations narrows by type, date and subject", () => {
   );
   assert.equal(filterPerformanceExaminations(examList, { subjectId: "2" }).length, 3);
   assert.equal(filterPerformanceExaminations(examList, { subjectId: "99" }).length, 0);
+});
+
+test("selected subject grades follow exam chronology independently of numeric scores", () => {
+  const olderGrade = exam(9, "Grade only", "2026-07-04", null, [
+    subject(1, "Mathematics", null, null, "B"),
+  ]);
+  const numeric = examList[0];
+  const newerGrade = exam(2, "Grade only", "2026-07-05", null, [
+    subject(1, "Mathematics", null, null, "A+"),
+    subject(2, "Science", null, null, "C"),
+  ]);
+  const missing = exam(3, "Incomplete", "2026-07-06", null, [
+    subject(1, "Mathematics", null, 100, null, "missing"),
+  ]);
+  const exams = [missing, newerGrade, olderGrade, numeric];
+
+  assert.equal(buildExamSeries(exams, "1").at(-1).exam_id, numeric.exam_id);
+  assert.equal(latestSubjectGrade(exams, "1"), "A+");
+  assert.equal(latestSubjectGrade([numeric, olderGrade], "1"), "A");
+  assert.equal(latestSubjectGrade([newerGrade], "1"), "A+");
+  assert.equal(latestSubjectGrade([missing], "1"), null);
 });

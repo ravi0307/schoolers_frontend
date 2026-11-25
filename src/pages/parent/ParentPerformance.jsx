@@ -55,6 +55,7 @@ import {
   buildSubjectAnalytics,
   buildYearComparison,
   filterPerformanceExaminations,
+  latestSubjectGrade,
   sortSubjectComparison,
 } from "../../utils/parentPerformance.js";
 import styles from "./ParentPerformance.module.css";
@@ -381,9 +382,13 @@ export default function ParentPerformance() {
     return map;
   }, [subjects]);
 
+  const examsInScope = useMemo(
+    () => filterPerformanceExaminations(examList, { type: typeFilter, from: fromDate, to: toDate }),
+    [examList, typeFilter, fromDate, toDate]
+  );
   const filteredExams = useMemo(
-    () => filterPerformanceExaminations(examList, { type: typeFilter, from: fromDate, to: toDate, subjectId }),
-    [examList, typeFilter, fromDate, toDate, subjectId]
+    () => subjectId ? filterPerformanceExaminations(examsInScope, { subjectId }) : examsInScope,
+    [examsInScope, subjectId]
   );
 
   const series = useMemo(() => buildExamSeries(filteredExams, subjectId), [filteredExams, subjectId]);
@@ -411,8 +416,8 @@ export default function ParentPerformance() {
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
   const attention = useMemo(
-    () => buildAttention(visibleSubjects, filteredExams, subjectId),
-    [visibleSubjects, filteredExams, subjectId]
+    () => buildAttention(visibleSubjects, examsInScope, subjectId),
+    [visibleSubjects, examsInScope, subjectId]
   );
   const milestones = useMemo(
     () => buildMilestones(series, visibleSubjects, consistency),
@@ -431,7 +436,9 @@ export default function ParentPerformance() {
   // When a subject is selected, only show the filtered selection's data
   // For unfiltered view, latestPoint takes precedence over aggregate
   const overallPercentage = latestPoint?.percentage ?? (subjectId ? null : aggregate?.percentage) ?? null;
-  const overallGrade = latestPoint?.grade ?? (subjectId ? null : aggregate?.grade) ?? null;
+  const overallGrade = subjectId
+    ? latestSubjectGrade(examsInScope, subjectId)
+    : latestPoint?.grade ?? aggregate?.grade ?? null;
 
   const totalSubjects = visibleSubjects.length;
   const strongSubjects = visibleSubjects.filter(
@@ -694,7 +701,7 @@ export default function ParentPerformance() {
                     </svg>
                     <div className={styles.donutCenter}>
                       <span className={styles.donutValue}>{percentage(overallPercentage)}</span>
-                      <span className={styles.donutCaption}>{subjectId ? "Subject" : "Overall"}</span>
+                      <span className={styles.donutCaption}>{subjectId ? "Latest score" : "Overall"}</span>
                     </div>
                   </div>
                 ) : (
@@ -709,7 +716,7 @@ export default function ParentPerformance() {
                 )}
                 {overallGrade && (
                   <span className={`${styles.gradePill} ${TONE_CLASS[getGradeTone(overallGrade)]}`}>
-                    {overallGrade}
+                    {subjectId ? `Latest grade: ${overallGrade}` : overallGrade}
                   </span>
                 )}
               </div>

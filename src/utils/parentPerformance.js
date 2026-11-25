@@ -104,6 +104,18 @@ export function buildExamSeries(examinations, subjectId = "") {
   return rows.sort(byChronology);
 }
 
+/** Latest published subject grade, using the same exam order as numeric results. */
+export function latestSubjectGrade(examinations, subjectId) {
+  let latest = null;
+  for (const exam of examinations || []) {
+    const grade = examGrade(subjectRow(exam, subjectId));
+    if (!grade) continue;
+    const candidate = { exam_id: exam.exam_id, date: examDate(exam), grade };
+    if (!latest || byChronology(latest, candidate) <= 0) latest = candidate;
+  }
+  return latest?.grade ?? null;
+}
+
 /** Subject history computed only from numeric, present assessment rows. */
 export function buildSubjectAnalytics(examinations, subjectNames) {
   // Normalize dates for correct chronological sorting (exams may have start_date or end_date)

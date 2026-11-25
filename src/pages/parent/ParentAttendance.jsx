@@ -101,9 +101,7 @@ function normalizeStatus(status) {
 }
 
 function addDays(date, days) {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
 function isWeekend(date) {
@@ -246,7 +244,7 @@ function useTodayKey() {
       const now = new Date();
       const key = localDateKey(now);
       setTodayKey(key);
-      const nextDay = addDays(toLocalDate(key), 1);
+      const nextDay = addDays(now, 1);
       timer = setTimeout(refresh, nextDay.getTime() - now.getTime());
     }
     refresh();
@@ -356,9 +354,11 @@ export default function ParentAttendance() {
   const yearEnd = currentYear?.end_date;
   const attendanceScope = JSON.stringify([studentId, currentYear?.year_id, yearStart, yearEnd]);
   const attendanceQuery = useApi(async () => {
-    const rows = studentId != null && !yearsQuery.loading && !yearsQuery.error
-      ? await attendanceApi.getAttendance(studentId, yearStart || undefined, yearEnd || undefined)
-      : null;
+    if (studentId == null || yearsQuery.loading || yearsQuery.error) {
+      return { scope: attendanceScope, rows: null };
+    }
+    const rows = await attendanceApi.getAttendance(studentId, yearStart || undefined, yearEnd || undefined);
+    if (!Array.isArray(rows)) throw new Error("Invalid attendance response.");
     return { scope: attendanceScope, rows };
   }, [attendanceScope, yearsQuery.loading, yearsQuery.error]);
   const attendanceMatches = attendanceQuery.data?.scope === attendanceScope
@@ -376,16 +376,27 @@ export default function ParentAttendance() {
 
   // This request contains all linked children's leaves, regardless of selection.
   const leaveQuery = useApi(() => leaveApi.listMine(), []);
-  const myLeaves = useMemo(() => {
+  const { myLeaves, leaveMap, unresolvedLeaveMap } = useMemo(() => {
     const name = selectedChild?.name;
-    if (!name || kids.some((kid) => kid.student_id !== studentId && kid.name === name)) return [];
-    return (leaveQuery.data || []).filter((leave) => leave.requester_name === name);
+    const duplicateName = name && kids.some(
+      (kid) => String(kid.student_id) !== String(studentId) && kid.name === name
+    );
+    const matched = [];
+    const unresolved = [];
+    for (const leave of leaveQuery.data || []) {
+      if (leave.student_id != null) {
+        if (studentId != null && String(leave.student_id) === String(studentId)) matched.push(leave);
+      } else if (name && leave.requester_name === name) {
+        if (!duplicateName) matched.push(leave);
+        else if (leave.status === "Approved") unresolved.push(leave);
+      }
+    }
+    return {
+      myLeaves: matched,
+      leaveMap: buildLeaveMap(matched.filter((leave) => leave.status === "Approved")),
+      unresolvedLeaveMap: buildLeaveMap(unresolved),
+    };
   }, [leaveQuery.data, kids, studentId, selectedChild?.name]);
-  const approvedLeaves = useMemo(
-    () => myLeaves.filter((leave) => leave.status === "Approved"),
-    [myLeaves]
-  );
-  const leaveMap = useMemo(() => buildLeaveMap(approvedLeaves), [approvedLeaves]);
 
   const attendanceByDate = useMemo(() => {
     const map = new Map();
@@ -715,8 +726,11 @@ export default function ParentAttendance() {
   const failures = queries.filter(([, query]) => query.error);
   const loading = queries.some(([, query]) => query.loading)
     || (!failures.length && !attendanceMatches);
+  const hasUnresolvedLeave = [...unresolvedLeaveMap.keys()].some(
+    (key) => inYear(key) && isWorkingDay(key)
+  );
   const canExport = Boolean(selectedChild && attendanceMatches && !loading
-    && !failures.length && historyRows.length);
+    && !failures.length && !hasUnresolvedLeave && historyRows.length);
 
   const handleExport = useCallback(() => {
     if (!canExport) return;
@@ -819,6 +833,9 @@ export default function ParentAttendance() {
 
       {!loading && !failures.length ? (
         <>
+          {hasUnresolvedLeave ? (
+            <ErrorBanner message="Some approved leave requests could not be matched to this child. Attendance totals may be incomplete, so the PDF report is unavailable for this period." />
+          ) : null}
           <div className={styles.summaryGrid}>
             <Card className={`${styles.summaryCard} ${styles.overallCard}`}>
               <div className={styles.overallRing}>
@@ -1028,7 +1045,11 @@ export default function ParentAttendance() {
                         ) : null}
                         {selectedInfo.status === "Leave" ? (
                           <p className={styles.dayMetaNote}>
-                            Approved leave is shown separately and is not counted as an absence.
+                            {selectedInfo.leave
+                              ? "Approved leave is shown separately. This day is not counted as an absence."
+                              : unresolvedLeaveMap.has(selectedInfo.key)
+                                ? "The attendance register marks this day as on leave. An approved request could not be confirmed for this child. This day is not counted as an absence."
+                                : "The attendance register marks this day as on leave. No approved request matches this day. This day is not counted as an absence."}
                           </p>
                         ) : null}
                         {selectedInfo.status === "Future" ? (

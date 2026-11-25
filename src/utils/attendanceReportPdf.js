@@ -32,7 +32,8 @@ function text(value, fallback = "—") {
 
 function percentLabel(value) {
   if (value === null || value === undefined) return "—";
-  return `${Math.round(value)}%`;
+  const number = Number(value);
+  return Number.isFinite(number) ? `${Number(number.toFixed(1))}%` : "—";
 }
 
 function drawKeyValue(doc, x, y, label, value) {
