@@ -55,6 +55,7 @@ import {
   buildSubjectAnalytics,
   buildYearComparison,
   filterPerformanceExaminations,
+  latestSubjectGrade,
   sortSubjectComparison,
 } from "../../utils/parentPerformance.js";
 import styles from "./ParentPerformance.module.css";
@@ -381,9 +382,13 @@ export default function ParentPerformance() {
     return map;
   }, [subjects]);
 
+  const examsInScope = useMemo(
+    () => filterPerformanceExaminations(examList, { type: typeFilter, from: fromDate, to: toDate }),
+    [examList, typeFilter, fromDate, toDate]
+  );
   const filteredExams = useMemo(
-    () => filterPerformanceExaminations(examList, { type: typeFilter, from: fromDate, to: toDate, subjectId }),
-    [examList, typeFilter, fromDate, toDate, subjectId]
+    () => subjectId ? filterPerformanceExaminations(examsInScope, { subjectId }) : examsInScope,
+    [examsInScope, subjectId]
   );
 
   const series = useMemo(() => buildExamSeries(filteredExams, subjectId), [filteredExams, subjectId]);
@@ -410,18 +415,10 @@ export default function ParentPerformance() {
   const improvement = useMemo(() => buildImprovement(series), [series]);
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
-  const attention = useMemo(() => {
-    const attentionExams = filterPerformanceExaminations(examList, { type: typeFilter, from: fromDate, to: toDate });
-    return buildAttention(
-      visibleSubjects,
-      subjectId
-        ? attentionExams.map((exam) => ({
-            ...exam,
-            subjects: (exam.subjects || []).filter((subject) => String(subject.subject_id) === String(subjectId)),
-          }))
-        : attentionExams
-    );
-  }, [visibleSubjects, examList, typeFilter, fromDate, toDate, subjectId]);
+const attention = useMemo(
+    () => buildAttention(visibleSubjects, examsInScope, subjectId),
+    [visibleSubjects, examsInScope, subjectId]
+  );
   const milestones = useMemo(
     () => buildMilestones(series, visibleSubjects, consistency),
     [series, visibleSubjects, consistency]
@@ -439,7 +436,9 @@ export default function ParentPerformance() {
   // When a subject is selected, only show the filtered selection's data
   // For unfiltered view, latestPoint takes precedence over aggregate
   const overallPercentage = latestPoint?.percentage ?? (subjectId ? null : aggregate?.percentage) ?? null;
-  const overallGrade = latestPoint?.grade ?? (subjectId ? null : aggregate?.grade) ?? null;
+  const overallGrade = subjectId
+    ? latestSubjectGrade(examsInScope, subjectId)
+    : latestPoint?.grade ?? aggregate?.grade ?? null;
 
   const totalSubjects = visibleSubjects.length;
   const strongSubjects = visibleSubjects.filter(
@@ -482,8 +481,9 @@ export default function ParentPerformance() {
     setOpenSubjectId("");
   };
 
+  const canExport = hasResults && (series.length > 0 || visibleSubjects.length > 0);
   const downloadSummary = () => {
-    if (!canDownloadSummary) return;
+    if (!canExport) return;
     const { filename, content } = buildPerformanceCsv({
       studentName: selectedChild?.name,
       className: selectedChild?.class_name,
@@ -516,7 +516,7 @@ export default function ParentPerformance() {
             type="button"
             className={`btn ${styles.headerBtn} ${styles.headerBtnPrimary}`}
             onClick={downloadSummary}
-            disabled={!canDownloadSummary}
+            disabled={!canExport}
           >
             <Download className={styles.btnIcon} aria-hidden="true" />
             Download Summary
@@ -702,7 +702,7 @@ export default function ParentPerformance() {
                     </svg>
                     <div className={styles.donutCenter}>
                       <span className={styles.donutValue}>{percentage(overallPercentage)}</span>
-                      <span className={styles.donutCaption}>{subjectId ? "Subject" : "Overall"}</span>
+                      <span className={styles.donutCaption}>{subjectId ? "Latest score" : "Overall"}</span>
                     </div>
                   </div>
                 ) : (
@@ -717,7 +717,7 @@ export default function ParentPerformance() {
                 )}
                 {overallGrade && (
                   <span className={`${styles.gradePill} ${TONE_CLASS[getGradeTone(overallGrade)]}`}>
-                    {overallGrade}
+                    {subjectId ? `Latest grade: ${overallGrade}` : overallGrade}
                   </span>
                 )}
               </div>
@@ -1412,7 +1412,7 @@ export default function ParentPerformance() {
                     <CalendarDays aria-hidden="true" />
                     View Examination Schedule
                   </Link>
-                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!canDownloadSummary}>
+                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!canExport}>
                     <Download aria-hidden="true" />
                     Download Performance Summary
                   </button>

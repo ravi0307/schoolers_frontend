@@ -104,6 +104,18 @@ export function buildExamSeries(examinations, subjectId = "") {
   return rows.sort(byChronology);
 }
 
+/** Latest published subject grade, using the same exam order as numeric results. */
+export function latestSubjectGrade(examinations, subjectId) {
+  let latest = null;
+  for (const exam of examinations || []) {
+    const grade = examGrade(subjectRow(exam, subjectId));
+    if (!grade) continue;
+    const candidate = { exam_id: exam.exam_id, date: examDate(exam), grade };
+    if (!latest || byChronology(latest, candidate) <= 0) latest = candidate;
+  }
+  return latest?.grade ?? null;
+}
+
 /** Subject history computed only from numeric, present assessment rows. */
 export function buildSubjectAnalytics(examinations, subjectNames) {
   // Normalize dates for correct chronological sorting (exams may have start_date or end_date)
@@ -331,7 +343,7 @@ export function buildStrengths(subjects) {
  * two consecutive comparisons; a single dip is reported as a change, not a
  * weakness.
  */
-export function buildAttention(subjects, exams) {
+export function buildAttention(subjects, exams, subjectId = "") {
   const list = [];
   for (const row of subjects || []) {
     if (row.declining) {
@@ -348,6 +360,7 @@ export function buildAttention(subjects, exams) {
   const missingSet = new Set();
   for (const exam of examArray) {
     for (const subject of exam.subjects || []) {
+      if (subjectId !== "" && String(subject.subject_id) !== String(subjectId)) continue;
       const status = String(subject.assessment_status || "").toLowerCase();
       if (["absent", "missing"].includes(status)) {
         missingSet.add(subject.subject_name || subject.subject_id || JSON.stringify(subject));
