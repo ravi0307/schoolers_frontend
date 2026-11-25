@@ -13,7 +13,7 @@ let unicodeFontPromise = null;
 
 /**
  * Fetches and returns a Unicode font as an ArrayBuffer.
- * Caches the result so the font is only fetched once.
+ * Shares in-flight requests and caches successful results.
  * 
  * @returns {Promise<ArrayBuffer>} The font data
  */
@@ -25,6 +25,10 @@ export async function fetchUnicodeFont() {
           throw new Error(`Failed to fetch font: ${response.status}`);
         }
         return response.arrayBuffer();
+      })
+      .catch((error) => {
+        unicodeFontPromise = null;
+        throw error;
       });
   }
   return unicodeFontPromise;
