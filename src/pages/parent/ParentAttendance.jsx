@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  AlertTriangle,
+  ArrowRight,
+  BarChart3,
   CalendarCheck2,
   CalendarClock,
   CalendarDays,
@@ -8,11 +10,17 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Download,
-  Info,
+  FileText,
+  MinusCircle,
+  PieChart,
+  Plus,
   Search,
+  TrendingDown,
   TrendingUp,
-  X,
+  User,
+  XCircle,
 } from "lucide-react";
 import {
   Area,
@@ -20,7 +28,7 @@ import {
   CartesianGrid,
   Cell,
   Pie,
-  PieChart,
+  PieChart as RechartsPieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -30,9 +38,8 @@ import PageHeader from "../../components/ui/PageHeader";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Select from "../../components/ui/Select";
-import DatePicker from "../../components/ui/DatePicker";
 import EmptyState from "../../components/ui/EmptyState";
-import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
+import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import { useParentContext } from "../../context/ParentContext";
 import { useApi } from "../../hooks/useApi";
@@ -48,17 +55,26 @@ const MONTHS = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+const MONTHS_FULL = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const STATUS = {
-  Present: { tone: "ok", dotClass: "calendarStatusPresent", legendClass: "legendPresent" },
-  Absent: { tone: "warn", dotClass: "calendarStatusAbsent", legendClass: "legendAbsent" },
-  "Half Day": { tone: "info", dotClass: "calendarStatusHalfDay", legendClass: "legendHalfDay" },
-  Leave: { tone: "info", dotClass: "calendarStatusLeave", legendClass: "legendLeave" },
-  "Not Marked": { tone: "mute", dotClass: "calendarStatusNotMarked", legendClass: "legendNotMarked" },
+  Present: { tone: "present", Icon: CheckCircle2 },
+  Absent: { tone: "absent", Icon: XCircle },
+  "Half Day": { tone: "half", Icon: MinusCircle },
+  Leave: { tone: "leave", Icon: CalendarDays },
 };
 
-const STATUS_FILTERS = ["Present", "Absent", "Half Day", "Leave"];
+const DISTRIBUTION = [
+  { name: "Present", tone: "present", Icon: CheckCircle2 },
+  { name: "Absent", tone: "absent", Icon: XCircle },
+  { name: "Leave", tone: "leave", Icon: CalendarDays },
+  { name: "Half Day", tone: "half", Icon: MinusCircle },
+];
 
 const CHART_COLORS = {
   Present: "var(--attendance-color-chart-present)",
@@ -66,6 +82,13 @@ const CHART_COLORS = {
   "Half Day": "var(--attendance-color-chart-halfday)",
   Leave: "var(--attendance-color-chart-leave)",
 };
+
+const HISTORY_STATUSES = ["Present", "Absent", "Half Day", "Leave"];
+
+const PAGE_SIZE_OPTIONS = [5, 10, 25];
+
+const RING_RADIUS = 42;
+const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
 
 function normalizeStatus(status) {
   const value = String(status || "").toLowerCase();
@@ -91,10 +114,73 @@ function keyToDate(key) {
   return toLocalDate(key);
 }
 
-function monthLabel(key) {
+function monthKeyOf(date) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+}
+
+function monthShortLabel(key) {
   const [year, month] = String(key).split("-");
   const index = Number(month) - 1;
   return `${MONTHS[index] || month} ${year}`;
+}
+
+function monthLabel(key) {
+  const [year, month] = String(key).split("-");
+  const index = Number(month) - 1;
+  return `${MONTHS_FULL[index] || month} ${year}`;
+}
+
+function formatDetailDate(key) {
+  const date = keyToDate(key);
+  if (Number.isNaN(date.getTime())) return key;
+  return `${date.getDate()} ${MONTHS[date.getMonth()]} ${date.getFullYear()}`;
+}
+
+function weekdayOf(key) {
+  const date = keyToDate(key);
+  return Number.isNaN(date.getTime()) ? "" : WEEKDAYS[date.getDay()];
+}
+
+function formatPercent(value, digits = 1) {
+  if (value === null || value === undefined) return "—";
+  const number = Number(value);
+  if (Number.isNaN(number)) return "—";
+  return `${Number(number.toFixed(digits))}%`;
+}
+
+function formatSignedPercent(value) {
+  const sign = value >= 0 ? "+" : "-";
+  return `${sign}${Math.abs(value).toFixed(1)}%`;
+}
+
+function formatClock(value) {
+  if (!value) return "—";
+  const text = String(value).trim();
+  if (!text) return "—";
+  if (/am|pm/i.test(text)) return text;
+  const match = text.match(/^(\d{1,2}):(\d{2})/);
+  if (!match) return text;
+  const hours = Number(match[1]);
+  const minutes = match[2];
+  const suffix = hours >= 12 ? "PM" : "AM";
+  const display = hours % 12 || 12;
+  return `${String(display).padStart(2, "0")}:${minutes} ${suffix}`;
+}
+
+/**
+ * A presentational band for an attendance percentage. This is not an academic
+ * grade and is never written to a report or result — it only gives the ring a
+ * quick visual label.
+ */
+function attendanceBand(value) {
+  if (value === null || value === undefined) return "—";
+  if (value >= 95) return "A+";
+  if (value >= 90) return "A";
+  if (value >= 85) return "A-";
+  if (value >= 80) return "B+";
+  if (value >= 75) return "B";
+  if (value >= 70) return "C";
+  return "D";
 }
 
 function holidayRange(holiday) {
@@ -150,16 +236,29 @@ function buildMonthGrid(year, month) {
   return days;
 }
 
-function insightIcon(kind) {
-  if (kind === "good") return CheckCircle2;
-  if (kind === "warn") return AlertTriangle;
-  if (kind === "trend") return TrendingUp;
-  return Info;
+function countWorkingDays(start, end, holidayMap) {
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return 0;
+  let count = 0;
+  let cursor = new Date(start);
+  while (cursor <= end) {
+    if (!isWeekend(cursor) && !holidayMap.has(localDateKey(cursor))) count += 1;
+    cursor = addDays(cursor, 1);
+  }
+  return count;
 }
 
 function StatusPill({ status }) {
-  const config = STATUS[status] || STATUS["Not Marked"];
-  return <Pill tone={config.tone}>{status}</Pill>;
+  const config = STATUS[status];
+  if (!config) {
+    return <span className={styles.statusNeutral}>{status}</span>;
+  }
+  const Icon = config.Icon;
+  return (
+    <span className={styles.statusPill} data-tone={config.tone}>
+      <Icon size={14} aria-hidden="true" />
+      {status}
+    </span>
+  );
 }
 
 export default function ParentAttendance() {
@@ -168,15 +267,9 @@ export default function ParentAttendance() {
   const [yearId, setYearId] = useState("");
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
   const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
-  const [selectedKey, setSelectedKey] = useState(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [filters, setFilters] = useState({
-    from: "",
-    to: "",
-    month: "all",
-    status: "all",
-    search: "",
-  });
+  const [selectedKey, setSelectedKey] = useState("");
+  const [pageSize, setPageSize] = useState(PAGE_SIZE_OPTIONS[0]);
+  const [filters, setFilters] = useState({ month: "all", status: "all", search: "" });
 
   const yearsQuery = useApi(() => academicsApi.listAcademicYears(), []);
   const years = useMemo(() => yearsQuery.data || [], [yearsQuery.data]);
@@ -210,7 +303,7 @@ export default function ParentAttendance() {
   // A filter chosen in one academic year should not silently hide every row
   // after the year changes, so clear the table view when the year moves.
   useEffect(() => {
-    setFilters({ from: "", to: "", month: "all", status: "all", search: "" });
+    setFilters({ month: "all", status: "all", search: "" });
   }, [currentYear?.year_id]);
 
   const attendanceQuery = useApi(
@@ -236,16 +329,18 @@ export default function ParentAttendance() {
     () => (selectedChild ? leaveApi.listMine() : Promise.resolve([])),
     [selectedChild?.student_id]
   );
-  const childLeaves = useMemo(
+  const myLeaves = useMemo(
     () =>
       (leaveQuery.data || []).filter(
-        (leave) =>
-          leave.status === "Approved" &&
-          (!selectedChild?.name || leave.requester_name === selectedChild.name)
+        (leave) => !selectedChild?.name || leave.requester_name === selectedChild.name
       ),
     [leaveQuery.data, selectedChild?.name]
   );
-  const leaveMap = useMemo(() => buildLeaveMap(childLeaves), [childLeaves]);
+  const approvedLeaves = useMemo(
+    () => myLeaves.filter((leave) => leave.status === "Approved"),
+    [myLeaves]
+  );
+  const leaveMap = useMemo(() => buildLeaveMap(approvedLeaves), [approvedLeaves]);
 
   const attendanceByDate = useMemo(() => {
     const map = new Map();
@@ -265,14 +360,187 @@ export default function ParentAttendance() {
     [currentYear?.start_date, currentYear?.end_date]
   );
 
+  const isWorkingDay = useCallback(
+    (key) => !holidayMap.has(key) && !isWeekend(keyToDate(key)),
+    [holidayMap]
+  );
+
+  const summary = useMemo(() => {
+    let present = 0;
+    let absent = 0;
+    let halfDays = 0;
+
+    for (const row of attendanceRows) {
+      const key = localDateKey(row.date);
+      if (!key || !inYear(key) || !isWorkingDay(key)) continue;
+      const status = normalizeStatus(row.status);
+      if (!status) continue;
+      // Approved leave explains an absence; it is counted once, as leave.
+      if (status === "Absent" && leaveMap.has(key)) continue;
+      if (status === "Present") present += 1;
+      else if (status === "Absent") absent += 1;
+      else if (status === "Half Day") halfDays += 1;
+    }
+
+    let leaveDays = 0;
+    for (const key of leaveMap.keys()) {
+      if (!inYear(key) || !isWorkingDay(key)) continue;
+      const record = attendanceByDate.get(key);
+      const recordStatus = normalizeStatus(record?.status);
+      if (recordStatus === "Present" || recordStatus === "Half Day") continue;
+      leaveDays += 1;
+    }
+
+    let workingDays = 0;
+    if (currentYear?.start_date) {
+      const start = toLocalDate(currentYear.start_date);
+      const end = toLocalDate(currentYear.end_date || currentYear.start_date);
+      const today = toLocalDate(new Date());
+      const limit = end < today ? end : today;
+      workingDays = countWorkingDays(start, limit, holidayMap);
+    }
+
+    const accountedDays = present + absent + halfDays + leaveDays;
+    const attendanceDays = present + halfDays * 0.5;
+    const percentage = workingDays > 0
+      ? Math.min(100, (attendanceDays / workingDays) * 100)
+      : null;
+    const remainingDays = Math.max(0, workingDays - accountedDays);
+
+    return {
+      present,
+      absent,
+      halfDays,
+      leaveDays,
+      accountedDays,
+      workingDays,
+      remainingDays,
+      percentage,
+    };
+  }, [attendanceRows, leaveMap, attendanceByDate, holidayMap, currentYear, inYear, isWorkingDay]);
+
+  const monthlyData = useMemo(() => {
+    const keys = new Set();
+    for (const row of attendanceRows) {
+      const key = localDateKey(row.date);
+      if (key && inYear(key)) keys.add(key.slice(0, 7));
+    }
+    for (const key of leaveMap.keys()) {
+      if (inYear(key)) keys.add(key.slice(0, 7));
+    }
+
+    const today = toLocalDate(new Date());
+    const yearStart = currentYear?.start_date ? toLocalDate(currentYear.start_date) : null;
+    const yearEnd = currentYear?.end_date ? toLocalDate(currentYear.end_date) : null;
+
+    return [...keys].sort().map((key) => {
+      let present = 0;
+      let absent = 0;
+      let halfDays = 0;
+      let leaveDays = 0;
+
+      for (const row of attendanceRows) {
+        const rowKey = localDateKey(row.date);
+        if (!rowKey || !rowKey.startsWith(key)) continue;
+        if (!inYear(rowKey) || !isWorkingDay(rowKey)) continue;
+        const status = normalizeStatus(row.status);
+        if (!status) continue;
+        if (status === "Absent" && leaveMap.has(rowKey)) continue;
+        if (status === "Present") present += 1;
+        else if (status === "Absent") absent += 1;
+        else if (status === "Half Day") halfDays += 1;
+      }
+
+      for (const leaveKey of leaveMap.keys()) {
+        if (!leaveKey.startsWith(key) || !inYear(leaveKey) || !isWorkingDay(leaveKey)) continue;
+        const record = attendanceByDate.get(leaveKey);
+        const recordStatus = normalizeStatus(record?.status);
+        if (recordStatus === "Present" || recordStatus === "Half Day") continue;
+        leaveDays += 1;
+      }
+
+      const [year, month] = key.split("-").map(Number);
+      const monthStart = new Date(year, month - 1, 1);
+      const monthEnd = new Date(year, month, 0);
+      let rangeStart = monthStart;
+      let rangeEnd = monthEnd < today ? monthEnd : today;
+      if (yearStart && rangeStart < yearStart) rangeStart = yearStart;
+      if (yearEnd && rangeEnd > yearEnd) rangeEnd = yearEnd;
+
+      const workingDays = countWorkingDays(rangeStart, rangeEnd, holidayMap);
+      const accounted = present + absent + halfDays + leaveDays;
+      const percentage = workingDays > 0
+        ? Math.min(100, ((present + halfDays * 0.5) / workingDays) * 100)
+        : null;
+
+      return {
+        key,
+        label: monthShortLabel(key),
+        fullLabel: monthLabel(key),
+        present,
+        absent,
+        halfDays,
+        leaveDays,
+        accounted,
+        workingDays,
+        percentage,
+      };
+    });
+  }, [
+    attendanceRows,
+    leaveMap,
+    attendanceByDate,
+    holidayMap,
+    currentYear?.start_date,
+    currentYear?.end_date,
+    inYear,
+    isWorkingDay,
+  ]);
+
+  const chartMonths = useMemo(
+    () => monthlyData.filter((month) => month.accounted > 0 && month.percentage !== null),
+    [monthlyData]
+  );
+
+  const latestMonth = chartMonths.length ? chartMonths[chartMonths.length - 1] : null;
+  const previousMonth = chartMonths.length > 1 ? chartMonths[chartMonths.length - 2] : null;
+  const monthDelta = latestMonth && previousMonth
+    ? latestMonth.percentage - previousMonth.percentage
+    : null;
+
+  const distribution = useMemo(() => {
+    const counts = {
+      Present: summary.present,
+      Absent: summary.absent,
+      Leave: summary.leaveDays,
+      "Half Day": summary.halfDays,
+    };
+    return DISTRIBUTION
+      .map((item) => ({
+        ...item,
+        value: counts[item.name],
+        percent: summary.workingDays > 0
+          ? ((counts[item.name] / summary.workingDays) * 100).toFixed(1)
+          : "0.0",
+      }))
+      .filter((item) => item.value > 0);
+  }, [summary]);
+
+  const trendMin = useMemo(() => {
+    if (!chartMonths.length) return 80;
+    const lowest = Math.min(...chartMonths.map((month) => month.percentage));
+    return Math.max(0, Math.floor(lowest / 10) * 10 - 10);
+  }, [chartMonths]);
+
   const statusForDate = useCallback(
     (date) => {
       const key = localDateKey(date);
       if (holidayMap.has(key)) return "Holiday";
-      if (leaveMap.has(key)) return "Leave";
       const record = attendanceByDate.get(key);
       const status = normalizeStatus(record?.status);
+      if (status === "Absent" && leaveMap.has(key)) return "Leave";
       if (status) return status;
+      if (leaveMap.has(key)) return "Leave";
       const today = toLocalDate(new Date());
       if (date > today) return "Future";
       if (isWeekend(date)) return "Weekend";
@@ -281,258 +549,184 @@ export default function ParentAttendance() {
     [attendanceByDate, holidayMap, leaveMap]
   );
 
-  const summary = useMemo(() => {
-    let present = 0;
-    let absent = 0;
-    let halfDays = 0;
-    for (const row of attendanceRows) {
-      const status = normalizeStatus(row.status);
-      if (status === "Present") present += 1;
-      else if (status === "Absent") absent += 1;
-      else if (status === "Half Day") halfDays += 1;
-    }
-
-    let leaveDays = 0;
-    for (const key of leaveMap.keys()) {
-      if (!inYear(key)) continue;
-      if (holidayMap.has(key)) continue;
-      if (isWeekend(keyToDate(key))) continue;
-      leaveDays += 1;
-    }
-
-    const markedDays = present + absent + halfDays;
-    const percentage = markedDays
-      ? Math.round(((present + halfDays * 0.5) / markedDays) * 100)
-      : null;
-
-    let workingDays = 0;
-    if (currentYear?.start_date) {
-      const start = toLocalDate(currentYear.start_date);
-      const end = toLocalDate(currentYear.end_date || currentYear.start_date);
-      const today = toLocalDate(new Date());
-      const limit = end < today ? end : today;
-      let cursor = new Date(start);
-      while (cursor <= limit) {
-        const key = localDateKey(cursor);
-        if (!isWeekend(cursor) && !holidayMap.has(key)) workingDays += 1;
-        cursor = addDays(cursor, 1);
-      }
-    }
-
-    return {
-      present,
-      absent,
-      halfDays,
-      leaveDays,
-      markedDays,
-      percentage,
-      workingDays,
-    };
-  }, [attendanceRows, leaveMap, holidayMap, currentYear, inYear]);
-
-  const monthKeys = useMemo(() => {
-    const keys = new Set();
-    for (const row of attendanceRows) {
-      const key = localDateKey(row.date);
-      if (key) keys.add(key.slice(0, 7));
-    }
-    for (const key of leaveMap.keys()) {
-      if (inYear(key)) keys.add(key.slice(0, 7));
-    }
-    return [...keys].sort();
-  }, [attendanceRows, leaveMap, inYear]);
-
-  const monthlyData = useMemo(() => {
-    return monthKeys.map((key) => {
-      let present = 0;
-      let absent = 0;
-      let halfDays = 0;
-      let leaveDays = 0;
-      for (const row of attendanceRows) {
-        if (!localDateKey(row.date).startsWith(key)) continue;
-        const status = normalizeStatus(row.status);
-        if (status === "Present") present += 1;
-        else if (status === "Absent") absent += 1;
-        else if (status === "Half Day") halfDays += 1;
-      }
-      for (const leaveKey of leaveMap.keys()) {
-        if (!leaveKey.startsWith(key)) continue;
-        if (holidayMap.has(leaveKey)) continue;
-        if (isWeekend(keyToDate(leaveKey))) continue;
-        leaveDays += 1;
-      }
-      const markedDays = present + absent + halfDays;
+  const calendarDays = useMemo(() => {
+    const today = toLocalDate(new Date());
+    return buildMonthGrid(calYear, calMonth).map((date) => {
+      const key = localDateKey(date);
       return {
         key,
-        label: monthLabel(key),
-        present,
-        absent,
-        halfDays,
-        leaveDays,
-        markedDays,
-        percentage: markedDays
-          ? Math.round(((present + halfDays * 0.5) / markedDays) * 100)
-          : null,
+        dayNumber: date.getDate(),
+        inMonth: date.getMonth() === calMonth,
+        isToday: key === localDateKey(today),
+        status: statusForDate(date),
+        record: attendanceByDate.get(key) || null,
+        leave: leaveMap.get(key) || null,
       };
     });
-  }, [monthKeys, attendanceRows, leaveMap, holidayMap]);
+  }, [calYear, calMonth, statusForDate, attendanceByDate, leaveMap]);
 
-  const chartMonths = useMemo(
-    () => monthlyData.filter((month) => month.markedDays > 0),
-    [monthlyData]
-  );
+  const monthKey = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
 
-  const distribution = useMemo(() => {
-    return [
-      { name: "Present", value: summary.present },
-      { name: "Absent", value: summary.absent },
-      { name: "Half Day", value: summary.halfDays },
-      { name: "Leave", value: summary.leaveDays },
-    ].filter((slice) => slice.value > 0);
-  }, [summary]);
+  // Keep an inline day detail visible: today when the month contains it, the
+  // latest recorded day otherwise, and the first of the month as a fallback.
+  useEffect(() => {
+    if (selectedKey && selectedKey.startsWith(monthKey)) return;
+    const todayKey = localDateKey(new Date());
+    if (todayKey.startsWith(monthKey)) {
+      setSelectedKey(todayKey);
+      return;
+    }
+    const recorded = calendarDays
+      .filter((day) => day.inMonth && (day.record || day.leave))
+      .sort((a, b) => b.key.localeCompare(a.key))[0];
+    setSelectedKey(recorded?.key || `${monthKey}-01`);
+  }, [monthKey, calendarDays, selectedKey]);
+
+  const calendarMonthOptions = useMemo(() => {
+    const options = new Map();
+    if (currentYear?.start_date && currentYear?.end_date) {
+      const start = toLocalDate(currentYear.start_date);
+      const end = toLocalDate(currentYear.end_date);
+      if (!Number.isNaN(start.getTime()) && !Number.isNaN(end.getTime())) {
+        let cursor = new Date(start.getFullYear(), start.getMonth(), 1);
+        const last = new Date(end.getFullYear(), end.getMonth(), 1);
+        while (cursor <= last && options.size < 24) {
+          const key = monthKeyOf(cursor);
+          options.set(key, monthLabel(key));
+          cursor = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
+        }
+      }
+    }
+    if (!options.size) {
+      for (const month of monthlyData) options.set(month.key, month.label);
+    }
+    options.set(monthKey, monthLabel(monthKey));
+    return [...options.entries()]
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([key, label]) => ({ key, label }));
+  }, [currentYear?.start_date, currentYear?.end_date, monthlyData, monthKey]);
+
+  const selectedInfo = useMemo(() => {
+    if (!selectedKey) return null;
+    const date = keyToDate(selectedKey);
+    const record = attendanceByDate.get(selectedKey) || null;
+    const leave = leaveMap.get(selectedKey) || null;
+    return {
+      key: selectedKey,
+      date,
+      status: statusForDate(date),
+      holiday: holidayMap.get(selectedKey) || null,
+      leave,
+      checkIn: record?.check_in ?? record?.check_in_time ?? null,
+      checkOut: record?.check_out ?? record?.check_out_time ?? null,
+      remarks: record?.remarks || leave?.reason || null,
+      recordedBy: record?.recorded_by ?? record?.recorded_by_name ?? null,
+    };
+  }, [selectedKey, statusForDate, holidayMap, leaveMap, attendanceByDate]);
 
   const historyRows = useMemo(() => {
     const rows = [];
     for (const [key, row] of attendanceByDate.entries()) {
       if (!inYear(key)) continue;
-      const status = normalizeStatus(row.status) || "Not Marked";
+      const status = normalizeStatus(row.status);
+      if (!status) continue;
+      const leave = status === "Absent" ? leaveMap.get(key) : null;
       rows.push({
-        id: `attendance-${row.attendance_id ?? key}`,
+        id: leave ? `leave-${leave.leave_id ?? "leave"}-${key}` : `attendance-${row.attendance_id ?? "row"}-${key}`,
         date: key,
-        day: WEEKDAYS[keyToDate(key).getDay()],
-        status,
+        day: weekdayOf(key),
+        status: leave ? "Leave" : status,
+        checkIn: row.check_in ?? row.check_in_time ?? null,
+        checkOut: row.check_out ?? row.check_out_time ?? null,
+        remarks: row.remarks || leave?.reason || null,
+        recordedBy: row.recorded_by ?? row.recorded_by_name ?? null,
       });
     }
     for (const [key, leave] of leaveMap.entries()) {
       if (!inYear(key) || attendanceByDate.has(key)) continue;
-      if (holidayMap.has(key) || isWeekend(keyToDate(key))) continue;
+      if (!isWorkingDay(key)) continue;
       rows.push({
-        id: `leave-${leave.leave_id ?? key}`,
+        id: `leave-${leave.leave_id ?? "leave"}-${key}`,
         date: key,
-        day: WEEKDAYS[keyToDate(key).getDay()],
+        day: weekdayOf(key),
         status: "Leave",
+        checkIn: null,
+        checkOut: null,
+        remarks: leave.reason || null,
+        recordedBy: null,
       });
     }
     rows.sort((a, b) => b.date.localeCompare(a.date));
     return rows;
-  }, [attendanceByDate, leaveMap, holidayMap, inYear]);
+  }, [attendanceByDate, leaveMap, inYear, isWorkingDay]);
+
+  const historyMonthOptions = useMemo(
+    () =>
+      [...new Set(historyRows.map((row) => row.date.slice(0, 7)))]
+        .sort()
+        .reverse(),
+    [historyRows]
+  );
 
   const filteredRows = useMemo(() => {
     const query = filters.search.trim().toLowerCase();
     return historyRows.filter((row) => {
-      if (filters.from && row.date < filters.from) return false;
-      if (filters.to && row.date > filters.to) return false;
       if (filters.month !== "all" && !row.date.startsWith(filters.month)) return false;
       if (filters.status !== "all" && row.status !== filters.status) return false;
       if (query) {
-        const haystack = `${row.date} ${row.day} ${row.status}`.toLowerCase();
+        const haystack = `${row.date} ${row.day} ${row.status} ${row.remarks || ""}`.toLowerCase();
         if (!haystack.includes(query)) return false;
       }
       return true;
     });
   }, [historyRows, filters]);
 
-  const pager = usePagination(filteredRows);
+  const pager = usePagination(filteredRows, pageSize);
 
-  const calendarDays = useMemo(() => {
-    const today = toLocalDate(new Date());
-    return buildMonthGrid(calYear, calMonth).map((date) => {
-      const key = localDateKey(date);
-      const status = statusForDate(date);
-      return {
-        key,
-        date,
-        dayNumber: date.getDate(),
-        inMonth: date.getMonth() === calMonth,
-        isToday: key === localDateKey(today),
-        isFuture: date > today,
-        isHoliday: status === "Holiday",
-        status,
-      };
-    });
-  }, [calYear, calMonth, statusForDate]);
-
-  const selectedInfo = useMemo(() => {
-    if (!selectedKey) return null;
-    const date = keyToDate(selectedKey);
-    const status = statusForDate(date);
-    return {
-      key: selectedKey,
-      date,
-      status,
-      holiday: holidayMap.get(selectedKey) || null,
-      leave: leaveMap.get(selectedKey) || null,
-      record: attendanceByDate.get(selectedKey) || null,
-    };
-  }, [selectedKey, statusForDate, holidayMap, leaveMap, attendanceByDate]);
-
-  useEffect(() => {
-    if (!drawerOpen) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") setDrawerOpen(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [drawerOpen]);
+  const currentMonthEntry = monthlyData.find((month) => month.key === monthKey) || null;
 
   const insights = useMemo(() => {
-    const items = [];
-    if (summary.percentage === null) {
-      items.push({
-        kind: "info",
-        title: "No attendance marked yet",
-        detail: "Records will appear here once the school marks this child's register.",
-      });
-    } else if (summary.percentage < 75) {
-      items.push({
-        kind: "warn",
-        title: "Attendance below 75%",
-        detail: `Currently at ${summary.percentage}%. Consider speaking with the class teacher about missed days.`,
-      });
-    } else if (summary.percentage >= 90) {
-      items.push({
-        kind: "good",
-        title: "Excellent attendance",
-        detail: `Currently at ${summary.percentage}%. This is a strong, consistent record.`,
-      });
-    } else {
-      items.push({
-        kind: "good",
-        title: "Attendance is on track",
-        detail: `Currently at ${summary.percentage}%, which meets the recommended 75% mark.`,
-      });
+    if (!chartMonths.length) {
+      return [{
+        label: "No attendance records",
+        value: "Insights appear once the school marks this child's register.",
+      }];
     }
-
-    if (summary.absent > 0) {
-      items.push({
-        kind: "info",
-        title: `${summary.absent} absent ${summary.absent === 1 ? "day" : "days"} recorded`,
-        detail: "Only school days with a marked register are counted, never holidays or future dates.",
-      });
-    }
-
-    if (summary.leaveDays > 0) {
-      items.push({
-        kind: "info",
-        title: `${summary.leaveDays} approved leave ${summary.leaveDays === 1 ? "day" : "days"}`,
-        detail: "Approved leave is shown separately and is not treated as an absence.",
-      });
-    }
-
     const best = chartMonths.reduce(
       (top, month) => (top === null || month.percentage > top.percentage ? month : top),
       null
     );
-    if (best && best.percentage !== null) {
+    const lowest = chartMonths.reduce(
+      (bottom, month) => (bottom === null || month.percentage < bottom.percentage ? month : bottom),
+      null
+    );
+    const items = [
+      { label: "Best Attendance", value: `${best.fullLabel} (${formatPercent(best.percentage)})` },
+      { label: "Lowest Attendance", value: `${lowest.fullLabel} (${formatPercent(lowest.percentage)})` },
+    ];
+    if (currentMonthEntry?.percentage !== null && currentMonthEntry?.percentage !== undefined) {
+      items.push({ label: "Current Month", value: formatPercent(currentMonthEntry.percentage) });
+    }
+    if (monthDelta !== null) {
+      const direction = monthDelta > 0 ? "Improving" : monthDelta < 0 ? "Declining" : "Steady";
       items.push({
-        kind: "trend",
-        title: `Best month: ${best.label}`,
-        detail: `${best.percentage}% attendance across ${best.markedDays} marked ${best.markedDays === 1 ? "day" : "days"}.`,
+        label: "Trend",
+        value: monthDelta === 0
+          ? direction
+          : `${direction} (${formatSignedPercent(monthDelta)})`,
       });
     }
-
     return items;
-  }, [summary, chartMonths]);
+  }, [chartMonths, currentMonthEntry, monthDelta]);
+
+  const leaveCounts = useMemo(
+    () => ({
+      approved: myLeaves.filter((leave) => leave.status === "Approved").length,
+      pending: myLeaves.filter((leave) => leave.status === "Pending").length,
+      rejected: myLeaves.filter((leave) => leave.status === "Rejected").length,
+    }),
+    [myLeaves]
+  );
 
   const goToPreviousMonth = () => {
     if (calMonth === 0) {
@@ -552,10 +746,11 @@ export default function ParentAttendance() {
     }
   };
 
-  const openDay = (day) => {
-    if (!day.inMonth) return;
-    setSelectedKey(day.key);
-    setDrawerOpen(true);
+  const handleMonthSelect = (key) => {
+    const [year, month] = String(key).split("-").map(Number);
+    if (!year || !month) return;
+    setCalYear(year);
+    setCalMonth(month - 1);
   };
 
   const updateFilter = (patch) => setFilters((current) => ({ ...current, ...patch }));
@@ -566,8 +761,26 @@ export default function ParentAttendance() {
       {
         child: selectedChild,
         year: currentYear,
-        summary,
-        months: monthlyData.filter((month) => month.markedDays > 0 || month.leaveDays > 0),
+        summary: {
+          percentage: summary.percentage,
+          presentDays: summary.present,
+          absentDays: summary.absent,
+          halfDays: summary.halfDays,
+          leaveDays: summary.leaveDays,
+          markedDays: summary.accountedDays,
+          workingDays: summary.workingDays,
+        },
+        months: monthlyData
+          .filter((month) => month.accounted > 0)
+          .map((month) => ({
+            label: month.label,
+            markedDays: month.accounted,
+            present: month.present,
+            absent: month.absent,
+            halfDays: month.halfDays,
+            leaveDays: month.leaveDays,
+            percentage: month.percentage,
+          })),
         records: historyRows,
       },
       { schoolName: selectedChild.school_name || "School" }
@@ -576,10 +789,6 @@ export default function ParentAttendance() {
 
   const loading = yearsQuery.loading || attendanceQuery.loading;
   const error = yearsQuery.error || attendanceQuery.error;
-  const monthOptions = useMemo(
-    () => [...new Set(monthlyData.map((month) => month.key))].sort(),
-    [monthlyData]
-  );
 
   if (!selectedChild) {
     return (
@@ -595,18 +804,27 @@ export default function ParentAttendance() {
     );
   }
 
+  const percentage = summary.percentage;
+  const ringProgress = percentage === null ? 0 : Math.max(0, Math.min(100, percentage));
+  const ringOffset = RING_CIRCUMFERENCE - (ringProgress / 100) * RING_CIRCUMFERENCE;
+  const absentPercent = summary.workingDays > 0
+    ? (summary.absent / summary.workingDays) * 100
+    : null;
+
   return (
     <div className={styles.page}>
       <PageHeader
+        icon={<Clock size={22} aria-hidden="true" />}
         title="Attendance"
-        subtitle={`${selectedChild.name}'s attendance record for the academic year`}
+        subtitle={`Monitor ${selectedChild.name}'s daily attendance and attendance history.`}
         action={
           <div className={styles.headerControls}>
             <div className={styles.headerField}>
-              <label className={styles.headerLabel} htmlFor="attendance-year">Academic year</label>
+              <span className={styles.headerLabel}>Academic Year</span>
               <Select
                 id="attendance-year"
                 className={styles.headerSelect}
+                aria-label="Academic year"
                 value={yearId}
                 onChange={(event) => setYearId(event.target.value)}
                 disabled={!years.length}
@@ -618,9 +836,14 @@ export default function ParentAttendance() {
                 ))}
               </Select>
             </div>
-            <Button variant="outline" onClick={handleExport} disabled={!historyRows.length}>
+            <Button
+              variant="outline"
+              className={styles.downloadButton}
+              onClick={handleExport}
+              disabled={!historyRows.length}
+            >
               <Download size={16} aria-hidden="true" />
-              Export PDF
+              Download Report (PDF)
             </Button>
           </div>
         }
@@ -632,452 +855,525 @@ export default function ParentAttendance() {
       {!loading && !error ? (
         <>
           <div className={styles.summaryGrid}>
-            <Card className={`${styles.summaryCard} ${styles.summaryCardPresent}`}>
-              <div className={styles.summaryCardTitle}>
-                <span className={styles.summaryCardIcon}>
-                  <CalendarCheck2 size={18} aria-hidden="true" />
-                </span>
-                Attendance percentage
+            <Card className={`${styles.summaryCard} ${styles.overallCard}`}>
+              <div className={styles.overallRing}>
+                <svg
+                  viewBox="0 0 100 100"
+                  className={styles.ring}
+                  role="img"
+                  aria-label={`Overall attendance ${formatPercent(percentage)}`}
+                >
+                  <circle
+                    className={styles.ringTrack}
+                    cx="50"
+                    cy="50"
+                    r={RING_RADIUS}
+                    fill="none"
+                    strokeWidth={9}
+                  />
+                  <circle
+                    className={styles.ringValue}
+                    cx="50"
+                    cy="50"
+                    r={RING_RADIUS}
+                    fill="none"
+                    strokeWidth={9}
+                    strokeDasharray={RING_CIRCUMFERENCE}
+                    strokeDashoffset={ringOffset}
+                  />
+                </svg>
+                <span className={styles.ringText}>{formatPercent(percentage)}</span>
               </div>
-              <div className={styles.summaryCardValue}>
-                {summary.percentage === null ? "—" : `${summary.percentage}%`}
-              </div>
-              <div className={styles.summaryCardDetail}>
-                Based on {summary.markedDays} marked {summary.markedDays === 1 ? "day" : "days"}
+              <div className={styles.overallMeta}>
+                <span className={styles.statLabel}>Overall Attendance</span>
+                <div className={styles.overallBadges}>
+                  <span className={styles.gradeBadge} title="Attendance band">
+                    {attendanceBand(percentage)}
+                  </span>
+                  {monthDelta !== null ? (
+                    <span className={`${styles.deltaChip} ${monthDelta >= 0 ? styles.deltaUp : styles.deltaDown}`}>
+                      {monthDelta >= 0
+                        ? <TrendingUp size={14} aria-hidden="true" />
+                        : <TrendingDown size={14} aria-hidden="true" />}
+                      {formatSignedPercent(monthDelta)} vs last month
+                    </span>
+                  ) : null}
+                </div>
               </div>
             </Card>
 
-            <Card className={`${styles.summaryCard} ${styles.summaryCardPresent}`}>
-              <div className={styles.summaryCardTitle}>
-                <span className={styles.summaryCardIcon}>
-                  <CheckCircle2 size={18} aria-hidden="true" />
+            <Card className={styles.summaryCard}>
+              <div className={styles.statHeader}>
+                <span className={`${styles.statIcon} ${styles.statIconPresent}`} aria-hidden="true">
+                  <CalendarCheck2 size={20} />
                 </span>
-                Present days
+                <span className={styles.statLabel}>Present Days</span>
               </div>
-              <div className={styles.summaryCardValue}>{summary.present}</div>
-              <div className={styles.summaryCardDetail}>Marked present</div>
+              <strong className={styles.statValue}>{summary.present}</strong>
+              <span className={styles.statDetail}>of {summary.workingDays} working days</span>
             </Card>
 
-            <Card className={`${styles.summaryCard} ${styles.summaryCardAbsent}`}>
-              <div className={styles.summaryCardTitle}>
-                <span className={styles.summaryCardIcon}>
-                  <CalendarX2 size={18} aria-hidden="true" />
+            <Card className={styles.summaryCard}>
+              <div className={styles.statHeader}>
+                <span className={`${styles.statIcon} ${styles.statIconAbsent}`} aria-hidden="true">
+                  <CalendarX2 size={20} />
                 </span>
-                Absent days
+                <span className={styles.statLabel}>Absent Days</span>
               </div>
-              <div className={styles.summaryCardValue}>{summary.absent}</div>
-              <div className={styles.summaryCardDetail}>Marked absent</div>
+              <strong className={styles.statValue}>{summary.absent}</strong>
+              <span className={styles.statDetail}>({formatPercent(absentPercent)})</span>
             </Card>
 
-            <Card className={`${styles.summaryCard} ${styles.summaryCardLeave}`}>
-              <div className={styles.summaryCardTitle}>
-                <span className={styles.summaryCardIcon}>
-                  <CalendarClock size={18} aria-hidden="true" />
+            <Card className={styles.summaryCard}>
+              <div className={styles.statHeader}>
+                <span className={`${styles.statIcon} ${styles.statIconLeave}`} aria-hidden="true">
+                  <CalendarClock size={20} />
                 </span>
-                Leave days
+                <span className={styles.statLabel}>Leave Days</span>
               </div>
-              <div className={styles.summaryCardValue}>{summary.leaveDays}</div>
-              <div className={styles.summaryCardDetail}>Approved leave</div>
+              <strong className={styles.statValue}>{summary.leaveDays}</strong>
+              <span className={styles.statDetail}>
+                Approved: {leaveCounts.approved} | Pending: {leaveCounts.pending}
+              </span>
             </Card>
 
-            <Card className={`${styles.summaryCard} ${styles.summaryCardNeutral}`}>
-              <div className={styles.summaryCardTitle}>
-                <span className={styles.summaryCardIcon}>
-                  <CalendarDays size={18} aria-hidden="true" />
+            <Card className={styles.summaryCard}>
+              <div className={styles.statHeader}>
+                <span className={`${styles.statIcon} ${styles.statIconWorking}`} aria-hidden="true">
+                  <CalendarDays size={20} />
                 </span>
-                Total working days
+                <span className={styles.statLabel}>Total Working Days</span>
               </div>
-              <div className={styles.summaryCardValue}>{summary.workingDays}</div>
-              <div className={styles.summaryCardDetail}>School days elapsed, excluding holidays</div>
+              <strong className={styles.statValue}>{summary.workingDays}</strong>
+              <span className={styles.statDetail}>
+                Marked: {summary.accountedDays} | Remaining: {summary.remainingDays}
+              </span>
             </Card>
           </div>
 
-          <Card className={styles.calendarCard}>
-            <div className={styles.calendarHeader}>
-              <div>
-                <h2 className={styles.calendarTitle}>{monthLabel(`${calYear}-${String(calMonth + 1).padStart(2, "0")}`)}</h2>
-                <p className={styles.calendarSubtitle}>
-                  Tap a date to see the register entry for that day
-                </p>
-              </div>
-              <div className={styles.calendarNav}>
-                <Button
-                  variant="subtle"
-                  className={styles.calendarNavButton}
-                  onClick={goToPreviousMonth}
-                  aria-label="Previous month"
-                >
-                  <ChevronLeft size={18} aria-hidden="true" />
-                </Button>
-                <Button
-                  variant="subtle"
-                  className={styles.calendarNavButton}
-                  onClick={goToNextMonth}
-                  aria-label="Next month"
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </Button>
-              </div>
-            </div>
+          <div className={styles.dashboard}>
+            <div className={styles.dashboardMain}>
+              <Card className={styles.calendarCard}>
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>
+                    <CalendarDays size={18} aria-hidden="true" />
+                    Attendance Calendar
+                  </h2>
+                  <div className={styles.calendarNav}>
+                    <Button
+                      variant="subtle"
+                      className={styles.navButton}
+                      onClick={goToPreviousMonth}
+                      aria-label="Previous month"
+                    >
+                      <ChevronLeft size={18} aria-hidden="true" />
+                    </Button>
+                    <Button
+                      variant="subtle"
+                      className={styles.navButton}
+                      onClick={goToNextMonth}
+                      aria-label="Next month"
+                    >
+                      <ChevronRight size={18} aria-hidden="true" />
+                    </Button>
+                    <Select
+                      className={styles.monthSelect}
+                      aria-label="Calendar month"
+                      value={monthKey}
+                      onChange={(event) => handleMonthSelect(event.target.value)}
+                    >
+                      {calendarMonthOptions.map((option) => (
+                        <option key={option.key} value={option.key}>{option.label}</option>
+                      ))}
+                    </Select>
+                  </div>
+                </div>
 
-            <div className={styles.calendarDayNames} aria-hidden="true">
-              {WEEKDAYS.map((day) => (
-                <span key={day} className={styles.calendarDayName}>{day}</span>
-              ))}
-            </div>
-
-            <div className={styles.calendarGrid}>
-              {calendarDays.map((day) => {
-                const classes = [
-                  styles.calendarDay,
-                  !day.inMonth ? styles.calendarDayOutside : "",
-                  day.isToday ? styles.calendarDayToday : "",
-                  day.isHoliday ? styles.calendarDayHoliday : "",
-                  day.isFuture && !day.isHoliday ? styles.calendarDayFuture : "",
-                  selectedKey === day.key && drawerOpen ? styles.calendarDaySelected : "",
-                ].filter(Boolean).join(" ");
-
-                const statusConfig = STATUS[day.status] || null;
-                const showDot = Boolean(statusConfig) && day.status !== "Future" && day.status !== "Weekend";
-
-                return (
-                  <button
-                    key={day.key}
-                    type="button"
-                    className={classes}
-                    onClick={() => openDay(day)}
-                    disabled={!day.inMonth}
-                    aria-label={`${day.key}: ${day.status}`}
-                    aria-pressed={selectedKey === day.key && drawerOpen}
-                  >
-                    <span className={styles.calendarDayNumber}>{day.dayNumber}</span>
-                    {showDot ? (
-                      <span
-                        className={`${styles.calendarStatusDot} ${styles[statusConfig.dotClass]}`}
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className={styles.legend}>
-              {Object.keys(STATUS).map((status) => (
-                <span key={status} className={styles.legendItem}>
-                  <span className={`${styles.legendDot} ${styles[STATUS[status].legendClass]}`} aria-hidden="true" />
-                  {status}
-                </span>
-              ))}
-              <span className={styles.legendItem}>
-                <span className={`${styles.legendDot} ${styles.legendHoliday}`} aria-hidden="true" />
-                Holiday
-              </span>
-            </div>
-          </Card>
-
-          <Card className={styles.sectionCard}>
-            <div className={styles.sectionHeader}>
-              <div>
-                <h2 className={styles.sectionTitle}>Attendance history</h2>
-                <p className={styles.sectionSubtitle}>
-                  {filteredRows.length} {filteredRows.length === 1 ? "record" : "records"} in this view
-                </p>
-              </div>
-            </div>
-
-            <div className={styles.filterRow}>
-              <div className={styles.filterField}>
-                <label className={styles.filterLabel} htmlFor="attendance-from">From</label>
-                <DatePicker
-                  id="attendance-from"
-                  type="date"
-                  value={filters.from}
-                  onChange={(event) => updateFilter({ from: event.target.value })}
-                />
-              </div>
-              <div className={styles.filterField}>
-                <label className={styles.filterLabel} htmlFor="attendance-to">To</label>
-                <DatePicker
-                  id="attendance-to"
-                  type="date"
-                  value={filters.to}
-                  onChange={(event) => updateFilter({ to: event.target.value })}
-                />
-              </div>
-              <div className={styles.filterField}>
-                <label className={styles.filterLabel} htmlFor="attendance-month">Month</label>
-                <Select
-                  id="attendance-month"
-                  value={filters.month}
-                  onChange={(event) => updateFilter({ month: event.target.value })}
-                >
-                  <option value="all">All months</option>
-                  {monthOptions.map((key) => (
-                    <option key={key} value={key}>{monthLabel(key)}</option>
-                  ))}
-                </Select>
-              </div>
-              <div className={styles.filterField}>
-                <label className={styles.filterLabel} htmlFor="attendance-status">Status</label>
-                <Select
-                  id="attendance-status"
-                  value={filters.status}
-                  onChange={(event) => updateFilter({ status: event.target.value })}
-                >
-                  <option value="all">All statuses</option>
-                  {STATUS_FILTERS.map((status) => (
-                    <option key={status} value={status}>{status}</option>
-                  ))}
-                </Select>
-              </div>
-              <div className={`${styles.filterField} ${styles.filterSearch}`}>
-                <label className={styles.filterLabel} htmlFor="attendance-search">Search</label>
-                <span className={styles.searchWrap}>
-                  <Search size={16} className={styles.searchIcon} aria-hidden="true" />
-                  <input
-                    id="attendance-search"
-                    type="search"
-                    className={styles.searchInput}
-                    placeholder="Date, day or status"
-                    value={filters.search}
-                    onChange={(event) => updateFilter({ search: event.target.value })}
-                  />
-                </span>
-              </div>
-            </div>
-
-            <div className={styles.tableContainer}>
-              <table className={styles.table}>
-                <thead>
-                  <tr>
-                    <th scope="col">Date</th>
-                    <th scope="col">Day</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pager.pageItems.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className={styles.textCenter}>
-                        No attendance records match these filters.
-                      </td>
-                    </tr>
-                  ) : (
-                    pager.pageItems.map((row) => (
-                      <tr key={row.id}>
-                        <td className={styles.tableDate}>{row.date}</td>
-                        <td className={styles.tableDay}>{row.day}</td>
-                        <td><StatusPill status={row.status} /></td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <Pagination {...pager} />
-          </Card>
-
-          <section className={styles.trendsSection} aria-labelledby="attendance-trends-heading">
-            <h2 className={styles.sectionHeading} id="attendance-trends-heading">Attendance trends</h2>
-            <div className={styles.trendsGrid}>
-              <Card className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Monthly attendance percentage</h3>
-                {chartMonths.length ? (
-                  <ResponsiveContainer width="100%" height={220}>
-                    <AreaChart data={chartMonths} margin={{ top: 10, right: 16, left: 0, bottom: 0 }}>
-                      <defs>
-                        <linearGradient id="attendanceArea" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="var(--attendance-color-chart-present)" stopOpacity={0.28} />
-                          <stop offset="100%" stopColor="var(--attendance-color-chart-present)" stopOpacity={0} />
-                        </linearGradient>
-                      </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                      <XAxis dataKey="label" tick={{ fill: "var(--color-text-muted)" }} />
-                      <YAxis domain={[0, 100]} tickFormatter={(value) => `${value}%`} tick={{ fill: "var(--color-text-muted)" }} />
-                      <Tooltip formatter={(value) => [`${value}%`, "Attendance"]} />
-                      <Area
-                        type="monotone"
-                        dataKey="percentage"
-                        name="Attendance"
-                        stroke="var(--attendance-color-chart-present)"
-                        fill="url(#attendanceArea)"
-                        strokeWidth={2}
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <p className={`${styles.textCenter} ${styles.textMuted}`}>
-                    No marked attendance to chart for this period.
-                  </p>
-                )}
-              </Card>
-
-              <Card className={styles.chartCard}>
-                <h3 className={styles.chartTitle}>Attendance distribution</h3>
-                {distribution.length ? (
-                  <>
-                    <ResponsiveContainer width="100%" height={220}>
-                      <PieChart>
-                        <Pie
-                          data={distribution}
-                          dataKey="value"
-                          nameKey="name"
-                          cx="50%"
-                          cy="50%"
-                          innerRadius={54}
-                          outerRadius={82}
-                          paddingAngle={2}
-                          label={({ name, percent }) => `${name} ${Math.round(percent * 100)}%`}
-                        >
-                          {distribution.map((slice) => (
-                            <Cell key={slice.name} fill={CHART_COLORS[slice.name]} />
-                          ))}
-                        </Pie>
-                        <Tooltip formatter={(value, name) => [`${value} ${value === 1 ? "day" : "days"}`, name]} />
-                      </PieChart>
-                    </ResponsiveContainer>
-                    <div className={styles.chartLegend}>
-                      {distribution.map((slice) => (
-                        <span key={slice.name} className={styles.chartLegendItem}>
-                          <span
-                            className={styles.chartLegendDot}
-                            data-tone={slice.name}
-                            aria-hidden="true"
-                          />
-                          {slice.name}: {slice.value}
-                        </span>
+                <div className={styles.calendarBody}>
+                  <div className={styles.calendarMain}>
+                    <div className={styles.calendarDayNames} aria-hidden="true">
+                      {WEEKDAYS.map((day) => (
+                        <span key={day} className={styles.calendarDayName}>{day}</span>
                       ))}
                     </div>
-                  </>
-                ) : (
-                  <p className={`${styles.textCenter} ${styles.textMuted}`}>
-                    No attendance data to summarise yet.
-                  </p>
-                )}
-              </Card>
-            </div>
-          </section>
-
-          <Card className={styles.insightsCard}>
-            <h2 className={styles.insightsTitle}>Insights</h2>
-            <div className={styles.insightList}>
-              {insights.map((insight) => {
-                const Icon = insightIcon(insight.kind);
-                return (
-                  <div key={insight.title} className={styles.insightItem}>
-                    <span className={`${styles.insightIcon} ${styles[`insightIcon${insight.kind}`]}`}>
-                      <Icon size={18} aria-hidden="true" />
-                    </span>
-                    <div className={styles.insightBody}>
-                      <p className={styles.insightTitle}>{insight.title}</p>
-                      <p className={styles.insightDetail}>{insight.detail}</p>
+                    <div className={styles.calendarGrid}>
+                      {calendarDays.map((day) => {
+                        const config = STATUS[day.status];
+                        const Icon = config?.Icon;
+                        const classes = [
+                          styles.calendarDay,
+                          !day.inMonth ? styles.calendarDayOutside : "",
+                          day.isToday ? styles.calendarDayToday : "",
+                          selectedKey === day.key ? styles.calendarDaySelected : "",
+                        ].filter(Boolean).join(" ");
+                        return (
+                          <button
+                            key={day.key}
+                            type="button"
+                            className={classes}
+                            data-status={day.status}
+                            onClick={() => setSelectedKey(day.key)}
+                            disabled={!day.inMonth}
+                            aria-label={`${formatDetailDate(day.key)}: ${day.status}`}
+                            aria-pressed={selectedKey === day.key}
+                          >
+                            <span className={styles.calendarDayNumber}>{day.dayNumber}</span>
+                            {Icon ? <Icon className={styles.calendarDayIcon} size={15} aria-hidden="true" /> : null}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </Card>
-        </>
-      ) : null}
 
-      {drawerOpen && selectedInfo ? (
-        <div
-          className={styles.drawerOverlay}
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setDrawerOpen(false);
-          }}
-        >
-          <div
-            className={styles.drawerPanel}
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Attendance for ${selectedInfo.key}`}
-          >
-            <header className={styles.drawerHeader}>
-              <div>
-                <h2 className={styles.drawerTitle}>{selectedInfo.key}</h2>
-                <p className={styles.drawerSubtitle}>
-                  {selectedInfo.date.toLocaleDateString("en-GB", {
-                    weekday: "long",
-                    day: "numeric",
-                    month: "long",
-                    year: "numeric",
+                  <aside className={styles.dayPanel} aria-live="polite">
+                    {selectedInfo ? (
+                      <>
+                        <div className={styles.dayPanelHeader}>
+                          <CalendarDays size={16} aria-hidden="true" />
+                          <h3 className={styles.dayPanelTitle}>
+                            {formatDetailDate(selectedInfo.key)} – Details
+                          </h3>
+                        </div>
+                        <div className={styles.dayPanelStatus}>
+                          <StatusPill status={selectedInfo.status} />
+                        </div>
+                        <dl className={styles.dayMeta}>
+                          <div className={styles.dayMetaRow}>
+                            <dt><Clock size={14} aria-hidden="true" /> Check-in</dt>
+                            <dd>{formatClock(selectedInfo.checkIn)}</dd>
+                          </div>
+                          <div className={styles.dayMetaRow}>
+                            <dt><Clock size={14} aria-hidden="true" /> Check-out</dt>
+                            <dd>{formatClock(selectedInfo.checkOut)}</dd>
+                          </div>
+                          <div className={styles.dayMetaRow}>
+                            <dt><FileText size={14} aria-hidden="true" /> Remarks</dt>
+                            <dd>{selectedInfo.remarks || "—"}</dd>
+                          </div>
+                          <div className={styles.dayMetaRow}>
+                            <dt><User size={14} aria-hidden="true" /> Recorded by</dt>
+                            <dd>{selectedInfo.recordedBy || "—"}</dd>
+                          </div>
+                        </dl>
+                        {selectedInfo.holiday ? (
+                          <p className={styles.dayMetaNote}>
+                            {selectedInfo.holiday.name || selectedInfo.holiday.occasion || "School holiday"}.
+                            {" "}Holidays are excluded from attendance totals.
+                          </p>
+                        ) : null}
+                        {selectedInfo.status === "Leave" ? (
+                          <p className={styles.dayMetaNote}>
+                            Approved leave is shown separately and is not counted as an absence.
+                          </p>
+                        ) : null}
+                        {selectedInfo.status === "Future" ? (
+                          <p className={styles.dayMetaNote}>
+                            This date has not happened yet, so it is never counted as an absence.
+                          </p>
+                        ) : null}
+                        {selectedInfo.status === "Weekend" ? (
+                          <p className={styles.dayMetaNote}>
+                            Weekends are not school days and are excluded from attendance totals.
+                          </p>
+                        ) : null}
+                        {selectedInfo.status === "Not Marked" ? (
+                          <p className={styles.dayMetaNote}>
+                            The register has not been marked for this school day yet.
+                          </p>
+                        ) : null}
+                      </>
+                    ) : null}
+                  </aside>
+                </div>
+
+                <div className={styles.legend}>
+                  {Object.keys(STATUS).map((status) => {
+                    const { tone, Icon } = STATUS[status];
+                    return (
+                      <span key={status} className={styles.legendItem} data-tone={tone}>
+                        <Icon size={15} aria-hidden="true" />
+                        {status}
+                      </span>
+                    );
                   })}
-                </p>
-              </div>
-              <button
-                type="button"
-                className={styles.drawerClose}
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Close day details"
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
-            </header>
-
-            <div className={styles.drawerBody}>
-              <div className={styles.drawerField}>
-                <span className={styles.drawerLabel}>Status</span>
-                <span className={styles.drawerStatus}>
-                  <StatusPill status={selectedInfo.status} />
-                </span>
-              </div>
-
-              {selectedInfo.holiday ? (
-                <div className={styles.drawerField}>
-                  <span className={styles.drawerLabel}>Holiday</span>
-                  <span className={styles.drawerValue}>
-                    {selectedInfo.holiday.name || selectedInfo.holiday.occasion || "School holiday"}
+                  <span className={styles.legendItem} data-tone="holiday">
+                    <CalendarDays size={15} aria-hidden="true" />
+                    Holiday / Non-Working
                   </span>
                 </div>
-              ) : null}
+              </Card>
 
-              {selectedInfo.leave ? (
-                <div className={styles.drawerField}>
-                  <span className={styles.drawerLabel}>Approved leave</span>
-                  <span className={styles.drawerValue}>
-                    {selectedInfo.leave.from_date} to {selectedInfo.leave.to_date}
-                  </span>
+              <Card className={styles.historyCard}>
+                <div className={styles.historyHeader}>
+                  <h2 className={styles.cardTitle}>
+                    <CalendarDays size={18} aria-hidden="true" />
+                    Attendance History
+                  </h2>
+                  <div className={styles.historyFilters}>
+                    <Select
+                      className={styles.filterSelect}
+                      aria-label="History month"
+                      value={filters.month}
+                      onChange={(event) => updateFilter({ month: event.target.value })}
+                    >
+                      <option value="all">All Months</option>
+                      {historyMonthOptions.map((key) => (
+                        <option key={key} value={key}>{monthLabel(key)}</option>
+                      ))}
+                    </Select>
+                    <Select
+                      className={styles.filterSelect}
+                      aria-label="History status"
+                      value={filters.status}
+                      onChange={(event) => updateFilter({ status: event.target.value })}
+                    >
+                      <option value="all">All Status</option>
+                      {HISTORY_STATUSES.map((status) => (
+                        <option key={status} value={status}>{status}</option>
+                      ))}
+                    </Select>
+                    <span className={styles.searchWrap}>
+                      <Search size={16} className={styles.searchIcon} aria-hidden="true" />
+                      <input
+                        type="search"
+                        className={styles.searchInput}
+                        aria-label="Search attendance"
+                        placeholder="Search by date or remarks..."
+                        value={filters.search}
+                        onChange={(event) => updateFilter({ search: event.target.value })}
+                      />
+                    </span>
+                  </div>
                 </div>
-              ) : null}
 
-              {selectedInfo.record ? (
-                <div className={styles.drawerField}>
-                  <span className={styles.drawerLabel}>Register entry</span>
-                  <span className={styles.drawerValue}>
-                    #{selectedInfo.record.attendance_id ?? "recorded"}
-                  </span>
+                <div className={styles.tableContainer}>
+                  <table className={styles.table}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Date</th>
+                        <th scope="col">Day</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Check-in</th>
+                        <th scope="col">Check-out</th>
+                        <th scope="col">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pager.pageItems.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className={styles.tableEmpty}>
+                            No attendance records match these filters.
+                          </td>
+                        </tr>
+                      ) : (
+                        pager.pageItems.map((row) => (
+                          <tr key={row.id}>
+                            <td className={styles.tableDate}>{formatDetailDate(row.date)}</td>
+                            <td className={styles.tableDay}>{row.day}</td>
+                            <td><StatusPill status={row.status} /></td>
+                            <td>{formatClock(row.checkIn)}</td>
+                            <td>{formatClock(row.checkOut)}</td>
+                            <td className={styles.tableRemarks}>{row.remarks || "—"}</td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
-              ) : null}
 
-              {selectedInfo.status === "Future" ? (
-                <p className={styles.drawerNote}>
-                  This date has not happened yet, so it is never counted as an absence.
-                </p>
-              ) : null}
+                <Pagination {...pager}
+                  className={styles.historyPager}
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
+                  onPageSizeChange={setPageSize}
+                  alwaysShow
+                />
+              </Card>
+            </div>
 
-              {selectedInfo.status === "Weekend" ? (
-                <p className={styles.drawerNote}>
-                  Weekends are not school days and are excluded from attendance totals.
-                </p>
-              ) : null}
+            <div className={styles.dashboardSide}>
+              <Card className={styles.panelCard}>
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>
+                    <PieChart size={18} aria-hidden="true" />
+                    Attendance Distribution
+                  </h2>
+                </div>
+                {distribution.length ? (
+                  <div className={styles.distributionBody}>
+                    <div className={styles.donutWrap}>
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RechartsPieChart>
+                          {/* Neutral track keeps the ring legible while most
+                              working days are still unmarked. */}
+                          <Pie
+                            data={[{
+                              name: "Remaining",
+                              value: Math.max(summary.workingDays - summary.accountedDays, 0),
+                            }]}
+                            dataKey="value"
+                            innerRadius="62%"
+                            outerRadius="92%"
+                            startAngle={90}
+                            endAngle={-270}
+                            stroke="none"
+                            isAnimationActive={false}
+                            fill="var(--color-neutral-100)"
+                          />
+                          <Pie
+                            data={distribution}
+                            dataKey="value"
+                            nameKey="name"
+                            innerRadius="62%"
+                            outerRadius="92%"
+                            paddingAngle={2}
+                            startAngle={90}
+                            endAngle={-270}
+                            stroke="none"
+                          >
+                            {distribution.map((slice) => (
+                              <Cell key={slice.name} fill={CHART_COLORS[slice.name]} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            formatter={(value, name) => [`${value} ${value === 1 ? "day" : "days"}`, name]}
+                          />
+                        </RechartsPieChart>
+                      </ResponsiveContainer>
+                      <div className={styles.donutCenter}>
+                        <strong>{summary.workingDays}</strong>
+                        <span>Working Days</span>
+                      </div>
+                    </div>
+                    <ul className={styles.distributionLegend}>
+                      {distribution.map((slice) => {
+                        const SliceIcon = slice.Icon;
+                        return (
+                          <li key={slice.name} className={styles.distributionItem}>
+                            <span className={styles.legendIcon} data-tone={slice.tone}>
+                              <SliceIcon size={15} aria-hidden="true" />
+                            </span>
+                            <span className={styles.legendName}>{slice.name}</span>
+                            <span className={styles.legendValue}>{slice.value}</span>
+                            <span className={styles.legendPercent}>({slice.percent}%)</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : (
+                  <p className={styles.emptyText}>No attendance data to summarise yet.</p>
+                )}
+              </Card>
 
-              {selectedInfo.status === "Holiday" ? (
-                <p className={styles.drawerNote}>
-                  School holidays are excluded from attendance totals and never treated as absences.
-                </p>
-              ) : null}
+              <Card className={styles.panelCard}>
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>
+                    <TrendingUp size={18} aria-hidden="true" />
+                    Monthly Attendance Trend
+                  </h2>
+                  {latestMonth ? (
+                    <span className={styles.latestBadge}>
+                      {formatPercent(latestMonth.percentage)}
+                    </span>
+                  ) : null}
+                </div>
+                {chartMonths.length ? (
+                  <div className={styles.chartBox}>
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart
+                        data={chartMonths}
+                        margin={{ top: 8, right: 12, left: -16, bottom: 0 }}
+                      >
+                        <defs>
+                          <linearGradient id="attendanceArea" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="var(--attendance-color-chart-present)" stopOpacity={0.28} />
+                            <stop offset="100%" stopColor="var(--attendance-color-chart-present)" stopOpacity={0} />
+                          </linearGradient>
+                        </defs>
+                        <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
+                        <XAxis
+                          dataKey="label"
+                          tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <YAxis
+                          domain={[trendMin, 100]}
+                          tickFormatter={(value) => `${value}%`}
+                          tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+                          tickLine={false}
+                          axisLine={false}
+                        />
+                        <Tooltip formatter={(value) => [`${formatPercent(value)}`, "Attendance"]} />
+                        <Area
+                          type="monotone"
+                          dataKey="percentage"
+                          name="Attendance"
+                          stroke="var(--attendance-color-chart-present)"
+                          fill="url(#attendanceArea)"
+                          strokeWidth={2}
+                          dot={{ r: 3, fill: "var(--attendance-color-chart-present)", strokeWidth: 0 }}
+                          activeDot={{ r: 5 }}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <p className={styles.emptyText}>No marked attendance to chart for this period.</p>
+                )}
+              </Card>
 
-              {selectedInfo.status === "Not Marked" ? (
-                <p className={styles.drawerNote}>
-                  The register has not been marked for this school day yet.
-                </p>
-              ) : null}
+              <Card className={styles.panelCard}>
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>
+                    <BarChart3 size={18} aria-hidden="true" />
+                    Attendance Insights
+                  </h2>
+                </div>
+                <ul className={styles.insightList}>
+                  {insights.map((insight) => (
+                    <li key={insight.label} className={styles.insightItem}>
+                      <CheckCircle2 size={16} className={styles.insightIcon} aria-hidden="true" />
+                      <span className={styles.insightLabel}>{insight.label}:</span>
+                      <span className={styles.insightValue}>{insight.value}</span>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+
+              <Card className={styles.panelCard}>
+                <div className={styles.cardHeader}>
+                  <h2 className={styles.cardTitle}>
+                    <CalendarClock size={18} aria-hidden="true" />
+                    Leave Requests
+                  </h2>
+                  <Link to="/parent/leave" className={styles.textLink}>
+                    View All
+                    <ArrowRight size={14} aria-hidden="true" />
+                  </Link>
+                </div>
+                <div className={styles.leaveCounts}>
+                  <div className={styles.leaveCount} data-tone="approved">
+                    <strong>{leaveCounts.approved}</strong>
+                    <span>Approved</span>
+                  </div>
+                  <div className={styles.leaveCount} data-tone="pending">
+                    <strong>{leaveCounts.pending}</strong>
+                    <span>Pending</span>
+                  </div>
+                  <div className={styles.leaveCount} data-tone="rejected">
+                    <strong>{leaveCounts.rejected}</strong>
+                    <span>Rejected</span>
+                  </div>
+                </div>
+                <Link to="/parent/leave" className={styles.leaveAction}>
+                  <Plus size={16} aria-hidden="true" />
+                  Apply for Leave
+                </Link>
+              </Card>
             </div>
           </div>
-        </div>
+        </>
       ) : null}
     </div>
   );
