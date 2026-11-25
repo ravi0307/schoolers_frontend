@@ -1,0 +1,771 @@
+/* Parent attendance dashboard. Light surfaces on the shared parent shell. */
+
+:root {
+  --attendance-status-present: var(--color-success);
+  --attendance-status-absent: var(--color-danger);
+  --attendance-status-leave: var(--color-info-dark);
+  --attendance-status-halfday: var(--color-warning);
+  --attendance-status-notmarked: var(--color-neutral-500);
+  --attendance-color-chart-present: var(--color-success);
+  --attendance-color-chart-absent: var(--color-danger);
+  --attendance-color-chart-halfday: var(--color-warning);
+  --attendance-color-chart-leave: var(--color-info-dark);
+  --attendance-card-min: 11.5rem;
+  --attendance-chart-min: 18rem;
+  --attendance-dot-sm: 0.5rem;
+  --attendance-dot-md: 0.625rem;
+  --attendance-icon-bg: 2rem;
+  --attendance-nav-size: 2.5rem;
+  --attendance-today-ring: 0.125rem;
+}
+
+/* Page ------------------------------------------------------------------ */
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.emptyCard {
+  padding: var(--space-6);
+}
+
+/* Header controls ------------------------------------------------------- */
+.headerControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+}
+
+.headerField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 11rem;
+}
+
+.headerLabel {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
+}
+
+.headerSelect {
+  min-width: 11rem;
+}
+
+/* Summary cards --------------------------------------------------------- */
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--attendance-card-min), 1fr));
+  gap: var(--space-4);
+}
+
+.summaryCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-left: 0.25rem solid var(--color-border);
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.summaryCard:hover {
+  transform: translateY(calc(var(--attendance-today-ring) * -1));
+  box-shadow: var(--shadow-sm);
+}
+
+.summaryCardPresent {
+  border-left-color: var(--attendance-status-present);
+}
+
+.summaryCardAbsent {
+  border-left-color: var(--attendance-status-absent);
+}
+
+.summaryCardLeave {
+  border-left-color: var(--attendance-status-leave);
+}
+
+.summaryCardNeutral {
+  border-left-color: var(--color-primary);
+}
+
+.summaryCardTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.summaryCardIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--attendance-icon-bg);
+  height: var(--attendance-icon-bg);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+
+.summaryCardPresent .summaryCardIcon {
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+}
+
+.summaryCardAbsent .summaryCardIcon {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+.summaryCardLeave .summaryCardIcon {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.summaryCardValue {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  color: var(--color-text);
+}
+
+.summaryCardDetail {
+  margin-top: auto;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+/* Calendar -------------------------------------------------------------- */
+.calendarCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.calendarHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.calendarTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.calendarSubtitle {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+.calendarNav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.calendarNavButton {
+  width: var(--attendance-nav-size);
+  height: var(--attendance-nav-size);
+  padding: 0;
+  border-radius: var(--radius-full);
+}
+
+.calendarDayNames {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.calendarDayName {
+  text-align: center;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-subtle);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.calendarDay {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: var(--space-1);
+  border: var(--border-width-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.calendarDay:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  transform: translateY(calc(var(--attendance-today-ring) * -1));
+}
+
+.calendarDay:focus-visible {
+  outline: var(--attendance-today-ring) solid var(--color-focus);
+  outline-offset: var(--attendance-today-ring);
+}
+
+.calendarDayOutside {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.calendarDayToday {
+  border-color: var(--color-primary);
+  box-shadow: inset 0 0 0 var(--attendance-today-ring) var(--color-primary);
+}
+
+.calendarDaySelected {
+  background: var(--color-primary-light);
+}
+
+.calendarDayHoliday {
+  background: var(--color-neutral-100);
+  color: var(--color-text-subtle);
+}
+
+.calendarDayFuture {
+  opacity: 0.55;
+}
+
+.calendarDayNumber {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+}
+
+.calendarStatusDot {
+  width: var(--attendance-dot-sm);
+  height: var(--attendance-dot-sm);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.calendarStatusPresent {
+  background: var(--attendance-status-present);
+}
+
+.calendarStatusAbsent {
+  background: var(--attendance-status-absent);
+}
+
+.calendarStatusLeave {
+  background: var(--attendance-status-leave);
+}
+
+.calendarStatusHalfDay {
+  background: var(--attendance-status-halfday);
+}
+
+.calendarStatusNotMarked {
+  background: var(--attendance-status-notmarked);
+}
+
+/* Legend ---------------------------------------------------------------- */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: var(--border-width-thin) solid var(--color-border);
+}
+
+.legendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.legendDot {
+  width: var(--attendance-dot-md);
+  height: var(--attendance-dot-md);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.legendPresent {
+  background: var(--attendance-status-present);
+}
+
+.legendAbsent {
+  background: var(--attendance-status-absent);
+}
+
+.legendLeave {
+  background: var(--attendance-status-leave);
+}
+
+.legendHalfDay {
+  background: var(--attendance-status-halfday);
+}
+
+.legendNotMarked {
+  background: var(--attendance-status-notmarked);
+}
+
+.legendHoliday {
+  background: var(--color-neutral-300);
+}
+
+/* History --------------------------------------------------------------- */
+.sectionCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.sectionSubtitle {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+.filterRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--filter-col-min), 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.filterField {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.filterLabel {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
+}
+
+.filterSearch {
+  grid-column: span 1;
+}
+
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.searchIcon {
+  position: absolute;
+  left: var(--space-2);
+  color: var(--color-text-subtle);
+  pointer-events: none;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-8);
+  border: var(--border-width-thin) solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-body);
+}
+
+.searchInput:focus-visible {
+  outline: var(--attendance-today-ring) solid var(--color-focus);
+  outline-offset: var(--attendance-today-ring);
+}
+
+.tableContainer {
+  overflow-x: auto;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.table {
+  width: 100%;
+  min-width: var(--table-min-width);
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: var(--space-3);
+  text-align: left;
+  font-size: var(--font-size-table);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.table thead th {
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: var(--letter-spacing-label);
+}
+
+.table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.table tbody tr:hover {
+  background: var(--color-row-hover);
+}
+
+.tableDate {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  white-space: nowrap;
+}
+
+.tableDay {
+  color: var(--color-text-muted);
+}
+
+.textCenter {
+  text-align: center;
+}
+
+.textMuted {
+  color: var(--color-text-muted);
+}
+
+/* Trends ---------------------------------------------------------------- */
+.trendsSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.sectionHeading {
+  margin: 0;
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.trendsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--attendance-chart-min), 1fr));
+  gap: var(--space-4);
+}
+
+.chartCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.chartTitle {
+  margin: 0;
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.chartLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.chartLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.chartLegendDot {
+  width: var(--attendance-dot-md);
+  height: var(--attendance-dot-md);
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+  background: var(--attendance-status-notmarked);
+}
+
+.chartLegendDot[data-tone="Present"] {
+  background: var(--attendance-status-present);
+}
+
+.chartLegendDot[data-tone="Absent"] {
+  background: var(--attendance-status-absent);
+}
+
+.chartLegendDot[data-tone="Half Day"] {
+  background: var(--attendance-status-halfday);
+}
+
+.chartLegendDot[data-tone="Leave"] {
+  background: var(--attendance-status-leave);
+}
+
+/* Insights -------------------------------------------------------------- */
+.insightsCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.insightsTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.insightList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(var(--attendance-chart-min), 1fr));
+  gap: var(--space-3);
+}
+
+.insightItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.insightIcon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--attendance-icon-bg);
+  height: var(--attendance-icon-bg);
+  border-radius: var(--radius-md);
+  flex-shrink: 0;
+  background: var(--color-neutral-100);
+  color: var(--color-text-muted);
+}
+
+.insightIcongood {
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+}
+
+.insightIconwarn {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.insightIconinfo {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.insightIcontrend {
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.insightBody {
+  min-width: 0;
+}
+
+.insightTitle {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+}
+
+.insightDetail {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+  color: var(--color-text-muted);
+}
+
+/* Day drawer ------------------------------------------------------------ */
+.drawerOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  justify-content: flex-end;
+  background: var(--color-overlay-soft);
+}
+
+.drawerPanel {
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, 92vw);
+  max-height: 100%;
+  overflow-y: auto;
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+}
+
+.drawerHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.drawerTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text);
+}
+
+.drawerSubtitle {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-subtle);
+}
+
+.drawerClose {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--attendance-nav-size);
+  height: var(--attendance-nav-size);
+  padding: 0;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.drawerClose:hover {
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+
+.drawerBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.drawerField {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.drawerField:last-of-type {
+  border-bottom: none;
+}
+
+.drawerLabel {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.drawerValue {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text);
+  text-align: right;
+}
+
+.drawerStatus {
+  display: inline-flex;
+}
+
+.drawerNote {
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+/* Responsive ------------------------------------------------------------ */
+@media (max-width: 48rem) {
+  .summaryGrid,
+  .trendsGrid,
+  .insightList {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .calendarHeader,
+  .sectionHeader {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .headerControls {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .headerField,
+  .headerSelect {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .filterRow {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .drawerPanel {
+    width: 100%;
+  }
+}
