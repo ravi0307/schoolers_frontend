@@ -415,7 +415,7 @@ export default function ParentPerformance() {
   const improvement = useMemo(() => buildImprovement(series), [series]);
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
-  const attention = useMemo(
+const attention = useMemo(
     () => buildAttention(visibleSubjects, examsInScope, subjectId),
     [visibleSubjects, examsInScope, subjectId]
   );
@@ -469,6 +469,7 @@ export default function ParentPerformance() {
 
   const hasResults = Boolean(examList.length || aggregate);
   const hasNumericData = series.length > 0;
+  const canDownloadSummary = hasResults && (hasNumericData || visibleSubjects.length > 0);
 
   const resetFilters = () => {
     setPeriodId("");
