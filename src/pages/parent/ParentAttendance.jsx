@@ -732,9 +732,9 @@ export default function ParentAttendance() {
   const canExport = Boolean(selectedChild && attendanceMatches && !loading
     && !failures.length && !hasUnresolvedLeave && historyRows.length);
 
-  const handleExport = useCallback(() => {
-    if (!canExport) return;
-    downloadAttendanceReport(
+  const handleExport = useCallback(async () => {
+    if (!selectedChild) return;
+    await downloadAttendanceReport(
       {
         child: selectedChild,
         year: currentYear,

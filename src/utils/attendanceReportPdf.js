@@ -10,6 +10,9 @@
 
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { registerUnicodeFont } from "./loadUnicodeFont.js";
+
+const UNICODE_FONT_FAMILY = "NotoSansSC";
 
 const STATUS_TONES = {
   Present: [23, 107, 73],
@@ -79,8 +82,12 @@ function drawLegend(doc, x, y) {
  * @param {Array} report.records - [{ date, status }]
  * @param {object} options - { schoolName, generatedDate }
  */
-export function downloadAttendanceReport(report, options = {}) {
+export async function downloadAttendanceReport(report, options = {}) {
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
+  
+  // Register Unicode font for CJK character support
+  await registerUnicodeFont(doc);
+  
   const child = report?.child || {};
   const year = report?.year || null;
   const summary = report?.summary || {};
@@ -106,8 +113,8 @@ export function downloadAttendanceReport(report, options = {}) {
 
   y = 100;
 
-  // Student identity
-  doc.setFont("helvetica", "bold");
+  // Student identity - use Unicode font for potential CJK characters
+  doc.setFont(UNICODE_FONT_FAMILY, "bold");
   doc.setFontSize(15);
   doc.setTextColor(30, 30, 30);
   doc.text(text(child.name, "Student"), left, y);
