@@ -410,18 +410,18 @@ export default function ParentPerformance() {
   const improvement = useMemo(() => buildImprovement(series), [series]);
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
-  const attention = useMemo(
-    () => buildAttention(
+  const attention = useMemo(() => {
+    const attentionExams = filterPerformanceExaminations(examList, { type: typeFilter, from: fromDate, to: toDate });
+    return buildAttention(
       visibleSubjects,
       subjectId
-        ? filteredExams.map((exam) => ({
+        ? attentionExams.map((exam) => ({
             ...exam,
             subjects: (exam.subjects || []).filter((subject) => String(subject.subject_id) === String(subjectId)),
           }))
-        : filteredExams
-    ),
-    [visibleSubjects, filteredExams, subjectId]
-  );
+        : attentionExams
+    );
+  }, [visibleSubjects, examList, typeFilter, fromDate, toDate, subjectId]);
   const milestones = useMemo(
     () => buildMilestones(series, visibleSubjects, consistency),
     [series, visibleSubjects, consistency]
