@@ -410,10 +410,18 @@ export default function ParentPerformance() {
   const improvement = useMemo(() => buildImprovement(series), [series]);
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
-  const attention = useMemo(
-    () => buildAttention(visibleSubjects, filteredExams[filteredExams.length - 1]),
-    [visibleSubjects, filteredExams]
-  );
+  const attention = useMemo(() => {
+    const attentionExams = filterPerformanceExaminations(examList, { type: typeFilter, from: fromDate, to: toDate });
+    return buildAttention(
+      visibleSubjects,
+      subjectId
+        ? attentionExams.map((exam) => ({
+            ...exam,
+            subjects: (exam.subjects || []).filter((subject) => String(subject.subject_id) === String(subjectId)),
+          }))
+        : attentionExams
+    );
+  }, [visibleSubjects, examList, typeFilter, fromDate, toDate, subjectId]);
   const milestones = useMemo(
     () => buildMilestones(series, visibleSubjects, consistency),
     [series, visibleSubjects, consistency]
@@ -428,8 +436,10 @@ export default function ParentPerformance() {
   );
 
   const latestPoint = series.length ? series[series.length - 1] : null;
-  const overallPercentage = latestPoint?.percentage ?? aggregate?.percentage ?? null;
-  const overallGrade = latestPoint?.grade ?? aggregate?.grade ?? null;
+  // When a subject is selected, only show the filtered selection's data
+  // For unfiltered view, latestPoint takes precedence over aggregate
+  const overallPercentage = latestPoint?.percentage ?? (subjectId ? null : aggregate?.percentage) ?? null;
+  const overallGrade = latestPoint?.grade ?? (subjectId ? null : aggregate?.grade) ?? null;
 
   const totalSubjects = visibleSubjects.length;
   const strongSubjects = visibleSubjects.filter(
@@ -460,6 +470,7 @@ export default function ParentPerformance() {
 
   const hasResults = Boolean(examList.length || aggregate);
   const hasNumericData = series.length > 0;
+  const canDownloadSummary = hasResults && (hasNumericData || visibleSubjects.length > 0);
 
   const resetFilters = () => {
     setPeriodId("");
@@ -472,7 +483,7 @@ export default function ParentPerformance() {
   };
 
   const downloadSummary = () => {
-    if (!hasResults) return;
+    if (!canDownloadSummary) return;
     const { filename, content } = buildPerformanceCsv({
       studentName: selectedChild?.name,
       className: selectedChild?.class_name,
@@ -505,7 +516,7 @@ export default function ParentPerformance() {
             type="button"
             className={`btn ${styles.headerBtn} ${styles.headerBtnPrimary}`}
             onClick={downloadSummary}
-            disabled={!hasResults}
+            disabled={!canDownloadSummary}
           >
             <Download className={styles.btnIcon} aria-hidden="true" />
             Download Summary
@@ -1401,7 +1412,7 @@ export default function ParentPerformance() {
                     <CalendarDays aria-hidden="true" />
                     View Examination Schedule
                   </Link>
-                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!hasResults}>
+                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!canDownloadSummary}>
                     <Download aria-hidden="true" />
                     Download Performance Summary
                   </button>

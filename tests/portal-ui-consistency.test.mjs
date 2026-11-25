@@ -36,10 +36,14 @@ test("parent navigation keeps every destination inside the shared responsive she
     "/parent/gallery",
     "/parent/leave",
     "/parent/barter",
+    "/parent/exams",
+    "/parent/performance",
+    "/parent/vehicle-status",
+    "/parent/trips",
   ]) {
     assert.ok(shell.includes(`to: "${route}"`), `ParentShell lost ${route}`);
   }
-  assert.match(shell, /<WebLayout navItems=\{TABS\} portalLabel="PARENT PORTAL">/);
+  assert.match(shell, /<WebLayout navItems=\{NAV\} portalLabel="PARENT PORTAL" collapsible>/);
   assert.match(shell, /label: "Transport"/);
   assert.match(shell, /to: "\/parent\/vehicle-status"/);
   assert.match(shell, /to: "\/parent\/trips"/);

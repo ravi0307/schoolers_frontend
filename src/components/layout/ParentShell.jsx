@@ -14,6 +14,7 @@ import {
   Backpack,
   BarChart3,
   Bell,
+  BookOpen,
   Bus,
   CalendarClock,
   CalendarDays,
@@ -25,15 +26,33 @@ import {
   Image,
   LineChart,
   Trophy,
+  Users,
 } from "lucide-react";
 
-const TABS = [
+/**
+ * Parent portal navigation organized into semantic sections.
+ * Each section can contain flat links or expandable groups.
+ * Route paths and feature gating are unchanged from the previous flat list.
+ */
+const NAV = [
   { to: "/parent/home", icon: House, label: "Home" },
-  { to: "/parent/marks", icon: Trophy, label: "Marks" },
-  { to: "/parent/report", icon: BarChart3, label: "My Report" },
-  { to: "/parent/exams", icon: CalendarClock, label: "Examination Schedule" },
-  { to: "/parent/performance", icon: LineChart, label: "Academic Performance" },
-  { to: "/parent/attendance", icon: Check, label: "Attendance" },
+  {
+    section: "Academics & Performance",
+    items: [
+      { to: "/parent/marks", icon: Trophy, label: "Marks" },
+      { to: "/parent/report", icon: BarChart3, label: "My Report" },
+      { to: "/parent/exams", icon: CalendarClock, label: "Examination Schedule" },
+      { to: "/parent/performance", icon: LineChart, label: "Academic Performance" },
+    ],
+  },
+  {
+    section: "Schedule & Attendance",
+    items: [
+      { to: "/parent/attendance", icon: Check, label: "Attendance" },
+      { to: "/parent/timetable", icon: CalendarRange, label: "Timetable" },
+      { to: "/parent/leave", icon: CalendarDays, label: "Leave" },
+    ],
+  },
   {
     label: "Transport",
     icon: Bus,
@@ -42,10 +61,13 @@ const TABS = [
       { to: "/parent/trips", icon: History, label: "Transport History" },
     ],
   },
-  { to: "/parent/timetable", icon: CalendarRange, label: "Timetable" },
-  { to: "/parent/gallery", icon: Image, label: "Gallery" },
-  { to: "/parent/leave", icon: CalendarDays, label: "Leave" },
-  { to: "/parent/barter", icon: Backpack, label: "Barter" },
+  {
+    section: "Communication & Activities",
+    items: [
+      { to: "/parent/gallery", icon: Image, label: "Gallery" },
+      { to: "/parent/barter", icon: Backpack, label: "Barter" },
+    ],
+  },
 ];
 
 export default function ParentShell({ children }) {
@@ -174,7 +196,7 @@ export default function ParentShell({ children }) {
   );
 
   return (
-    <WebLayout navItems={TABS} portalLabel="PARENT PORTAL">
+    <WebLayout navItems={NAV} portalLabel="PARENT PORTAL" collapsible>
       <div className={styles.portal}>
         <header className={styles.topbar}>
           <div className={styles.topbarStart}>{childSelector}</div>

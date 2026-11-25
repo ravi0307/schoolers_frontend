@@ -106,7 +106,10 @@ export function buildExamSeries(examinations, subjectId = "") {
 
 /** Subject history computed only from numeric, present assessment rows. */
 export function buildSubjectAnalytics(examinations, subjectNames) {
-  const ordered = [...(examinations || [])].sort(byChronology);
+  // Normalize dates for correct chronological sorting (exams may have start_date or end_date)
+  const ordered = [...(examinations || [])].sort((a, b) =>
+    byChronology({ ...a, date: examDate(a) }, { ...b, date: examDate(b) })
+  );
   const map = new Map();
 
   for (const exam of ordered) {
@@ -328,7 +331,7 @@ export function buildStrengths(subjects) {
  * two consecutive comparisons; a single dip is reported as a change, not a
  * weakness.
  */
-export function buildAttention(subjects, latestExam) {
+export function buildAttention(subjects, exams) {
   const list = [];
   for (const row of subjects || []) {
     if (row.declining) {
@@ -339,14 +342,21 @@ export function buildAttention(subjects, latestExam) {
       list.push(`${row.name} (${row.latest?.percentage}%) — needs consistent practice.`);
     }
   }
-  const missing = (latestExam?.subjects || []).filter((subject) =>
-    ["absent", "missing"].includes(String(subject.assessment_status || "").toLowerCase())
-  );
-  for (const subject of missing.slice(0, 2)) {
-    const status = String(subject.assessment_status || "").toLowerCase();
-    list.push(
-      `${subject.subject_name || "A subject"} — assessment ${status}; results are incomplete.`
-    );
+  // Determine missing assessments across all filtered exams
+  // Handle both array and single object (for backwards compatibility)
+  const examArray = Array.isArray(exams) ? exams : (exams ? [exams] : []);
+  const missingSet = new Set();
+  for (const exam of examArray) {
+    for (const subject of exam.subjects || []) {
+      const status = String(subject.assessment_status || "").toLowerCase();
+      if (["absent", "missing"].includes(status)) {
+        missingSet.add(subject.subject_name || subject.subject_id || JSON.stringify(subject));
+      }
+    }
+  }
+  const missing = Array.from(missingSet).slice(0, 2);
+  for (const name of missing) {
+    list.push(`${name} — assessment missing; results are incomplete.`);
   }
   return [...new Set(list)].slice(0, 4);
 }
@@ -512,12 +522,10 @@ export function filterPerformanceExaminations(
     if (type !== "all") {
       const typeName = String(exam.type_name || "").toLowerCase();
       if (type === "unit" && !typeName.includes("unit")) return false;
-      if (type === "mid" && !typeName.includes("mid")) return false;
-      if (
-        type === "final" &&
-        !typeName.includes("final") &&
-        !typeName.includes("term")
-      ) {
+      // Include "mid" and "half" for mid-term examinations
+      if (type === "mid" && !(typeName.includes("mid") || typeName.includes("half"))) return false;
+      // Include final, term, and annual examinations for final filter
+      if (type === "final" && !(typeName.includes("final") || typeName.includes("term") || typeName.includes("annual"))) {
         return false;
       }
     }
