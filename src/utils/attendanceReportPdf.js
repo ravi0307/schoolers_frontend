@@ -71,7 +71,7 @@ function drawLegend(doc, x, y) {
  * @param {object} report
  * @param {object} report.child - selected child (name, class_name, admission_no)
  * @param {object|null} report.year - academic year (name, start_date, end_date)
- * @param {object} report.summary - percentage, presentDays, absentDays,
+ * @param {object} report.summary - percentage, present, absent,
  *   halfDays, leaveDays, markedDays, workingDays
  * @param {Array} report.months - [{ key, label, present, absent, halfDays,
  *   leaveDays, markedDays, percentage }]
@@ -136,8 +136,8 @@ export function downloadAttendanceReport(report, options = {}) {
   doc.roundedRect(left, y, right - left, 68, 8, 8, "FD");
   const columns = [
     ["Attendance", percentLabel(summary.percentage)],
-    ["Present", text(summary.presentDays, "0")],
-    ["Absent", text(summary.absentDays, "0")],
+    ["Present", text(summary.present, "0")],
+    ["Absent", text(summary.absent, "0")],
     ["Leave", text(summary.leaveDays, "0")],
     ["Working days", text(summary.workingDays, "0")],
   ];
@@ -189,9 +189,8 @@ export function downloadAttendanceReport(report, options = {}) {
     y += 34;
   }
 
-  // Dated records (most recent first, capped so the report stays readable)
-  const recent = records.slice(0, 60);
-  if (recent.length) {
+  // Dated records (most recent first)
+  if (records.length) {
     if (y > PAGE.height - 180) {
       doc.addPage();
       y = PAGE.margin;
@@ -206,7 +205,7 @@ export function downloadAttendanceReport(report, options = {}) {
       startY: y,
       margin: { left, right: PAGE.margin },
       head: [["Date", "Day", "Status"]],
-      body: recent.map((record) => [
+      body: records.map((record) => [
         text(record.date),
         text(record.day),
         text(record.status),
@@ -236,7 +235,7 @@ export function downloadAttendanceReport(report, options = {}) {
   doc.setFontSize(8);
   doc.setTextColor(120, 120, 120);
   doc.text(
-    "Holidays and future dates are not counted as absences. Working days are school days that have elapsed in the academic year.",
+    "Holidays and future dates are not counted as absences. Working days are elapsed school days. Approved leave is excluded from the attendance percentage.",
     left,
     y,
     { maxWidth: right - left }

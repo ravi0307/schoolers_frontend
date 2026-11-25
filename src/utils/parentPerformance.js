@@ -331,7 +331,7 @@ export function buildStrengths(subjects) {
  * two consecutive comparisons; a single dip is reported as a change, not a
  * weakness.
  */
-export function buildAttention(subjects, exams) {
+export function buildAttention(subjects, exams, subjectId = "") {
   const list = [];
   for (const row of subjects || []) {
     if (row.declining) {
@@ -348,6 +348,7 @@ export function buildAttention(subjects, exams) {
   const missingSet = new Set();
   for (const exam of examArray) {
     for (const subject of exam.subjects || []) {
+      if (subjectId !== "" && String(subject.subject_id) !== String(subjectId)) continue;
       const status = String(subject.assessment_status || "").toLowerCase();
       if (["absent", "missing"].includes(status)) {
         missingSet.add(subject.subject_name || subject.subject_id || JSON.stringify(subject));

@@ -326,6 +326,17 @@ test("buildAttention only calls out sustained declines", () => {
   assert.ok(absent[0].includes("results are incomplete"));
 });
 
+test("attention shows missing assessments only for the selected subject", () => {
+  const exams = [{ subjects: [
+    subject(9, "Hindi", null, 100, null, "absent"),
+    subject(8, "Math", null, 100, null, "missing"),
+  ] }];
+  assert.deepEqual(buildAttention([], exams, "8"), [
+    "Math — assessment missing; results are incomplete.",
+  ]);
+  assert.equal(buildAttention([], exams).length, 2);
+});
+
 test("buildStrengths, buildMilestones and buildInsights derive from data", () => {
   const rows = buildSubjectAnalytics(examList, null);
   const series = buildExamSeries(examList);

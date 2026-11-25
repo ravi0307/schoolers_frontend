@@ -524,7 +524,7 @@
 }
 
 .legendItem[data-tone="holiday"] svg {
-  color: var(--attendance-status-notmarked);
+  color: var(--color-text-muted);
 }
 
 /* Status pill ----------------------------------------------------------- */

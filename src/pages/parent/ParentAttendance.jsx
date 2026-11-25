@@ -63,6 +63,7 @@ const MONTHS_FULL = [
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 const STATUS = {
+  Holiday: { tone: "holiday", Icon: CalendarDays },
   Present: { tone: "present", Icon: CheckCircle2 },
   Absent: { tone: "absent", Icon: XCircle },
   "Half Day": { tone: "half", Icon: MinusCircle },
@@ -236,6 +237,49 @@ function buildMonthGrid(year, month) {
   return days;
 }
 
+function useTodayKey() {
+  const [todayKey, setTodayKey] = useState(() => localDateKey());
+  useEffect(() => {
+    let timer;
+    function refresh() {
+      clearTimeout(timer);
+      const now = new Date();
+      const key = localDateKey(now);
+      setTodayKey(key);
+      const nextDay = addDays(toLocalDate(key), 1);
+      timer = setTimeout(refresh, nextDay.getTime() - now.getTime());
+    }
+    refresh();
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("focus", refresh);
+    };
+  }, []);
+  return todayKey;
+}
+
+function countStatuses(rows, leaveMap) {
+  let present = 0;
+  let absent = 0;
+  let halfDays = 0;
+  let leaveDays = 0;
+  for (const { date, status } of rows) {
+    if (status === "Present") present += 1;
+    else if (status === "Absent") absent += 1;
+    else if (status === "Half Day") halfDays += 1;
+    else if (status === "Leave" && leaveMap.has(date)) leaveDays += 1;
+  }
+  return { present, absent, halfDays, leaveDays };
+}
+
+function attendancePercentage(present, halfDays, workingDays, leaveDays) {
+  const eligibleDays = workingDays - leaveDays;
+  return eligibleDays > 0
+    ? Math.min(100, ((present + halfDays * 0.5) / eligibleDays) * 100)
+    : null;
+}
+
 function countWorkingDays(start, end, holidayMap) {
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) return 0;
   let count = 0;
@@ -262,7 +306,8 @@ function StatusPill({ status }) {
 }
 
 export default function ParentAttendance() {
-  const { selectedChild } = useParentContext();
+  const { kids, selectedChild } = useParentContext();
+  const todayKey = useTodayKey();
 
   const [yearId, setYearId] = useState("");
   const [calYear, setCalYear] = useState(() => new Date().getFullYear());
@@ -306,18 +351,22 @@ export default function ParentAttendance() {
     setFilters({ month: "all", status: "all", search: "" });
   }, [currentYear?.year_id]);
 
-  const attendanceQuery = useApi(
-    () => {
-      if (!selectedChild) return Promise.resolve([]);
-      return attendanceApi.getAttendance(
-        selectedChild.student_id,
-        currentYear?.start_date || undefined,
-        currentYear?.end_date || undefined
-      );
-    },
-    [selectedChild?.student_id, currentYear?.year_id, currentYear?.start_date, currentYear?.end_date]
+  const studentId = selectedChild?.student_id;
+  const yearStart = currentYear?.start_date;
+  const yearEnd = currentYear?.end_date;
+  const attendanceScope = JSON.stringify([studentId, currentYear?.year_id, yearStart, yearEnd]);
+  const attendanceQuery = useApi(async () => {
+    const rows = studentId != null && !yearsQuery.loading && !yearsQuery.error
+      ? await attendanceApi.getAttendance(studentId, yearStart || undefined, yearEnd || undefined)
+      : null;
+    return { scope: attendanceScope, rows };
+  }, [attendanceScope, yearsQuery.loading, yearsQuery.error]);
+  const attendanceMatches = attendanceQuery.data?.scope === attendanceScope
+    && Array.isArray(attendanceQuery.data.rows);
+  const attendanceRows = useMemo(
+    () => attendanceMatches ? attendanceQuery.data.rows : [],
+    [attendanceMatches, attendanceQuery.data]
   );
-  const attendanceRows = useMemo(() => attendanceQuery.data || [], [attendanceQuery.data]);
 
   const holidaysQuery = useApi(() => academicsApi.listHolidays(), []);
   const holidayMap = useMemo(
@@ -325,17 +374,13 @@ export default function ParentAttendance() {
     [holidaysQuery.data]
   );
 
-  const leaveQuery = useApi(
-    () => (selectedChild ? leaveApi.listMine() : Promise.resolve([])),
-    [selectedChild?.student_id]
-  );
-  const myLeaves = useMemo(
-    () =>
-      (leaveQuery.data || []).filter(
-        (leave) => !selectedChild?.name || leave.requester_name === selectedChild.name
-      ),
-    [leaveQuery.data, selectedChild?.name]
-  );
+  // This request contains all linked children's leaves, regardless of selection.
+  const leaveQuery = useApi(() => leaveApi.listMine(), []);
+  const myLeaves = useMemo(() => {
+    const name = selectedChild?.name;
+    if (!name || kids.some((kid) => kid.student_id !== studentId && kid.name === name)) return [];
+    return (leaveQuery.data || []).filter((leave) => leave.requester_name === name);
+  }, [leaveQuery.data, kids, studentId, selectedChild?.name]);
   const approvedLeaves = useMemo(
     () => myLeaves.filter((leave) => leave.status === "Approved"),
     [myLeaves]
@@ -354,10 +399,9 @@ export default function ParentAttendance() {
 
   const inYear = useCallback(
     (key) => {
-      if (!currentYear?.start_date || !currentYear?.end_date) return true;
-      return key >= currentYear.start_date && key <= currentYear.end_date;
+      return (!yearStart || key >= yearStart) && (!yearEnd || key <= yearEnd);
     },
-    [currentYear?.start_date, currentYear?.end_date]
+    [yearStart, yearEnd]
   );
 
   const isWorkingDay = useCallback(
@@ -365,48 +409,48 @@ export default function ParentAttendance() {
     [holidayMap]
   );
 
+  const historyRows = useMemo(() => {
+    const rows = [];
+    const dates = new Set([...attendanceByDate.keys(), ...leaveMap.keys()]);
+    for (const key of dates) {
+      if (!inYear(key)) continue;
+      const row = attendanceByDate.get(key);
+      const leave = leaveMap.get(key);
+      const working = isWorkingDay(key);
+      const status = leave && working ? "Leave" : normalizeStatus(row?.status);
+      if (!status || (status === "Absent" && (!working || key > todayKey))) continue;
+      rows.push({
+        id: status === "Leave" && leave
+          ? `leave-${leave.leave_id ?? "leave"}-${key}`
+          : `attendance-${row?.attendance_id ?? "row"}-${key}`,
+        date: key,
+        day: weekdayOf(key),
+        status,
+        checkIn: row?.check_in ?? row?.check_in_time ?? null,
+        checkOut: row?.check_out ?? row?.check_out_time ?? null,
+        remarks: row?.remarks || leave?.reason || null,
+        recordedBy: row?.recorded_by ?? row?.recorded_by_name ?? null,
+      });
+    }
+    return rows.sort((a, b) => b.date.localeCompare(a.date));
+  }, [attendanceByDate, leaveMap, inYear, isWorkingDay, todayKey]);
+
+  const elapsedRows = useMemo(
+    () => historyRows.filter((row) => row.date <= todayKey && isWorkingDay(row.date)),
+    [historyRows, todayKey, isWorkingDay]
+  );
+
   const summary = useMemo(() => {
-    let present = 0;
-    let absent = 0;
-    let halfDays = 0;
-
-    for (const row of attendanceRows) {
-      const key = localDateKey(row.date);
-      if (!key || !inYear(key) || !isWorkingDay(key)) continue;
-      const status = normalizeStatus(row.status);
-      if (!status) continue;
-      // Approved leave explains an absence; it is counted once, as leave.
-      if (status === "Absent" && leaveMap.has(key)) continue;
-      if (status === "Present") present += 1;
-      else if (status === "Absent") absent += 1;
-      else if (status === "Half Day") halfDays += 1;
-    }
-
-    let leaveDays = 0;
-    for (const key of leaveMap.keys()) {
-      if (!inYear(key) || !isWorkingDay(key)) continue;
-      const record = attendanceByDate.get(key);
-      const recordStatus = normalizeStatus(record?.status);
-      if (recordStatus === "Present" || recordStatus === "Half Day") continue;
-      leaveDays += 1;
-    }
-
+    const { present, absent, halfDays, leaveDays } = countStatuses(elapsedRows, leaveMap);
     let workingDays = 0;
-    if (currentYear?.start_date) {
-      const start = toLocalDate(currentYear.start_date);
-      const end = toLocalDate(currentYear.end_date || currentYear.start_date);
-      const today = toLocalDate(new Date());
-      const limit = end < today ? end : today;
-      workingDays = countWorkingDays(start, limit, holidayMap);
+    if (yearStart) {
+      const start = toLocalDate(yearStart);
+      const end = toLocalDate(yearEnd || yearStart);
+      const today = toLocalDate(todayKey);
+      workingDays = countWorkingDays(start, end < today ? end : today, holidayMap);
     }
 
     const accountedDays = present + absent + halfDays + leaveDays;
-    const attendanceDays = present + halfDays * 0.5;
-    const percentage = workingDays > 0
-      ? Math.min(100, (attendanceDays / workingDays) * 100)
-      : null;
-    const remainingDays = Math.max(0, workingDays - accountedDays);
-
     return {
       present,
       absent,
@@ -414,64 +458,31 @@ export default function ParentAttendance() {
       leaveDays,
       accountedDays,
       workingDays,
-      remainingDays,
-      percentage,
+      remainingDays: Math.max(0, workingDays - accountedDays),
+      percentage: attendancePercentage(present, halfDays, workingDays, leaveDays),
     };
-  }, [attendanceRows, leaveMap, attendanceByDate, holidayMap, currentYear, inYear, isWorkingDay]);
+  }, [elapsedRows, leaveMap, holidayMap, yearStart, yearEnd, todayKey]);
 
   const monthlyData = useMemo(() => {
-    const keys = new Set();
-    for (const row of attendanceRows) {
-      const key = localDateKey(row.date);
-      if (key && inYear(key)) keys.add(key.slice(0, 7));
-    }
-    for (const key of leaveMap.keys()) {
-      if (inYear(key)) keys.add(key.slice(0, 7));
+    const rowsByMonth = new Map();
+    for (const row of elapsedRows) {
+      const key = row.date.slice(0, 7);
+      if (!rowsByMonth.has(key)) rowsByMonth.set(key, []);
+      rowsByMonth.get(key).push(row);
     }
 
-    const today = toLocalDate(new Date());
-    const yearStart = currentYear?.start_date ? toLocalDate(currentYear.start_date) : null;
-    const yearEnd = currentYear?.end_date ? toLocalDate(currentYear.end_date) : null;
-
-    return [...keys].sort().map((key) => {
-      let present = 0;
-      let absent = 0;
-      let halfDays = 0;
-      let leaveDays = 0;
-
-      for (const row of attendanceRows) {
-        const rowKey = localDateKey(row.date);
-        if (!rowKey || !rowKey.startsWith(key)) continue;
-        if (!inYear(rowKey) || !isWorkingDay(rowKey)) continue;
-        const status = normalizeStatus(row.status);
-        if (!status) continue;
-        if (status === "Absent" && leaveMap.has(rowKey)) continue;
-        if (status === "Present") present += 1;
-        else if (status === "Absent") absent += 1;
-        else if (status === "Half Day") halfDays += 1;
-      }
-
-      for (const leaveKey of leaveMap.keys()) {
-        if (!leaveKey.startsWith(key) || !inYear(leaveKey) || !isWorkingDay(leaveKey)) continue;
-        const record = attendanceByDate.get(leaveKey);
-        const recordStatus = normalizeStatus(record?.status);
-        if (recordStatus === "Present" || recordStatus === "Half Day") continue;
-        leaveDays += 1;
-      }
-
+    const today = toLocalDate(todayKey);
+    const start = yearStart ? toLocalDate(yearStart) : null;
+    const end = yearEnd ? toLocalDate(yearEnd) : null;
+    return [...rowsByMonth.keys()].sort().map((key) => {
+      const { present, absent, halfDays, leaveDays } = countStatuses(rowsByMonth.get(key), leaveMap);
       const [year, month] = key.split("-").map(Number);
       const monthStart = new Date(year, month - 1, 1);
       const monthEnd = new Date(year, month, 0);
-      let rangeStart = monthStart;
+      const rangeStart = start && monthStart < start ? start : monthStart;
       let rangeEnd = monthEnd < today ? monthEnd : today;
-      if (yearStart && rangeStart < yearStart) rangeStart = yearStart;
-      if (yearEnd && rangeEnd > yearEnd) rangeEnd = yearEnd;
-
+      if (end && rangeEnd > end) rangeEnd = end;
       const workingDays = countWorkingDays(rangeStart, rangeEnd, holidayMap);
-      const accounted = present + absent + halfDays + leaveDays;
-      const percentage = workingDays > 0
-        ? Math.min(100, ((present + halfDays * 0.5) / workingDays) * 100)
-        : null;
 
       return {
         key,
@@ -481,21 +492,12 @@ export default function ParentAttendance() {
         absent,
         halfDays,
         leaveDays,
-        accounted,
+        accounted: present + absent + halfDays + leaveDays,
         workingDays,
-        percentage,
+        percentage: attendancePercentage(present, halfDays, workingDays, leaveDays),
       };
     });
-  }, [
-    attendanceRows,
-    leaveMap,
-    attendanceByDate,
-    holidayMap,
-    currentYear?.start_date,
-    currentYear?.end_date,
-    inYear,
-    isWorkingDay,
-  ]);
+  }, [elapsedRows, leaveMap, holidayMap, yearStart, yearEnd, todayKey]);
 
   const chartMonths = useMemo(
     () => monthlyData.filter((month) => month.accounted > 0 && month.percentage !== null),
@@ -532,55 +534,40 @@ export default function ParentAttendance() {
     return Math.max(0, Math.floor(lowest / 10) * 10 - 10);
   }, [chartMonths]);
 
-  const statusForDate = useCallback(
-    (date) => {
-      const key = localDateKey(date);
-      if (holidayMap.has(key)) return "Holiday";
-      const record = attendanceByDate.get(key);
-      const status = normalizeStatus(record?.status);
-      if (status === "Absent" && leaveMap.has(key)) return "Leave";
-      if (status) return status;
-      if (leaveMap.has(key)) return "Leave";
-      const today = toLocalDate(new Date());
-      if (date > today) return "Future";
-      if (isWeekend(date)) return "Weekend";
-      return "Not Marked";
-    },
-    [attendanceByDate, holidayMap, leaveMap]
+  const historyByDate = useMemo(
+    () => new Map(historyRows.map((row) => [row.date, row])),
+    [historyRows]
   );
+  const statusForDate = useCallback((key) => {
+    if (holidayMap.has(key)) return "Holiday";
+    const status = historyByDate.get(key)?.status;
+    if (status) return status;
+    if (key > todayKey) return "Future";
+    if (isWeekend(keyToDate(key))) return "Weekend";
+    return "Not Marked";
+  }, [historyByDate, holidayMap, todayKey]);
 
-  const calendarDays = useMemo(() => {
-    const today = toLocalDate(new Date());
-    return buildMonthGrid(calYear, calMonth).map((date) => {
-      const key = localDateKey(date);
-      return {
-        key,
-        dayNumber: date.getDate(),
-        inMonth: date.getMonth() === calMonth,
-        isToday: key === localDateKey(today),
-        status: statusForDate(date),
-        record: attendanceByDate.get(key) || null,
-        leave: leaveMap.get(key) || null,
-      };
-    });
-  }, [calYear, calMonth, statusForDate, attendanceByDate, leaveMap]);
+  const startKey = yearStart ? localDateKey(yearStart) : "";
+  const calendarDays = useMemo(() => buildMonthGrid(calYear, calMonth).map((date) => {
+    const key = localDateKey(date);
+    return {
+      key,
+      dayNumber: date.getDate(),
+      inMonth: date.getMonth() === calMonth,
+      disabled: date.getMonth() !== calMonth || key < startKey,
+      isToday: key === todayKey,
+      status: statusForDate(key),
+    };
+  }), [calYear, calMonth, statusForDate, startKey, todayKey]);
 
   const monthKey = `${calYear}-${String(calMonth + 1).padStart(2, "0")}`;
 
-  // Keep an inline day detail visible: today when the month contains it, the
-  // latest recorded day otherwise, and the first of the month as a fallback.
   useEffect(() => {
-    if (selectedKey && selectedKey.startsWith(monthKey)) return;
-    const todayKey = localDateKey(new Date());
-    if (todayKey.startsWith(monthKey)) {
-      setSelectedKey(todayKey);
-      return;
-    }
-    const recorded = calendarDays
-      .filter((day) => day.inMonth && (day.record || day.leave))
-      .sort((a, b) => b.key.localeCompare(a.key))[0];
-    setSelectedKey(recorded?.key || `${monthKey}-01`);
-  }, [monthKey, calendarDays, selectedKey]);
+    const days = calendarDays.filter((day) => !day.disabled);
+    if (days.some((day) => day.key === selectedKey)) return;
+    const recorded = days.findLast((day) => historyByDate.has(day.key));
+    setSelectedKey(days.find((day) => day.isToday)?.key || recorded?.key || days[0]?.key || "");
+  }, [calendarDays, historyByDate, selectedKey]);
 
   const calendarMonthOptions = useMemo(() => {
     const options = new Map();
@@ -607,58 +594,22 @@ export default function ParentAttendance() {
   }, [currentYear?.start_date, currentYear?.end_date, monthlyData, monthKey]);
 
   const selectedInfo = useMemo(() => {
-    if (!selectedKey) return null;
+    if (!selectedKey || selectedKey < startKey) return null;
     const date = keyToDate(selectedKey);
-    const record = attendanceByDate.get(selectedKey) || null;
+    const record = historyByDate.get(selectedKey);
     const leave = leaveMap.get(selectedKey) || null;
     return {
       key: selectedKey,
       date,
-      status: statusForDate(date),
+      status: statusForDate(selectedKey),
       holiday: holidayMap.get(selectedKey) || null,
       leave,
-      checkIn: record?.check_in ?? record?.check_in_time ?? null,
-      checkOut: record?.check_out ?? record?.check_out_time ?? null,
+      checkIn: record?.checkIn ?? null,
+      checkOut: record?.checkOut ?? null,
       remarks: record?.remarks || leave?.reason || null,
-      recordedBy: record?.recorded_by ?? record?.recorded_by_name ?? null,
+      recordedBy: record?.recordedBy ?? null,
     };
-  }, [selectedKey, statusForDate, holidayMap, leaveMap, attendanceByDate]);
-
-  const historyRows = useMemo(() => {
-    const rows = [];
-    for (const [key, row] of attendanceByDate.entries()) {
-      if (!inYear(key)) continue;
-      const status = normalizeStatus(row.status);
-      if (!status) continue;
-      const leave = status === "Absent" ? leaveMap.get(key) : null;
-      rows.push({
-        id: leave ? `leave-${leave.leave_id ?? "leave"}-${key}` : `attendance-${row.attendance_id ?? "row"}-${key}`,
-        date: key,
-        day: weekdayOf(key),
-        status: leave ? "Leave" : status,
-        checkIn: row.check_in ?? row.check_in_time ?? null,
-        checkOut: row.check_out ?? row.check_out_time ?? null,
-        remarks: row.remarks || leave?.reason || null,
-        recordedBy: row.recorded_by ?? row.recorded_by_name ?? null,
-      });
-    }
-    for (const [key, leave] of leaveMap.entries()) {
-      if (!inYear(key) || attendanceByDate.has(key)) continue;
-      if (!isWorkingDay(key)) continue;
-      rows.push({
-        id: `leave-${leave.leave_id ?? "leave"}-${key}`,
-        date: key,
-        day: weekdayOf(key),
-        status: "Leave",
-        checkIn: null,
-        checkOut: null,
-        remarks: leave.reason || null,
-        recordedBy: null,
-      });
-    }
-    rows.sort((a, b) => b.date.localeCompare(a.date));
-    return rows;
-  }, [attendanceByDate, leaveMap, inYear, isWorkingDay]);
+  }, [selectedKey, startKey, statusForDate, holidayMap, leaveMap, historyByDate]);
 
   const historyMonthOptions = useMemo(
     () =>
@@ -755,16 +706,28 @@ export default function ParentAttendance() {
 
   const updateFilter = (patch) => setFilters((current) => ({ ...current, ...patch }));
 
+  const queries = [
+    ["academic years", yearsQuery],
+    ["attendance", attendanceQuery],
+    ["holidays", holidaysQuery],
+    ["leave requests", leaveQuery],
+  ];
+  const failures = queries.filter(([, query]) => query.error);
+  const loading = queries.some(([, query]) => query.loading)
+    || (!failures.length && !attendanceMatches);
+  const canExport = Boolean(selectedChild && attendanceMatches && !loading
+    && !failures.length && historyRows.length);
+
   const handleExport = useCallback(() => {
-    if (!selectedChild) return;
+    if (!canExport) return;
     downloadAttendanceReport(
       {
         child: selectedChild,
         year: currentYear,
         summary: {
           percentage: summary.percentage,
-          presentDays: summary.present,
-          absentDays: summary.absent,
+          present: summary.present,
+          absent: summary.absent,
           halfDays: summary.halfDays,
           leaveDays: summary.leaveDays,
           markedDays: summary.accountedDays,
@@ -785,10 +748,7 @@ export default function ParentAttendance() {
       },
       { schoolName: selectedChild.school_name || "School" }
     );
-  }, [selectedChild, currentYear, summary, monthlyData, historyRows]);
-
-  const loading = yearsQuery.loading || attendanceQuery.loading;
-  const error = yearsQuery.error || attendanceQuery.error;
+  }, [canExport, selectedChild, currentYear, summary, monthlyData, historyRows]);
 
   if (!selectedChild) {
     return (
@@ -840,7 +800,7 @@ export default function ParentAttendance() {
               variant="outline"
               className={styles.downloadButton}
               onClick={handleExport}
-              disabled={!historyRows.length}
+              disabled={!canExport}
             >
               <Download size={16} aria-hidden="true" />
               Download Report (PDF)
@@ -850,9 +810,14 @@ export default function ParentAttendance() {
       />
 
       {loading ? <Spinner /> : null}
-      <ErrorBanner message={error} />
+      {failures.map(([label, query]) => (
+        <div key={label}>
+          <ErrorBanner message={`Could not load ${label}: ${query.error}`} />
+          <Button variant="outline" onClick={query.refetch}>Retry {label}</Button>
+        </div>
+      ))}
 
-      {!loading && !error ? (
+      {!loading && !failures.length ? (
         <>
           <div className={styles.summaryGrid}>
             <Card className={`${styles.summaryCard} ${styles.overallCard}`}>
@@ -1013,7 +978,7 @@ export default function ParentAttendance() {
                             className={classes}
                             data-status={day.status}
                             onClick={() => setSelectedKey(day.key)}
-                            disabled={!day.inMonth}
+                            disabled={day.disabled}
                             aria-label={`${formatDetailDate(day.key)}: ${day.status}`}
                             aria-pressed={selectedKey === day.key}
                           >
@@ -1087,7 +1052,7 @@ export default function ParentAttendance() {
                 </div>
 
                 <div className={styles.legend}>
-                  {Object.keys(STATUS).map((status) => {
+                  {[...HISTORY_STATUSES, "Holiday"].map((status) => {
                     const { tone, Icon } = STATUS[status];
                     return (
                       <span key={status} className={styles.legendItem} data-tone={tone}>
@@ -1096,10 +1061,6 @@ export default function ParentAttendance() {
                       </span>
                     );
                   })}
-                  <span className={styles.legendItem} data-tone="holiday">
-                    <CalendarDays size={15} aria-hidden="true" />
-                    Holiday / Non-Working
-                  </span>
                 </div>
               </Card>
 

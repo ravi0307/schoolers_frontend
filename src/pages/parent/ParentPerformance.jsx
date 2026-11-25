@@ -411,8 +411,8 @@ export default function ParentPerformance() {
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
   const attention = useMemo(
-    () => buildAttention(visibleSubjects, filteredExams),
-    [visibleSubjects, filteredExams]
+    () => buildAttention(visibleSubjects, filteredExams, subjectId),
+    [visibleSubjects, filteredExams, subjectId]
   );
   const milestones = useMemo(
     () => buildMilestones(series, visibleSubjects, consistency),
@@ -473,8 +473,9 @@ export default function ParentPerformance() {
     setOpenSubjectId("");
   };
 
+  const canExport = hasResults && (series.length > 0 || visibleSubjects.length > 0);
   const downloadSummary = () => {
-    if (!hasResults || (!series.length && !visibleSubjects.length)) return;
+    if (!canExport) return;
     const { filename, content } = buildPerformanceCsv({
       studentName: selectedChild?.name,
       className: selectedChild?.class_name,
@@ -507,7 +508,7 @@ export default function ParentPerformance() {
             type="button"
             className={`btn ${styles.headerBtn} ${styles.headerBtnPrimary}`}
             onClick={downloadSummary}
-            disabled={!hasResults}
+            disabled={!canExport}
           >
             <Download className={styles.btnIcon} aria-hidden="true" />
             Download Summary
@@ -1403,7 +1404,7 @@ export default function ParentPerformance() {
                     <CalendarDays aria-hidden="true" />
                     View Examination Schedule
                   </Link>
-                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!hasResults}>
+                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!canExport}>
                     <Download aria-hidden="true" />
                     Download Performance Summary
                   </button>
