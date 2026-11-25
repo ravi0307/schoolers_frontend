@@ -411,8 +411,16 @@ export default function ParentPerformance() {
   const examComparison = useMemo(() => buildExamComparison(series), [series]);
   const strengths = useMemo(() => buildStrengths(visibleSubjects), [visibleSubjects]);
   const attention = useMemo(
-    () => buildAttention(visibleSubjects, filteredExams),
-    [visibleSubjects, filteredExams]
+    () => buildAttention(
+      visibleSubjects,
+      subjectId
+        ? filteredExams.map((exam) => ({
+            ...exam,
+            subjects: (exam.subjects || []).filter((subject) => String(subject.subject_id) === String(subjectId)),
+          }))
+        : filteredExams
+    ),
+    [visibleSubjects, filteredExams, subjectId]
   );
   const milestones = useMemo(
     () => buildMilestones(series, visibleSubjects, consistency),
@@ -462,6 +470,7 @@ export default function ParentPerformance() {
 
   const hasResults = Boolean(examList.length || aggregate);
   const hasNumericData = series.length > 0;
+  const canDownloadSummary = hasResults && (hasNumericData || visibleSubjects.length > 0);
 
   const resetFilters = () => {
     setPeriodId("");
@@ -474,7 +483,7 @@ export default function ParentPerformance() {
   };
 
   const downloadSummary = () => {
-    if (!hasResults || (!series.length && !visibleSubjects.length)) return;
+    if (!canDownloadSummary) return;
     const { filename, content } = buildPerformanceCsv({
       studentName: selectedChild?.name,
       className: selectedChild?.class_name,
@@ -507,7 +516,7 @@ export default function ParentPerformance() {
             type="button"
             className={`btn ${styles.headerBtn} ${styles.headerBtnPrimary}`}
             onClick={downloadSummary}
-            disabled={!hasResults}
+            disabled={!canDownloadSummary}
           >
             <Download className={styles.btnIcon} aria-hidden="true" />
             Download Summary
@@ -1403,7 +1412,7 @@ export default function ParentPerformance() {
                     <CalendarDays aria-hidden="true" />
                     View Examination Schedule
                   </Link>
-                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!hasResults}>
+                  <button type="button" className={styles.actionButton} onClick={downloadSummary} disabled={!canDownloadSummary}>
                     <Download aria-hidden="true" />
                     Download Performance Summary
                   </button>
