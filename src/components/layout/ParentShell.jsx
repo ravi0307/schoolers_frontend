@@ -7,14 +7,13 @@ import { useApi } from "../../hooks/useApi";
 import { ErrorBanner, Spinner, initials } from "../ui/Primitives";
 import EmptyState from "../ui/EmptyState";
 import Button from "../ui/Button";
-import * as leaveApi from "../../api/leave";
+import * as communicationApi from "../../api/communication";
 import styles from "./ParentShell.module.css";
 import {
   Activity,
   Backpack,
   BarChart3,
   Bell,
-  BookOpen,
   Bus,
   CalendarClock,
   CalendarDays,
@@ -25,8 +24,9 @@ import {
   House,
   Image,
   LineChart,
+  Megaphone,
+  Settings,
   Trophy,
-  Users,
 } from "lucide-react";
 
 /**
@@ -62,7 +62,16 @@ const NAV = [
     ],
   },
   {
-    section: "Communication & Activities",
+    section: "Communication",
+    items: [
+      { to: "/parent/communication", icon: Bell, label: "Overview" },
+      { to: "/parent/announcements", icon: Megaphone, label: "Announcements" },
+      { to: "/parent/notifications", icon: Bell, label: "Notifications" },
+      { to: "/parent/notification-preferences", icon: Settings, label: "Preferences" },
+    ],
+  },
+  {
+    section: "Activities",
     items: [
       { to: "/parent/gallery", icon: Image, label: "Gallery" },
       { to: "/parent/barter", icon: Backpack, label: "Barter" },
@@ -71,33 +80,37 @@ const NAV = [
 ];
 
 export default function ParentShell({ children }) {
-  const { kids, selectedChild, selectedChildId, setSelectedChildId, loading, error, leaveRevision } =
+  const { kids, selectedChild, selectedChildId, setSelectedChildId, loading, error } =
     useParentContext();
   const { user } = useAuth();
+  const notificationQuery = useMemo(() => {
+    const query = { page: 1, page_size: 5 };
+    if (selectedChildId) query.student_id = selectedChildId;
+    return query;
+  }, [selectedChildId]);
   const {
-    data: leaves,
-    loading: leavesLoading,
-    error: leavesError,
-    refetch: refetchLeaves,
-  } = useApi(() => leaveApi.listMine(), [leaveRevision]);
+    data: notificationFeed,
+    loading: notificationsLoading,
+    error: notificationsError,
+    refetch: refetchNotifications,
+  } = useApi(() => communicationApi.parentNotifications(notificationQuery), [notificationQuery]);
+  const {
+    data: unreadCount,
+    refetch: refetchUnreadCount,
+  } = useApi(() => communicationApi.parentUnreadCount(), []);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const notificationsRef = useRef(null);
 
   const child = selectedChild || kids[0] || null;
   const parentName = user?.displayName || user?.name || "Parent";
-
-  const pendingLeaves = useMemo(() => {
-    if (loading || error || leavesLoading || leavesError) return [];
-    return (leaves || []).flatMap((leave) => {
-      if (leave.status !== "Pending") return [];
-      const [kid, otherMatch] = kids.filter((item) => item.name === leave.requester_name);
-      // Leave records identify children by name only. Avoid guessing between siblings.
-      return kid ? [{ leave, childId: otherMatch ? null : kid.student_id }] : [];
-    });
-  }, [leaves, kids, loading, error, leavesLoading, leavesError]);
+  const notificationItems = notificationFeed?.items || [];
+  const unread = Math.max(0, Number(unreadCount?.count) || 0);
 
   function toggleNotifications() {
-    if (!notificationsOpen && !leavesLoading && !leavesError) refetchLeaves();
+    if (!notificationsOpen) {
+      refetchNotifications();
+      refetchUnreadCount();
+    }
     setNotificationsOpen(!notificationsOpen);
   }
 
@@ -149,33 +162,31 @@ export default function ParentShell({ children }) {
       <span className={styles.portalTag}>Parent Portal</span>
     );
 
-  const notifications = leavesError ? (
+  const notifications = notificationsError ? (
     <>
-      <ErrorBanner message={`Couldn't load notifications. ${leavesError}`} />
-      <Button variant="outline" onClick={refetchLeaves}>Retry</Button>
+      <ErrorBanner message={`Couldn't load notifications. ${notificationsError}`} />
+      <Button variant="outline" onClick={() => {
+        refetchNotifications();
+        refetchUnreadCount();
+      }}>Retry</Button>
     </>
   ) : error ? (
     <ErrorBanner message={error} />
-  ) : leavesLoading || loading ? (
+  ) : notificationsLoading || loading ? (
     <Spinner label="Loading notifications" />
-  ) : pendingLeaves.length > 0 ? (
+  ) : notificationItems.length > 0 ? (
       <ul className={styles.notificationList}>
-        {pendingLeaves.slice(0, 5).map(({ leave, childId }) => (
-          <li key={leave.leave_id}>
+        {notificationItems.map((item) => (
+          <li key={item.notification_id}>
             <Link
-              to="/parent/leave"
+              to={item.deep_link || "/parent/notifications"}
               className={styles.notificationItem}
-              onClick={() => {
-                if (childId != null) setSelectedChildId(childId);
-                setNotificationsOpen(false);
-              }}
+              onClick={() => setNotificationsOpen(false)}
             >
-              <span className={styles.notificationDot} aria-hidden="true" />
+              {!item.read_at && <span className={styles.notificationDot} aria-hidden="true" />}
               <span className={styles.notificationCopy}>
-                <b>Leave request pending</b>
-                <small>
-                  {leave.from_date} → {leave.to_date}
-                </small>
+                <b>{item.title}</b>
+                <small>{item.message}</small>
               </span>
             </Link>
           </li>
@@ -206,8 +217,8 @@ export default function ParentShell({ children }) {
                 type="button"
                 className={styles.bell}
                 aria-label={
-                  pendingLeaves.length
-                    ? `Notifications, ${pendingLeaves.length} pending leave request`
+                  unread
+                    ? `Notifications, ${unread} unread`
                     : "Notifications"
                 }
                 aria-haspopup="dialog"
@@ -215,9 +226,9 @@ export default function ParentShell({ children }) {
                 onClick={toggleNotifications}
               >
                 <Bell aria-hidden="true" />
-                {pendingLeaves.length > 0 && (
+                {unread > 0 && (
                   <span className={styles.bellBadge}>
-                    {pendingLeaves.length > 9 ? "9+" : pendingLeaves.length}
+                    {unread > 9 ? "9+" : unread}
                   </span>
                 )}
               </button>
@@ -226,7 +237,7 @@ export default function ParentShell({ children }) {
                   <p className={styles.notificationTitle}>Notifications</p>
                   {notifications}
                   <Link
-                    to="/parent/home"
+                    to="/parent/notifications"
                     className={styles.notificationAll}
                     onClick={() => setNotificationsOpen(false)}
                   >
