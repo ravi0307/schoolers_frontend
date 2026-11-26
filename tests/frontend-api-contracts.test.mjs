@@ -127,7 +127,7 @@ test("trip history API paths are relative to the versioned API base URL", () => 
 
 test("admin and parent trip history are registered in portal navigation and routes", () => {
   assert.match(source("src/components/layout/AdminShell.jsx"), /to: "\/admin\/trips", icon: History, label: "Trip History"/);
-  assert.match(source("src/components/layout/ParentShell.jsx"), /to: "\/parent\/trips", icon: History, label: "Transport History"/);
+  assert.match(source("src/components/layout/ParentShell.jsx"), /to: "\/parent\/trips", icon: History, label: "Trip History"/);
   assert.match(source("src/App.jsx"), /path="trips" element=\{\s*<FeatureRoute feature="route_enabled">\s*<AdminTripHistory \/>\s*<\/FeatureRoute>\s*\}/);
   assert.match(source("src/App.jsx"), /path="trips" element=\{<ParentTripHistory \/>\}/);
   assert.match(source("src/api/trips.js"), /getChildTripHistory = \(studentId, params\)/);

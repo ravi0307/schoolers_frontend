@@ -136,6 +136,52 @@ async function installApiFixtures(context, role) {
       ];
     } else if (pathname.endsWith("/routes/mine")) {
       body = [{ student_id: 10, student_name: "Aarav Sharma", admission_no: "BHA-010", route_name: "Route 1", status: "picked", stops: [{ stop_name: "MG Road", pickup_time: "08:00" }, { stop_name: "Central Park", pickup_time: "08:30" }] }];
+    } else if (pathname.endsWith("/trips/children/10")) {
+      body = [
+        {
+          trip_id: 501, trip_date: shiftIso(-1), direction: "pickup", status: "completed",
+          route_name: "Route 1", vehicle: "BUS-101", driver_name: "Sunil Kumar",
+          scheduled_pickup_at: "07:30", scheduled_drop_at: "15:45",
+          started_at: `${shiftIso(-1)}T07:28:00`, ended_at: `${shiftIso(-1)}T16:02:00`,
+          boarding_stop_name: "MG Road", boarding_status: "picked", boarding_at: `${shiftIso(-1)}T07:35:00`,
+          drop_stop_name: "School Gate", drop_status: "dropped", drop_at: `${shiftIso(-1)}T15:52:00`,
+          stop_progress: [{ stop_name: "Central Park", arrived_at: `${shiftIso(-1)}T07:48:00` }],
+        },
+        {
+          trip_id: 502, trip_date: shiftIso(-1), direction: "drop", status: "completed",
+          route_name: "Route 1", vehicle: "BUS-101", driver_name: "Sunil Kumar",
+          scheduled_pickup_at: "07:30", scheduled_drop_at: "15:45",
+          started_at: `${shiftIso(-1)}T07:28:00`, ended_at: `${shiftIso(-1)}T16:02:00`,
+          boarding_stop_name: "MG Road", boarding_status: "picked", boarding_at: `${shiftIso(-1)}T07:35:00`,
+          drop_stop_name: "School Gate", drop_status: "drop_not_recorded", drop_at: null,
+        },
+        {
+          trip_id: 503, trip_date: shiftIso(-3), direction: "pickup", status: "completed",
+          route_name: "Route 2", vehicle: "BUS-204", driver_name: "Anil Verma",
+          scheduled_pickup_at: "08:00", scheduled_drop_at: "16:00",
+          started_at: `${shiftIso(-3)}T08:02:00`, ended_at: `${shiftIso(-3)}T16:15:00`,
+          boarding_stop_name: "Lake View", boarding_status: "did_not_board", boarding_at: null,
+          drop_stop_name: "School Gate", drop_status: "pending", drop_at: null,
+        },
+        {
+          trip_id: 504, trip_date: shiftIso(-8), direction: "drop", status: "completed",
+          route_name: "Route 1", vehicle: "BUS-101", driver_name: "Sunil Kumar",
+          scheduled_pickup_at: "07:30", scheduled_drop_at: "15:45",
+          boarding_status: "picked", boarding_at: `${shiftIso(-8)}T07:33:00`,
+          drop_status: "dropped", drop_at: `${shiftIso(-8)}T15:50:00`,
+        },
+        {
+          trip_id: 505, trip_date: shiftIso(-15), direction: "pickup", status: "cancelled",
+          route_name: "Route 3", vehicle: "BUS-305", driver_name: "Rakesh Iyer",
+          scheduled_pickup_at: "07:45", cancelled_at: `${shiftIso(-15)}T06:50:00`,
+        },
+        {
+          trip_id: 506, trip_date: shiftIso(-40), direction: "drop", status: "in_progress",
+          route_name: "Route 2", vehicle: "BUS-204", driver_name: "Anil Verma",
+          scheduled_drop_at: "16:00", started_at: `${shiftIso(-40)}T15:58:00`,
+          drop_stop_name: "School Gate", drop_status: "pending",
+        },
+      ];
     } else if (pathname.endsWith("/academic-years")) {
       body = [
         { year_id: 1, school_id: 1, name: "2026 – 2027", start_date: "2026-04-01", end_date: "2027-03-31", is_active: true, is_founding: false },
@@ -298,6 +344,74 @@ for (const screen of screens) {
     await context.close();
   });
 }
+
+test("parent trip history renders recorded journeys and reuses the Leave details drawer", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await authenticate(context, "parent");
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/parent/trips`, { waitUntil: "networkidle" });
+
+  await expect(page.getByRole("heading", { name: "Transport History", level: 1 })).toBeVisible();
+  for (const card of ["Total Trips", "Completed Trips", "Successfully Boarded", "Missed / Not Boarded"]) {
+    await expect(page.getByText(card, { exact: true }).first()).toBeVisible();
+  }
+  await expect(page.getByText("6 recorded journeys")).toBeVisible();
+  await expect(page.getByText("Showing 1–5 of 6 trips")).toBeVisible();
+  await page.screenshot({ path: path.join(outputDir, "parent-trip-history-main-1440.png"), fullPage: true });
+
+  await page.getByRole("combobox", { name: "Trip Status" }).selectOption("cancelled");
+  await page.getByRole("button", { name: "Apply Filters" }).click();
+  await expect(page.getByText("1 recorded journeys")).toBeVisible();
+  await expect(page.getByRole("button", { name: /View Details/ })).toHaveCount(1);
+  await page.getByRole("button", { name: "Clear Filters" }).click();
+  await expect(page.getByText("6 recorded journeys")).toBeVisible();
+
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByText("Showing 6–6 of 6 trips")).toBeVisible();
+  await page.getByRole("button", { name: "Previous page" }).click();
+
+  const viewButton = page.getByRole("button", { name: /View Details/ }).first();
+  await viewButton.click();
+  const drawer = page.getByRole("dialog", { name: "Trip Details" });
+  await expect(drawer).toBeVisible();
+  for (const section of [
+    "Student Information", "Transport Information", "Journey Timeline", "Journey Outcome", "Remarks",
+  ]) {
+    await expect(drawer.getByRole("heading", { name: section })).toBeVisible();
+  }
+  await expect(drawer.getByRole("list", { name: "Journey timeline" })).toBeVisible();
+  await page.screenshot({ path: path.join(outputDir, "parent-trip-history-drawer-1440.png"), fullPage: true });
+
+  await expect(drawer.getByRole("button", { name: "Close trip details drawer" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(viewButton).toBeFocused();
+
+  await viewButton.click();
+  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(drawer).toBeHidden();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${baseURL}/parent/trips`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("button", { name: "Show filters" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Trip Status" })).toBeHidden();
+  await page.getByRole("button", { name: "Show filters" }).click();
+  await expect(page.getByRole("combobox", { name: "Trip Status" })).toBeVisible();
+  await page.getByRole("button", { name: /View Details/ }).first().click();
+  const mobileWidth = await page.getByRole("dialog", { name: "Trip Details" })
+    .evaluate((element) => element.getBoundingClientRect().width);
+  assert.ok(Math.abs(mobileWidth - 390) <= 2, `mobile drawer width ${mobileWidth}px`);
+  await page.getByRole("button", { name: "Close trip details drawer" }).click();
+
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto(`${baseURL}/parent/trips`, { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: /View Details/ }).first().click();
+  const tabletWidth = await page.getByRole("dialog", { name: "Trip Details" })
+    .evaluate((element) => element.getBoundingClientRect().width);
+  assert.ok(Math.abs(tabletWidth - 768 * 0.6) <= 2, `tablet drawer width ${tabletWidth}px`);
+
+  await context.close();
+});
 
 test("the shared navigation drawer traps focus, closes on Escape and returns focus to the hamburger", async ({ browser, baseURL }) => {
   for (const role of ["parent", "staff", "teacher"]) {

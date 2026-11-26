@@ -4,6 +4,24 @@ import path from "node:path";
 import test from "node:test";
 import { normalizeTripList, resolveTripRoster } from "../src/utils/tripHistory.js";
 import { buildTripAuditEvents, tripActivityLabels } from "../src/utils/adminTripHistory.js";
+import {
+  DEFAULT_FILTERS,
+  boardingOutcome,
+  buildJourneyTimeline,
+  buildTripSummary,
+  csvRowsForTrips,
+  defaultYearId,
+  dropOutcome,
+  groupTripsByDate,
+  matchesTripFilters,
+  outcomeMeta,
+  rangeBounds,
+  sortTrips,
+  tripInRange,
+  tripInYear,
+  yearOptionsFromApi,
+} from "../src/utils/parentTripHistory.js";
+import { buildTripHistoryPdfModel } from "../src/utils/tripHistoryPdf.js";
 
 const source = (file) => fs.readFileSync(path.resolve(file), "utf8");
 
@@ -119,26 +137,198 @@ test("pilot trips page renders summary tiles, filters, and a trip table that ope
   assert.doesNotMatch(page, /Refresh/);
 });
 
-test("parent trip history renders normalized records and pickup/drop details", () => {
+test("parent trip history shows scoped records, summaries, filters and a Leave-style drawer", () => {
   const page = source("src/pages/parent/ParentTripHistory.jsx");
   const styles = source("src/pages/parent/ParentTripHistory.module.css");
+  const leave = source("src/pages/parent/ParentLeave.jsx");
+  const leaveStyles = source("src/pages/parent/ParentLeave.module.css");
 
-  assert.match(page, /const trips = normalizeTripList\(data\)/);
-  assert.match(page, /tripsApi\.getChildTripHistory\(selectedChild\.student_id/);
-  assert.match(page, /trip\.boarding_stop_name/);
-  assert.match(page, /trip\.boarding_status/);
-  assert.match(page, /trip\.drop_stop_name/);
-  assert.match(page, /trip\.drop_status/);
-  assert.match(page, /outcomeTone\(trip\.boarding_status\)/);
-  assert.match(page, /outcomeTone\(trip\.drop_status\)/);
-  assert.match(page, /value === "picked" \|\| value === "dropped"/);
-  assert.match(page, /value === "did_not_board" \|\| value === "drop_not_recorded"/);
-  assert.match(styles, /\.tripItem\s*\{[^}]*background:\s*var\(--color-surface\)/s);
-  assert.match(styles, /\.detailPanel\s*\{[^}]*background:\s*var\(--color-neutral-0\)/s);
-  assert.match(styles, /\.rangeChip\[data-selected="true"\]\s*\{[^}]*background:\s*var\(--color-primary\)[^}]*color:\s*var\(--color-text-on-dark\)/s);
-  assert.match(styles, /\.outcomeSuccess\s*\{[^}]*color:\s*var\(--color-success\)/s);
-  assert.match(styles, /\.outcomeMissed\s*\{[^}]*color:\s*var\(--color-danger-strong\)/s);
-  assert.match(styles, /@media \(max-width:\s*40rem\)[\s\S]*?\.tripRow\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s*auto/s);
+  assert.match(page, /title="Transport History"/);
+  assert.match(page, /subtitle="View your child's previous school journeys and pickup\/drop records\."/);
+  assert.match(page, /Selected Child/);
+  assert.match(page, /Academic Year/);
+  assert.match(page, /Last Updated/);
+
+  for (const label of [
+    "Total Trips", "Completed Trips", "Successfully Boarded", "Missed / Not Boarded",
+  ]) {
+    assert.ok(page.includes(label), `${label} summary card is required`);
+  }
+
+  for (const token of [
+    'aria-label="Date Range"',
+    'aria-label="Trip Type"',
+    'aria-label="Trip Status"',
+    'aria-label="Pickup Outcome"',
+    'aria-label="Drop Outcome"',
+    'placeholder="Search by route, vehicle or driver"',
+    "Apply Filters",
+    "Clear Filters",
+    "Newest First",
+    "Oldest First",
+    "pageSizeOptions={PAGE_SIZE_OPTIONS}",
+    "onPageSizeChange={setPageSize}",
+    "Export CSV",
+    "Export PDF",
+    "No transport history available.",
+    "No trips match your selected filters.",
+    "Couldn't load trip history.",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required on the Trip History screen`);
+  }
+
+  assert.match(page, /tripsApi\.getChildTripHistory\(selectedChild\.student_id, fetchParams\)/);
+  assert.match(page, /from "\.\/parentDrawerStyles"/);
+  assert.equal((page.match(/role="dialog"/g) || []).length, 0, "Trip History must not implement a second drawer");
+  assert.match(page, /<ParentDrawer[\s\S]*?footer=\{<Button variant="outline" onClick=\{closeDrawer\}>Close<\/Button>\}/s);
+  assert.match(page, /closeLabel="Close trip details drawer"/);
+  for (const section of [
+    "Student Information", "Transport Information", "Journey Timeline", "Journey Outcome", "Remarks",
+  ]) {
+    assert.ok(page.includes(section), `${section} drawer section is required`);
+  }
+  assert.match(page, /Only recorded events are shown/);
+  assert.match(page, /A completed vehicle journey does not mean the child boarded or was dropped\./);
+  assert.doesNotMatch(page, /\bmock\b/i);
+
+  assert.match(styles, /\.summaryGrid\s*\{[^}]*grid-template-columns:\s*repeat\(4/s);
+  assert.match(styles, /\.filterForm\s*\{[^}]*grid-template-columns:/s);
+  assert.match(styles, /\.recordGrid\s*\{[^}]*grid-template-columns:/s);
+  assert.match(styles, /\.journeyTimeline\s*\{/);
+  assert.match(styles, /@media \(max-width:\s*48rem\)[\s\S]*?\.outcomeGrid\s*\{[^}]*minmax\(0,\s*1fr\)/s);
+  assert.match(styles, /@media \(max-width:\s*40rem\)[\s\S]*?\.recordGrid\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+
+  // Trip History uses the Leave drawer itself, including the shared focus
+  // trap, Escape handling and sticky footer, rather than a second drawer.
+  assert.match(leave, /function LeaveDrawer\(/);
+  assert.match(leave, /export \{ LeaveDrawer as ParentDrawer \}/);
+  assert.match(leaveStyles, /\.drawerPanel\s*\{[^}]*border-radius:\s*var\(--radius-lg\) 0 0 var\(--radius-lg\)/s);
+});
+
+test("parent trip filters distinguish missing outcomes from confirmed misses", () => {
+  const recorded = {
+    trip_date: "2026-11-20",
+    status: "completed",
+    direction: "pickup",
+    boarding_status: "picked",
+    drop_status: "pending",
+    route_name: "Route A",
+    vehicle: "BUS-1",
+    driver_name: "Ravi",
+  };
+  const missed = {
+    trip_date: "2026-11-18",
+    status: "completed",
+    direction: "drop",
+    boarding_status: "did_not_board",
+    drop_status: "drop_not_recorded",
+  };
+  const missing = { trip_date: "2026-11-10", status: "cancelled", direction: "pickup" };
+  const now = new Date(2026, 10, 20, 12, 0);
+  const bounds = rangeBounds({ ...DEFAULT_FILTERS, rangeKey: "7" }, now);
+
+  assert.deepEqual(bounds, { from: "2026-11-13", to: "2026-11-20" });
+  assert.equal(tripInRange(recorded, bounds), true);
+  assert.equal(tripInRange(missing, bounds), false);
+  assert.equal(matchesTripFilters(recorded, { ...DEFAULT_FILTERS, search: "bus-1" }, { from: "", to: "" }), true);
+  assert.equal(matchesTripFilters(missed, { ...DEFAULT_FILTERS, boarding: "did_not_board" }, { from: "", to: "" }), true);
+  assert.equal(matchesTripFilters(missing, { ...DEFAULT_FILTERS, boarding: "did_not_board" }, { from: "", to: "" }), false);
+  assert.equal(matchesTripFilters(missing, { ...DEFAULT_FILTERS, boarding: "not_recorded" }, { from: "", to: "" }), true);
+
+  assert.equal(boardingOutcome(missing), null);
+  assert.equal(dropOutcome(missing), null);
+  assert.deepEqual(outcomeMeta("pickup", boardingOutcome(missing)), {
+    label: "Not Recorded", tone: "muted", filterKey: "not_recorded",
+  });
+  assert.deepEqual(buildTripSummary([recorded, missed, missing]), {
+    total: 3,
+    completed: 2,
+    boarded: 1,
+    missed: 1,
+    completedPercent: 67,
+    boardedPercent: 33,
+    missedPercent: 33,
+  });
+});
+
+test("parent trip groups and sorts by persisted dates without inventing times", () => {
+  const trips = [
+    { trip_id: 2, trip_date: "2026-11-18" },
+    { trip_id: 3, trip_date: "2026-11-20", scheduled_start_at: "08:00" },
+    { trip_id: 1, trip_date: "2026-11-20", scheduled_start_at: "07:30" },
+  ];
+
+  assert.deepEqual(sortTrips(trips, "desc").map((trip) => trip.trip_id), [3, 1, 2]);
+  assert.deepEqual(groupTripsByDate(trips, "desc").map((group) => group.date), ["2026-11-20", "2026-11-18"]);
+  assert.deepEqual(groupTripsByDate(trips, "asc").map((group) => group.date), ["2026-11-18", "2026-11-20"]);
+});
+
+test("parent journey timeline only renders recorded events and stops", () => {
+  const trip = {
+    trip_date: "2026-11-20",
+    scheduled_start_at: "07:30",
+    scheduled_drop_at: "16:00",
+    started_at: "2026-11-20T07:31:00",
+    boarding_status: "picked",
+    boarding_at: "2026-11-20T07:45:00",
+    boarding_stop_name: "Gate A",
+    stop_progress: [
+      { stop_name: "Unvisited stop" },
+      { stop_name: "Library", arrived_at: "2026-11-20T08:00:00" },
+    ],
+    drop_status: "drop_not_recorded",
+    ended_at: "2026-11-20T09:00:00",
+  };
+  const timeline = buildJourneyTimeline(trip);
+
+  assert.deepEqual(timeline.map((event) => event.key), [
+    "scheduled", "started", "pickup", "stop-0", "drop", "completed",
+  ]);
+  assert.equal(timeline[2].tone, "success");
+  assert.ok(!timeline.some((event) => String(event.location || "").includes("Unvisited stop")));
+  assert.deepEqual(
+    timeline.find((event) => event.key === "drop"),
+    {
+      key: "drop",
+      title: "Child Drop",
+      scheduled: "16:00",
+      actual: null,
+      location: null,
+      label: "Not Dropped",
+      tone: "danger",
+    },
+  );
+  assert.deepEqual(buildJourneyTimeline({ trip_date: "2026-11-20" }), []);
+});
+
+test("parent exports and academic years stay scoped to the selected view", () => {
+  const trip = { trip_id: 11, trip_date: "2026-11-20", status: "completed", boarding_status: "picked", direction: "pickup" };
+  const rows = csvRowsForTrips([trip]);
+  const generatedAt = new Date(2026, 10, 20, 10, 0).toISOString();
+  const model = buildTripHistoryPdfModel({
+    trips: [trip],
+    child: { name: "Aarav Rao" },
+    periodLabel: "Last 7 Days",
+    yearLabel: "2026 – 2027",
+    generatedAt,
+  });
+
+  assert.deepEqual(rows[0].slice(0, 3), ["Date", "Trip ID", "Type"]);
+  assert.equal(rows[1][10], "Boarded");
+  assert.equal(model.body.length, 1);
+  assert.match(model.title, /Aarav Rao/);
+  assert.match(model.subtitle, /Last 7 Days/);
+  assert.match(model.filename, /^transport-history-aarav-rao-2026-11-20\.pdf$/);
+
+  const years = yearOptionsFromApi([
+    { year_id: 7, name: "2026-27", start_date: "2026-04-01", end_date: "2027-03-31" },
+    { year_id: 6, name: "2025-26", start_date: "2025-04-01", end_date: "2026-03-31" },
+  ]);
+  assert.deepEqual(years.map((year) => year.id), ["7", "6"]);
+  assert.equal(defaultYearId(years, new Date(2026, 0, 15)), "6");
+  assert.equal(defaultYearId(years, new Date(2026, 10, 15)), "7");
+  assert.equal(tripInYear({ trip_date: "2026-03-31" }, years[1]), true);
+  assert.equal(tripInYear({ trip_date: "2026-04-01" }, years[1]), false);
 });
 
 test("admin trip history exposes paginated summaries and detailed recorded activity", () => {

@@ -328,7 +328,18 @@ function formFromLeave(leave, kids) {
  * One drawer shell serves Apply, View and Edit. The content switches by mode,
  * so focus handling, Escape and the sticky footer behave identically everywhere.
  */
-function LeaveDrawer({ mode, request, onClose, children, footer }) {
+function LeaveDrawer({
+  mode,
+  request,
+  title: titleOverride,
+  subtitle: subtitleOverride,
+  labelledBy = "parent-leave-drawer-title",
+  describedBy = "parent-leave-drawer-subtitle",
+  closeLabel = "Close leave drawer",
+  onClose,
+  children,
+  footer,
+}) {
   const closeRef = useRef(null);
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
@@ -338,17 +349,19 @@ function LeaveDrawer({ mode, request, onClose, children, footer }) {
   }, [onClose]);
 
   const title =
-    mode === "apply"
+    titleOverride ??
+    (mode === "apply"
       ? "Apply for Leave"
       : mode === "edit"
         ? `Edit ${displayRequestId(request?.leave_id)}`
-        : `Leave Request ${displayRequestId(request?.leave_id)}`;
+        : `Leave Request ${displayRequestId(request?.leave_id)}`);
   const subtitle =
-    mode === "apply"
+    subtitleOverride ??
+    (mode === "apply"
       ? "Submit a new leave request for your child."
       : mode === "edit"
         ? "The original request stays unchanged."
-        : `Submitted ${formatDateTime(request?.created_at)}`;
+        : `Submitted ${formatDateTime(request?.created_at)}`);
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -393,20 +406,20 @@ function LeaveDrawer({ mode, request, onClose, children, footer }) {
         className={styles.drawerPanel}
         role="dialog"
         aria-modal="true"
-        aria-labelledby="parent-leave-drawer-title"
-        aria-describedby="parent-leave-drawer-subtitle"
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
       >
         <header className={styles.drawerTop}>
           <div className={styles.drawerHeading}>
-            <h2 id="parent-leave-drawer-title" className={styles.drawerTitle}>{title}</h2>
-            <p id="parent-leave-drawer-subtitle" className={styles.drawerSubtitle}>{subtitle}</p>
+            <h2 id={labelledBy} className={styles.drawerTitle}>{title}</h2>
+            <p id={describedBy} className={styles.drawerSubtitle}>{subtitle}</p>
           </div>
           <button
             type="button"
             ref={closeRef}
             className={styles.drawerClose}
             onClick={onClose}
-            aria-label="Close leave drawer"
+            aria-label={closeLabel}
           >
             <X size={20} aria-hidden="true" />
           </button>
@@ -1455,3 +1468,9 @@ export default function ParentLeave() {
     </main>
   );
 }
+
+/**
+ * Trip History reuses this exact drawer shell: same overlay, panel, scroll
+ * region, sticky footer, focus trap and Escape handling as Leave Management.
+ */
+export { LeaveDrawer as ParentDrawer };
