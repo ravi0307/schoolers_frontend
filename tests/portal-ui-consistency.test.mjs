@@ -40,6 +40,10 @@ test("parent navigation keeps every destination inside the shared responsive she
     "/parent/performance",
     "/parent/vehicle-status",
     "/parent/trips",
+    "/parent/communication",
+    "/parent/announcements",
+    "/parent/notifications",
+    "/parent/notification-preferences",
   ]) {
     assert.ok(shell.includes(`to: "${route}"`), `ParentShell lost ${route}`);
   }
@@ -195,6 +199,8 @@ test("Staff and Parent code has no inline styles, hard-coded colors, px values, 
     "src/components/layout/ParentShell.jsx",
     "src/components/layout/ParentShell.module.css",
     "src/components/layout/StaffShell.jsx",
+    ...filesIn("src/components/parent", ".jsx"),
+    ...filesIn("src/components/parent", ".module.css"),
     "src/components/ui/RichTextEditor.jsx",
     "src/components/ui/RichTextEditor.module.css",
   ];

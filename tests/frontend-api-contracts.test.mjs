@@ -436,10 +436,10 @@ test("admin broadcast history uses direction tabs while teacher history keeps it
   ]);
 });
 
-test("parent home renders school announcements from real broadcasts", () => {
+test("parent home renders school announcements from the parent feed", () => {
   assertContains("src/components/ui/BroadcastFeed.jsx", [/listitem/, /sender_name/, /broadcast_id/]);
   assertContains("src/pages/parent/ParentHome.jsx", [
-    /communicationApi\.listBroadcasts\(\)/,
+    /communicationApi\.parentAnnouncements\(\{/,
     /announcementView/,
     /School Announcements/,
   ]);
@@ -538,7 +538,7 @@ test("parent home status cards and panels derive live data for the selected chil
   // Every panel converges on real API data for the selected child.
   assert.match(home, /attendanceApi\.getAttendance\(selectedChild\.student_id\)/);
   assert.match(home, /marksApi\.studentMarks\(selectedChild\.student_id\)/);
-  assert.match(home, /galleryApi\.listGallery\(\)/);
+  assert.match(home, /communicationApi\.parentNotifications\(\{/);
   assert.match(home, /leaveApi\.listMine\(\)/);
   assert.match(home, /transportApi\.getMyPickdropStatus\(\)/);
   // Barter is not part of the dashboard.
@@ -548,7 +548,7 @@ test("parent home status cards and panels derive live data for the selected chil
   assert.match(home, /academicPerformance\(marks, subjectNames\)/);
   assert.match(home, /leaveOverview\(leaves, selectedChild\?\.name\)/);
   assert.match(home, /transportStatus\(pickdropRow\)/);
-  assert.match(home, /derivedNotifications\(/);
+  assert.match(home, /formatRelativeTime\(item\.created_at, now\)/);
   assert.match(home, /pickdropStopText\(pickdropRow, now\)/);
   assert.match(helpers, /\.filter\(\(row\) => normalizeAttendance\(row\.status\) === "Present"\)/);
   assert.match(helpers, /typeof mark\.score !== "number"/);

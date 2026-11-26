@@ -1,0 +1,215 @@
+import { useEffect, useMemo, useState } from "react";
+import { Info, RotateCcw, Save } from "lucide-react";
+import PageHeader from "../../components/ui/PageHeader";
+import Button from "../../components/ui/Button";
+import Card from "../../components/ui/Card";
+import EmptyState from "../../components/ui/EmptyState";
+import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
+import { useToast } from "../../context/ToastContext";
+import { useApi } from "../../hooks/useApi";
+import * as communicationApi from "../../api/communication";
+import { apiErrorMessage } from "../../api/client";
+import {
+  CHANNEL_LABELS,
+  CHANNEL_ORDER,
+  PREFERENCE_CATEGORIES,
+  categoryLabel,
+  channelLabel,
+} from "../../utils/parentCommunication";
+import comm from "../../components/parent/Communication.module.css";
+
+function draftFrom(preferences) {
+  const draft = {};
+  for (const entry of preferences || []) {
+    draft[`${entry.category}:${entry.channel}`] = Boolean(entry.enabled);
+  }
+  return draft;
+}
+
+export default function ParentNotificationPreferences() {
+  const toast = useToast();
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const {
+    data: response,
+    loading,
+    error,
+    refetch,
+  } = useApi(() => communicationApi.parentNotificationPreferences(), []);
+
+  useEffect(() => {
+    if (response?.preferences) setDraft(draftFrom(response.preferences));
+  }, [response]);
+
+  const entries = useMemo(() => {
+    const map = new Map();
+    for (const entry of response?.preferences || []) {
+      map.set(`${entry.category}:${entry.channel}`, entry);
+    }
+    return map;
+  }, [response]);
+
+  const dirty = useMemo(() => {
+    if (!draft) return false;
+    return [...entries.entries()].some(([key, entry]) => {
+      if (entry.mandatory || !entry.available) return false;
+      return draft[key] !== Boolean(entry.enabled);
+    });
+  }, [draft, entries]);
+
+  function toggle(category, channel) {
+    const key = `${category}:${channel}`;
+    setDraft((current) => ({ ...current, [key]: !current[key] }));
+  }
+
+  async function save() {
+    if (!draft) return;
+    setSaving(true);
+    try {
+      const preferences = [...entries.entries()]
+        .filter(([, entry]) => !entry.mandatory && entry.available)
+        .map(([key, entry]) => ({
+          category: entry.category,
+          channel: entry.channel,
+          enabled: Boolean(draft[key]),
+        }));
+      const updated = await communicationApi.updateParentNotificationPreferences(preferences);
+      setDraft(draftFrom(updated.preferences));
+      toast("Notification preferences saved");
+      refetch();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const channels = response?.channels || CHANNEL_LABELS;
+
+  return (
+    <main className={comm.page}>
+      <PageHeader
+        title="Notification Preferences"
+        subtitle="Choose how your school reaches you. Critical updates are always delivered in the app."
+        action={
+          <Button variant="teal" loading={saving} onClick={save}>
+            <Save size={16} aria-hidden="true" />
+            Save preferences
+          </Button>
+        }
+      />
+
+      <Card className={comm.notice}>
+        <Info aria-hidden="true" />
+        <div>
+          <b>Two channels are currently available</b>
+          <p>
+            In-App and Email are active. SMS and Push are not connected yet and
+            stay switched off until the school enables a provider.
+          </p>
+        </div>
+      </Card>
+
+      {error && <ErrorBanner message={error} />}
+      {loading || !draft ? (
+        <Spinner label="Loading notification preferences" />
+      ) : (
+        <Card className={comm.preferencesCard}>
+          <div className={comm.preferencesTop}>
+            <div>
+              <h2 className={comm.sectionTitle}>Delivery channels</h2>
+              <p className={comm.sectionHint}>
+                In-App is mandatory for every category so important notices are never missed.
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              className={comm.preferenceAction}
+              disabled={!dirty || saving}
+              onClick={() => setDraft(draftFrom(response?.preferences))}
+            >
+              <RotateCcw size={15} aria-hidden="true" />
+              Discard changes
+            </Button>
+          </div>
+
+          <div className={comm.channelNotes}>
+            {CHANNEL_ORDER.map((channel) => {
+              const info = channels[channel] || { available: channel === "in_app" || channel === "email" };
+              return (
+                <div key={channel} className={comm.channelNote}>
+                  <b>{channelLabel(channel)}</b>
+                  <Pill tone={info.available ? "ok" : "mute"}>
+                    {info.available ? "Available" : "Unavailable"}
+                  </Pill>
+                  {info.reason && <small>{info.reason}</small>}
+                </div>
+              );
+            })}
+          </div>
+
+          <div className={comm.tableWrap}>
+            <table className={comm.preferenceTable}>
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  {CHANNEL_ORDER.map((channel) => (
+                    <th scope="col" key={channel}>{channelLabel(channel)}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {PREFERENCE_CATEGORIES.map((category) => (
+                  <tr key={category}>
+                    <th scope="row">{categoryLabel(category)}</th>
+                    {CHANNEL_ORDER.map((channel) => {
+                      const entry = entries.get(`${category}:${channel}`);
+                      if (!entry) return <td key={channel}>—</td>;
+                      const key = `${category}:${channel}`;
+                      const checked = Boolean(draft[key]);
+                      const locked = entry.mandatory || !entry.available;
+                      const title = entry.mandatory
+                        ? "Required for all notifications"
+                        : entry.available
+                          ? undefined
+                          : entry.reason || "This channel is unavailable";
+                      return (
+                        <td key={channel}>
+                          <label className={comm.toggle} title={title}>
+                            <input
+                              type="checkbox"
+                              className={comm.toggleInput}
+                              checked={locked ? entry.mandatory : checked}
+                              disabled={locked || saving}
+                              onChange={() => toggle(category, channel)}
+                              aria-label={`${channelLabel(channel)} for ${categoryLabel(category)}`}
+                            />
+                            <span>
+                              {entry.mandatory
+                                ? "Always on"
+                                : entry.available
+                                  ? checked ? "On" : "Off"
+                                  : "Unavailable"}
+                            </span>
+                          </label>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {response?.preferences?.length === 0 && (
+            <EmptyState>Preferences are not configured for this school yet.</EmptyState>
+          )}
+          {dirty && (
+            <p className={comm.unsaved}>You have unsaved changes. Use Save preferences to keep them.</p>
+          )}
+        </Card>
+      )}
+    </main>
+  );
+}
