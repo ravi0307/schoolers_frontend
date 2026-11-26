@@ -128,6 +128,9 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
     "The school receives only the selected dates. Half Day is a preview",
     "selectedYear ? selectedYear.label : \"All years\"",
     "across all years",
+    "function leaveDaysInYear(leave, year) {",
+    "total + leaveDaysInYear(leave, selectedYear)",
+    "if (!year) return leaveDays(leave.from_date, leave.to_date);",
   ]) {
     assert.ok(page.includes(token), `${token} is required`);
   }

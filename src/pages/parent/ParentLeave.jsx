@@ -252,6 +252,14 @@ function leaveInYear(leave, year) {
   return dateOverlaps(leave, year.start_date, year.end_date);
 }
 
+/** Count only the part of a cross-year request that falls inside the filter. */
+function leaveDaysInYear(leave, year) {
+  if (!year) return leaveDays(leave.from_date, leave.to_date);
+  const from = leave.from_date > year.start_date ? leave.from_date : year.start_date;
+  const to = leave.to_date < year.end_date ? leave.to_date : year.end_date;
+  return leaveDays(from, to);
+}
+
 function buildActivity(leaves) {
   return leaves
     .flatMap((leave) => {
@@ -910,7 +918,7 @@ export default function ParentLeave() {
     const pending = byStatus("Pending");
     const rejected = byStatus("Rejected");
     const daysFor = (list) => list.reduce(
-      (total, leave) => total + leaveDays(leave.from_date, leave.to_date), 0);
+      (total, leave) => total + leaveDaysInYear(leave, selectedYear), 0);
     return {
       total: yearLeaves.length,
       approved: approved.length,
@@ -920,7 +928,7 @@ export default function ParentLeave() {
       pendingDays: daysFor(pending),
       rejectedDays: daysFor(rejected),
     };
-  }, [yearLeaves]);
+  }, [yearLeaves, selectedYear]);
 
   const filtered = useMemo(() => {
     const query = filters.search.trim().toLowerCase();

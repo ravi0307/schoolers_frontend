@@ -1005,10 +1005,15 @@ export default function ParentTimetable() {
         weekStart,
         columns: visibleColumns,
         rows: periodRowsForPdf,
-        entryAt: (periodId, day) =>
-          visibleColumns
-            .find((column) => column.day === day)
-            ?.entries.find((entry) => String(entry.period_id) === String(periodId)) || null,
+        entryAt: (periodId, day) => {
+          const column = visibleColumns.find((item) => item.day === day);
+          const entry = column?.entries.find(
+            (item) => String(item.period_id) === String(periodId)
+          );
+          // The grid hides paused rows on holidays; the PDF must agree.
+          if (!entry || (column.isHoliday && !entry.is_holiday_override)) return null;
+          return entry;
+        },
         subjectName: (id) => subjectNames.get(String(id)) || `Subject #${id}`,
         teacherName: (id) => teacherNames.get(String(id)) || `Teacher #${id}`,
         entryTimeLabel: (entry, periodId) => {
