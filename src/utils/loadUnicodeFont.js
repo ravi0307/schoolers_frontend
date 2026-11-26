@@ -34,27 +34,50 @@ export async function fetchUnicodeFont() {
 }
 
 /**
+ * jsPDF publishes "addFont" errors through PubSub, which logs them instead of
+ * rethrowing. A font can therefore appear in getFontList() even when its TTF
+ * parser failed. Select the font and inspect its metadata before claiming it
+ * is usable.
+ */
+function fontIsParsed(doc, style) {
+  if (typeof doc.setFont !== "function" || typeof doc.getFont !== "function") return false;
+  doc.setFont(FONT_FAMILY, style);
+  const font = doc.getFont();
+  return font?.fontName === FONT_FAMILY && Boolean(font.metadata?.Unicode?.widths);
+}
+
+/**
  * Registers a Unicode font with jsPDF doc instance.
  * Must be called before using the font for text rendering.
- * 
+ *
  * @param {import('jspdf').jsPDF} doc - The jsPDF document instance
- * @returns {Promise<boolean>} whether the Unicode font was registered
+ * @param {ArrayBuffer} [fontBufferOverride] - optional font bytes, mainly for tests
+ * @returns {Promise<boolean>} whether the Unicode font was parsed and is usable
  */
-export async function registerUnicodeFont(doc) {
+export async function registerUnicodeFont(doc, fontBufferOverride = null) {
   try {
-    const fontBuffer = await fetchUnicodeFont();
+    const fontBuffer = fontBufferOverride ?? await fetchUnicodeFont();
     const fontBase64 = arrayBufferToBase64(fontBuffer);
+    const fontFile = `${FONT_FAMILY}.ttf`;
+    const previousFont = typeof doc.getFont === "function" ? doc.getFont() : null;
 
     // Add font to virtual file system
-    doc.addFileToVFS(`${FONT_FAMILY}.ttf`, fontBase64);
+    doc.addFileToVFS(fontFile, fontBase64);
 
     // Register both styles so bold table headers keep the same glyph coverage.
-    doc.addFont(`${FONT_FAMILY}.ttf`, FONT_FAMILY, "normal");
-    doc.addFont(`${FONT_FAMILY}.ttf`, FONT_FAMILY, "bold");
+    doc.addFont(fontFile, FONT_FAMILY, "normal");
+    doc.addFont(fontFile, FONT_FAMILY, "bold");
 
-    return true;
+    const styles = typeof doc.getFontList === "function" ? doc.getFontList()[FONT_FAMILY] : null;
+    const registered = Boolean(styles?.includes("normal") && styles?.includes("bold"));
+    const parsed = registered && fontIsParsed(doc, "normal") && fontIsParsed(doc, "bold");
+
+    if (previousFont?.fontName && typeof doc.setFont === "function") {
+      doc.setFont(previousFont.fontName, previousFont.fontStyle);
+    }
+    return parsed;
   } catch (error) {
-    // If font loading fails, callers fall back to Helvetica.
+    // If font loading or parsing fails, callers fall back to Helvetica.
     console.warn("Font loading failed, using default Helvetica:", error);
     return false;
   }

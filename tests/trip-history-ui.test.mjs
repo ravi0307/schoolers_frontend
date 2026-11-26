@@ -358,6 +358,9 @@ test("parent journey timeline orders recorded events by time and omits pending p
 
 test("CSV cells neutralize spreadsheet formulas instead of only quoting them", () => {
   assert.equal(csvCell("Route 1"), "Route 1");
+  assert.equal(csvCell(-12), "-12");
+  assert.equal(csvCell(12), "12");
+  assert.equal(csvCell("-12"), "'-12");
   assert.equal(csvCell("=1+1"), "'=1+1");
   assert.equal(csvCell("+CMD"), "'+CMD");
   assert.equal(csvCell("-CMD"), "'-CMD");
@@ -455,24 +458,31 @@ test("generated trip history PDF keeps every header and its matching data cell",
   }
 });
 
-test("Unicode PDF font registration covers bold headers and reports success", async () => {
-  const originalFetch = globalThis.fetch;
-  const fontBytes = new Uint8Array([0, 1, 2, 3]).buffer;
-  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => fontBytes });
-  const calls = [];
-  const doc = {
-    addFileToVFS: (...args) => calls.push(["addFileToVFS", ...args]),
-    addFont: (...args) => calls.push(["addFont", ...args]),
-  };
-
+test("Unicode font registration rejects a font jsPDF cannot parse", async () => {
+  const originalError = console.error;
+  console.error = () => {};
   try {
-    assert.equal(await registerUnicodeFont(doc), true);
-    assert.equal(getUnicodeFontFamily(), "NotoSansSC");
-    assert.deepEqual(calls.map((call) => call[0]), ["addFileToVFS", "addFont", "addFont"]);
-    assert.deepEqual(calls.slice(1).map((call) => call[3]), ["normal", "bold"]);
+    const doc = new jsPDF();
+    assert.equal(await registerUnicodeFont(doc, new Uint8Array([0, 1, 2, 3]).buffer), false);
+    // jsPDF still lists the font after the parser error; metadata proves usability.
+    assert.ok(doc.getFontList()[getUnicodeFontFamily()]);
   } finally {
-    globalThis.fetch = originalFetch;
+    console.error = originalError;
   }
+});
+
+test("Unicode PDF font registration parses and registers both styles", async () => {
+  const fontPath = path.resolve("node_modules/playwright-core/lib/vite/recorder/assets/codicon-DCmgc-ay.ttf");
+  const fontBytes = new Uint8Array(fs.readFileSync(fontPath));
+  const doc = new jsPDF();
+
+  assert.equal(await registerUnicodeFont(doc, fontBytes.buffer), true);
+  assert.equal(getUnicodeFontFamily(), "NotoSansSC");
+  const styles = doc.getFontList()[getUnicodeFontFamily()];
+  assert.ok(styles.includes("normal") && styles.includes("bold"));
+  doc.setFont(getUnicodeFontFamily(), "normal");
+  assert.equal(doc.getFont().fontName, getUnicodeFontFamily());
+  assert.ok(doc.getFont().metadata.Unicode.widths);
 });
 
 test("admin trip history exposes paginated summaries and detailed recorded activity", () => {
