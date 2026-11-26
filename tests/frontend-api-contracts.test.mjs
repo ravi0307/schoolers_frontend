@@ -465,7 +465,7 @@ test("parent timetable page shows the selected child's class week", () => {
     /timetableApi\.classTimetableWeek\(classId, weekStart\)/,
     /mergeWeekColumns\(buildWeekColumns\(weekStart\), week\)/,
     /TimetableWeekHeader/,
-    /WeekSelector/,
+    /TimetableWeekToolbar/,
     /No timetable has been published for this class yet\./,
   ]);
   const shell = source("src/components/layout/ParentShell.jsx");
