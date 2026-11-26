@@ -1,0 +1,128 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+
+const read = (file) => fs.readFileSync(file, "utf8");
+const page = read("src/pages/parent/ParentLeave.jsx");
+const css = read("src/pages/parent/ParentLeave.module.css");
+const leaveApi = read("src/api/leave.js");
+
+test("parent leave screen keeps the requested header, summary and table contract", () => {
+  assert.ok(page.includes(`title="Leave Management"`));
+  assert.ok(page.includes(`subtitle="Apply for leave and track your child's leave requests."`));
+  assert.ok(page.includes("Apply for Leave"));
+
+  for (const label of ["Total Leave Requests", "Approved", "Pending", "Rejected"]) {
+    assert.ok(page.includes(label), `${label} summary card is required`);
+  }
+
+  const columns = [
+    "Request ID",
+    "Leave Type",
+    "From Date",
+    "To Date",
+    "Total Days",
+    "Reason",
+    "Submitted Date",
+    "Status",
+    "Actions",
+  ];
+  for (const column of columns) {
+    assert.ok(
+      page.includes(`<th scope="col">${column}</th>`),
+      `table column ${column} is required`
+    );
+  }
+
+  assert.ok(page.includes("No leave requests yet."));
+  assert.ok(page.includes("Recent Leave Activity"));
+  assert.ok(page.includes("buildActivity(yearLeaves)"));
+});
+
+test("leave filters and pagination are backed by the scoped API", () => {
+  for (const token of [
+    "filters.year",
+    "filters.status",
+    "filters.leaveType",
+    "filters.from",
+    "filters.to",
+    "filters.search",
+    "PAGE_SIZE_OPTIONS",
+    "onPageSizeChange",
+    "usePagination(filtered.rows, pageSize)",
+    "leaveApi.listMine()",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required`);
+  }
+  assert.match(leaveApi, /listMine = \(\) => client\.get\("\/leave\/mine"\)/);
+  assert.equal((page.match(/<DatePicker\b/g) || []).length, 4);
+
+  // Fallback years must be April–March so Jan–Mar leaves stay in their own filter.
+  assert.ok(page.includes("from.getMonth() < 3 ? from.getFullYear() - 1 : from.getFullYear()"));
+  assert.ok(page.includes("start_date: `${startYear}-04-01`"));
+});
+
+test("the apply drawer preserves real request data and only writes supported APIs", () => {
+  assert.equal((page.match(/function LeaveDrawer\b/g) || []).length, 1);
+  assert.ok(page.includes('role="dialog"'));
+  assert.ok(page.includes('aria-modal="true"'));
+  assert.ok(page.includes("styles.drawerScroll"));
+  assert.ok(page.includes("styles.drawerFooter"));
+
+  assert.ok(page.includes("leaveApi.createLeave({"));
+  assert.ok(page.includes('requester_type: "Student"'));
+  assert.ok(page.includes("requester_name: student.name"));
+  assert.ok(page.includes("leaveApi.uploadLeaveAttachment(file)"));
+  assert.ok(page.includes("resolveMediaUrl(leave.attachment_url)"));
+  assert.ok(page.includes("notifyLeaveChanged()"));
+
+  // The backend has no edit or withdraw transition; the UI must not pretend it does.
+  assert.ok(page.includes("Edit unavailable for"));
+  assert.ok(page.includes("Withdraw unavailable for"));
+  assert.ok(page.includes("The leave service has no edit write"));
+  for (const forbidden of [
+    "leaveApi.update",
+    "leaveApi.cancel",
+    "leaveApi.withdraw",
+    "/leave/edit",
+    "/leave/cancel",
+    "/leave/withdraw",
+    "approved_by:",
+    "approved_at:",
+  ]) {
+    assert.ok(!page.includes(forbidden), `${forbidden} is not a backend capability`);
+  }
+});
+
+test("validation, attachment limits and review fields stay honest", () => {
+  assert.ok(page.includes("MAX_REASON = 250"));
+  assert.ok(page.includes("maxLength={MAX_REASON}"));
+  assert.ok(page.includes("{form.reason.length} / {MAX_REASON}"));
+  assert.ok(page.includes("formatFileSize(form.attachment.size)"));
+  assert.ok(page.includes("if (submitting || uploading || drawer.mode !== \"apply\") return"));
+  assert.ok(page.includes("loading={submitting}"));
+
+  assert.ok(page.includes("leave.reviewed_by || \"—\""));
+  assert.ok(page.includes("leave.review_remark &&"));
+  assert.ok(page.includes("No decision recorded yet"));
+});
+
+test("status colours and responsive drawer widths use tokens", () => {
+  for (const name of ["statusApproved", "statusPending", "statusRejected", "statusCancelled"]) {
+    assert.match(css, new RegExp(`\\.${name}\\s*\\{`));
+  }
+  assert.match(css, /var\(--color-success-light\)/);
+  assert.match(css, /var\(--color-warning-surface\)/);
+  assert.match(css, /var\(--color-error-light\)/);
+  assert.match(css, /width: min\(44vw, 46rem\)/);
+  assert.match(css, /@media \(max-width: 64rem\)[\s\S]*width: 60vw/);
+  assert.match(css, /@media \(max-width: 40rem\)[\s\S]*width: 100vw/);
+});
+
+test("loading, empty and error states are present without mock data", () => {
+  assert.ok(page.includes('<Spinner label="Loading leave requests" />'));
+  assert.ok(page.includes("<ErrorBanner"));
+  assert.ok(page.includes("emptyTitle"));
+  assert.ok(page.includes("Apply for Leave"));
+  assert.doesNotMatch(page, /mock/i);
+});

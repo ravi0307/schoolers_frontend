@@ -104,7 +104,7 @@ test("all application date and month callsites use the shared DatePicker", () =>
     assert.doesNotMatch(src, /<input\b[^>]*type="(?:date|month)"/, `${file} still renders a native date/month input`);
     count += (src.match(/<DatePicker\b/g) || []).length;
   }
-  assert.equal(count, 20, "the audited application callsite count changed unexpectedly");
+  assert.equal(count, 22, "the audited application callsite count changed unexpectedly");
 });
 
 test("week jump date input stays labelled and disables while busy", () => {
@@ -169,5 +169,5 @@ test("all application date and month callsites use the shared DatePicker", () =>
     assert.doesNotMatch(src, /<input\b[^>]*type="(?:date|month)"/, `${file} still renders a native date/month input`);
     count += (src.match(/<DatePicker\b/g) || []).length;
   }
-  assert.equal(count, 20, "the audited application callsite count changed unexpectedly");
+  assert.equal(count, 22, "the audited application callsite count changed unexpectedly");
 });
