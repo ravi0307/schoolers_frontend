@@ -80,6 +80,8 @@ import styles from "./ParentTripHistory.module.css";
 
 const EMPTY_LIST = [];
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
+// Distinguishes "years have not loaded yet" from the explicit "All years" value.
+const UNSET_YEAR = "__unset__";
 
 function formatUpdatedAt(value) {
   if (!value) return "—";
@@ -103,7 +105,9 @@ function tripIdLabel(trip) {
   return trip?.trip_id === null || trip?.trip_id === undefined ? "—" : String(trip.trip_id);
 }
 
-function scheduledRange(trip) {
+function scheduledRange(trip, direction = trip?.direction) {
+  const relevant = direction === "drop" ? scheduledEndValue(trip) : scheduledStartValue(trip);
+  if (relevant) return formatClock(relevant);
   const start = scheduledStartValue(trip);
   const end = scheduledEndValue(trip);
   if (start && end) return `${formatClock(start)} – ${formatClock(end)}`;
@@ -181,7 +185,7 @@ function TripRecord({ trip, onView }) {
           </span>
           <div className={styles.tripTypeCopy}>
             <b>{tripTypeLabel(trip)}</b>
-            <span>{scheduledRange(trip)}</span>
+            <span>{scheduledRange(trip, direction)}</span>
           </div>
         </div>
 
@@ -196,7 +200,7 @@ function TripRecord({ trip, onView }) {
         <div className={styles.recordCell}>
           <span className={styles.cellLabel}>Timing</span>
           <span className={styles.cellValue}>
-            Scheduled <b>{formatClock(scheduledStartValue(trip))}</b>
+            Scheduled <b>{scheduledRange(trip, direction)}</b>
           </span>
           <span className={styles.cellMeta}>Actual {childActualTime(trip, direction)}</span>
         </div>
@@ -394,7 +398,7 @@ export default function ParentTripHistory() {
 
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [appliedFilters, setAppliedFilters] = useState(DEFAULT_FILTERS);
-  const [yearId, setYearId] = useState("");
+  const [yearId, setYearId] = useState(UNSET_YEAR);
   const [sortOrder, setSortOrder] = useState("desc");
   const [pageSize, setPageSize] = useState(5);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -407,28 +411,43 @@ export default function ParentTripHistory() {
   const years = useMemo(() => yearOptionsFromApi(yearsData), [yearsData]);
 
   useEffect(() => {
-    if (!yearId && years.length) setYearId(defaultYearId(years));
+    if (yearId === UNSET_YEAR && years.length) setYearId(defaultYearId(years));
   }, [years, yearId]);
 
   useEffect(() => {
     setSelectedTrip(null);
+    setLastUpdated(null);
   }, [selectedChildId, yearId]);
 
   const selectedYear = years.find((year) => year.id === yearId) || null;
+  const activeScopeKey = selectedChild
+    ? `${selectedChild.student_id}:${selectedYear?.id || "all"}`
+    : "none";
   const fetchParams = academicFetchBounds(selectedYear);
 
   const { data, loading, error, refetch } = useApi(
-    () => selectedChild
-      ? tripsApi.getChildTripHistory(selectedChild.student_id, fetchParams)
-      : Promise.resolve(EMPTY_LIST),
-    [selectedChild?.student_id, fetchParams.from_date, fetchParams.to_date],
+    () => {
+      const scopeKey = activeScopeKey;
+      const request = selectedChild
+        ? tripsApi.getChildTripHistory(selectedChild.student_id, fetchParams)
+        : Promise.resolve(EMPTY_LIST);
+      return request.then((tripsForScope) => ({ scopeKey, trips: tripsForScope }));
+    },
+    [activeScopeKey, fetchParams.from_date, fetchParams.to_date],
   );
 
-  useEffect(() => {
-    if (data) setLastUpdated(new Date());
-  }, [data]);
+  const scopeMatches = Boolean(data) && data.scopeKey === activeScopeKey;
+  const dataReady = scopeMatches && !loading && !error;
+  const showLoading = loading || childrenLoading || (!error && !scopeMatches);
 
-  const trips = useMemo(() => normalizeTripList(data), [data]);
+  useEffect(() => {
+    if (scopeMatches && data) setLastUpdated(new Date());
+  }, [data, scopeMatches]);
+
+  const trips = useMemo(
+    () => (scopeMatches ? normalizeTripList(data.trips) : EMPTY_LIST),
+    [data, scopeMatches],
+  );
   const yearTrips = useMemo(
     () => trips.filter((trip) => tripInYear(trip, selectedYear)),
     [trips, selectedYear],
@@ -480,6 +499,20 @@ export default function ParentTripHistory() {
     setPageSize(5);
   }
 
+  function selectAcademicYearRange() {
+    const bounds = academicFetchBounds(selectedYear);
+    if (!bounds.from_date || !bounds.to_date) return;
+    const next = {
+      ...filters,
+      rangeKey: "custom",
+      from: bounds.from_date,
+      to: bounds.to_date,
+    };
+    setFilters(next);
+    setAppliedFilters(next);
+    setPageSize(5);
+  }
+
   function toggleDate(date) {
     setExpandedDates((current) => {
       const next = new Set(current);
@@ -490,7 +523,7 @@ export default function ParentTripHistory() {
   }
 
   async function exportPdf() {
-    if (exporting || !sortedTrips.length) return;
+    if (exporting || !dataReady || !sortedTrips.length) return;
     setExporting(true);
     try {
       const model = buildTripHistoryPdfModel({
@@ -509,7 +542,7 @@ export default function ParentTripHistory() {
   }
 
   function exportCsv() {
-    if (!sortedTrips.length) return;
+    if (!dataReady || !sortedTrips.length) return;
     const name = tripExportName(selectedChild, appliedFilters);
     downloadCsv(`${name}.csv`, csvRowsForTrips(sortedTrips));
     toast("Transport history CSV downloaded");
@@ -544,7 +577,7 @@ export default function ParentTripHistory() {
               <select
                 id="parent-trip-year"
                 className={styles.headerSelect}
-                value={yearId}
+                value={yearId === UNSET_YEAR ? "" : yearId}
                 onChange={(event) => setYearId(event.target.value)}
               >
                 <option value="">All years</option>
@@ -708,11 +741,11 @@ export default function ParentTripHistory() {
                 <option value="asc">Oldest First</option>
               </select>
             </label>
-            <Button variant="outline" onClick={exportCsv} disabled={!sortedTrips.length}>
+            <Button variant="outline" onClick={exportCsv} disabled={!dataReady || !sortedTrips.length}>
               <Download size={15} aria-hidden="true" />
               Export CSV
             </Button>
-            <Button variant="primary" onClick={exportPdf} loading={exporting} disabled={!sortedTrips.length}>
+            <Button variant="primary" onClick={exportPdf} loading={exporting} disabled={!dataReady || !sortedTrips.length}>
               <FileText size={15} aria-hidden="true" />
               {exporting ? "Exporting..." : "Export PDF"}
             </Button>
@@ -729,9 +762,9 @@ export default function ParentTripHistory() {
           </div>
         )}
 
-        {(loading || childrenLoading) && <LoadingState />}
+        {showLoading && <LoadingState />}
 
-        {!loading && !childrenLoading && !error && !selectedChild && (
+        {!showLoading && !error && dataReady && !selectedChild && (
           <div className={styles.emptyState}>
             <User size={26} aria-hidden="true" />
             <p className={styles.emptyTitle}>No transport history available.</p>
@@ -739,7 +772,7 @@ export default function ParentTripHistory() {
           </div>
         )}
 
-        {!loading && !childrenLoading && !error && selectedChild && !periodTrips.length && (
+        {!showLoading && !error && dataReady && selectedChild && !yearTrips.length && !periodTrips.length && (
           <div className={styles.emptyState}>
             <Bus size={26} aria-hidden="true" />
             <p className={styles.emptyTitle}>No transport history available.</p>
@@ -749,7 +782,20 @@ export default function ParentTripHistory() {
           </div>
         )}
 
-        {!loading && !childrenLoading && !error && periodTrips.length > 0 && !sortedTrips.length && (
+        {!showLoading && !error && dataReady && selectedChild && yearTrips.length > 0 && !periodTrips.length && (
+          <div className={styles.emptyState}>
+            <CalendarDays size={26} aria-hidden="true" />
+            <p className={styles.emptyTitle}>No trips in this date range.</p>
+            <p className={styles.emptyHint}>
+              This academic year has {yearTrips.length} recorded journeys, but none fall in {periodText}.
+            </p>
+            {selectedYear && (
+              <Button variant="outline" onClick={selectAcademicYearRange}>Use academic year dates</Button>
+            )}
+          </div>
+        )}
+
+        {!showLoading && !error && dataReady && periodTrips.length > 0 && !sortedTrips.length && (
           <div className={styles.emptyState}>
             <Search size={26} aria-hidden="true" />
             <p className={styles.emptyTitle}>No trips match your selected filters.</p>
@@ -758,7 +804,7 @@ export default function ParentTripHistory() {
           </div>
         )}
 
-        {!loading && !childrenLoading && !error && grouped.length > 0 && (
+        {!showLoading && !error && dataReady && grouped.length > 0 && (
           <div className={styles.tripGroups}>
             {grouped.map((group) => {
               const expanded = expandedDates.has(group.date);

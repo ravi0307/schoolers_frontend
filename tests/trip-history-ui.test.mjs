@@ -21,7 +21,10 @@ import {
   tripInYear,
   yearOptionsFromApi,
 } from "../src/utils/parentTripHistory.js";
-import { buildTripHistoryPdfModel } from "../src/utils/tripHistoryPdf.js";
+import { jsPDF } from "jspdf";
+import { buildTripHistoryPdfModel, downloadTripHistoryPdf } from "../src/utils/tripHistoryPdf.js";
+import { csvCell } from "../src/utils/csv.js";
+import { getUnicodeFontFamily, registerUnicodeFont } from "../src/utils/loadUnicodeFont.js";
 
 const source = (file) => fs.readFileSync(path.resolve(file), "utf8");
 
@@ -178,6 +181,14 @@ test("parent trip history shows scoped records, summaries, filters and a Leave-s
   }
 
   assert.match(page, /tripsApi\.getChildTripHistory\(selectedChild\.student_id, fetchParams\)/);
+  assert.match(page, /const UNSET_YEAR = "__unset__"/);
+  assert.match(page, /const scopeKey = activeScopeKey/);
+  assert.match(page, /scopeKey, trips: tripsForScope/);
+  assert.match(page, /scopeMatches \? normalizeTripList\(data\.trips\) : EMPTY_LIST/);
+  assert.match(page, /disabled=\{!dataReady \|\| !sortedTrips\.length\}/);
+  assert.match(page, /No trips in this date range\./);
+  assert.match(page, /Use academic year dates/);
+  assert.match(page, /scheduledRange\(trip, direction\)/);
   assert.match(page, /from "\.\/parentDrawerStyles"/);
   assert.equal((page.match(/role="dialog"/g) || []).length, 0, "Trip History must not implement a second drawer");
   assert.match(page, /<ParentDrawer[\s\S]*?footer=\{<Button variant="outline" onClick=\{closeDrawer\}>Close<\/Button>\}/s);
@@ -227,7 +238,9 @@ test("parent trip filters distinguish missing outcomes from confirmed misses", (
   const now = new Date(2026, 10, 20, 12, 0);
   const bounds = rangeBounds({ ...DEFAULT_FILTERS, rangeKey: "7" }, now);
 
-  assert.deepEqual(bounds, { from: "2026-11-13", to: "2026-11-20" });
+  assert.deepEqual(bounds, { from: "2026-11-14", to: "2026-11-20" });
+  assert.equal(tripInRange({ trip_date: "2026-11-13" }, bounds), false);
+  assert.equal(tripInRange({ trip_date: "2026-11-14" }, bounds), true);
   assert.equal(tripInRange(recorded, bounds), true);
   assert.equal(tripInRange(missing, bounds), false);
   assert.equal(matchesTripFilters(recorded, { ...DEFAULT_FILTERS, search: "bus-1" }, { from: "", to: "" }), true);
@@ -252,15 +265,23 @@ test("parent trip filters distinguish missing outcomes from confirmed misses", (
 });
 
 test("parent trip groups and sorts by persisted dates without inventing times", () => {
+  // Reverse API order so a passing test cannot rely on the input order.
   const trips = [
-    { trip_id: 2, trip_date: "2026-11-18" },
     { trip_id: 3, trip_date: "2026-11-20", scheduled_start_at: "08:00" },
     { trip_id: 1, trip_date: "2026-11-20", scheduled_start_at: "07:30" },
+    { trip_id: 2, trip_date: "2026-11-18" },
   ];
 
   assert.deepEqual(sortTrips(trips, "desc").map((trip) => trip.trip_id), [3, 1, 2]);
+  assert.deepEqual(sortTrips(trips, "asc").map((trip) => trip.trip_id), [2, 1, 3]);
   assert.deepEqual(groupTripsByDate(trips, "desc").map((group) => group.date), ["2026-11-20", "2026-11-18"]);
   assert.deepEqual(groupTripsByDate(trips, "asc").map((group) => group.date), ["2026-11-18", "2026-11-20"]);
+
+  const drops = [
+    { trip_id: 1, trip_date: "2026-11-20", direction: "drop", boarding_at: "2026-11-20T07:35:00", drop_at: "2026-11-20T15:52:00" },
+    { trip_id: 2, trip_date: "2026-11-20", direction: "drop", boarding_at: "2026-11-20T07:30:00", drop_at: "2026-11-20T16:10:00" },
+  ];
+  assert.deepEqual(sortTrips(drops, "desc").map((trip) => trip.trip_id), [2, 1]);
 });
 
 test("parent journey timeline only renders recorded events and stops", () => {
@@ -301,6 +322,53 @@ test("parent journey timeline only renders recorded events and stops", () => {
   assert.deepEqual(buildJourneyTimeline({ trip_date: "2026-11-20" }), []);
 });
 
+test("parent journey timeline orders recorded events by time and omits pending placeholders", () => {
+  const trip = {
+    trip_date: "2026-11-20",
+    scheduled_start_at: "07:30",
+    scheduled_drop_at: "16:00",
+    started_at: "2026-11-20T07:31:00",
+    stop_progress: [
+      { stop_name: "Library", arrived_at: "2026-11-20T07:35:00" },
+      { stop_name: "Post-drop stop", arrived_at: "2026-11-20T16:10:00" },
+      { stop_name: "Unvisited stop" },
+    ],
+    boarding_status: "picked",
+    boarding_at: "2026-11-20T07:45:00",
+    drop_status: "dropped",
+    drop_at: "2026-11-20T15:52:00",
+    ended_at: "2026-11-20T16:20:00",
+  };
+
+  assert.deepEqual(buildJourneyTimeline(trip).map((event) => event.key), [
+    "scheduled", "started", "stop-0", "pickup", "drop", "stop-1", "completed",
+  ]);
+
+  const pending = buildJourneyTimeline({
+    trip_date: "2026-11-20",
+    scheduled_start_at: "07:30",
+    boarding_status: "pending",
+    drop_status: "pending",
+    boarding_at: null,
+    drop_at: null,
+  });
+  assert.deepEqual(pending.map((event) => event.key), ["scheduled"]);
+  assert.ok(!pending.some((event) => event.label === "Pending"));
+});
+
+test("CSV cells neutralize spreadsheet formulas instead of only quoting them", () => {
+  assert.equal(csvCell("Route 1"), "Route 1");
+  assert.equal(csvCell("=1+1"), "'=1+1");
+  assert.equal(csvCell("+CMD"), "'+CMD");
+  assert.equal(csvCell("-CMD"), "'-CMD");
+  assert.equal(csvCell("@SUM(A1,A2)"), "\"'@SUM(A1,A2)\"");
+  assert.equal(csvCell("=SUM(1,2)"), "\"'=SUM(1,2)\"");
+  assert.equal(csvCell("=HYPERLINK(\"http://x\")"), "\"'=HYPERLINK(\"\"http://x\"\")\"");
+
+  const rows = csvRowsForTrips([{ trip_id: 1, trip_date: "2026-11-20", route_name: "=1+1" }]);
+  assert.equal(csvCell(rows[1][3]), "'=1+1");
+});
+
 test("parent exports and academic years stay scoped to the selected view", () => {
   const trip = { trip_id: 11, trip_date: "2026-11-20", status: "completed", boarding_status: "picked", direction: "pickup" };
   const rows = csvRowsForTrips([trip]);
@@ -316,9 +384,23 @@ test("parent exports and academic years stay scoped to the selected view", () =>
   assert.deepEqual(rows[0].slice(0, 3), ["Date", "Trip ID", "Type"]);
   assert.equal(rows[1][10], "Boarded");
   assert.equal(model.body.length, 1);
+  assert.deepEqual(model.head, rows[0]);
+  assert.equal(model.head.at(-1), "Journey Completed");
   assert.match(model.title, /Aarav Rao/);
   assert.match(model.subtitle, /Last 7 Days/);
   assert.match(model.filename, /^transport-history-aarav-rao-2026-11-20\.pdf$/);
+
+  const unicodeModel = buildTripHistoryPdfModel({
+    trips: [{ trip_id: 12, trip_date: "2026-11-20", route_name: "李明路" }],
+    child: { name: "李明" },
+  });
+  assert.match(unicodeModel.title, /李明/);
+  assert.equal(unicodeModel.body[0][3], "李明路");
+
+  const pdfSource = source("src/utils/tripHistoryPdf.js");
+  assert.match(pdfSource, /head: \[model\.head\]/);
+  assert.match(pdfSource, /await registerUnicodeFont\(doc\)/);
+  assert.match(pdfSource, /getUnicodeFontFamily\(\)/);
 
   const years = yearOptionsFromApi([
     { year_id: 7, name: "2026-27", start_date: "2026-04-01", end_date: "2027-03-31" },
@@ -329,6 +411,68 @@ test("parent exports and academic years stay scoped to the selected view", () =>
   assert.equal(defaultYearId(years, new Date(2026, 10, 15)), "7");
   assert.equal(tripInYear({ trip_date: "2026-03-31" }, years[1]), true);
   assert.equal(tripInYear({ trip_date: "2026-04-01" }, years[1]), false);
+});
+
+test("generated trip history PDF keeps every header and its matching data cell", async () => {
+  const originalFetch = globalThis.fetch;
+  const originalWarn = console.warn;
+  let captured = null;
+
+  globalThis.fetch = async () => ({ ok: false, status: 500 });
+  console.warn = () => {};
+
+  try {
+    const doc = new jsPDF({ unit: "pt", format: "a4", orientation: "landscape" });
+    doc.save = function captureSave(filename) {
+      captured = { filename, table: doc.lastAutoTable };
+      return doc;
+    };
+    const model = buildTripHistoryPdfModel({
+      trips: [{
+        trip_id: 12,
+        trip_date: "2026-11-20",
+        status: "completed",
+        direction: "drop",
+        route_name: "Route 9",
+        drop_status: "dropped",
+        drop_at: "2026-11-20T15:52:00",
+        ended_at: "2026-11-20T16:02:00",
+      }],
+      child: { name: "Aarav Rao" },
+      generatedAt: new Date(2026, 10, 20, 10, 0).toISOString(),
+    });
+
+    assert.equal(await downloadTripHistoryPdf(model, () => doc), true);
+    assert.ok(captured, "the PDF should be saved");
+    assert.equal(captured.filename, model.filename);
+    assert.equal(captured.table.columns.length, 17);
+    assert.equal(captured.table.head[0].raw.at(-1), "Journey Completed");
+    assert.equal(captured.table.body[0].raw.at(-1), "2026-11-20T16:02:00");
+    assert.equal(captured.table.body[0].raw[13], "Dropped");
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.warn = originalWarn;
+  }
+});
+
+test("Unicode PDF font registration covers bold headers and reports success", async () => {
+  const originalFetch = globalThis.fetch;
+  const fontBytes = new Uint8Array([0, 1, 2, 3]).buffer;
+  globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => fontBytes });
+  const calls = [];
+  const doc = {
+    addFileToVFS: (...args) => calls.push(["addFileToVFS", ...args]),
+    addFont: (...args) => calls.push(["addFont", ...args]),
+  };
+
+  try {
+    assert.equal(await registerUnicodeFont(doc), true);
+    assert.equal(getUnicodeFontFamily(), "NotoSansSC");
+    assert.deepEqual(calls.map((call) => call[0]), ["addFileToVFS", "addFont", "addFont"]);
+    assert.deepEqual(calls.slice(1).map((call) => call[3]), ["normal", "bold"]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("admin trip history exposes paginated summaries and detailed recorded activity", () => {

@@ -89,7 +89,9 @@ export function rangeBounds(filters, now = new Date()) {
   }
   const preset = DATE_RANGES.find((item) => item.key === String(filters.rangeKey));
   if (!preset?.days) return { from: "", to: "" };
-  return { from: daysAgoIso(preset.days, now), to: isoDay(now) };
+  // Presets are inclusive at both ends, so seven days means today plus the
+  // previous six calendar dates, not eight dates.
+  return { from: daysAgoIso(preset.days - 1, now), to: isoDay(now) };
 }
 
 export function rangeLabel(filters, now = new Date()) {
@@ -287,6 +289,28 @@ function firstValue(...values) {
   return values.find((value) => value !== null && value !== undefined && value !== "");
 }
 
+/**
+ * A comparable timestamp for API values that may be a full ISO timestamp or a
+ * clock-only schedule. Clock-only values are anchored to the trip date so
+ * same-day trips sort by their recorded time instead of collapsing to epoch.
+ */
+function parseTemporalValue(value, baseDate = null) {
+  if (value === null || value === undefined || value === "") return null;
+  const text = String(value);
+  const timeOnly = text.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+  if (timeOnly) {
+    const hours = Number(timeOnly[1]);
+    const minutes = Number(timeOnly[2]);
+    const seconds = Number(timeOnly[3] || 0);
+    if (hours > 23 || minutes > 59 || seconds > 59) return null;
+    const date = baseDate || new Date();
+    return new Date(date.getFullYear(), date.getMonth(), date.getDate(), hours, minutes, seconds).getTime();
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return parseCalendarDate(text)?.getTime() ?? null;
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed.getTime();
+}
+
 export function scheduledStartValue(trip) {
   return firstValue(
     trip?.scheduled_start_at,
@@ -310,15 +334,14 @@ export function scheduledEndValue(trip) {
 }
 
 function sortTimeValue(trip) {
-  const date = new Date(
-    firstValue(
-      trip?.boarding_at || trip?.drop_at,
-      trip?.started_at,
-      scheduledStartValue(trip),
-      tripDateIso(trip),
-    ) || 0,
-  );
-  return Number.isNaN(date.getTime()) ? 0 : date.getTime();
+  const baseDate = parseCalendarDate(tripDateIso(trip));
+  const actual = trip?.direction === "drop"
+    ? firstValue(trip?.drop_at, trip?.boarding_at, trip?.started_at)
+    : firstValue(trip?.boarding_at, trip?.drop_at, trip?.started_at);
+  const schedule = trip?.direction === "drop"
+    ? firstValue(scheduledEndValue(trip), scheduledStartValue(trip))
+    : firstValue(scheduledStartValue(trip), scheduledEndValue(trip));
+  return parseTemporalValue(firstValue(actual, schedule, tripDateIso(trip)), baseDate) ?? 0;
 }
 
 export function sortTrips(trips, order = "desc") {
@@ -363,6 +386,48 @@ function recordedStops(trip) {
   });
 }
 
+function isRecordedOutcome(status) {
+  return status !== null && status !== undefined && status !== "" && status !== "pending";
+}
+
+/** Keep outcome-only entries in a defined slot while timestamped events move by time. */
+function orderJourneyEvents(events, baseDate) {
+  const entries = events.map((event, index) => ({
+    event,
+    index,
+    anchor: event.actual
+      ? parseTemporalValue(event.actual, baseDate)
+      : event.key === "scheduled" || event.key.startsWith("stop-")
+        ? parseTemporalValue(event.scheduled, baseDate)
+        : null,
+  }));
+  const anchors = entries.map((entry) => entry.anchor);
+  entries.forEach((entry, index) => {
+    if (entry.anchor !== null) return;
+    let previous = null;
+    for (let cursor = index - 1; cursor >= 0; cursor -= 1) {
+      if (anchors[cursor] !== null) {
+        previous = anchors[cursor];
+        break;
+      }
+    }
+    let next = null;
+    for (let cursor = index + 1; cursor < entries.length; cursor += 1) {
+      if (anchors[cursor] !== null) {
+        next = anchors[cursor];
+        break;
+      }
+    }
+    if (previous !== null && next !== null) entry.anchor = (previous + next) / 2;
+    else if (previous !== null) entry.anchor = previous + 1;
+    else if (next !== null) entry.anchor = next - 1;
+    else entry.anchor = entry.index;
+  });
+  return entries
+    .sort((left, right) => left.anchor - right.anchor || left.index - right.index)
+    .map(({ event }) => event);
+}
+
 export function buildJourneyTimeline(trip) {
   const recorded = (...values) => firstValue(...values) ?? null;
   const scheduledStart = recorded(scheduledStartValue(trip));
@@ -401,7 +466,7 @@ export function buildJourneyTimeline(trip) {
       tone: "success",
     });
   }
-  if (boardingStatus !== null || boardingAt) {
+  if (isRecordedOutcome(boardingStatus) || boardingAt) {
     events.push({
       key: "pickup",
       title: "Child Pickup",
@@ -425,7 +490,7 @@ export function buildJourneyTimeline(trip) {
     });
   });
 
-  if (dropStatus !== null || dropAt) {
+  if (isRecordedOutcome(dropStatus) || dropAt) {
     events.push({
       key: "drop",
       title: "Child Drop",
@@ -447,7 +512,7 @@ export function buildJourneyTimeline(trip) {
       tone: trip?.cancelled_at && !trip?.ended_at ? "danger" : "success",
     });
   }
-  return events;
+  return orderJourneyEvents(events, parseCalendarDate(tripDateIso(trip)));
 }
 
 function textValue(...values) {

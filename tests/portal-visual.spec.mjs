@@ -7,6 +7,9 @@ import { expect, test } from "@playwright/test";
 const outputDir = path.join(os.tmpdir(), "schoolers-portal-ui-visuals");
 const screenshotWidths = new Set([390, 768, 1440]);
 const viewportWidths = [360, 390, 768, 1024, 1440];
+// Trip-history fixtures are anchored so the six journeys always sit inside the
+// fixed 2026-27 academic year, independent of the day the suite is run.
+const TRIP_FIXTURE_DATE = new Date("2026-11-26T00:00:00");
 const screens = [
   { role: "parent", path: "/parent/home" },
   { role: "parent", path: "/parent/vehicle-status" },
@@ -95,6 +98,11 @@ async function installApiFixtures(context, role) {
       date.setDate(date.getDate() + days);
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     };
+    const tripIso = (days) => {
+      const date = new Date(TRIP_FIXTURE_DATE);
+      date.setDate(date.getDate() + days);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
 
     if (pathname.includes("/timetable/class/1/day")) {
       body = {
@@ -139,46 +147,46 @@ async function installApiFixtures(context, role) {
     } else if (pathname.endsWith("/trips/children/10")) {
       body = [
         {
-          trip_id: 501, trip_date: shiftIso(-1), direction: "pickup", status: "completed",
+          trip_id: 501, trip_date: tripIso(-1), direction: "pickup", status: "completed",
           route_name: "Route 1", vehicle: "BUS-101", driver_name: "Sunil Kumar",
           scheduled_pickup_at: "07:30", scheduled_drop_at: "15:45",
-          started_at: `${shiftIso(-1)}T07:28:00`, ended_at: `${shiftIso(-1)}T16:02:00`,
-          boarding_stop_name: "MG Road", boarding_status: "picked", boarding_at: `${shiftIso(-1)}T07:35:00`,
-          drop_stop_name: "School Gate", drop_status: "dropped", drop_at: `${shiftIso(-1)}T15:52:00`,
-          stop_progress: [{ stop_name: "Central Park", arrived_at: `${shiftIso(-1)}T07:48:00` }],
+          started_at: `${tripIso(-1)}T07:28:00`, ended_at: `${tripIso(-1)}T16:02:00`,
+          boarding_stop_name: "MG Road", boarding_status: "picked", boarding_at: `${tripIso(-1)}T07:35:00`,
+          drop_stop_name: "School Gate", drop_status: "dropped", drop_at: `${tripIso(-1)}T15:52:00`,
+          stop_progress: [{ stop_name: "Central Park", arrived_at: `${tripIso(-1)}T07:48:00` }],
         },
         {
-          trip_id: 502, trip_date: shiftIso(-1), direction: "drop", status: "completed",
+          trip_id: 502, trip_date: tripIso(-1), direction: "drop", status: "completed",
           route_name: "Route 1", vehicle: "BUS-101", driver_name: "Sunil Kumar",
           scheduled_pickup_at: "07:30", scheduled_drop_at: "15:45",
-          started_at: `${shiftIso(-1)}T07:28:00`, ended_at: `${shiftIso(-1)}T16:02:00`,
-          boarding_stop_name: "MG Road", boarding_status: "picked", boarding_at: `${shiftIso(-1)}T07:35:00`,
+          started_at: `${tripIso(-1)}T07:28:00`, ended_at: `${tripIso(-1)}T16:02:00`,
+          boarding_stop_name: "MG Road", boarding_status: "picked", boarding_at: `${tripIso(-1)}T07:35:00`,
           drop_stop_name: "School Gate", drop_status: "drop_not_recorded", drop_at: null,
         },
         {
-          trip_id: 503, trip_date: shiftIso(-3), direction: "pickup", status: "completed",
+          trip_id: 503, trip_date: tripIso(-3), direction: "pickup", status: "completed",
           route_name: "Route 2", vehicle: "BUS-204", driver_name: "Anil Verma",
           scheduled_pickup_at: "08:00", scheduled_drop_at: "16:00",
-          started_at: `${shiftIso(-3)}T08:02:00`, ended_at: `${shiftIso(-3)}T16:15:00`,
+          started_at: `${tripIso(-3)}T08:02:00`, ended_at: `${tripIso(-3)}T16:15:00`,
           boarding_stop_name: "Lake View", boarding_status: "did_not_board", boarding_at: null,
           drop_stop_name: "School Gate", drop_status: "pending", drop_at: null,
         },
         {
-          trip_id: 504, trip_date: shiftIso(-8), direction: "drop", status: "completed",
+          trip_id: 504, trip_date: tripIso(-8), direction: "drop", status: "completed",
           route_name: "Route 1", vehicle: "BUS-101", driver_name: "Sunil Kumar",
           scheduled_pickup_at: "07:30", scheduled_drop_at: "15:45",
-          boarding_status: "picked", boarding_at: `${shiftIso(-8)}T07:33:00`,
-          drop_status: "dropped", drop_at: `${shiftIso(-8)}T15:50:00`,
+          boarding_status: "picked", boarding_at: `${tripIso(-8)}T07:33:00`,
+          drop_status: "dropped", drop_at: `${tripIso(-8)}T15:50:00`,
         },
         {
-          trip_id: 505, trip_date: shiftIso(-15), direction: "pickup", status: "cancelled",
+          trip_id: 505, trip_date: tripIso(-15), direction: "pickup", status: "cancelled",
           route_name: "Route 3", vehicle: "BUS-305", driver_name: "Rakesh Iyer",
-          scheduled_pickup_at: "07:45", cancelled_at: `${shiftIso(-15)}T06:50:00`,
+          scheduled_pickup_at: "07:45", cancelled_at: `${tripIso(-15)}T06:50:00`,
         },
         {
-          trip_id: 506, trip_date: shiftIso(-40), direction: "drop", status: "in_progress",
+          trip_id: 506, trip_date: tripIso(-40), direction: "drop", status: "in_progress",
           route_name: "Route 2", vehicle: "BUS-204", driver_name: "Anil Verma",
-          scheduled_drop_at: "16:00", started_at: `${shiftIso(-40)}T15:58:00`,
+          scheduled_drop_at: "16:00", started_at: `${tripIso(-40)}T15:58:00`,
           drop_stop_name: "School Gate", drop_status: "pending",
         },
       ];
@@ -349,6 +357,7 @@ test("parent trip history renders recorded journeys and reuses the Leave details
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await authenticate(context, "parent");
   const page = await context.newPage();
+  await page.clock.setFixedTime(new Date("2026-11-26T12:00:00Z"));
   await page.goto(`${baseURL}/parent/trips`, { waitUntil: "networkidle" });
 
   await expect(page.getByRole("heading", { name: "Transport History", level: 1 })).toBeVisible();
@@ -358,6 +367,13 @@ test("parent trip history renders recorded journeys and reuses the Leave details
   await expect(page.getByText("6 recorded journeys")).toBeVisible();
   await expect(page.getByText("Showing 1–5 of 6 trips")).toBeVisible();
   await page.screenshot({ path: path.join(outputDir, "parent-trip-history-main-1440.png"), fullPage: true });
+
+  const yearSelect = page.getByRole("combobox", { name: "Academic Year" });
+  await yearSelect.selectOption("");
+  await expect(yearSelect).toHaveValue("");
+  await expect(page.getByText("6 recorded journeys")).toBeVisible();
+  await yearSelect.selectOption("1");
+  await expect(yearSelect).toHaveValue("1");
 
   await page.getByRole("combobox", { name: "Trip Status" }).selectOption("cancelled");
   await page.getByRole("button", { name: "Apply Filters" }).click();

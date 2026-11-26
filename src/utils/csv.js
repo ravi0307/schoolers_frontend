@@ -19,12 +19,13 @@
  */
 export function csvCell(value) {
   const text = value === null || value === undefined ? "" : String(value);
-  // Protect against CSV formula injection
-  const formulaChars = /^[@=+\-]/;
-  const needsQuote = /[",\r\n]/.test(text) || formulaChars.test(text);
+  // Prefix formula-like values with a single quote so spreadsheets treat them
+  // as text. Quoting alone does not neutralize a formula.
+  const formulaChars = /^[=+\-@\t\r]/;
   const escaped = text.replaceAll('"', '""');
-  if (needsQuote) return `"${escaped}"`;
-  return escaped;
+  const safe = formulaChars.test(text) ? `'${escaped}` : escaped;
+  if (/[",\r\n]/.test(text)) return `"${safe}"`;
+  return safe;
 }
 
 /**

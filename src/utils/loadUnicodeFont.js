@@ -6,7 +6,6 @@
  */
 
 const UNICODE_FONT_URL = "https://fonts.gstatic.com/s/notosanssc/v41/k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYw.ttf";
-const FONT_NAME = "NotoSansSC";
 const FONT_FAMILY = "NotoSansSC";
 
 let unicodeFontPromise = null;
@@ -39,24 +38,25 @@ export async function fetchUnicodeFont() {
  * Must be called before using the font for text rendering.
  * 
  * @param {import('jspdf').jsPDF} doc - The jsPDF document instance
- * @returns {Promise<void>}
+ * @returns {Promise<boolean>} whether the Unicode font was registered
  */
 export async function registerUnicodeFont(doc) {
   try {
     const fontBuffer = await fetchUnicodeFont();
     const fontBase64 = arrayBufferToBase64(fontBuffer);
-    
+
     // Add font to virtual file system
     doc.addFileToVFS(`${FONT_FAMILY}.ttf`, fontBase64);
-    
-    // Register the font with jsPDF
+
+    // Register both styles so bold table headers keep the same glyph coverage.
     doc.addFont(`${FONT_FAMILY}.ttf`, FONT_FAMILY, "normal");
-    
-    return;
+    doc.addFont(`${FONT_FAMILY}.ttf`, FONT_FAMILY, "bold");
+
+    return true;
   } catch (error) {
-    // If font loading fails, fall back to Helvetica
-    // (which won't render CJK characters properly, but won't break)
+    // If font loading fails, callers fall back to Helvetica.
     console.warn("Font loading failed, using default Helvetica:", error);
+    return false;
   }
 }
 
