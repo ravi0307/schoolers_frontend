@@ -58,7 +58,7 @@ const NAV = [
     icon: Bus,
     items: [
       { to: "/parent/vehicle-status", icon: Activity, label: "Vehicle Status" },
-      { to: "/parent/trips", icon: History, label: "Transport History" },
+      { to: "/parent/trips", icon: History, label: "Trip History" },
     ],
   },
   {
