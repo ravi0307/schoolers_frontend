@@ -462,14 +462,44 @@ test("parent timetable page shows the selected child's class week", () => {
   assertContains("src/pages/parent/ParentTimetable.jsx", [
     /useParentContext/,
     /selectedChild\?\.class_id/,
-    /timetableApi\.classTimetableWeek\(classId, weekStart\)/,
+    /\.classTimetableWeek\(classId, weekStart\)/,
     /mergeWeekColumns\(buildWeekColumns\(weekStart\), week\)/,
     /TimetableWeekHeader/,
-    /TimetableWeekToolbar/,
+    /<TimetableWeekToolbar\b/,
     /No timetable has been published for this class yet\./,
   ]);
   const shell = source("src/components/layout/ParentShell.jsx");
   assert.match(shell, /to: "\/parent\/timetable"/, "ParentShell lacks the Timetable tab");
+});
+
+test("parent timetable review fixes keep scope, breaks, views and PDF aligned", () => {
+  const page = source("src/pages/parent/ParentTimetable.jsx");
+  const styles = source("src/pages/parent/ParentTimetable.module.css");
+  const datePicker = source("src/components/ui/DatePicker.jsx");
+  for (const token of [
+    "const timetableScope = `${classId}:${weekStart}`;",
+    "weekResult?.scope === timetableScope",
+    "if (column.isHoliday && !entry.is_holiday_override) return;",
+    "isHolidayOverride: Boolean(column.isHoliday && entry.is_holiday_override)",
+    "const breakPeriodIds = useMemo(() => {",
+    "if (breakPeriodIds.has(String(lesson.entry.period_id))) return;",
+    "(lesson.date === todayIso && lesson.endMinutes <= nowMinutes)",
+    "formatWeekRangeLabel(weekStart, visibleColumns.length)",
+    "entryTimeLabel: (entry, periodId) => {",
+    "periodLabel: (periodId) => {",
+    "setExportError(\"Could not export the timetable PDF. Please try again.\");",
+    "role=\"group\" aria-label=\"Timetable view\"",
+    "aria-pressed={view === \"week\"}",
+    "triggerLabel=\"Open week calendar\"",
+    "tabIndex={-1}",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required`);
+  }
+  assert.match(styles, /\.weekRange :global\(\[data-date-picker-root\]\) > button \{[\s\S]*opacity: 0/);
+  assert.ok(!/display:\s*none/.test(
+    styles.match(/\.weekRange :global\(\[data-date-picker-root\]\) > button \{[\s\S]*?\}/)?.[0] || ""
+  ), "the date picker trigger must remain keyboard reachable");
+  assert.match(datePicker, /triggerLabel = "Open calendar"/);
 });
 
 test("parent home lays out the timetable, performance and leave panels beside announcements and notifications", () => {

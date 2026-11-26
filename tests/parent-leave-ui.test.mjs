@@ -58,7 +58,10 @@ test("leave filters and pagination are backed by the scoped API", () => {
   assert.equal((page.match(/<DatePicker\b/g) || []).length, 4);
 
   // Fallback years must be April–March so Jan–Mar leaves stay in their own filter.
-  assert.ok(page.includes("from.getMonth() < 3 ? from.getFullYear() - 1 : from.getFullYear()"));
+  assert.ok(page.includes("function academicStartYear(date)"));
+  assert.ok(page.includes("return date.getMonth() < 3 ? date.getFullYear() - 1 : date.getFullYear();"));
+  assert.ok(page.includes("const to = parseDate(leave?.to_date) || from;"));
+  assert.ok(page.includes("const lastYear = Math.max(firstYear, academicStartYear(to));"));
   assert.ok(page.includes("start_date: `${startYear}-04-01`"));
 });
 
@@ -105,6 +108,34 @@ test("validation, attachment limits and review fields stay honest", () => {
   assert.ok(page.includes("leave.reviewed_by || \"—\""));
   assert.ok(page.includes("leave.review_remark &&"));
   assert.ok(page.includes("No decision recorded yet"));
+});
+
+test("review fixes keep child identity, uploads and calendar honest", () => {
+  for (const token of [
+    "function leaveBelongsToChild(leave, child, kids)",
+    "function childForLeave(leave, kids, fallback = null)",
+    "String(leave.student_id) === String(child.student_id)",
+    "event.target.value === \"\" ? \"\" : Number(event.target.value)",
+    "String(kid.student_id) === String(form.studentId)",
+    "leaveBelongsToChild(leave, student, childList)",
+    "const requestDrawerClose = useCallback(() => {",
+    "if (!submitting) closeDrawer();",
+    "uploadGeneration.current += 1;",
+    "onCloseRef.current();",
+    "const drawerLeave = useMemo(",
+    "String(leave.leave_id) === String(drawer.leaveId)",
+    "This request is no longer available in the leave history.",
+    "The school receives only the selected dates. Half Day is a preview",
+    "selectedYear ? selectedYear.label : \"All years\"",
+    "across all years",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required`);
+  }
+
+  assert.ok(page.includes("<table className={styles.calendarGrid}"));
+  assert.ok(page.includes("const priority = { Pending: 1, Approved: 2 };"));
+  assert.ok(!page.includes("calendarLeaveCancelled"), "cancelled leave is not an active marker");
+  assert.match(css, /\.calendarGrid\s*\{[\s\S]*border-collapse/);
 });
 
 test("status colours and responsive drawer widths use tokens", () => {

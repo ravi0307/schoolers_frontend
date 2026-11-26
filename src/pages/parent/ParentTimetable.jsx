@@ -217,6 +217,8 @@ function TimetableWeekToolbar({ weekStart, onChange, busy, isCurrentWeek }) {
           value={pickerValue}
           onChange={(event) => onPickDate(event.target.value)}
           aria-label="Jump to week"
+          triggerLabel="Open week calendar"
+          tabIndex={-1}
           disabled={busy}
         />
       </label>
@@ -255,6 +257,7 @@ export default function ParentTimetable() {
   const [weekStart, setWeekStart] = useState(() => startOfWeekIso());
   const [now, setNow] = useState(() => new Date());
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [yearId, setYearId] = useState("");
   const [view, setView] = useState("week");
   const [activeDay, setActiveDay] = useState("");
@@ -275,10 +278,19 @@ export default function ParentTimetable() {
   const previousWeekStart = shiftWeekIso(weekStart, -1);
   const previousWeekEnd = addDaysIso(weekStart, -1);
 
-  const { data: week, loading, error } = useApi(
-    () => (classId ? timetableApi.classTimetableWeek(classId, weekStart) : Promise.resolve(null)),
+  // Tag each response so a failed request for another class/week cannot leave
+  // the previous week's data feeding the dashboard, upcoming list or PDF.
+  const timetableScope = `${classId}:${weekStart}`;
+  const { data: weekResult, loading, error } = useApi(
+    () =>
+      classId
+        ? timetableApi
+            .classTimetableWeek(classId, weekStart)
+            .then((result) => ({ scope: timetableScope, week: result }))
+        : Promise.resolve({ scope: timetableScope, week: null }),
     [classId, weekStart]
   );
+  const week = weekResult?.scope === timetableScope ? weekResult.week : null;
 
   const weekColumns = useMemo(
     () => mergeWeekColumns(buildWeekColumns(weekStart), week),
@@ -339,6 +351,10 @@ export default function ParentTimetable() {
 
     weekColumns.forEach((column, dayIndex) => {
       column.entries.forEach((entry, index) => {
+        // On a holiday, only explicit override entries actually run. Regular
+        // rows stay on the admin board as paused and must not reach the parent
+        // dashboard, upcoming list or schedule-updates panel.
+        if (column.isHoliday && !entry.is_holiday_override) return;
         const [start, end] = resolveEntryTimes(entry, periodById);
         const startMinutes = minutesFromTime(start);
         const endMinutes = minutesFromTime(end);
@@ -361,6 +377,7 @@ export default function ParentTimetable() {
           endMinutes,
           baseStart: baseStart || null,
           baseEnd: baseEnd || null,
+          isHolidayOverride: Boolean(column.isHoliday && entry.is_holiday_override),
           subject: entry.subject_id
             ? subjectNames.get(String(entry.subject_id)) || `Subject #${entry.subject_id}`
             : "Unassigned",
@@ -417,13 +434,35 @@ export default function ParentTimetable() {
       ) || null;
 
     const hoursSource = isCurrentWeek && todayLessons.length ? todayLessons : weekLessons;
-    const schoolStart = hoursSource[0]?.start || null;
-    const schoolEnd = hoursSource[hoursSource.length - 1]?.end || null;
+    const bounds = hoursSource.reduce(
+      (result, lesson) => ({
+        start:
+          result.startMinutes == null || lesson.startMinutes < result.startMinutes
+            ? lesson.start
+            : result.start,
+        startMinutes:
+          result.startMinutes == null || lesson.startMinutes < result.startMinutes
+            ? lesson.startMinutes
+            : result.startMinutes,
+        end:
+          result.endMinutes == null || lesson.endMinutes > result.endMinutes
+            ? lesson.end
+            : result.end,
+        endMinutes:
+          result.endMinutes == null || lesson.endMinutes > result.endMinutes
+            ? lesson.endMinutes
+            : result.endMinutes,
+      }),
+      { start: null, startMinutes: null, end: null, endMinutes: null }
+    );
+    const schoolStart = bounds.start;
+    const schoolEnd = bounds.end;
 
-    const breakSource =
-      isCurrentWeek && todayBreakLessons.length
-        ? todayBreakLessons
-        : weekLessons.filter((lesson) => !lesson.entry.subject_id);
+    // In the current week, today's breaks are authoritative even when today
+    // has no break at all; other weeks still summarise the whole week.
+    const breakSource = isCurrentWeek
+      ? todayBreakLessons
+      : weekLessons.filter((lesson) => !lesson.entry.subject_id);
     const seen = new Set();
     const breaks = [];
     breakSource.forEach((lesson) => {
@@ -501,6 +540,22 @@ export default function ParentTimetable() {
           ? "warn"
           : "bad";
 
+  // A routine break is a period whose visible entries are all subject-less.
+  // Computing it once keeps the grid, updates panel and PDF in agreement.
+  const breakPeriodIds = useMemo(() => {
+    const byPeriod = new Map();
+    weekLessons.forEach((lesson) => {
+      const id = String(lesson.entry.period_id);
+      if (!byPeriod.has(id)) byPeriod.set(id, []);
+      byPeriod.get(id).push(lesson);
+    });
+    return new Set(
+      [...byPeriod.entries()]
+        .filter(([, items]) => items.length > 0 && items.every((item) => !item.entry.subject_id))
+        .map(([id]) => id)
+    );
+  }, [weekLessons]);
+
   // Real schedule changes: a slot moved away from its shared period row, or a
   // slot that exists but has no lesson assigned to it.
   const scheduleUpdates = useMemo(() => {
@@ -508,6 +563,8 @@ export default function ParentTimetable() {
 
     weekLessons.forEach((lesson) => {
       if (!lesson.entry.subject_id) {
+        // Scheduled breaks are expected; they are not schedule changes.
+        if (breakPeriodIds.has(String(lesson.entry.period_id))) return;
         updates.push({
           key: lesson.key,
           type: "unassigned",
@@ -534,7 +591,7 @@ export default function ParentTimetable() {
     });
 
     return updates.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-  }, [weekLessons]);
+  }, [weekLessons, breakPeriodIds]);
 
   // The next lessons that will actually run, in chronological order.
   const upcomingAll = useMemo(
@@ -575,6 +632,7 @@ export default function ParentTimetable() {
         start,
         end,
         startMinutes: minutesFromTime(start),
+        timeLabel: String(period.period_time || ""),
       });
     });
 
@@ -586,6 +644,7 @@ export default function ParentTimetable() {
         start: lesson.start,
         end: lesson.end,
         startMinutes: lesson.startMinutes,
+        timeLabel: `${displayTime(lesson.start)} - ${displayTime(lesson.end)}`,
       });
     });
 
@@ -596,17 +655,12 @@ export default function ParentTimetable() {
           (a.startMinutes ?? Number.MAX_SAFE_INTEGER) -
           (b.startMinutes ?? Number.MAX_SAFE_INTEGER)
       )
-      .map((row, index) => {
-        const entries = weekLessons.filter(
-          (lesson) => String(lesson.entry.period_id) === row.id
-        );
-        return {
-          ...row,
-          no: index + 1,
-          isBreak: entries.length > 0 && entries.every((lesson) => !lesson.entry.subject_id),
-        };
-      });
-  }, [periods, weekLessons]);
+      .map((row, index) => ({
+        ...row,
+        no: index + 1,
+        isBreak: breakPeriodIds.has(row.id),
+      }));
+  }, [periods, weekLessons, breakPeriodIds]);
 
   useEffect(() => {
     setActiveDay((current) => {
@@ -726,7 +780,7 @@ export default function ParentTimetable() {
                   (item) => String(item.period_id) === row.id
                 );
 
-                if (column.isHoliday) {
+                if (column.isHoliday && !entry?.is_holiday_override) {
                   return (
                     <td
                       key={column.day}
@@ -793,13 +847,16 @@ export default function ParentTimetable() {
                     <span
                       className={`${styles.subjectChip} ${subjectToneClass(entry.subject_id)} ${
                         isLive ? styles.chipLive : ""
-                      }`}
-                      title={`${subject} · ${compactClockRange(entryStart, entryEnd)}${
+                      } ${entry.is_holiday_override ? styles.overrideChip : ""}`}
+                      title={`${subject}${entry.is_holiday_override ? " · Extra class" : ""} · ${compactClockRange(entryStart, entryEnd)}${
                         teacher ? ` · ${teacher}` : ""
                       }`}
                     >
                       <Icon aria-hidden="true" className={styles.chipIcon} />
                       <span className={styles.chipText}>{subject}</span>
+                      {entry.is_holiday_override && (
+                        <span className={styles.overrideMarker}>Extra</span>
+                      )}
                       {isLive && <span className={styles.liveDot} aria-label="Happening now" />}
                     </span>
                   </td>
@@ -840,67 +897,79 @@ export default function ParentTimetable() {
           })}
         </div>
 
-        {activeColumn.isHoliday ? (
-          <EmptyState>{activeColumn.holidayName || "The school is closed on this day."}</EmptyState>
+        {activeDayLessons.length === 0 && !activeColumn.isHoliday ? (
+          <EmptyState>No timetable has been published for this class yet.</EmptyState>
         ) : activeDayLessons.length === 0 ? (
-          <EmptyState>No classes scheduled for this day.</EmptyState>
+          <EmptyState>{activeColumn.holidayName || "The school is closed on this day."}</EmptyState>
         ) : (
-          <ol className={styles.dailyList}>
-            {activeDayLessons.map((lesson) => {
-              const isDone =
-                lesson.entry.subject_id &&
-                (lesson.date < todayIso || lesson.endMinutes <= nowMinutes);
-              const isLive =
-                lesson.entry.subject_id &&
-                lesson.date === todayIso &&
-                lesson.startMinutes <= nowMinutes &&
-                nowMinutes < lesson.endMinutes;
-              const state = !lesson.entry.subject_id
-                ? "break"
-                : isLive
-                  ? "live"
-                  : isDone
-                    ? "done"
-                    : "upcoming";
-              const SubjectIcon = lesson.entry.subject_id
-                ? subjectIcon(lesson.subject)
-                : Coffee;
+          <>
+            {activeColumn.isHoliday && (
+              <p className={styles.holidayNotice}>
+                {activeColumn.holidayName || "Holiday"} · showing scheduled extra classes only.
+              </p>
+            )}
+            <ol className={styles.dailyList}>
+              {activeDayLessons.map((lesson) => {
+                const isDone =
+                  lesson.entry.subject_id &&
+                  (lesson.date < todayIso ||
+                    (lesson.date === todayIso && lesson.endMinutes <= nowMinutes));
+                const isLive =
+                  lesson.entry.subject_id &&
+                  lesson.date === todayIso &&
+                  lesson.startMinutes <= nowMinutes &&
+                  nowMinutes < lesson.endMinutes;
+                const state = !lesson.entry.subject_id
+                  ? "break"
+                  : isLive
+                    ? "live"
+                    : isDone
+                      ? "done"
+                      : "upcoming";
+                const SubjectIcon = lesson.entry.subject_id
+                  ? subjectIcon(lesson.subject)
+                  : Coffee;
 
-              return (
-                <li key={lesson.key} className={styles.dailyRow}>
-                  <span className={styles.dailyTime}>
-                    {compactClockRange(lesson.start, lesson.end)}
-                  </span>
-                  <span className={styles.dailySubject}>
-                    <span
-                      className={`${styles.subjectChip} ${
-                        lesson.entry.subject_id
-                          ? subjectToneClass(lesson.entry.subject_id)
-                          : styles.breakChip
-                      }`}
-                    >
-                      <SubjectIcon aria-hidden="true" className={styles.chipIcon} />
-                      <span className={styles.chipText}>
-                        {lesson.entry.subject_id
-                          ? lesson.subject
-                          : breakTitle(lesson.start)}
+                return (
+                  <li key={lesson.key} className={styles.dailyRow}>
+                    <span className={styles.dailyTime}>
+                      {compactClockRange(lesson.start, lesson.end)}
+                    </span>
+                    <span className={styles.dailySubject}>
+                      <span
+                        className={`${styles.subjectChip} ${
+                          lesson.entry.subject_id
+                            ? subjectToneClass(lesson.entry.subject_id)
+                            : styles.breakChip
+                        } ${lesson.isHolidayOverride ? styles.overrideChip : ""}`}
+                        title={`${lesson.subject}${lesson.isHolidayOverride ? " · Extra class" : ""} · ${compactClockRange(lesson.start, lesson.end)}${
+                          lesson.teacher ? ` · ${lesson.teacher}` : ""
+                        }`}
+                      >
+                        <SubjectIcon aria-hidden="true" className={styles.chipIcon} />
+                        <span className={styles.chipText}>
+                          {lesson.entry.subject_id ? lesson.subject : breakTitle(lesson.start)}
+                        </span>
+                        {lesson.isHolidayOverride && (
+                          <span className={styles.overrideMarker}>Extra</span>
+                        )}
                       </span>
                     </span>
-                  </span>
-                  <span className={styles.dailyTeacher}>{lesson.teacher || "—"}</span>
-                  <span className={styles.statusPill} data-state={state}>
-                    {state === "break"
-                      ? "Break"
-                      : state === "live"
-                        ? "Now"
-                        : state === "done"
-                          ? "Done"
-                          : "Upcoming"}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
+                    <span className={styles.dailyTeacher}>{lesson.teacher || "—"}</span>
+                    <span className={styles.statusPill} data-state={state}>
+                      {state === "break"
+                        ? "Break"
+                        : state === "live"
+                          ? "Now"
+                          : state === "done"
+                            ? "Done"
+                            : "Upcoming"}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </>
         )}
       </div>
     );
@@ -917,35 +986,46 @@ export default function ParentTimetable() {
   };
 
   const handleExportPdf = async () => {
-    if (!weekColumns.length) return;
+    if (!visibleColumns.length) return;
 
-    const periodRowsForPdf = [...(periods || [])]
-      .sort((a, b) => String(a.period_time || "").localeCompare(String(b.period_time || "")))
-      .map((period, index) => ({
-        period_id: period.period_id,
-        period_no: index + 1,
-        period_time: period.period_time || "",
-      }));
-
+    // Reuse the screen's period rows and numbering so the PDF matches the grid.
+    const periodRowsForPdf = periodRows.map((row) => ({
+      period_id: row.id,
+      period_no: row.no,
+      period_time: row.timeLabel,
+    }));
     if (!periodRowsForPdf.length) return;
 
+    setExportError("");
     setExporting(true);
     try {
       const model = buildTimetablePdfModel({
         className: selectedChild?.name || "Class",
-        weekLabel: formatWeekRangeLabel(weekStart),
+        weekLabel: formatWeekRangeLabel(weekStart, visibleColumns.length),
         weekStart,
-        columns: weekColumns,
+        columns: visibleColumns,
         rows: periodRowsForPdf,
         entryAt: (periodId, day) =>
-          weekColumns
+          visibleColumns
             .find((column) => column.day === day)
             ?.entries.find((entry) => String(entry.period_id) === String(periodId)) || null,
         subjectName: (id) => subjectNames.get(String(id)) || `Subject #${id}`,
         teacherName: (id) => teacherNames.get(String(id)) || `Teacher #${id}`,
+        entryTimeLabel: (entry, periodId) => {
+          const [start, end] = resolveEntryTimes(entry, periodById);
+          const base = String(periodById.get(String(periodId))?.period_time || "").split(" - ");
+          const timeKey = (values) => values.map((value) => toTimeInput(value || "")).join("|");
+          return timeKey([start, end]) !== timeKey(base) ? compactClockRange(start, end) : null;
+        },
+        periodLabel: (periodId) => {
+          const row = periodRows.find((item) => item.id === String(periodId));
+          return row?.no ?? null;
+        },
       });
 
       await downloadTimetablePdf(model);
+    } catch {
+      setExportError("Could not export the timetable PDF. Please try again.");
     } finally {
       setExporting(false);
     }
@@ -1007,7 +1087,7 @@ export default function ParentTimetable() {
               variant="outline"
               className={styles.headerButton}
               onClick={handleExportPdf}
-              disabled={exporting || loading || !weekColumns.length || !periods?.length}
+              disabled={exporting || loading || !visibleColumns.length || !periodRows.length}
             >
               <Download size={16} aria-hidden="true" />
               {exporting ? "Preparing…" : "Download Timetable (PDF)"}
@@ -1023,6 +1103,12 @@ export default function ParentTimetable() {
           </div>
         }
       />
+
+      {exportError && (
+        <p className={styles.exportError} role="alert">
+          {exportError}
+        </p>
+      )}
 
       <TimetableWeekToolbar
         weekStart={weekStart}
@@ -1138,11 +1224,10 @@ export default function ParentTimetable() {
 
         <Card className={styles.weeklyCard}>
           <div className={styles.weeklyHead}>
-            <div className={styles.tabs} role="tablist" aria-label="Timetable view">
+            <div className={styles.tabs} role="group" aria-label="Timetable view">
               <button
                 type="button"
-                role="tab"
-                aria-selected={view === "week"}
+                aria-pressed={view === "week"}
                 className={`${styles.tab} ${view === "week" ? styles.tabActive : ""}`}
                 onClick={() => setView("week")}
               >
@@ -1150,8 +1235,7 @@ export default function ParentTimetable() {
               </button>
               <button
                 type="button"
-                role="tab"
-                aria-selected={view === "day"}
+                aria-pressed={view === "day"}
                 className={`${styles.tab} ${view === "day" ? styles.tabActive : ""}`}
                 onClick={() => setView("day")}
               >
@@ -1160,7 +1244,7 @@ export default function ParentTimetable() {
             </div>
             <h2 className={styles.weeklyTitle}>
               <CalendarRange aria-hidden="true" className={styles.panelIcon} />
-              Weekly Timetable
+              {view === "week" ? "Weekly Timetable" : "Daily Timetable"}
             </h2>
           </div>
 
@@ -1168,12 +1252,8 @@ export default function ParentTimetable() {
             <Spinner label="Loading weekly timetable" />
           ) : error ? (
             <ErrorBanner message={error} />
-          ) : weekColumns.some((column) => column.entries.length > 0) ? (
-            view === "week" ? (
-              renderWeeklyGrid()
-            ) : (
-              renderDailyView()
-            )
+          ) : weekColumns.some((column) => column.entries.length > 0 || column.isHoliday) ? (
+            view === "week" ? renderWeeklyGrid() : renderDailyView()
           ) : (
             <EmptyState>No timetable has been published for this class yet.</EmptyState>
           )}

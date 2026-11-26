@@ -180,12 +180,38 @@ function dateOverlaps(leave, start, end) {
   return leave.from_date <= end && leave.to_date >= start;
 }
 
+/** Prefer the backend student ID; use the name only for legacy leave rows. */
+function leaveBelongsToChild(leave, child, kids) {
+  if (!child || leave?.requester_type !== "Student") return false;
+  if (leave.student_id != null) {
+    return String(leave.student_id) === String(child.student_id);
+  }
+  const duplicateName = (kids || []).some(
+    (kid) => String(kid.student_id) !== String(child.student_id) && kid.name === child.name
+  );
+  return !duplicateName && leave.requester_name === child.name;
+}
+
+function childForLeave(leave, kids, fallback = null) {
+  if (!leave) return fallback;
+  if (leave.student_id != null) {
+    return kids.find((kid) => String(kid.student_id) === String(leave.student_id)) || fallback;
+  }
+  const matches = kids.filter((kid) => kid.name === leave.requester_name);
+  return matches.length === 1 ? matches[0] : fallback;
+}
+
 function academicYearLabel(year) {
   if (year?.name) return year.name;
   const start = parseDate(year?.start_date);
   const end = parseDate(year?.end_date);
   if (!start || !end) return "Academic year";
   return `${start.getFullYear()} – ${end.getFullYear()}`;
+}
+
+/** April–March academic years: Jan–Mar belongs to the previous calendar year. */
+function academicStartYear(date) {
+  return date.getMonth() < 3 ? date.getFullYear() - 1 : date.getFullYear();
 }
 
 function yearOptionsFrom(source, leaves) {
@@ -202,17 +228,21 @@ function yearOptionsFrom(source, leaves) {
   for (const leave of leaves) {
     const from = parseDate(leave?.from_date);
     if (!from) continue;
-    // April–March years: Jan–Mar belongs to the academic year that started the
-    // previous calendar year, otherwise the fallback filter hides its own leave.
-    const startYear = from.getMonth() < 3 ? from.getFullYear() - 1 : from.getFullYear();
-    const id = String(startYear);
-    if (options.has(id)) continue;
-    options.set(id, {
-      id,
-      label: `${startYear} – ${startYear + 1}`,
-      start_date: `${startYear}-04-01`,
-      end_date: `${startYear + 1}-03-31`,
-    });
+    // Cover every academic year the request overlaps; a range crossing 31 Mar
+    // must be selectable in both years, not only the year it started in.
+    const to = parseDate(leave?.to_date) || from;
+    const firstYear = academicStartYear(from);
+    const lastYear = Math.max(firstYear, academicStartYear(to));
+    for (let startYear = firstYear; startYear <= lastYear; startYear += 1) {
+      const id = String(startYear);
+      if (options.has(id)) continue;
+      options.set(id, {
+        id,
+        label: `${startYear} – ${startYear + 1}`,
+        start_date: `${startYear}-04-01`,
+        end_date: `${startYear + 1}-03-31`,
+      });
+    }
   }
   return [...options.values()].sort((a, b) => b.start_date.localeCompare(a.start_date));
 }
@@ -272,7 +302,7 @@ function emptyForm(child) {
 }
 
 function formFromLeave(leave, kids) {
-  const child = kids.find((kid) => kid.name === leave?.requester_name);
+  const child = childForLeave(leave, kids);
   return {
     studentId: child?.student_id ?? "",
     leaveType: leave?.leave_type || LEAVE_TYPES[0],
@@ -293,6 +323,11 @@ function formFromLeave(leave, kids) {
 function LeaveDrawer({ mode, request, onClose, children, footer }) {
   const closeRef = useRef(null);
   const panelRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   const title =
     mode === "apply"
@@ -315,7 +350,7 @@ function LeaveDrawer({ mode, request, onClose, children, footer }) {
 
     const onKeyDown = (event) => {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -340,7 +375,7 @@ function LeaveDrawer({ mode, request, onClose, children, footer }) {
       document.removeEventListener("keydown", onKeyDown);
       if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <>
@@ -421,7 +456,12 @@ function LeaveForm({
               id="parent-leave-student"
               className={styles.input}
               value={form.studentId || ""}
-              onChange={(event) => onFieldChange("studentId", event.target.value)}
+              onChange={(event) =>
+                onFieldChange(
+                  "studentId",
+                  event.target.value === "" ? "" : Number(event.target.value)
+                )
+              }
               disabled={mode === "edit"}
             >
               {!student && <option value="">Select a child</option>}
@@ -502,6 +542,10 @@ function LeaveForm({
           </span>
           <strong className={styles.daysSummaryValue}>{dayLabel(days)}</strong>
         </div>
+        <p className={styles.daysHint} role="note">
+          The school receives only the selected dates. Half Day is a preview of the
+          leave-day count; the saved request remains date-based.
+        </p>
         {form.fromDate && form.toDate && (weekendCount > 0 || holidayCount > 0) && (
           <p className={styles.daysHint}>
             This range includes {weekendCount > 0 ? `${weekendCount} weekend date${weekendCount === 1 ? "" : "s"}` : ""}
@@ -717,9 +761,15 @@ function LeaveCalendar({ leaves, holidays }) {
   );
   const leaveByDate = useMemo(() => {
     const map = new Map();
+    // This calendar shows active leave only: Cancelled and Rejected requests
+    // are neither a closure nor a pending absence, and Rejected would collide
+    // with the holiday marker.
+    const priority = { Pending: 1, Approved: 2 };
     for (const leave of leaves) {
+      if (!(leave.status in priority)) continue;
       for (const iso of eachDateIso(leave.from_date, leave.to_date)) {
-        if (!map.has(iso) || leave.status === "Approved") map.set(iso, leave.status);
+        const current = map.get(iso);
+        if (!current || priority[leave.status] > priority[current]) map.set(iso, leave.status);
       }
     }
     return map;
@@ -733,6 +783,8 @@ function LeaveCalendar({ leaves, holidays }) {
     ...Array.from({ length: daysInMonth }, (_, index) => index + 1),
   ];
   while (cells.length % 7 !== 0) cells.push(null);
+  const weeks = [];
+  for (let index = 0; index < cells.length; index += 7) weeks.push(cells.slice(index, index + 7));
 
   function shiftMonth(delta) {
     const next = new Date(month.year, month.month + delta, 1);
@@ -755,26 +807,41 @@ function LeaveCalendar({ leaves, holidays }) {
           </button>
         </div>
       </div>
-      <div className={styles.calendarGrid} role="grid" aria-label={`${MONTHS[month.month]} ${month.year}`}>
-        {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
-          <span key={`${day}-${index}`} className={styles.calendarWeekday} aria-hidden="true">{day}</span>
-        ))}
-        {cells.map((day, index) => {
-          if (day == null) return <span key={`blank-${index}`} className={styles.calendarBlank} aria-hidden="true" />;
-          const iso = `${month.year}-${String(month.month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-          const leaveStatus = leaveByDate.get(iso);
-          const isHoliday = holidaySet.has(iso);
-          const classes = [styles.calendarDay];
-          if (leaveStatus) classes.push(styles[`calendarLeave${leaveStatus}`] || styles.calendarLeavePending);
-          if (isHoliday && !leaveStatus) classes.push(styles.calendarHoliday);
-          if (iso === todayIso) classes.push(styles.calendarToday);
-          return (
-            <span key={iso} className={classes.join(" ").trim()} aria-label={`${iso}${leaveStatus ? `, ${leaveStatus} leave` : ""}${isHoliday ? ", holiday" : ""}`}>
-              {day}
-            </span>
-          );
-        })}
-      </div>
+      <table className={styles.calendarGrid} aria-label={`${MONTHS[month.month]} ${month.year}`}>
+        <thead>
+          <tr>
+            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+              <th key={day} scope="col" abbr={day} className={styles.calendarWeekday}>
+                {day.slice(0, 1)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {weeks.map((week, weekIndex) => (
+            <tr key={`week-${weekIndex}`}>
+              {week.map((day, dayIndex) => {
+                if (day == null) {
+                  return <td key={`blank-${weekIndex}-${dayIndex}`} className={styles.calendarBlank} aria-hidden="true" />;
+                }
+                const iso = `${month.year}-${String(month.month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+                const leaveStatus = leaveByDate.get(iso);
+                const isHoliday = holidaySet.has(iso);
+                const classes = [styles.calendarDay];
+                if (leaveStatus) classes.push(styles[`calendarLeave${leaveStatus}`]);
+                if (isHoliday && !leaveStatus) classes.push(styles.calendarHoliday);
+                if (iso === todayIso) classes.push(styles.calendarToday);
+                const label = `${formatDate(iso)}${leaveStatus ? `, ${leaveStatus} leave` : ""}${isHoliday ? ", school holiday" : ""}`;
+                return (
+                  <td key={iso} aria-label={label}>
+                    <span className={classes.join(" ").trim()} aria-hidden="true">{day}</span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <div className={styles.calendarLegend}>
         <span><i className={styles.legendApproved} aria-hidden="true" /> Approved</span>
         <span><i className={styles.legendPending} aria-hidden="true" /> Pending</span>
@@ -797,7 +864,7 @@ export default function ParentLeave() {
     search: "",
   });
   const [pageSize, setPageSize] = useState(5);
-  const [drawer, setDrawer] = useState({ mode: null, leave: null });
+  const [drawer, setDrawer] = useState({ mode: null, leaveId: null });
   const [form, setForm] = useState(() => emptyForm(selectedChild));
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -823,9 +890,12 @@ export default function ParentLeave() {
   const childList = Array.isArray(kids) && kids.length ? kids : EMPTY_KIDS;
   const allLeaves = Array.isArray(data) ? data : EMPTY_LEAVES;
   const mine = useMemo(
-    () => allLeaves.filter((leave) =>
-      leave?.requester_type === "Student" && leave.requester_name === selectedChild?.name),
-    [allLeaves, selectedChild?.name]
+    () => allLeaves.filter((leave) => leaveBelongsToChild(leave, selectedChild, childList)),
+    [allLeaves, selectedChild, childList]
+  );
+  const drawerLeave = useMemo(
+    () => allLeaves.find((leave) => String(leave.leave_id) === String(drawer.leaveId)) || null,
+    [allLeaves, drawer.leaveId]
   );
   const years = useMemo(() => yearOptionsFrom(yearsData, mine), [yearsData, mine]);
   const selectedYear = years.find((year) => year.id === filters.year) || null;
@@ -879,17 +949,27 @@ export default function ParentLeave() {
   const pager = usePagination(filtered.rows, pageSize);
   const activity = useMemo(() => buildActivity(yearLeaves), [yearLeaves]);
   const visibleActivity = showAllActivity ? activity : activity.slice(0, 4);
-  const childForRequest = useMemo(() => {
-    if (!drawer.leave) return selectedChild;
-    return childList.find((kid) => kid.name === drawer.leave.requester_name) || selectedChild;
-  }, [childList, drawer.leave, selectedChild]);
+  const childForRequest = useMemo(
+    () => childForLeave(drawerLeave, childList, selectedChild),
+    [childList, drawerLeave, selectedChild]
+  );
 
-  const closeDrawer = useCallback(() => setDrawer({ mode: null, leave: null }), []);
+  // Every dismissal path invalidates an in-flight upload so a late response
+  // cannot attach the discarded draft's file to a later form.
+  const closeDrawer = useCallback(() => {
+    uploadGeneration.current += 1;
+    setUploading(false);
+    setDrawer({ mode: null, leaveId: null });
+  }, []);
+
+  const requestDrawerClose = useCallback(() => {
+    if (!submitting) closeDrawer();
+  }, [submitting, closeDrawer]);
 
   const openDrawer = useCallback((mode, leave = null) => {
     setForm(leave ? formFromLeave(leave, childList) : emptyForm(selectedChild));
     setErrors({});
-    setDrawer({ mode, leave });
+    setDrawer({ mode, leaveId: leave?.leave_id ?? null });
   }, [childList, selectedChild]);
 
   function setFilter(name, value) {
@@ -934,7 +1014,7 @@ export default function ParentLeave() {
 
   function validate() {
     const next = {};
-    const student = childList.find((kid) => kid.student_id === form.studentId);
+    const student = childList.find((kid) => String(kid.student_id) === String(form.studentId));
     if (!student) next.studentId = "Choose your child.";
     if (!form.leaveType) next.leaveType = "Choose a leave type.";
     if (!form.fromDate) next.fromDate = "Choose a start date.";
@@ -946,10 +1026,10 @@ export default function ParentLeave() {
     if (form.reason.length > MAX_REASON) {
       next.reason = `Keep the reason within ${MAX_REASON} characters.`;
     }
-    const duplicate = mine.find((leave) =>
-      leave.leave_id !== drawer.leave?.leave_id &&
+    const duplicate = allLeaves.find((leave) =>
+      String(leave.leave_id) !== String(drawer.leaveId) &&
       ["Pending", "Approved"].includes(leave.status) &&
-      leave.requester_name === student?.name &&
+      leaveBelongsToChild(leave, student, childList) &&
       dateOverlaps(leave, form.fromDate, form.toDate)
     );
     if (duplicate && !next.fromDate && !next.toDate) {
@@ -966,7 +1046,7 @@ export default function ParentLeave() {
       toast("Please fix the highlighted fields");
       return;
     }
-    const student = childList.find((kid) => kid.student_id === form.studentId);
+    const student = childList.find((kid) => String(kid.student_id) === String(form.studentId));
     setSubmitting(true);
     try {
       await leaveApi.createLeave({
@@ -990,10 +1070,10 @@ export default function ParentLeave() {
   }
 
   const drawerFooter = drawer.mode === "view" || drawer.mode === "edit" ? (
-    <Button variant="outline" onClick={closeDrawer}>Close</Button>
+    <Button variant="outline" onClick={requestDrawerClose}>Close</Button>
   ) : (
     <>
-      <Button variant="outline" onClick={closeDrawer} disabled={submitting || uploading}>Cancel</Button>
+      <Button variant="outline" onClick={requestDrawerClose} disabled={submitting || uploading}>Cancel</Button>
       <Button
         type="submit"
         form="parent-leave-form"
@@ -1054,7 +1134,7 @@ export default function ParentLeave() {
           <div className={styles.summaryCopy}>
             <p className={styles.summaryLabel}>Total Leave Requests</p>
             <p className={styles.summaryValue}>{summary.total}</p>
-            <p className={styles.summaryNote}>{selectedYear ? selectedYear.label : "All requests this academic year"}</p>
+            <p className={styles.summaryNote}>{selectedYear ? selectedYear.label : "All years"}</p>
           </div>
         </article>
         <article className={styles.summaryCard}>
@@ -1306,7 +1386,9 @@ export default function ParentLeave() {
             <div className={styles.sideCardHead}>
               <div>
                 <h2 id="attendance-impact" className={styles.sideCardTitle}>Attendance Impact</h2>
-                <p className={styles.sideCardHint}>{dayLabel(summary.approvedDays)} approved this year.</p>
+                <p className={styles.sideCardHint}>
+                  {dayLabel(summary.approvedDays)} approved {selectedYear ? `in ${selectedYear.label}` : "across all years"}.
+                </p>
               </div>
               <CheckCircle2 size={18} aria-hidden="true" />
             </div>
@@ -1336,12 +1418,16 @@ export default function ParentLeave() {
       {drawer.mode && (
         <LeaveDrawer
           mode={drawer.mode}
-          request={drawer.leave}
-          onClose={closeDrawer}
+          request={drawerLeave}
+          onClose={requestDrawerClose}
           footer={drawerFooter}
         >
-          {drawer.mode === "view" && drawer.leave ? (
-            <LeaveDetails leave={drawer.leave} child={childForRequest} />
+          {drawer.mode === "view" ? (
+            drawerLeave ? (
+              <LeaveDetails leave={drawerLeave} child={childForRequest} />
+            ) : (
+              <EmptyState>This request is no longer available in the leave history.</EmptyState>
+            )
           ) : (
             <LeaveForm
               mode={drawer.mode}

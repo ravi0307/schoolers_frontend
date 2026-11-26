@@ -7,11 +7,12 @@
  * an admin actually clicks Export PDF.
  */
 
-function cellLabel(entry, subjectName, teacherName) {
+function cellLabel(entry, subjectName, teacherName, overrideTimeLabel = null) {
   if (!entry) return "—";
   const subject = entry.subject_id ? subjectName(entry.subject_id) : "Unassigned";
   const teacher = entry.teacher_id ? teacherName(entry.teacher_id) : "";
-  return teacher ? `${subject}\n${teacher}` : subject;
+  const moved = overrideTimeLabel ? `\nMoved to ${overrideTimeLabel}` : "";
+  return `${teacher ? `${subject}\n${teacher}` : subject}${moved}`;
 }
 
 export function buildTimetablePdfModel({
@@ -23,6 +24,8 @@ export function buildTimetablePdfModel({
   entryAt,
   subjectName,
   teacherName,
+  entryTimeLabel = null,
+  periodLabel = null,
 }) {
   return {
     title: `Timetable - ${className}`,
@@ -39,13 +42,22 @@ export function buildTimetablePdfModel({
         ),
       ],
     ],
-    body: rows.map((row) => [
-      `P${row.period_no}`,
-      row.period_time,
-      ...columns.map((column) =>
-        cellLabel(entryAt(row.period_id, column.day), subjectName, teacherName)
-      ),
-    ]),
+    body: rows.map((row) => {
+      const resolvedPeriodNo =
+        typeof periodLabel === "function" ? periodLabel(row.period_id) : null;
+      return [
+        `P${resolvedPeriodNo ?? row.period_no}`,
+        row.period_time,
+        ...columns.map((column) => {
+          const entry = entryAt(row.period_id, column.day);
+          const resolvedTime =
+            entry && typeof entryTimeLabel === "function"
+              ? entryTimeLabel(entry, row.period_id)
+              : null;
+          return cellLabel(entry, subjectName, teacherName, resolvedTime);
+        }),
+      ];
+    }),
   };
 }
 
