@@ -23,6 +23,10 @@ const screens = [
   { role: "parent", path: "/parent/leave" },
   { role: "parent", path: "/parent/barter" },
   { role: "parent", path: "/parent/gallery" },
+  { role: "parent", path: "/parent/communication" },
+  { role: "parent", path: "/parent/announcements" },
+  { role: "parent", path: "/parent/notifications" },
+  { role: "parent", path: "/parent/notification-preferences" },
   { role: "parent", path: "/parent/profile" },
   { role: "staff", path: "/staff/broadcast" },
   { role: "staff", path: "/staff/gallery" },
@@ -220,6 +224,82 @@ async function installApiFixtures(context, role) {
           { exam_id: 11, exam_name: "Unit Test", overall_percentage: 92, overall_grade: "A+", result_status: "published" },
         ],
       };
+    } else if (pathname.endsWith("/parent/communication/summary")) {
+      body = {
+        total_announcements: 2,
+        unread_notifications: 1,
+        important_updates: 1,
+        upcoming_events: 1,
+      };
+    } else if (pathname.endsWith("/parent/communication")) {
+      body = {
+        page: 1,
+        page_size: 10,
+        total: 3,
+        total_pages: 1,
+        items: [
+          { id: 1, type: "announcement", category: "events", priority: "important", title: "Annual Sports Day", description: "All students should report by 08:00.", sender: "Principal", created_at: "2026-11-20T09:00:00", read: true },
+          { id: 2, type: "notification", category: "attendance", priority: "normal", title: "Absence recorded", description: "Aarav was marked absent on 21 Nov.", sender: "Attendance", created_at: "2026-11-21T09:00:00", read: false, deep_link: "/parent/attendance" },
+          { id: 3, type: "announcement", category: "holidays", priority: "normal", title: "Winter vacation", description: "School will remain closed from 24 Dec to 1 Jan.", sender: "Principal", created_at: "2026-11-15T09:00:00", read: true },
+        ],
+      };
+    } else if (pathname.endsWith("/parent/events")) {
+      body = {
+        items: [
+          { id: 1, title: "Annual Day", description: "Family welcome evening.", event_type: "event", start_date: shiftIso(7), end_date: shiftIso(7), source: "academic_event" },
+          { id: 2, title: "Winter Break", description: null, event_type: "holiday", start_date: shiftIso(14), end_date: shiftIso(20), source: "holiday" },
+        ],
+      };
+    } else if (pathname.endsWith("/parent/notification-preferences")) {
+      if (route.request().method() === "PUT") {
+        body = {
+          channels: { in_app: { available: true, reason: null }, email: { available: true, reason: null }, sms: { available: false, reason: "No SMS provider is configured." }, push: { available: false, reason: "No push provider is configured." } },
+          preferences: ["attendance", "transport", "academics", "leave", "announcement", "gallery", "events", "fees", "general"].flatMap((category) => [
+            { category, channel: "in_app", enabled: true, available: true, reason: null, mandatory: true },
+            { category, channel: "email", enabled: true, available: true, reason: null, mandatory: false },
+            { category, channel: "sms", enabled: false, available: false, reason: "No SMS provider is configured.", mandatory: false },
+            { category, channel: "push", enabled: false, available: false, reason: "No push provider is configured.", mandatory: false },
+          ]),
+        };
+      } else {
+        body = {
+          channels: { in_app: { available: true, reason: null }, email: { available: true, reason: null }, sms: { available: false, reason: "No SMS provider is configured." }, push: { available: false, reason: "No push provider is configured." } },
+          preferences: ["attendance", "transport", "academics", "leave", "announcement", "gallery", "events", "fees", "general"].flatMap((category) => [
+            { category, channel: "in_app", enabled: true, available: true, reason: null, mandatory: true },
+            { category, channel: "email", enabled: category !== "fees", available: true, reason: null, mandatory: false },
+            { category, channel: "sms", enabled: false, available: false, reason: "No SMS provider is configured.", mandatory: false },
+            { category, channel: "push", enabled: false, available: false, reason: "No push provider is configured.", mandatory: false },
+          ]),
+        };
+      }
+    } else if (pathname.endsWith("/parent/notifications/unread-count")) {
+      body = { count: 1 };
+    } else if (/^\/api\/v1\/parent\/notifications\/\d+$/.test(pathname)) {
+      body = { notification_id: 31, category: "attendance", title: "Absence recorded", message: "Aarav was marked absent on 21 Nov.", priority: "normal", source_module: "attendance", student_id: 10, child_name: "Aarav Sharma", created_at: "2026-11-21T09:00:00", read_at: null, deep_link: "/parent/attendance" };
+    } else if (pathname.endsWith("/parent/notifications")) {
+      body = {
+        page: 1,
+        page_size: 10,
+        total: 2,
+        total_pages: 1,
+        items: [
+          { notification_id: 31, category: "attendance", title: "Absence recorded", message: "Aarav was marked absent on 21 Nov.", priority: "normal", source_module: "attendance", student_id: 10, child_name: "Aarav Sharma", created_at: "2026-11-21T09:00:00", read_at: null, deep_link: "/parent/attendance" },
+          { notification_id: 32, category: "leave", title: "Leave request approved", message: "Your leave request for 10 Nov was approved.", priority: "normal", source_module: "leave", student_id: 10, child_name: "Aarav Sharma", created_at: "2026-11-23T10:00:00", read_at: "2026-11-23T12:00:00", deep_link: "/parent/leave" },
+        ],
+      };
+    } else if (/^\/api\/v1\/parent\/announcements\/\d+$/.test(pathname)) {
+      body = { broadcast_id: 1, title: "Annual Sports Day", description: "All students should report by 08:00. Bring water and a hat.", category: "events", priority: "important", publisher: "Principal", published_at: "2026-11-20T09:00:00", expires_at: null, scope: "school", class_id: null, route_id: null, student_id: 10, child_name: "Aarav Sharma", attachment_indicator: true, acknowledgement_required: false, acknowledged_at: null, attachments: [{ attachment_id: 1, broadcast_id: 1, original_name: "sports-day.txt", content_type: "text/plain", size_bytes: 5 }] };
+    } else if (pathname.endsWith("/parent/announcements")) {
+      body = {
+        page: 1,
+        page_size: 10,
+        total: 2,
+        total_pages: 1,
+        items: [
+          { broadcast_id: 1, title: "Annual Sports Day", description: "All students should report by 08:00.", category: "events", priority: "important", publisher: "Principal", published_at: "2026-11-20T09:00:00", expires_at: null, scope: "school", class_id: null, route_id: null, student_id: 10, child_name: "Aarav Sharma", attachment_indicator: true, acknowledgement_required: false, acknowledged_at: null },
+          { broadcast_id: 2, title: "Winter vacation", description: "School will remain closed from 24 Dec to 1 Jan.", category: "holidays", priority: "normal", publisher: "Principal", published_at: "2026-11-15T09:00:00", expires_at: null, scope: "school", class_id: null, route_id: null, student_id: 10, child_name: "Aarav Sharma", attachment_indicator: false, acknowledgement_required: false, acknowledged_at: null },
+        ],
+      };
     } else if (pathname.endsWith("/broadcasts")) {
       body = [
         { broadcast_id: 1, school_id: 1, scope: "school", role_name: "Principal", sender_name: "Principal", message: "Annual Sports Day is on 25 Nov. All students should participate.", created_at: "2026-11-20T09:00:00" },
@@ -228,10 +308,11 @@ async function installApiFixtures(context, role) {
       ];
     }
 
+    const isAttachment = pathname.includes("/attachments/");
     await route.fulfill({
       status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(body),
+      contentType: isAttachment ? "text/plain" : "application/json",
+      body: isAttachment ? "notice" : JSON.stringify(body),
     });
   });
 }

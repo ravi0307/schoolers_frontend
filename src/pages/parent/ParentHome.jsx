@@ -26,7 +26,6 @@ import * as academicsApi from "../../api/academics";
 import * as timetableApi from "../../api/timetable";
 import * as attendanceApi from "../../api/attendance";
 import * as marksApi from "../../api/marks";
-import * as galleryApi from "../../api/gallery";
 import * as leaveApi from "../../api/leave";
 import * as transportApi from "../../api/transport";
 import { resolveMediaUrl } from "../../api/client";
@@ -34,8 +33,8 @@ import {
   academicPerformance,
   announcementView,
   attendanceOverview,
-  derivedNotifications,
   formatDashboardDate,
+  formatRelativeTime,
   greetingFor,
   leaveOverview,
   localDateKey,
@@ -146,10 +145,35 @@ export default function ParentHome() {
   }, []);
 
   const {
-    data: broadcasts,
-    loading: broadcastsLoading,
-    error: broadcastsError,
-  } = useApi(() => communicationApi.listBroadcasts(), []);
+    data: announcementFeed,
+    loading: announcementsLoading,
+    error: announcementsError,
+  } = useApi(
+    () =>
+      communicationApi.parentAnnouncements({
+        page: 1,
+        page_size: 12,
+        ...(selectedChild?.student_id
+          ? { student_id: selectedChild.student_id }
+          : {}),
+      }),
+    [selectedChild?.student_id]
+  );
+  const {
+    data: notificationFeed,
+    loading: notificationFeedLoading,
+    error: notificationFeedError,
+  } = useApi(
+    () =>
+      communicationApi.parentNotifications({
+        page: 1,
+        page_size: 12,
+        ...(selectedChild?.student_id
+          ? { student_id: selectedChild.student_id }
+          : {}),
+      }),
+    [selectedChild?.student_id]
+  );
 
   const {
     data: timetableResult,
@@ -201,7 +225,6 @@ export default function ParentHome() {
   const currentMarks = marksResult != null && marksResult.studentId === selectedChild?.student_id;
   const marks = currentMarks ? marksResult.rows : null;
 
-  const { data: gallery, loading: galleryLoading } = useApi(() => galleryApi.listGallery(), []);
   const {
     data: leaves,
     loading: leaveLoading,
@@ -241,20 +264,31 @@ export default function ParentHome() {
     [leaves, selectedChild?.name]
   );
   const announcements = useMemo(
-    () => (broadcasts || []).map(announcementView),
-    [broadcasts]
+    () =>
+      (announcementFeed?.items || []).map((item) =>
+        announcementView({
+          broadcast_id: item.broadcast_id,
+          message: item.description || item.title,
+          scope: item.scope,
+          created_at: item.published_at,
+          sender_name: item.publisher,
+        }),
+      ),
+    [announcementFeed]
   );
   const notifications = useMemo(
     () =>
-      derivedNotifications({
-        leaves,
-        attendance,
-        gallery,
-        childName: selectedChild?.name,
-        now,
-        limit: 12,
-      }),
-    [leaves, attendance, gallery, selectedChild?.name, now]
+      (notificationFeed?.items || []).map((item) => ({
+        id: `notification-${item.notification_id}`,
+        title: item.title,
+        detail: item.message,
+        at: item.created_at,
+        tone: item.priority === "urgent" ? "danger" : "info",
+        icon: item.category === "gallery" ? "image" : "alert",
+        to: item.deep_link || "/parent/notifications",
+        timeLabel: formatRelativeTime(item.created_at, now),
+      })),
+    [notificationFeed, now]
   );
 
   if (!selectedChild) return <Spinner label="Loading your dashboard" />;
@@ -509,10 +543,10 @@ export default function ParentHome() {
             expanded={showAllAnnouncements}
             onToggle={() => setShowAllAnnouncements((value) => !value)}
           />
-          {broadcastsLoading ? (
+          {announcementsLoading ? (
             <Spinner label="Loading announcements" />
-          ) : broadcastsError ? (
-            <ErrorBanner message={broadcastsError} />
+          ) : announcementsError ? (
+            <ErrorBanner message={announcementsError} />
           ) : announcements.length === 0 ? (
             <EmptyState>No announcements have been published yet.</EmptyState>
           ) : (
@@ -546,8 +580,10 @@ export default function ParentHome() {
             expanded={showAllNotifications}
             onToggle={() => setShowAllNotifications((value) => !value)}
           />
-          {galleryLoading ? (
+          {notificationFeedLoading ? (
             <Spinner label="Loading notifications" />
+          ) : notificationFeedError ? (
+            <ErrorBanner message={notificationFeedError} />
           ) : notifications.length === 0 ? (
             <EmptyState>No new notifications.</EmptyState>
           ) : (

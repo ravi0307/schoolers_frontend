@@ -1,0 +1,689 @@
+/* -------------------------------------------------------------------------- */
+/* Parent Portal Communication — shared page styles                            */
+/* -------------------------------------------------------------------------- */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  width: 100%;
+  min-width: 0;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.headerLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.headerLink:hover {
+  text-decoration: underline;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Summary                                                                     */
+/* -------------------------------------------------------------------------- */
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-4);
+}
+
+.statCard {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: var(--shadow-sm);
+  text-decoration: none;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+a.statCard:hover {
+  border-color: var(--color-primary);
+  transform: translateY(-0.125rem);
+}
+
+.statIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-height);
+  height: var(--control-height);
+  border-radius: var(--radius-md);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.statCopy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.statValue {
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.statLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.statArrow {
+  flex: none;
+  color: var(--color-text-subtle);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Two-column overview                                                          */
+/* -------------------------------------------------------------------------- */
+
+.overviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.overviewColumn {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+}
+
+.sectionHint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.sectionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+}
+
+.sectionLink:hover {
+  text-decoration: underline;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Activity + event lists                                                       */
+/* -------------------------------------------------------------------------- */
+
+.activityList,
+.eventList,
+.channelList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.activityItem {
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  padding-bottom: var(--space-3);
+}
+
+.activityItem:last-child,
+.eventItem:last-child,
+.channelRow:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.activityLink {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.activityLink:hover .itemTitle {
+  color: var(--color-primary);
+}
+
+.itemIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+}
+
+.itemBody {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.itemTitleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.itemTitle {
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.itemDescription {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+  overflow-wrap: anywhere;
+}
+
+.itemMeta {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
+}
+
+.eventItem {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  padding-bottom: var(--space-3);
+}
+
+.eventDate {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--radius-md);
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.eventTitle {
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+
+.channelsCard {
+  display: flex;
+  flex-direction: column;
+}
+
+.channelRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  padding-bottom: var(--space-3);
+}
+
+.channelRow b,
+.channelRow small {
+  display: block;
+}
+
+.channelRow small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.channelIcon {
+  flex: none;
+  color: var(--color-primary);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Filters                                                                      */
+/* -------------------------------------------------------------------------- */
+
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+.filterField {
+  display: flex;
+  min-width: var(--filter-col-min);
+  flex: 1 1 11rem;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filterLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-label);
+}
+
+.searchRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Notification + announcement lists                                            */
+/* -------------------------------------------------------------------------- */
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.pagerCard {
+  display: flex;
+  align-items: center;
+}
+
+/* The pager owns global button classes; restate the light-surface colours for
+   the parent shell, whose dark `.btn.ghost` defaults do not apply here. */
+.pagerCard :global(.btn.ghost) {
+  border-color: var(--color-border);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.pagerCard :global(.btn.ghost:hover) {
+  background: var(--color-neutral-100);
+}
+
+/* Disabled pager arrows must remain readable on the light card surface. */
+.pagerCard :global(.btn.btn.ghost:disabled) {
+  opacity: 1;
+  color: var(--color-text-muted);
+}
+
+.item {
+  min-width: 0;
+  overflow: hidden;
+}
+
+.itemUnread {
+  border-left: var(--border-width-thin) solid var(--color-primary);
+}
+
+.itemRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-right: var(--space-4);
+}
+
+.itemButton {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--transition-fast);
+}
+
+.itemButton:hover,
+.itemButton:focus-visible {
+  background: var(--color-row-hover);
+}
+
+.itemButton:focus-visible {
+  outline: var(--border-width-thin) solid var(--color-focus);
+  outline-offset: 0;
+}
+
+.itemFlags {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.flag {
+  display: inline-flex;
+  align-items: center;
+  color: var(--color-text-muted);
+}
+
+.srOnly {
+  position: absolute;
+  width: 0.0625rem;
+  height: 0.0625rem;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Drawer body                                                                   */
+/* -------------------------------------------------------------------------- */
+
+.drawerSection {
+  padding-bottom: var(--space-6);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  margin-bottom: var(--space-6);
+}
+
+.drawerSection:last-child {
+  border-bottom: 0;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+
+.drawerHeading {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+
+.drawerText {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-relaxed);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.definition {
+  display: grid;
+  grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.definition dt {
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-semibold);
+}
+
+.definition dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.attachmentList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attachment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.attachmentInfo {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.attachmentInfo b {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.attachmentInfo small {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Preferences                                                                   */
+/* -------------------------------------------------------------------------- */
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  border-color: var(--color-warning-border);
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.notice b {
+  font-size: var(--font-size-sm);
+}
+
+.notice p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
+}
+
+.preferencesCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.preferencesTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.channelNotes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
+.channelNote {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.channelNote b {
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.channelNote small {
+  width: 100%;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
+}
+
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.preferenceTable {
+  width: 100%;
+  border-collapse: collapse;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+}
+
+.preferenceTable th,
+.preferenceTable td {
+  padding: var(--space-3);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.preferenceTable thead th {
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+
+.preferenceTable tbody th {
+  font-weight: var(--font-weight-semibold);
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.toggle:has(.toggleInput:disabled) {
+  cursor: not-allowed;
+}
+
+.toggleInput {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--color-primary);
+  cursor: inherit;
+}
+
+.unsaved {
+  margin: 0;
+  color: var(--color-warning-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* Disabled preference actions sit on a light card; keep their text readable. */
+.preferenceAction.preferenceAction:global(:disabled) {
+  opacity: 1;
+  color: var(--color-text-muted);
+}
+
+/* -------------------------------------------------------------------------- */
+/* Responsive                                                                   */
+/* -------------------------------------------------------------------------- */
+
+@media (max-width: 48rem) {
+  .overviewGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .filterField {
+    flex-basis: 100%;
+  }
+
+  .itemButton {
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .itemIcon,
+  .eventDate {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .definition {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+
+  .definition dd {
+    margin-bottom: var(--space-2);
+  }
+}

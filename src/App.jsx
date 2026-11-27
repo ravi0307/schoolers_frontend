@@ -27,6 +27,10 @@ import ParentReport from "./pages/parent/ParentReport";
 import ParentPerformance from "./pages/parent/ParentPerformance";
 import ParentExamSchedule from "./pages/parent/ParentExamSchedule";
 import ParentTripHistory from "./pages/parent/ParentTripHistory";
+import ParentCommunicationOverview from "./pages/parent/ParentCommunicationOverview";
+import ParentAnnouncements from "./pages/parent/ParentAnnouncements";
+import ParentNotifications from "./pages/parent/ParentNotifications";
+import ParentNotificationPreferences from "./pages/parent/ParentNotificationPreferences";
 
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherAttendance from "./pages/teacher/TeacherAttendance";
@@ -130,6 +134,11 @@ export default function App() {
               <Route path="leave" element={<ParentLeave />} />
               <Route path="barter" element={<ParentBarter />} />
               <Route path="gallery" element={<ParentGallery />} />
+              <Route path="communication" element={<ParentCommunicationOverview />} />
+              <Route path="communication/overview" element={<ParentCommunicationOverview />} />
+              <Route path="announcements" element={<ParentAnnouncements />} />
+              <Route path="notifications" element={<ParentNotifications />} />
+              <Route path="notification-preferences" element={<ParentNotificationPreferences />} />
               <Route path="profile" element={<UserProfile />} />
               <Route path="*" element={<Navigate to="/parent/home" replace />} />
             </Route>
