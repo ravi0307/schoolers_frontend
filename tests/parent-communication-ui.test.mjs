@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { formatDateRange, formatDay } from "../src/utils/parentCommunication.js";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const api = read("src/api/communication.js");
@@ -126,6 +127,12 @@ test("communication routes and navigation keep the parent shell intact", () => {
 test("parent dashboard no longer derives notifications from unrelated records", () => {
   assert.match(home, /communicationApi\.parentAnnouncements\(\{/);
   assert.match(home, /communicationApi\.parentNotifications\(\{/);
+  // Both dashboard feeds are scoped to the selected child, not all siblings.
+  assert.match(
+    home,
+    /page_size: 12,\s*\.\.\.\(selectedChild\?\.student_id\s*\?\s*\{ student_id: selectedChild\.student_id \}\s*:\s*\{\}\)/s
+  );
+  assert.equal((home.match(/\{ student_id: selectedChild\.student_id \}/g) || []).length, 2);
   assert.doesNotMatch(home, /derivedNotifications/);
   assert.doesNotMatch(home, /galleryApi/);
   assert.doesNotMatch(home, /communicationApi\.listBroadcasts\(\)/);
@@ -142,4 +149,25 @@ test("presentation helpers format server data without inventing records", () => 
     assert.ok(utils.includes(`"${channel}"`), `missing channel ${channel}`);
   }
   assert.doesNotMatch(utils, /new Date\(\)\.toISOString\(\)/);
+});
+
+test("calendar-only event days stay on the day the school recorded", () => {
+  // Date-only values are local calendar days, not UTC instants.
+  assert.match(
+    utils,
+    /calendarDay\s*\?\s*new Date\(Number\(calendarDay\[1\]\), Number\(calendarDay\[2\]\) - 1, Number\(calendarDay\[3\]\)\)/
+  );
+  const localDay = (date) =>
+    new Intl.DateTimeFormat(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    }).format(date);
+  const first = localDay(new Date(2026, 8, 25));
+  const last = localDay(new Date(2026, 8, 27));
+  assert.equal(formatDay("2026-09-25"), first);
+  assert.equal(formatDay("2026-09-25"), formatDay("2026-09-25T00:00:00"));
+  assert.equal(formatDateRange("2026-09-25", "2026-09-27"), `${first} – ${last}`);
+  assert.equal(formatDay("not a date"), "not a date");
+  assert.equal(formatDay(null), "");
 });
