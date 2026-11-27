@@ -39,8 +39,12 @@ export const getBarterRequestsSent = (query = {}) =>
   client.get("/barter/requests/sent", params(query)).then((r) => r.data);
 export const getBarterRequestsReceived = (query = {}) =>
   client.get("/barter/requests/received", params(query)).then((r) => r.data);
-export const acceptBarterRequest = (id) =>
-  client.patch(`/barter/requests/${id}/accept`).then((r) => r.data);
+export const acceptBarterRequest = (id, expectedRevision) =>
+  client.patch(
+    `/barter/requests/${id}/accept`,
+    null,
+    expectedRevision === undefined ? undefined : { params: { expected_revision: expectedRevision } },
+  ).then((r) => r.data);
 export const rejectBarterRequest = (id) =>
   client.patch(`/barter/requests/${id}/reject`).then((r) => r.data);
 export const withdrawBarterRequest = (id) =>

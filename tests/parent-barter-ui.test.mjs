@@ -255,6 +255,10 @@ test("ParentBarter uses the guarded parent API for every data operation", () => 
   ];
   for (const endpoint of endpoints) assert.match(api, new RegExp(`export const ${endpoint}\\b`));
 
+  assert.match(api, /export const acceptBarterRequest = \(id, expectedRevision\)/);
+  assert.match(api, /expected_revision: expectedRevision/);
+  assert.match(page, /acceptBarterRequest\(request\.request_id, request\.revision\)/);
+
   assert.match(api, /client\.get\("\/barter\/listings", params\(query\)\)/);
   assert.match(api, /client\.get\("\/barter\/summary"\)/);
   assert.match(api, /client\.post\("\/barter\/listings", data\)/);

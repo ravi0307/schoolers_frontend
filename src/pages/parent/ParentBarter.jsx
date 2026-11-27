@@ -179,8 +179,15 @@ export default function ParentBarter() {
   }
 
   function respondRequest(request, action) {
+    if (action === "accept") {
+      // Bind acceptance to the counteroffer revision the parent actually saw.
+      mutate(
+        () => barterApi.acceptBarterRequest(request.request_id, request.revision),
+        "Request accepted",
+      );
+      return;
+    }
     const api = {
-      accept: barterApi.acceptBarterRequest,
       reject: barterApi.rejectBarterRequest,
       withdraw: barterApi.withdrawBarterRequest,
     }[action];
