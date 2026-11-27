@@ -215,17 +215,21 @@ function matchesOutcomeFilter(filterKey, filter) {
 }
 
 function outcomeFor(trip) {
+  // Use the same alias-aware normalizers as filtering, so a trip that matches
+  // "Boarded" also renders and exports as boarded.
   if (trip.direction === "drop") {
+    const status = dropOutcome(trip);
     return {
-      label: dropLabel(trip.drop_status),
-      tone: dropTone(trip.drop_status),
+      label: dropLabel(status),
+      tone: dropTone(status),
       location: trip.drop_stop_name,
       at: trip.drop_at,
     };
   }
+  const status = boardingOutcome(trip);
   return {
-    label: boardingLabel(trip.boarding_status),
-    tone: boardingTone(trip.boarding_status),
+    label: boardingLabel(status),
+    tone: boardingTone(status),
     location: trip.boarding_stop_name,
     at: trip.boarding_at,
   };
@@ -344,6 +348,17 @@ export default function ParentTripHistory() {
 
   useEffect(() => {
     setDrawerTrip(null);
+    // Date state is child-specific: never carry one child's academic year or
+    // custom range into another child's history. Other filters stay as-is.
+    const resetDates = (previous) => ({
+      ...previous,
+      year: EMPTY_FILTERS.year,
+      rangeKey: EMPTY_FILTERS.rangeKey,
+      from: "",
+      to: "",
+    });
+    setDraft(resetDates);
+    setFilters(resetDates);
   }, [selectedChild?.student_id]);
 
   // Shared helper keeps presets inclusive (7 days = today + six prior dates).
@@ -367,11 +382,11 @@ export default function ParentTripHistory() {
 
   const summary = useMemo(() => {
     const completed = periodTrips.filter((trip) => trip.status === "completed").length;
-    const boarded = periodTrips.filter((trip) => trip.boarding_status === "picked").length;
+    const boarded = periodTrips.filter((trip) => boardingOutcome(trip) === "picked").length;
     const missed = periodTrips.filter(
       (trip) =>
-        trip.boarding_status === "did_not_board" ||
-        trip.drop_status === "drop_not_recorded"
+        boardingOutcome(trip) === "did_not_board" ||
+        dropOutcome(trip) === "drop_not_recorded"
     ).length;
     return { total: periodTrips.length, completed, boarded, missed };
   }, [periodTrips]);
@@ -479,8 +494,8 @@ export default function ParentTripHistory() {
           driverLabel: trip.driver_name || "—",
           scheduledLabel: tripScheduleRange(trip),
           actualLabel: formatClock(outcome.at),
-          pickupLabel: boardingLabel(trip.boarding_status),
-          dropLabel: dropLabel(trip.drop_status),
+          pickupLabel: boardingLabel(boardingOutcome(trip)),
+          dropLabel: dropLabel(dropOutcome(trip)),
           statusLabel: statusLabel(trip.status),
         };
       }),
@@ -1101,16 +1116,16 @@ function TripDetailsContent({ detail }) {
           <OutcomeCard
             title="Pickup Outcome"
             location={detail.boarding_stop_name}
-            label={boardingLabel(detail.boarding_status)}
-            tone={boardingTone(detail.boarding_status)}
+            label={boardingLabel(boardingOutcome(detail))}
+            tone={boardingTone(boardingOutcome(detail))}
             time={detail.boarding_at}
             scheduled={pickupScheduled}
           />
           <OutcomeCard
             title="Drop Outcome"
             location={detail.drop_stop_name}
-            label={dropLabel(detail.drop_status)}
-            tone={dropTone(detail.drop_status)}
+            label={dropLabel(dropOutcome(detail))}
+            tone={dropTone(dropOutcome(detail))}
             time={detail.drop_at}
             scheduled={dropScheduled}
           />

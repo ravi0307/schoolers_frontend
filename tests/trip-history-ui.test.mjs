@@ -239,6 +239,25 @@ test("parent trip history fixes review findings without inventing data", () => {
   assert.doesNotMatch(page, /for \(const stop of detail\.stop_progress \|\| \[\]\)/);
   assert.match(page, /return buildJourneyTimeline\(detail\)\.map\(/);
   assert.match(scheduleUtils, /orderJourneyEvents\(events, parseCalendarDate\(tripDateIso\(trip\)\)\)/);
+
+  // Changing children clears both date states without touching other filters.
+  assert.match(page, /year: EMPTY_FILTERS\.year,\s*rangeKey: EMPTY_FILTERS\.rangeKey,\s*from: "",\s*to: "",/);
+  assert.match(page, /setDraft\(resetDates\);\s*setFilters\(resetDates\);/);
+  assert.match(page, /\}, \[selectedChild\?\.student_id\]\);/);
+
+  // Display, summary, detail cards and exports use the same alias-aware reads.
+  assert.match(page, /const status = dropOutcome\(trip\);/);
+  assert.match(page, /label: dropLabel\(status\)/);
+  assert.match(page, /pickupLabel: boardingLabel\(boardingOutcome\(trip\)\)/);
+  assert.match(page, /dropLabel: dropLabel\(dropOutcome\(trip\)\)/);
+  assert.match(page, /boardingOutcome\(trip\) === "picked"/);
+  assert.match(page, /dropOutcome\(trip\) === "drop_not_recorded"/);
+  assert.match(page, /label={boardingLabel\(boardingOutcome\(detail\)\)}/);
+  assert.match(page, /label={dropLabel\(dropOutcome\(detail\)\)}/);
+  assert.doesNotMatch(page, /trip\.boarding_status/);
+  assert.doesNotMatch(page, /trip\.drop_status/);
+  assert.doesNotMatch(page, /detail\.boarding_status/);
+  assert.doesNotMatch(page, /detail\.drop_status/);
 });
 
 test("parent trip outcomes distinguish success, explicit misses and unrecorded data", () => {
