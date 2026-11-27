@@ -249,17 +249,22 @@ function splitSentence(text) {
 }
 
 /**
- * Broadcasts only carry a message, a sender and an audience scope, so the
- * first sentence becomes the headline and the rest the description. The scope
- * is the honest category — no product-specific type is invented.
+ * Backend feeds supply the title and description separately; legacy broadcasts
+ * only carry a message, so the first sentence becomes the headline and the
+ * rest the description. The scope is the honest category — no product-specific
+ * type is invented.
  */
 export function announcementView(item) {
   const text = plainText(item?.message);
-  const { title, body } = splitSentence(text);
+  const derived = splitSentence(text);
+  // Backend feeds provide title and description separately. Fall back to the
+  // legacy message-only shape used by broadcast lists.
+  const title = plainText(item?.title) || derived.title || "School announcement";
+  const body = plainText(item?.description) || derived.body;
   const scope = item?.scope || "school";
   return {
     id: item?.broadcast_id ?? `${item?.created_at || ""}-${title}`,
-    title: title || "School announcement",
+    title,
     body,
     author: item?.sender_name || item?.role_name || "School",
     category: SCOPE_LABEL[scope] || "General",

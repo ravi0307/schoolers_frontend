@@ -268,6 +268,8 @@ export default function ParentHome() {
       (announcementFeed?.items || []).map((item) =>
         announcementView({
           broadcast_id: item.broadcast_id,
+          title: item.title,
+          description: item.description,
           message: item.description || item.title,
           scope: item.scope,
           created_at: item.published_at,

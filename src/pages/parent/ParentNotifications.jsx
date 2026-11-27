@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, MailOpen, RotateCcw, Search } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import Button from "../../components/ui/Button";
@@ -9,8 +9,9 @@ import Select from "../../components/ui/Select";
 import Pagination from "../../components/ui/Pagination";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
-import ParentDrawer from "../../components/parent/ParentDrawer";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { useParentContext } from "../../context/ParentContext";
+import { useParentCommunication } from "../../context/ParentCommunicationContext";
 import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
 import * as communicationApi from "../../api/communication";
@@ -47,13 +48,15 @@ const CATEGORIES = [
 
 export default function ParentNotifications() {
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const { selectedChildId } = useParentContext();
+  const { refreshUnreadCount } = useParentCommunication();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(() => location.state?.openId ?? null);
   const [busy, setBusy] = useState(false);
 
   const query = useMemo(
@@ -86,6 +89,44 @@ export default function ParentNotifications() {
   const bounds = pageBounds(result, pageSize);
   const items = result?.items || [];
 
+  useEffect(() => {
+    setPage(1);
+  }, [selectedChildId]);
+
+  useEffect(() => {
+    const requestedId = location.state?.openId;
+    if (requestedId != null) setOpenId(requestedId);
+  }, [location.key, location.state?.openId]);
+
+  useEffect(() => {
+    const reportedPages = Number(result?.total_pages);
+    if (Number.isFinite(reportedPages) && page > Math.max(1, reportedPages)) {
+      setPage(Math.max(1, reportedPages));
+    } else if (result && Number(result.total) === 0 && page > 1) {
+      setPage(1);
+    }
+  }, [page, result]);
+
+  const pager = (
+    <Card className={comm.pagerCard}>
+      <Pagination
+        page={bounds.page}
+        setPage={setPage}
+        pageCount={Math.max(1, Number(result?.total_pages) || 1)}
+        total={bounds.total}
+        start={bounds.start}
+        end={bounds.end}
+        pageSize={pageSize}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
+        onPageSizeChange={(size) => {
+          setPage(1);
+          setPageSize(size);
+        }}
+        label="notifications"
+      />
+    </Card>
+  );
+
   function updateFilter(key, value) {
     setPage(1);
     setFilters((current) => ({ ...current, [key]: value }));
@@ -104,8 +145,9 @@ export default function ParentNotifications() {
   const refreshAll = useCallback(() => {
     refetch();
     refetchUnread();
+    refreshUnreadCount();
     if (openId != null) refetchDetail();
-  }, [refetch, refetchUnread, refetchDetail, openId]);
+  }, [refetch, refetchUnread, refreshUnreadCount, refetchDetail, openId]);
 
   async function changeRead(notificationId, read, options = {}) {
     setBusy(true);
@@ -147,7 +189,7 @@ export default function ParentNotifications() {
           disabled={busy}
           onClick={() => changeRead(detail.notification_id, true, { navigate: true })}
         >
-          Open related page
+          View related details
         </Button>
       )}
       {detail && (
@@ -166,7 +208,7 @@ export default function ParentNotifications() {
     <main className={comm.page}>
       <PageHeader
         title="Notifications"
-        subtitle={`Updates from your school${unread?.count ? ` · ${unread.count} unread` : ""}.`}
+        subtitle={`Important updates and activity related to your child${unread?.count ? ` · ${unread.count} unread` : ""}.`}
         action={
           <Button
             variant="outline"
@@ -258,7 +300,10 @@ export default function ParentNotifications() {
       {loading ? (
         <Spinner label="Loading notifications" />
       ) : items.length === 0 ? (
-        <EmptyState>No notifications match these filters.</EmptyState>
+        <>
+          <EmptyState>No notifications match these filters.</EmptyState>
+          {bounds.page > 1 && pager}
+        </>
       ) : (
         <div className={comm.list}>
           {items.map((item) => (
@@ -269,6 +314,7 @@ export default function ParentNotifications() {
               <div className={comm.itemRow}>
                 <button
                   type="button"
+                  data-drawer-return-focus
                   className={comm.itemButton}
                   onClick={() => setOpenId(item.notification_id)}
                   aria-label={`Open notification: ${item.title}`}
@@ -303,31 +349,15 @@ export default function ParentNotifications() {
               </div>
             </Card>
           ))}
-          <Card className={comm.pagerCard}>
-            <Pagination
-              page={bounds.page}
-              setPage={setPage}
-              pageCount={Math.max(1, Number(result?.total_pages) || 1)}
-              total={bounds.total}
-              start={bounds.start}
-              end={bounds.end}
-              pageSize={pageSize}
-              pageSizeOptions={PAGE_SIZE_OPTIONS}
-              onPageSizeChange={(size) => {
-                setPage(1);
-                setPageSize(size);
-              }}
-              label="notifications"
-            />
-          </Card>
+          {pager}
         </div>
       )}
 
       {openId != null && (
-        <ParentDrawer
-          eyebrow="Notification"
+        <SideDrawer
           title={detail?.title || "Notification"}
-          subtitle={detail ? formatDateTime(detail.created_at) : undefined}
+          subtitle={detail ? `Notification · ${formatDateTime(detail.created_at)}` : "Notification"}
+          closeLabel="Close details"
           onClose={() => setOpenId(null)}
           footer={drawerFooter}
         >
@@ -353,6 +383,12 @@ export default function ParentNotifications() {
                   <dd>{detail.read_at ? `Read ${formatDateTime(detail.read_at)}` : "Unread"}</dd>
                   <dt>Source</dt>
                   <dd>{detail.source_module}</dd>
+                  {detail.source_type && (
+                    <>
+                      <dt>Event</dt>
+                      <dd>{detail.source_type}</dd>
+                    </>
+                  )}
                   {detail.child_name && (
                     <>
                       <dt>Child</dt>
@@ -365,7 +401,7 @@ export default function ParentNotifications() {
           ) : (
             <EmptyState>This notification is no longer available.</EmptyState>
           )}
-        </ParentDrawer>
+        </SideDrawer>
       )}
     </main>
   );
