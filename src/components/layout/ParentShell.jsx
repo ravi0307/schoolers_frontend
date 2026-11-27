@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
 import WebLayout from "../layout/WebLayout";
 import { useParentContext } from "../../context/ParentContext";
+import { ParentCommunicationContext } from "../../context/ParentCommunicationContext";
 import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
 import { ErrorBanner, Spinner, initials } from "../ui/Primitives";
@@ -105,6 +106,10 @@ export default function ParentShell({ children }) {
   const parentName = user?.displayName || user?.name || "Parent";
   const notificationItems = notificationFeed?.items || [];
   const unread = Math.max(0, Number(unreadCount?.count) || 0);
+  const communicationActions = useMemo(
+    () => ({ refreshUnreadCount: refetchUnreadCount }),
+    [refetchUnreadCount],
+  );
 
   function toggleNotifications() {
     if (!notificationsOpen) {
@@ -207,6 +212,7 @@ export default function ParentShell({ children }) {
   );
 
   return (
+    <ParentCommunicationContext.Provider value={communicationActions}>
     <WebLayout navItems={NAV} portalLabel="PARENT PORTAL" collapsible>
       <div className={styles.portal}>
         <header className={styles.topbar}>
@@ -261,5 +267,6 @@ export default function ParentShell({ children }) {
         <div className={styles.body}>{body}</div>
       </div>
     </WebLayout>
+    </ParentCommunicationContext.Provider>
   );
 }

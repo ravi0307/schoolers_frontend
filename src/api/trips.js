@@ -29,3 +29,7 @@ export const updateTripStudent = (tripId, studentId, data) =>
 /** GET /trips/children/{student_id} */
 export const getChildTripHistory = (studentId, params) =>
   client.get(`/trips/children/${studentId}`, { params }).then((r) => r.data);
+
+/** GET /trips/children/{student_id}/{trip_id} */
+export const getChildTripDetails = (studentId, tripId) =>
+  client.get(`/trips/children/${studentId}/${tripId}`).then((r) => r.data);

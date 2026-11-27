@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Download, Megaphone, RotateCcw, Search } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import Button from "../../components/ui/Button";
@@ -46,13 +46,14 @@ const CATEGORIES = [
 
 export default function ParentAnnouncements() {
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const { selectedChildId } = useParentContext();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(() => location.state?.openId ?? null);
   const [acknowledging, setAcknowledging] = useState(false);
   const [downloading, setDownloading] = useState(null);
 
@@ -89,6 +90,44 @@ export default function ParentAnnouncements() {
   const items = result?.items || [];
   const needsAcknowledgement =
     Boolean(detail?.acknowledgement_required) && !detail?.acknowledged_at;
+
+  useEffect(() => {
+    setPage(1);
+  }, [selectedChildId]);
+
+  useEffect(() => {
+    const requestedId = location.state?.openId;
+    if (requestedId != null) setOpenId(requestedId);
+  }, [location.key, location.state?.openId]);
+
+  useEffect(() => {
+    const reportedPages = Number(result?.total_pages);
+    if (Number.isFinite(reportedPages) && page > Math.max(1, reportedPages)) {
+      setPage(Math.max(1, reportedPages));
+    } else if (result && Number(result.total) === 0 && page > 1) {
+      setPage(1);
+    }
+  }, [page, result]);
+
+  const pager = (
+    <Card className={comm.pagerCard}>
+      <Pagination
+        page={bounds.page}
+        setPage={setPage}
+        pageCount={Math.max(1, Number(result?.total_pages) || 1)}
+        total={bounds.total}
+        start={bounds.start}
+        end={bounds.end}
+        pageSize={pageSize}
+        pageSizeOptions={PAGE_SIZE_OPTIONS}
+        onPageSizeChange={(size) => {
+          setPage(1);
+          setPageSize(size);
+        }}
+        label="announcements"
+      />
+    </Card>
+  );
 
   function updateFilter(key, value) {
     setPage(1);
@@ -244,13 +283,17 @@ export default function ParentAnnouncements() {
       {loading ? (
         <Spinner label="Loading announcements" />
       ) : items.length === 0 ? (
-        <EmptyState>No announcements match these filters.</EmptyState>
+        <>
+          <EmptyState>No announcements match these filters.</EmptyState>
+          {bounds.page > 1 && pager}
+        </>
       ) : (
         <div className={comm.list}>
           {items.map((item) => (
             <Card key={item.broadcast_id} className={comm.item}>
               <button
                 type="button"
+                data-drawer-return-focus
                 className={comm.itemButton}
                 onClick={() => setOpenId(item.broadcast_id)}
                 aria-label={`Open announcement: ${item.title}`}
@@ -286,23 +329,7 @@ export default function ParentAnnouncements() {
               </button>
             </Card>
           ))}
-          <Card className={comm.pagerCard}>
-            <Pagination
-              page={bounds.page}
-              setPage={setPage}
-              pageCount={Math.max(1, Number(result?.total_pages) || 1)}
-              total={bounds.total}
-              start={bounds.start}
-              end={bounds.end}
-              pageSize={pageSize}
-              pageSizeOptions={PAGE_SIZE_OPTIONS}
-              onPageSizeChange={(size) => {
-                setPage(1);
-                setPageSize(size);
-              }}
-              label="announcements"
-            />
-          </Card>
+          {pager}
         </div>
       )}
 

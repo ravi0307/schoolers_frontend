@@ -36,11 +36,19 @@ export default function ParentNotificationPreferences() {
     loading,
     error,
     refetch,
+    setData,
   } = useApi(() => communicationApi.parentNotificationPreferences(), []);
 
   useEffect(() => {
     if (response?.preferences) setDraft(draftFrom(response.preferences));
   }, [response]);
+
+  function storeSavedPreferences(updated) {
+    // Keep metadata such as channels if the save response only returns
+    // preferences; a failed follow-up GET must not restore stale values.
+    setData((current) => ({ ...(current || {}), ...updated }));
+    setDraft(draftFrom(updated.preferences));
+  }
 
   const entries = useMemo(() => {
     const map = new Map();
@@ -79,7 +87,7 @@ export default function ParentNotificationPreferences() {
     try {
       const preferences = optionalPreferences(draft);
       const updated = await communicationApi.updateParentNotificationPreferences(preferences);
-      setDraft(draftFrom(updated.preferences));
+      storeSavedPreferences(updated);
       toast("Notification preferences saved");
       refetch();
     } catch (err) {
@@ -99,7 +107,7 @@ export default function ParentNotificationPreferences() {
       const updated = await communicationApi.updateParentNotificationPreferences(
         optionalPreferences(defaults),
       );
-      setDraft(draftFrom(updated.preferences));
+      storeSavedPreferences(updated);
       toast("Preferences reset to default");
       refetch();
     } catch (err) {

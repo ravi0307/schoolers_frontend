@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
 import { formatDateRange, formatDay } from "../src/utils/parentCommunication.js";
+import { announcementView } from "../src/utils/parentDashboard.js";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const api = read("src/api/communication.js");
@@ -11,6 +12,9 @@ const announcements = read("src/pages/parent/ParentAnnouncements.jsx");
 const notifications = read("src/pages/parent/ParentNotifications.jsx");
 const preferences = read("src/pages/parent/ParentNotificationPreferences.jsx");
 const drawer = read("src/components/parent/ParentDrawer.jsx");
+const sideDrawer = read("src/components/ui/SideDrawer.jsx");
+const inputComponent = read("src/components/ui/Input.jsx");
+const communicationContext = read("src/context/ParentCommunicationContext.jsx");
 const shell = read("src/components/layout/ParentShell.jsx");
 const app = read("src/App.jsx");
 const home = read("src/pages/parent/ParentHome.jsx");
@@ -82,7 +86,10 @@ test("notification actions do not nest a button inside a row button", () => {
     notifications.indexOf("<div className={comm.itemRow}>"),
     notifications.indexOf("</div>\n            </Card>"),
   );
-  assert.match(row, /<button\s+type="button"\s+className=\{comm\.itemButton\}/);
+  assert.match(
+    row,
+    /<button\s+type="button"\s+data-drawer-return-focus\s+className=\{comm\.itemButton\}/,
+  );
   assert.match(row, /<Button\s+variant="outline"/);
   // The inline action is a sibling of the row button, not its descendant.
   assert.ok(row.indexOf("</button>") < row.indexOf("<Button"), "action button must follow the row button");
@@ -170,4 +177,78 @@ test("calendar-only event days stay on the day the school recorded", () => {
   assert.equal(formatDateRange("2026-09-25", "2026-09-27"), `${first} – ${last}`);
   assert.equal(formatDay("not a date"), "not a date");
   assert.equal(formatDay(null), "");
+});
+
+test("shared Input puts label targets on the native input", () => {
+  assert.ok(inputComponent.includes("export default function Input({ id,"));
+  assert.match(inputComponent, /<input\s+id=\{id\}/);
+  assert.ok(overview.includes('htmlFor="communication-search"'));
+  assert.ok(overview.includes('id="communication-search"'));
+  assert.ok(announcements.includes('htmlFor="announcement-search"'));
+  assert.ok(announcements.includes('id="announcement-search"'));
+  assert.ok(notifications.includes('htmlFor="notification-search"'));
+  assert.ok(notifications.includes('id="notification-search"'));
+});
+
+test("side drawer restores focus to a connected trigger or logical fallback", () => {
+  assert.ok(sideDrawer.includes("previouslyFocused.isConnected"));
+  assert.ok(sideDrawer.includes("data-drawer-return-focus"));
+  assert.ok(sideDrawer.includes("target.focus()"));
+  assert.ok(announcements.includes("data-drawer-return-focus"));
+  assert.ok(notifications.includes("data-drawer-return-focus"));
+});
+
+test("child switches and out-of-range pages cannot trap the user", () => {
+  for (const source of [announcements, notifications]) {
+    assert.match(source, /useEffect\(\(\) => \{\s*setPage\(1\);\s*\}, \[selectedChildId\]\)/s);
+    assert.ok(source.includes("Number.isFinite(reportedPages)"));
+    assert.ok(source.includes("bounds.page > 1 && pager"));
+  }
+});
+
+test("feed tabs expose roving focus and a labelled panel", () => {
+  assert.ok(overview.includes("tabIndex={activeTab === tab.key ? 0 : -1}"));
+  assert.ok(overview.includes("onKeyDown={(event) => handleTabKeyDown(event, index)}"));
+  assert.ok(overview.includes('aria-controls="communication-feed-panel"'));
+  assert.ok(overview.includes('role="tabpanel"'));
+  assert.ok(overview.includes("aria-labelledby={`communication-tab-${activeTab}`}"));
+});
+
+test("overview detail links carry the selected record into the drawer", () => {
+  assert.equal((overview.match(/state=\{\{ openId: item\.id \}\}/g) || []).length, 2);
+  for (const source of [announcements, notifications]) {
+    assert.ok(source.includes("location.state?.openId"));
+    assert.ok(source.includes("useState(() => location.state?.openId ?? null)"));
+  }
+});
+
+test("communication mutations refresh the shell unread badge", () => {
+  assert.ok(communicationContext.includes("refreshUnreadCount"));
+  assert.ok(shell.includes("ParentCommunicationContext.Provider"));
+  assert.ok(shell.includes("refreshUnreadCount: refetchUnreadCount"));
+  assert.ok(overview.includes("useParentCommunication()"));
+  assert.ok(overview.includes("refreshUnreadCount()"));
+  assert.ok(notifications.includes("useParentCommunication()"));
+  assert.ok(notifications.includes("refreshUnreadCount()"));
+});
+
+test("saved preferences update the hook response before any refetch", () => {
+  assert.ok(preferences.includes("setData,"));
+  assert.equal((preferences.match(/storeSavedPreferences\(updated\);/g) || []).length, 2);
+  assert.ok(preferences.includes("setData((current) => ({ ...(current || {}), ...updated }))"));
+});
+
+test("dashboard announcements keep the API title separate from the description", () => {
+  const view = announcementView({
+    broadcast_id: 7,
+    title: "School closed Friday",
+    description: "Please arrange childcare.",
+    message: "Please arrange childcare.",
+  });
+  assert.equal(view.title, "School closed Friday");
+  assert.equal(view.body, "Please arrange childcare.");
+  // Legacy message-only broadcasts still derive a title.
+  assert.equal(announcementView({ message: "Field trip tomorrow. Bring lunch." }).title, "Field trip tomorrow.");
+  assert.ok(home.includes("title: item.title"));
+  assert.ok(home.includes("description: item.description"));
 });

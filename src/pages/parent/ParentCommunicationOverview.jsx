@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   AlertCircle,
@@ -16,6 +16,7 @@ import Input from "../../components/ui/Input";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import { useParentContext } from "../../context/ParentContext";
+import { useParentCommunication } from "../../context/ParentCommunicationContext";
 import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
 import * as communicationApi from "../../api/communication";
@@ -101,6 +102,21 @@ export default function ParentCommunicationOverview() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [marking, setMarking] = useState(false);
+  const tabRefs = useRef({});
+  const { refreshUnreadCount } = useParentCommunication();
+
+  function handleTabKeyDown(event, index) {
+    let nextIndex;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % TABS.length;
+    else if (event.key === "ArrowLeft") nextIndex = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === "Home") nextIndex = 0;
+    else if (event.key === "End") nextIndex = TABS.length - 1;
+    else return;
+    event.preventDefault();
+    const nextTab = TABS[nextIndex];
+    setActiveTab(nextTab.key);
+    tabRefs.current[nextTab.key]?.focus();
+  }
 
   // Feed filters are sent to the server. No records are fabricated or filtered
   // in the browser: each tab is a scoped query against the parent feed API.
@@ -159,6 +175,7 @@ export default function ParentCommunicationOverview() {
       refetchSummary();
       refetchFeed();
       refetchImportant();
+      refreshUnreadCount();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
@@ -231,19 +248,31 @@ export default function ParentCommunicationOverview() {
               </Link>
             </div>
             <div className={comm.tabs} role="tablist" aria-label="Communication feed">
-              {TABS.map((tab) => (
+              {TABS.map((tab, index) => (
                 <button
                   key={tab.key}
+                  ref={(node) => {
+                    tabRefs.current[tab.key] = node;
+                  }}
+                  id={`communication-tab-${tab.key}`}
                   type="button"
                   role="tab"
                   aria-selected={activeTab === tab.key}
+                  aria-controls="communication-feed-panel"
+                  tabIndex={activeTab === tab.key ? 0 : -1}
                   className={activeTab === tab.key ? comm.activeTab : comm.tab}
                   onClick={() => setActiveTab(tab.key)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
                 >
                   {tab.label}
                 </button>
               ))}
             </div>
+            <div
+              id="communication-feed-panel"
+              role="tabpanel"
+              aria-labelledby={`communication-tab-${activeTab}`}
+            >
             <form
               className={comm.feedSearch}
               onSubmit={(event) => {
@@ -280,6 +309,7 @@ export default function ParentCommunicationOverview() {
                           ? "/parent/notifications"
                           : "/parent/announcements"
                       }
+                      state={{ openId: item.id }}
                       className={comm.activityLink}
                     >
                       <span className={comm.itemIcon} aria-hidden="true">
@@ -308,6 +338,7 @@ export default function ParentCommunicationOverview() {
                 ))}
               </ul>
             )}
+            </div>
           </Card>
         </section>
 
@@ -367,6 +398,7 @@ export default function ParentCommunicationOverview() {
                           ? "/parent/notifications"
                           : "/parent/announcements"
                       }
+                      state={{ openId: item.id }}
                       className={comm.activityLink}
                     >
                       <span className={`${comm.itemIcon} ${comm["icon-amber"]}`} aria-hidden="true">

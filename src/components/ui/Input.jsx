@@ -1,9 +1,10 @@
 import styles from "./Input.module.css";
 
-export default function Input({ placeholder, value, onChange, disabled = false, className, rightIcon, leftIcon, type = "text", ...rest }) {
+export default function Input({ id, placeholder, value, onChange, disabled = false, className, rightIcon, leftIcon, type = "text", ...rest }) {
   return (
     <div className={`${styles.input} ${className}`.trim()} {...rest}>
       <input
+        id={id}
         type={type}
         placeholder={placeholder}
         value={value ?? ""}

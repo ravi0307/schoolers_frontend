@@ -60,7 +60,24 @@ export default function SideDrawer({
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
-      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
+      const fallback = document.querySelector(
+        "[data-drawer-return-focus], main h1",
+      );
+      const target =
+        previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected
+          ? previouslyFocused
+          : fallback;
+      if (target instanceof HTMLElement) {
+        if (!target.hasAttribute("tabindex")) {
+          target.setAttribute("tabindex", "-1");
+          target.addEventListener(
+            "blur",
+            () => target.removeAttribute("tabindex"),
+            { once: true },
+          );
+        }
+        target.focus();
+      }
     };
   }, []);
 
