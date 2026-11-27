@@ -280,6 +280,15 @@ export default function WebLayout({
     setOpenGroups((prev) => ({ ...prev, [item.label]: !prev[item.label] }));
   }
 
+  function renderBadge(item) {
+    if (item.badge == null || item.badge === "") return null;
+    return (
+      <span className={styles.navBadge} aria-label={`${item.badge} unread`}>
+        {item.badge}
+      </span>
+    );
+  }
+
   function renderLink(item, { child = false } = {}) {
     return (
       <NavLink
@@ -299,6 +308,7 @@ export default function WebLayout({
       >
         <item.icon className={styles.navIcon} aria-hidden="true" />
         <span className={styles.navLabel}>{item.label}</span>
+        {renderBadge(item)}
       </NavLink>
     );
   }
@@ -327,6 +337,7 @@ export default function WebLayout({
         >
           <item.icon className={styles.navIcon} aria-hidden="true" />
           <span className={styles.navLabel}>{item.label}</span>
+          {renderBadge(item)}
           <ChevronDown
             className={`${styles.navChevron}${
               expanded && !compact ? ` ${styles.navChevronOpen}` : ""
