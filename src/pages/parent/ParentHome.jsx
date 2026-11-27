@@ -149,7 +149,14 @@ export default function ParentHome() {
     loading: announcementsLoading,
     error: announcementsError,
   } = useApi(
-    () => communicationApi.parentAnnouncements({ page: 1, page_size: 12 }),
+    () =>
+      communicationApi.parentAnnouncements({
+        page: 1,
+        page_size: 12,
+        ...(selectedChild?.student_id
+          ? { student_id: selectedChild.student_id }
+          : {}),
+      }),
     [selectedChild?.student_id]
   );
   const {
@@ -157,7 +164,14 @@ export default function ParentHome() {
     loading: notificationFeedLoading,
     error: notificationFeedError,
   } = useApi(
-    () => communicationApi.parentNotifications({ page: 1, page_size: 12 }),
+    () =>
+      communicationApi.parentNotifications({
+        page: 1,
+        page_size: 12,
+        ...(selectedChild?.student_id
+          ? { student_id: selectedChild.student_id }
+          : {}),
+      }),
     [selectedChild?.student_id]
   );
 

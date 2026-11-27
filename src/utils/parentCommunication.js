@@ -103,8 +103,14 @@ export function formatDateTime(value) {
 
 export function formatDay(value) {
   if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return String(value);
+  const text = String(value);
+  // Date-only values are calendar days, not UTC instants. Parsing them with
+  // `new Date("2026-09-25")` shifts the day west of UTC.
+  const calendarDay = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  const date = calendarDay
+    ? new Date(Number(calendarDay[1]), Number(calendarDay[2]) - 1, Number(calendarDay[3]))
+    : new Date(value);
+  if (Number.isNaN(date.getTime())) return text;
   return date.toLocaleDateString(undefined, {
     year: "numeric",
     month: "short",

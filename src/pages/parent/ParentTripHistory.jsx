@@ -44,6 +44,15 @@ import {
   buildTripHistoryPdfModel,
   downloadTripHistoryPdf,
 } from "../../utils/parentTripHistoryPdf";
+import {
+  boardingOutcome,
+  buildJourneyTimeline,
+  dropOutcome,
+  outcomeMeta,
+  rangeBounds as resolveRangeBounds,
+  scheduledEndValue,
+  scheduledStartValue,
+} from "../../utils/parentTripHistory";
 import styles from "./ParentTripHistory.module.css";
 
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
@@ -142,6 +151,26 @@ function formatRange(start, end) {
   return first || last || "Not recorded";
 }
 
+/** The API has shipped both generic and pickup/drop-specific schedule keys. */
+function tripScheduleStart(trip) {
+  return scheduledStartValue(trip) || "";
+}
+
+function tripScheduleEnd(trip) {
+  return scheduledEndValue(trip) || "";
+}
+
+function tripScheduleRange(trip) {
+  return formatRange(tripScheduleStart(trip), tripScheduleEnd(trip));
+}
+
+/** A drop row is described by its drop time, not by the journey's start. */
+function tripScheduledMoment(trip) {
+  const start = tripScheduleStart(trip);
+  const end = tripScheduleEnd(trip);
+  return trip?.direction === "drop" ? end || start : start || end;
+}
+
 function statusLabel(status) {
   return STATUS_LABELS[status] || status?.replace(/_/g, " ") || "Unknown";
 }
@@ -176,6 +205,13 @@ function statusTone(status) {
   if (status === "completed") return "success";
   if (status === "in_progress") return "warning";
   return "muted";
+}
+
+/** "pending" in the select means the outcome was never recorded, not a failure. */
+function matchesOutcomeFilter(filterKey, filter) {
+  if (filter === "all") return true;
+  const expected = filter === "pending" ? "not_recorded" : filter;
+  return filterKey === expected;
 }
 
 function outcomeFor(trip) {
@@ -279,41 +315,43 @@ export default function ParentTripHistory() {
   const { data: yearsData } = useApi(() => academicsApi.listAcademicYears(), []);
   const fetchFrom = useMemo(() => earliestYearStart(yearsData), [yearsData]);
 
-  const { data, loading, error, refetch } = useApi(
-    () =>
-      selectedChild
-        ? tripsApi.getChildTripHistory(selectedChild.student_id, {
-            from_date: fetchFrom,
-            to_date: todayIso(),
-            include_active: true,
-          })
-        : Promise.resolve([]),
-    [selectedChild?.student_id, fetchFrom]
+  const activeStudentId = selectedChild?.student_id ?? "";
+  const { data: historyData, loading, error, refetch } = useApi(
+    async () => {
+      if (!activeStudentId) return { studentId: "", trips: [] };
+      const result = await tripsApi.getChildTripHistory(activeStudentId, {
+        from_date: fetchFrom,
+        to_date: todayIso(),
+        include_active: true,
+      });
+      // Tag the payload so a response (or a retained failed request's data)
+      // for another child can never drive this child's summaries or exports.
+      return { studentId: activeStudentId, trips: normalizeTripList(result) };
+    },
+    [activeStudentId, fetchFrom]
   );
 
-  const trips = useMemo(() => normalizeTripList(data), [data]);
+  const trips = useMemo(
+    () => (historyData?.studentId === activeStudentId ? historyData.trips : []),
+    [historyData, activeStudentId]
+  );
   const yearOptions = useMemo(() => buildYearOptions(yearsData, trips), [yearsData, trips]);
   const selectedYear = yearOptions.find((year) => year.id === filters.year) || null;
 
   useEffect(() => {
     if (!loading && !error) setLastUpdated(new Date());
-  }, [data, loading, error]);
+  }, [historyData, loading, error]);
 
   useEffect(() => {
     setDrawerTrip(null);
   }, [selectedChild?.student_id]);
 
-  const rangeBounds = useMemo(() => {
-    if (filters.rangeKey === "custom") {
-      return { from: datePart(filters.from), to: datePart(filters.to) };
-    }
-    const range = RANGES.find((item) => item.key === filters.rangeKey) || RANGES[2];
-    return { from: daysAgoIso(range.days), to: todayIso() };
-  }, [filters.rangeKey, filters.from, filters.to]);
+  // Shared helper keeps presets inclusive (7 days = today + six prior dates).
+  const bounds = useMemo(() => resolveRangeBounds(filters), [filters]);
 
   const periodTrips = useMemo(() => {
-    const from = rangeBounds.from;
-    const to = rangeBounds.to;
+    const from = bounds.from;
+    const to = bounds.to;
     const yearStart = selectedYear ? datePart(selectedYear.start_date) : "";
     const yearEnd = selectedYear ? datePart(selectedYear.end_date) : "";
     return trips.filter((trip) => {
@@ -325,7 +363,7 @@ export default function ParentTripHistory() {
       if (yearEnd && date > yearEnd) return false;
       return true;
     });
-  }, [trips, rangeBounds, selectedYear]);
+  }, [trips, bounds, selectedYear]);
 
   const summary = useMemo(() => {
     const completed = periodTrips.filter((trip) => trip.status === "completed").length;
@@ -343,8 +381,10 @@ export default function ParentTripHistory() {
     const matches = periodTrips.filter((trip) => {
       if (filters.direction !== "all" && trip.direction !== filters.direction) return false;
       if (filters.status !== "all" && trip.status !== filters.status) return false;
-      if (filters.pickup !== "all" && trip.boarding_status !== filters.pickup) return false;
-      if (filters.drop !== "all" && trip.drop_status !== filters.drop) return false;
+      const pickupKey = outcomeMeta("pickup", boardingOutcome(trip)).filterKey;
+      const dropKey = outcomeMeta("drop", dropOutcome(trip)).filterKey;
+      if (!matchesOutcomeFilter(pickupKey, filters.pickup)) return false;
+      if (!matchesOutcomeFilter(dropKey, filters.drop)) return false;
       if (search) {
         const haystack = [trip.route_name, trip.vehicle, trip.driver_name]
           .filter(Boolean)
@@ -404,7 +444,15 @@ export default function ParentTripHistory() {
           from: datePart(year.start_date),
           to: datePart(year.end_date),
         }
-      : { ...draft, year: value };
+      : {
+          // "All years" must not inherit the previous year's automatic dates.
+          // Reset to the full loaded academic span so siblings' trips are visible.
+          ...draft,
+          year: value,
+          rangeKey: "custom",
+          from: fetchFrom,
+          to: todayIso(),
+        };
     setDraft(next);
     setFilters(next);
     setPage(1);
@@ -429,7 +477,7 @@ export default function ParentTripHistory() {
           routeLabel: trip.route_name || "—",
           vehicleLabel: trip.vehicle || "—",
           driverLabel: trip.driver_name || "—",
-          scheduledLabel: formatRange(trip.scheduled_start, trip.scheduled_end),
+          scheduledLabel: tripScheduleRange(trip),
           actualLabel: formatClock(outcome.at),
           pickupLabel: boardingLabel(trip.boarding_status),
           dropLabel: dropLabel(trip.drop_status),
@@ -855,7 +903,7 @@ function TripRecord({ trip, onView }) {
         <div className={styles.tripTypeCopy}>
           <span className={styles.tripTypeLabel}>{tripTypeLabel(trip.direction)}</span>
           <span className={styles.tripSchedule}>
-            {formatRange(trip.scheduled_start, trip.scheduled_end)}
+            {tripScheduleRange(trip)}
           </span>
           <span className={styles.statusBadge} data-tone={statusTone(trip.status)}>
             {statusLabel(trip.status)}
@@ -874,7 +922,7 @@ function TripRecord({ trip, onView }) {
         <div className={styles.tripTimeRow}>
           <span className={styles.tripFieldLabel}>Scheduled</span>
           <span className={styles.tripFieldValue}>
-            {formatClock(trip.scheduled_time || trip.scheduled_start)}
+            {formatClock(tripScheduledMoment(trip))}
           </span>
         </div>
         <div className={styles.tripTimeRow}>
@@ -938,8 +986,8 @@ function TripDetailsContent({ detail }) {
   const photo = resolveMediaUrl(student.photo_url);
   const events = buildTimeline(detail);
   const isDrop = detail.direction === "drop";
-  const pickupScheduled = isDrop ? null : detail.scheduled_time || detail.scheduled_start;
-  const dropScheduled = isDrop ? detail.scheduled_time || detail.scheduled_start : null;
+  const pickupScheduled = isDrop ? null : tripScheduledMoment(detail);
+  const dropScheduled = isDrop ? tripScheduledMoment(detail) : null;
 
   return (
     <div className={styles.drawerBody}>
@@ -997,7 +1045,7 @@ function TripDetailsContent({ detail }) {
           <InfoItem label="Driver" value={detail.driver_name} />
           <InfoItem label="Trip Type" value={tripTypeLabel(detail.direction)} />
           <InfoItem label="Transport Trip ID" value={`#${detail.trip_id}`} />
-          <InfoItem label="Scheduled Range" value={formatRange(detail.scheduled_start, detail.scheduled_end)} />
+          <InfoItem label="Scheduled Range" value={tripScheduleRange(detail)} />
         </div>
       </section>
 
@@ -1141,93 +1189,19 @@ function TimelineIcon({ tone }) {
   return <CircleDot size={14} aria-hidden="true" />;
 }
 
+/**
+ * Delegate ordering to the shared journey timeline. It sorts by recorded time
+ * (not by a fixed scheduled/pickup/drop order), so stops logged before pickup
+ * or after drop stay where they actually happened.
+ */
 function buildTimeline(detail) {
-  const isDrop = detail.direction === "drop";
-  const pickupScheduled = isDrop ? null : detail.scheduled_time || detail.scheduled_start;
-  const dropScheduled = isDrop ? detail.scheduled_time || detail.scheduled_start : null;
-  const events = [
-    {
-      key: "scheduled",
-      label: "Scheduled Journey",
-      scheduled: formatRange(detail.scheduled_start, detail.scheduled_end),
-      actual: "Not recorded",
-      location: detail.route_name,
-      status: detail.status === "cancelled" ? "Cancelled" : "Scheduled",
-      tone: "muted",
-    },
-    {
-      key: "started",
-      label: "Journey Started",
-      scheduled: formatClock(detail.scheduled_start),
-      actual: formatClock(detail.started_at),
-      location: detail.route_name,
-      status: detail.started_at ? "Recorded" : "Not Recorded",
-      tone: detail.started_at ? "success" : "muted",
-    },
-    {
-      key: "pickup",
-      label: "Child Pickup",
-      scheduled: formatClock(pickupScheduled),
-      actual: formatClock(detail.boarding_at),
-      location: detail.boarding_stop_name || "Location not recorded",
-      status: isDrop && detail.boarding_status === "pending"
-        ? "Not Recorded"
-        : boardingLabel(detail.boarding_status),
-      tone: boardingTone(detail.boarding_status),
-    },
-  ];
-
-  for (const stop of detail.stop_progress || []) {
-    const recordedAt = stop.arrived_at || stop.pickup_completed_at || stop.drop_completed_at;
-    events.push({
-      key: `stop-${stop.stop_id}`,
-      label: `Stop: ${stop.stop_name}`,
-      scheduled: formatClock(stop.scheduled_time),
-      actual: formatClock(recordedAt),
-      location: stop.stop_name,
-      status: stop.is_completed ? "Completed" : "Pending",
-      tone: stop.is_completed ? "success" : "muted",
-    });
-  }
-
-  events.push(
-    {
-      key: "drop",
-      label: "Child Drop",
-      scheduled: formatClock(dropScheduled),
-      actual: formatClock(detail.drop_at),
-      location: detail.drop_stop_name || "Location not recorded",
-      status: !isDrop && detail.drop_status === "pending"
-        ? "Not Recorded"
-        : dropLabel(detail.drop_status),
-      tone: dropTone(detail.drop_status),
-    },
-    {
-      key: "completed",
-      label: "Journey Completed",
-      scheduled: formatClock(detail.scheduled_end),
-      actual: formatClock(detail.ended_at),
-      location: detail.route_name,
-      status: detail.ended_at
-        ? "Completed"
-        : detail.status === "cancelled"
-          ? "Cancelled"
-          : "Not Recorded",
-      tone: detail.ended_at ? "success" : "muted",
-    }
-  );
-
-  if (detail.status === "cancelled") {
-    events.push({
-      key: "cancelled",
-      label: "Journey Cancelled",
-      scheduled: "Not recorded",
-      actual: formatClock(detail.cancelled_at),
-      location: detail.cancellation_reason || "Reason not recorded",
-      status: "Cancelled",
-      tone: "warning",
-    });
-  }
-
-  return events;
+  return buildJourneyTimeline(detail).map((event) => ({
+    key: event.key,
+    label: event.title,
+    scheduled: formatClock(event.scheduled),
+    actual: event.actual ? formatClock(event.actual) : "Not recorded",
+    location: event.location || detail.route_name || "Location not recorded",
+    status: event.label === "Pending" ? "Not Recorded" : event.label,
+    tone: event.tone,
+  }));
 }

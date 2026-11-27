@@ -191,17 +191,54 @@ test("parent trip history keeps the Transport History contract", () => {
 test("parent trip history reads real records from the parent endpoints", () => {
   const page = source("src/pages/parent/ParentTripHistory.jsx");
 
-  assert.match(page, /const trips = useMemo\(\(\) => normalizeTripList\(data\), \[data\]\)/);
-  assert.match(page, /tripsApi\.getChildTripHistory\(selectedChild\.student_id, \{/);
+  assert.match(page, /tripsApi\.getChildTripHistory\(activeStudentId, \{/);
+  assert.match(page, /studentId: activeStudentId, trips: normalizeTripList\(result\)/);
+  assert.match(
+    page,
+    /historyData\?\.studentId === activeStudentId \? historyData\.trips : \[\]/
+  );
   assert.match(page, /include_active: true/);
   assert.match(page, /tripsApi\.getChildTripDetails\(student\.student_id, trip\.trip_id\)/);
   assert.match(page, /trip\.boarding_stop_name/);
-  assert.match(page, /trip\.boarding_status/);
+  assert.match(page, /boardingOutcome\(trip\)/);
   assert.match(page, /trip\.drop_stop_name/);
-  assert.match(page, /trip\.drop_status/);
-  assert.match(page, /trip\.scheduled_start/);
-  assert.match(page, /trip\.scheduled_end/);
-  assert.match(page, /detail\.stop_progress/);
+  assert.match(page, /dropOutcome\(trip\)/);
+  assert.match(page, /scheduledStartValue\(trip\)/);
+  assert.match(page, /scheduledEndValue\(trip\)/);
+  assert.match(page, /buildJourneyTimeline\(detail\)/);
+});
+
+test("parent trip history fixes review findings without inventing data", () => {
+  const page = source("src/pages/parent/ParentTripHistory.jsx");
+  const scheduleUtils = source("src/utils/parentTripHistory.js");
+
+  // Schedules use whichever keys the transport API actually returned.
+  assert.match(page, /tripScheduleRange\(trip\)/);
+  assert.match(page, /formatClock\(tripScheduledMoment\(trip\)\)/);
+  assert.match(scheduleUtils, /trip\?\.scheduled_pickup_at/);
+  assert.match(scheduleUtils, /trip\?\.scheduled_drop_at/);
+  // A drop row reports the scheduled drop, not the journey start.
+  assert.match(
+    page,
+    /return trip\?\.direction === "drop" \? end \|\| start : start \|\| end;/
+  );
+
+  // An unrecorded outcome matches "Not Recorded", regardless of key name.
+  assert.match(page, /const expected = filter === "pending" \? "not_recorded" : filter;/);
+  assert.match(page, /outcomeMeta\("pickup", boardingOutcome\(trip\)\)\.filterKey/);
+  assert.match(page, /outcomeMeta\("drop", dropOutcome\(trip\)\)\.filterKey/);
+
+  // The shared range helper counts both endpoints inclusively.
+  assert.match(page, /resolveRangeBounds\(filters\)/);
+  assert.match(scheduleUtils, /daysAgoIso\(preset\.days - 1, now\)/);
+
+  // "All years" clears the previous academic year's automatic dates.
+  assert.match(page, /from: fetchFrom,\s*to: todayIso\(\),/);
+
+  // Timeline order comes from recorded timestamps, not a fixed stop block.
+  assert.doesNotMatch(page, /for \(const stop of detail\.stop_progress \|\| \[\]\)/);
+  assert.match(page, /return buildJourneyTimeline\(detail\)\.map\(/);
+  assert.match(scheduleUtils, /orderJourneyEvents\(events, parseCalendarDate\(tripDateIso\(trip\)\)\)/);
 });
 
 test("parent trip outcomes distinguish success, explicit misses and unrecorded data", () => {

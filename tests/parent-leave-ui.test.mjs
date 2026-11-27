@@ -69,6 +69,11 @@ test("leave filters and pagination are backed by the scoped API", () => {
 
 test("the apply drawer preserves real request data and only writes supported APIs", () => {
   assert.equal((page.match(/function LeaveDrawer\b/g) || []).length, 1);
+  // Optional heading overrides must be bound, otherwise opening the drawer throws.
+  assert.match(
+    page,
+    /function LeaveDrawer\(\{\s*mode,\s*request,\s*title: titleOverride,\s*subtitle: subtitleOverride,\s*onClose,\s*children,\s*footer,\s*\}\)/
+  );
   assert.ok(page.includes("<SideDrawer"));
   assert.ok(sideDrawer.includes('role="dialog"'));
   assert.ok(sideDrawer.includes('aria-modal="true"'));

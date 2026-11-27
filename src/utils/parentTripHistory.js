@@ -319,6 +319,8 @@ export function scheduledStartValue(trip) {
     trip?.scheduled_pickup_time,
     trip?.pickup_time,
     trip?.start_time,
+    trip?.scheduled_time,
+    trip?.scheduled_start,
   );
 }
 
@@ -330,6 +332,8 @@ export function scheduledEndValue(trip) {
     trip?.scheduled_drop_time,
     trip?.drop_time,
     trip?.end_time,
+    trip?.scheduled_time,
+    trip?.scheduled_end,
   );
 }
 

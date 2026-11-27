@@ -330,7 +330,15 @@ function formFromLeave(leave, kids) {
  * View and Edit all render through it, so focus handling, Escape and the
  * sticky footer behave identically to Transport History's Trip Details.
  */
-function LeaveDrawer({ mode, request, onClose, children, footer }) {
+function LeaveDrawer({
+  mode,
+  request,
+  title: titleOverride,
+  subtitle: subtitleOverride,
+  onClose,
+  children,
+  footer,
+}) {
   const title =
     titleOverride ??
     (mode === "apply"
