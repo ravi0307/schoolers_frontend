@@ -63,20 +63,44 @@ export default function ParentNotificationPreferences() {
     setDraft((current) => ({ ...current, [key]: !current[key] }));
   }
 
+  function optionalPreferences(values) {
+    return [...entries.entries()]
+      .filter(([, entry]) => !entry.mandatory && entry.available)
+      .map(([key, entry]) => ({
+        category: entry.category,
+        channel: entry.channel,
+        enabled: Boolean(values[key]),
+      }));
+  }
+
   async function save() {
     if (!draft) return;
     setSaving(true);
     try {
-      const preferences = [...entries.entries()]
-        .filter(([, entry]) => !entry.mandatory && entry.available)
-        .map(([key, entry]) => ({
-          category: entry.category,
-          channel: entry.channel,
-          enabled: Boolean(draft[key]),
-        }));
+      const preferences = optionalPreferences(draft);
       const updated = await communicationApi.updateParentNotificationPreferences(preferences);
       setDraft(draftFrom(updated.preferences));
       toast("Notification preferences saved");
+      refetch();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function resetDefaults() {
+    setSaving(true);
+    try {
+      const defaults = {};
+      for (const [key, entry] of entries) {
+        if (!entry.mandatory && entry.available) defaults[key] = true;
+      }
+      const updated = await communicationApi.updateParentNotificationPreferences(
+        optionalPreferences(defaults),
+      );
+      setDraft(draftFrom(updated.preferences));
+      toast("Preferences reset to default");
       refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
@@ -123,15 +147,25 @@ export default function ParentNotificationPreferences() {
                 In-App is mandatory for every category so important notices are never missed.
               </p>
             </div>
-            <Button
-              variant="outline"
-              className={comm.preferenceAction}
-              disabled={!dirty || saving}
-              onClick={() => setDraft(draftFrom(response?.preferences))}
-            >
-              <RotateCcw size={15} aria-hidden="true" />
-              Discard changes
-            </Button>
+            <div className={comm.headerActions}>
+              <Button
+                variant="outline"
+                className={comm.preferenceAction}
+                disabled={!dirty || saving}
+                onClick={() => setDraft(draftFrom(response?.preferences))}
+              >
+                <RotateCcw size={15} aria-hidden="true" />
+                Discard changes
+              </Button>
+              <Button
+                variant="outline"
+                className={comm.preferenceAction}
+                disabled={saving}
+                onClick={resetDefaults}
+              >
+                Reset to default
+              </Button>
+            </div>
           </div>
 
           <div className={comm.channelNotes}>

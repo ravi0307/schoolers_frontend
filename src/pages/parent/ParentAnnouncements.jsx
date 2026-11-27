@@ -9,7 +9,7 @@ import Select from "../../components/ui/Select";
 import Pagination from "../../components/ui/Pagination";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
-import ParentDrawer from "../../components/parent/ParentDrawer";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { useParentContext } from "../../context/ParentContext";
 import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
@@ -154,12 +154,12 @@ export default function ParentAnnouncements() {
   return (
     <main className={comm.page}>
       <PageHeader
-        title="Announcements"
-        subtitle="Official notices published by your school, scoped to your child."
+        title="School Announcements"
+        subtitle="Official updates, circulars and important information from your school."
         action={
           <Button
             variant="outline"
-            onClick={() => navigate("/parent/communication/overview")}
+            onClick={() => navigate("/parent/communication")}
           >
             Communication overview
           </Button>
@@ -307,10 +307,14 @@ export default function ParentAnnouncements() {
       )}
 
       {openId != null && (
-        <ParentDrawer
-          eyebrow="School announcement"
+        <SideDrawer
           title={detail?.title || "Announcement"}
-          subtitle={detail ? `${categoryLabel(detail.category)} · ${detail.publisher}` : undefined}
+          subtitle={
+            detail
+              ? `School announcement · ${categoryLabel(detail.category)} · ${detail.publisher}`
+              : "School announcement"
+          }
+          closeLabel="Close details"
           onClose={() => setOpenId(null)}
           footer={drawerFooter}
         >
@@ -332,6 +336,8 @@ export default function ParentAnnouncements() {
                 <dl className={comm.definition}>
                   <dt>Published</dt>
                   <dd>{formatDateTime(detail.published_at) || "Not yet published"}</dd>
+                  <dt>Expires</dt>
+                  <dd>{formatDateTime(detail.expires_at) || "No expiry"}</dd>
                   <dt>Audience</dt>
                   <dd>
                     {detail.scope === "class"
@@ -379,7 +385,7 @@ export default function ParentAnnouncements() {
           ) : (
             <EmptyState>This announcement is no longer available.</EmptyState>
           )}
-        </ParentDrawer>
+        </SideDrawer>
       )}
     </main>
   );

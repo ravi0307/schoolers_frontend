@@ -64,7 +64,7 @@ const NAV = [
   {
     section: "Communication",
     items: [
-      { to: "/parent/communication", icon: Bell, label: "Overview" },
+      { to: "/parent/communication", icon: Bell, label: "Communication" },
       { to: "/parent/announcements", icon: Megaphone, label: "Announcements" },
       { to: "/parent/notifications", icon: Bell, label: "Notifications" },
       { to: "/parent/notification-preferences", icon: Settings, label: "Preferences" },

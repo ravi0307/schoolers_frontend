@@ -9,7 +9,7 @@ import Select from "../../components/ui/Select";
 import Pagination from "../../components/ui/Pagination";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
-import ParentDrawer from "../../components/parent/ParentDrawer";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { useParentContext } from "../../context/ParentContext";
 import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
@@ -147,7 +147,7 @@ export default function ParentNotifications() {
           disabled={busy}
           onClick={() => changeRead(detail.notification_id, true, { navigate: true })}
         >
-          Open related page
+          View related details
         </Button>
       )}
       {detail && (
@@ -166,7 +166,7 @@ export default function ParentNotifications() {
     <main className={comm.page}>
       <PageHeader
         title="Notifications"
-        subtitle={`Updates from your school${unread?.count ? ` · ${unread.count} unread` : ""}.`}
+        subtitle={`Important updates and activity related to your child${unread?.count ? ` · ${unread.count} unread` : ""}.`}
         action={
           <Button
             variant="outline"
@@ -324,10 +324,10 @@ export default function ParentNotifications() {
       )}
 
       {openId != null && (
-        <ParentDrawer
-          eyebrow="Notification"
+        <SideDrawer
           title={detail?.title || "Notification"}
-          subtitle={detail ? formatDateTime(detail.created_at) : undefined}
+          subtitle={detail ? `Notification · ${formatDateTime(detail.created_at)}` : "Notification"}
+          closeLabel="Close details"
           onClose={() => setOpenId(null)}
           footer={drawerFooter}
         >
@@ -353,6 +353,12 @@ export default function ParentNotifications() {
                   <dd>{detail.read_at ? `Read ${formatDateTime(detail.read_at)}` : "Unread"}</dd>
                   <dt>Source</dt>
                   <dd>{detail.source_module}</dd>
+                  {detail.source_type && (
+                    <>
+                      <dt>Event</dt>
+                      <dd>{detail.source_type}</dd>
+                    </>
+                  )}
                   {detail.child_name && (
                     <>
                       <dt>Child</dt>
@@ -365,7 +371,7 @@ export default function ParentNotifications() {
           ) : (
             <EmptyState>This notification is no longer available.</EmptyState>
           )}
-        </ParentDrawer>
+        </SideDrawer>
       )}
     </main>
   );
