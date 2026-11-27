@@ -5,6 +5,8 @@ import test from "node:test";
 const read = (file) => fs.readFileSync(file, "utf8");
 const page = read("src/pages/parent/ParentLeave.jsx");
 const css = read("src/pages/parent/ParentLeave.module.css");
+const sideDrawer = read("src/components/ui/SideDrawer.jsx");
+const sideDrawerCss = read("src/components/ui/SideDrawer.module.css");
 const leaveApi = read("src/api/leave.js");
 
 test("parent leave screen keeps the requested header, summary and table contract", () => {
@@ -67,10 +69,11 @@ test("leave filters and pagination are backed by the scoped API", () => {
 
 test("the apply drawer preserves real request data and only writes supported APIs", () => {
   assert.equal((page.match(/function LeaveDrawer\b/g) || []).length, 1);
-  assert.ok(page.includes('role="dialog"'));
-  assert.ok(page.includes('aria-modal="true"'));
-  assert.ok(page.includes("styles.drawerScroll"));
-  assert.ok(page.includes("styles.drawerFooter"));
+  assert.ok(page.includes("<SideDrawer"));
+  assert.ok(sideDrawer.includes('role="dialog"'));
+  assert.ok(sideDrawer.includes('aria-modal="true"'));
+  assert.ok(sideDrawer.includes("styles.scroll"));
+  assert.ok(sideDrawer.includes("styles.footer"));
 
   assert.ok(page.includes("leaveApi.createLeave({"));
   assert.ok(page.includes('requester_type: "Student"'));
@@ -121,7 +124,6 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
     "const requestDrawerClose = useCallback(() => {",
     "if (!submitting) closeDrawer();",
     "uploadGeneration.current += 1;",
-    "onCloseRef.current();",
     "const drawerLeave = useMemo(",
     "String(leave.leave_id) === String(drawer.leaveId)",
     "This request is no longer available in the leave history.",
@@ -138,6 +140,8 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
   assert.ok(page.includes("<table className={styles.calendarGrid}"));
   assert.ok(page.includes("const priority = { Pending: 1, Approved: 2 };"));
   assert.ok(!page.includes("calendarLeaveCancelled"), "cancelled leave is not an active marker");
+  // Escape must reach the latest onClose without re-binding the listener.
+  assert.ok(sideDrawer.includes("onCloseRef.current();"));
   assert.match(css, /\.calendarGrid\s*\{[\s\S]*border-collapse/);
 });
 
@@ -148,9 +152,9 @@ test("status colours and responsive drawer widths use tokens", () => {
   assert.match(css, /var\(--color-success-light\)/);
   assert.match(css, /var\(--color-warning-surface\)/);
   assert.match(css, /var\(--color-error-light\)/);
-  assert.match(css, /width: min\(44vw, 46rem\)/);
-  assert.match(css, /@media \(max-width: 64rem\)[\s\S]*width: 60vw/);
-  assert.match(css, /@media \(max-width: 40rem\)[\s\S]*width: 100vw/);
+  assert.match(sideDrawerCss, /width: min\(44vw, 46rem\)/);
+  assert.match(sideDrawerCss, /@media \(max-width: 64rem\)[\s\S]*width: 64vw/);
+  assert.match(sideDrawerCss, /@media \(max-width: 40rem\)[\s\S]*width: 100vw/);
 });
 
 test("loading, empty and error states are present without mock data", () => {

@@ -26,6 +26,7 @@ import FormField from "../../components/ui/FormField";
 import EmptyState from "../../components/ui/EmptyState";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { ErrorBanner, Spinner, initials } from "../../components/ui/Primitives";
 import { useParentContext } from "../../context/ParentContext";
 import { useApi } from "../../hooks/useApi";
@@ -325,29 +326,11 @@ function formFromLeave(leave, kids) {
 }
 
 /**
- * One drawer shell serves Apply, View and Edit. The content switches by mode,
- * so focus handling, Escape and the sticky footer behave identically everywhere.
+ * Leave Management's drawer is the shared Parent Portal drawer shell. Apply,
+ * View and Edit all render through it, so focus handling, Escape and the
+ * sticky footer behave identically to Transport History's Trip Details.
  */
-function LeaveDrawer({
-  mode,
-  request,
-  title: titleOverride,
-  subtitle: subtitleOverride,
-  labelledBy = "parent-leave-drawer-title",
-  describedBy = "parent-leave-drawer-subtitle",
-  closeLabel = "Close leave drawer",
-  onClose,
-  children,
-  footer,
-}) {
-  const closeRef = useRef(null);
-  const panelRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
+function LeaveDrawer({ mode, request, onClose, children, footer }) {
   const title =
     titleOverride ??
     (mode === "apply"
@@ -363,71 +346,16 @@ function LeaveDrawer({
         ? "The original request stays unchanged."
         : `Submitted ${formatDateTime(request?.created_at)}`);
 
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const previouslyFocused = document.activeElement;
-    document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
-
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") {
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusable = panelRef.current?.querySelectorAll(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusable?.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
-    };
-  }, []);
-
   return (
-    <>
-      <div className={styles.drawerBackdrop} onClick={onClose} aria-hidden="true" />
-      <aside
-        ref={panelRef}
-        className={styles.drawerPanel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
-      >
-        <header className={styles.drawerTop}>
-          <div className={styles.drawerHeading}>
-            <h2 id={labelledBy} className={styles.drawerTitle}>{title}</h2>
-            <p id={describedBy} className={styles.drawerSubtitle}>{subtitle}</p>
-          </div>
-          <button
-            type="button"
-            ref={closeRef}
-            className={styles.drawerClose}
-            onClick={onClose}
-            aria-label={closeLabel}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
-        </header>
-        <div className={styles.drawerScroll} tabIndex={0}>{children}</div>
-        <footer className={styles.drawerFooter}>{footer}</footer>
-      </aside>
-    </>
+    <SideDrawer
+      title={title}
+      subtitle={subtitle}
+      onClose={onClose}
+      closeLabel="Close leave drawer"
+      footer={footer}
+    >
+      {children}
+    </SideDrawer>
   );
 }
 
