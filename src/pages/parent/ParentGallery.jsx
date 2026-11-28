@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   Bell,
@@ -83,6 +83,8 @@ export default function ParentGallery() {
   const [busy, setBusy] = useState(false);
   const [reportError, setReportError] = useState(null);
   const [refreshVersion, setRefreshVersion] = useState(0);
+  const reportFormId = useRef(0);
+  const pendingOperations = useRef(0);
 
   // Notification deep links land here with albumId, mediaId and/or classId.
   // Apply them once per navigation so a parent lands on the exact item.
@@ -243,41 +245,69 @@ export default function ParentGallery() {
     setFilters((current) => ({ ...current, album_id: albumId }));
   }
 
-  function openReport(item) {
+  function beginOperation() {
+    pendingOperations.current += 1;
+    setBusy(true);
+  }
+
+  function finishOperation() {
+    pendingOperations.current = Math.max(0, pendingOperations.current - 1);
+    setBusy(pendingOperations.current > 0);
+  }
+
+  function invalidateReportForm() {
+    reportFormId.current += 1;
     setReportError(null);
+  }
+
+  function openReport(item) {
+    invalidateReportForm();
     // Keep the detail drawer's id as-is: reporting from a card should not pop
     // open a second drawer behind the report form.
     setReportTarget(item);
   }
 
+  function closeReport() {
+    invalidateReportForm();
+    setReportTarget(null);
+  }
+
   async function download(item) {
-    setBusy(true);
+    beginOperation();
     try {
       await galleryApi.downloadParentGalleryMedia(item.media_id, item.title);
       toast("Download started");
     } catch (error) {
       toast(apiErrorMessage(error));
     } finally {
-      setBusy(false);
+      finishOperation();
     }
   }
 
   async function submitReport(payload) {
     if (!reportTarget) return;
-    setBusy(true);
+    // A report belongs to the form that submitted it. If that form is closed
+    // or replaced while the request is in flight, its result must not close a
+    // newer form, leak its error, or show its toast.
+    const formId = reportFormId.current;
+    const mediaId = reportTarget.media_id;
+    beginOperation();
     setReportError(null);
     try {
-      const outcome = await galleryApi.reportParentGalleryMedia(reportTarget.media_id, payload);
+      const outcome = await galleryApi.reportParentGalleryMedia(mediaId, payload);
+      if (formId !== reportFormId.current) return;
       toast(
         outcome?.duplicate
           ? "You already reported this item. The school has your report."
           : "Thank you. Your report was sent to the school.",
       );
       setReportTarget(null);
+      reportFormId.current += 1;
     } catch (error) {
+      if (formId !== reportFormId.current) return;
       setReportError(apiErrorMessage(error));
     } finally {
-      setBusy(false);
+      finishOperation();
     }
   }
 
@@ -339,7 +369,7 @@ export default function ParentGallery() {
         </Link>
       </div>
 
-      <ErrorBanner message={filterError ? apiErrorMessage(filterError) : null} />
+      <ErrorBanner message={filterError || null} />
 
       <section className={styles.stats} aria-label="Gallery summary">
         <Card className={styles.statCard}>
@@ -385,129 +415,133 @@ export default function ParentGallery() {
 
       <Card className={styles.filterPanel}>
         <div className={styles.filterGrid}>
-          <div className={styles.searchField}>
-            <label className={styles.filterLabel} htmlFor="gallery-search">Search</label>
-            <div className={styles.searchRow}>
-              <Input
-                id="gallery-search"
-                value={searchInput}
-                placeholder="Search titles and descriptions"
-                onChange={(event) => setSearchInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") updateFilter("search", searchInput.trim());
-                }}
-                rightIcon={<Search size={16} aria-hidden="true" />}
-              />
-              <Button
-                variant="outline"
-                onClick={() => updateFilter("search", searchInput.trim())}
-                aria-label="Apply search"
-              >
-                Search
-              </Button>
-            </div>
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-type">Media type</label>
-            <Select
-              id="gallery-type"
-              value={filters.media_type}
-              onChange={(event) => updateFilter("media_type", event.target.value)}
-            >
-              <option value="">All media</option>
-              <option value="image">Photos</option>
-              <option value="video">Videos</option>
-            </Select>
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-album">Album</label>
-            <Select
-              id="gallery-album"
-              value={filters.album_id}
-              onChange={(event) => updateFilter("album_id", event.target.value)}
-            >
-              <option value="">All albums</option>
-              {albumChoices.map((album) => (
-                <option key={album.album_id} value={album.album_id}>{album.title}</option>
-              ))}
-            </Select>
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-category">Category</label>
-            <Select
-              id="gallery-category"
-              value={filters.category_id}
-              onChange={(event) => updateFilter("category_id", event.target.value)}
-            >
-              <option value="">All categories</option>
-              {(categories || []).map((category) => (
-                <option key={category.category_id} value={category.category_id}>{category.name}</option>
-              ))}
-            </Select>
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-year">Academic year</label>
-            <Select
-              id="gallery-year"
-              value={filters.academic_year_id}
-              onChange={(event) => updateFilter("academic_year_id", event.target.value)}
-            >
-              <option value="">All years</option>
-              {(years || []).map((year) => (
-                <option key={year.year_id} value={year.year_id}>{year.name}</option>
-              ))}
-            </Select>
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-from">From</label>
-            <input
-              id="gallery-from"
-              type="date"
-              className={styles.dateInput}
-              value={filters.date_from}
-              max={filters.date_to || undefined}
-              onChange={(event) => updateFilter("date_from", event.target.value)}
-            />
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-to">To</label>
-            <input
-              id="gallery-to"
-              type="date"
-              className={styles.dateInput}
-              value={filters.date_to}
-              min={filters.date_from || undefined}
-              onChange={(event) => updateFilter("date_to", event.target.value)}
-            />
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-sort">Sort by</label>
-            <Select
-              id="gallery-sort"
-              value={filters.sort}
-              onChange={(event) => updateFilter("sort", event.target.value)}
-            >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="updated">Recently updated</option>
-            </Select>
-          </div>
-          <div className={styles.filterField}>
-            <label className={styles.filterLabel} htmlFor="gallery-child-filter">Child</label>
-            <Select
-              id="gallery-child-filter"
-              value={childFilterId}
-              onChange={(event) => {
-                setChildFilterId(event.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">All children</option>
-              {(kids || []).map((kid) => (
-                <option key={kid.student_id} value={kid.student_id}>{kid.name}</option>
-              ))}
-            </Select>
-          </div>
+          {tab !== "activities" && (
+            <>
+              <div className={styles.searchField}>
+                <label className={styles.filterLabel} htmlFor="gallery-search">Search</label>
+                <div className={styles.searchRow}>
+                  <Input
+                    id="gallery-search"
+                    value={searchInput}
+                    placeholder="Search titles and descriptions"
+                    onChange={(event) => setSearchInput(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") updateFilter("search", searchInput.trim());
+                    }}
+                    rightIcon={<Search size={16} aria-hidden="true" />}
+                  />
+                  <Button
+                    variant="outline"
+                    onClick={() => updateFilter("search", searchInput.trim())}
+                    aria-label="Apply search"
+                  >
+                    Search
+                  </Button>
+                </div>
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-type">Media type</label>
+                <Select
+                  id="gallery-type"
+                  value={filters.media_type}
+                  onChange={(event) => updateFilter("media_type", event.target.value)}
+                >
+                  <option value="">All media</option>
+                  <option value="image">Photos</option>
+                  <option value="video">Videos</option>
+                </Select>
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-album">Album</label>
+                <Select
+                  id="gallery-album"
+                  value={filters.album_id}
+                  onChange={(event) => updateFilter("album_id", event.target.value)}
+                >
+                  <option value="">All albums</option>
+                  {albumChoices.map((album) => (
+                    <option key={album.album_id} value={album.album_id}>{album.title}</option>
+                  ))}
+                </Select>
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-category">Category</label>
+                <Select
+                  id="gallery-category"
+                  value={filters.category_id}
+                  onChange={(event) => updateFilter("category_id", event.target.value)}
+                >
+                  <option value="">All categories</option>
+                  {(categories || []).map((category) => (
+                    <option key={category.category_id} value={category.category_id}>{category.name}</option>
+                  ))}
+                </Select>
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-year">Academic year</label>
+                <Select
+                  id="gallery-year"
+                  value={filters.academic_year_id}
+                  onChange={(event) => updateFilter("academic_year_id", event.target.value)}
+                >
+                  <option value="">All years</option>
+                  {(years || []).map((year) => (
+                    <option key={year.year_id} value={year.year_id}>{year.name}</option>
+                  ))}
+                </Select>
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-from">From</label>
+                <input
+                  id="gallery-from"
+                  type="date"
+                  className={styles.dateInput}
+                  value={filters.date_from}
+                  max={filters.date_to || undefined}
+                  onChange={(event) => updateFilter("date_from", event.target.value)}
+                />
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-to">To</label>
+                <input
+                  id="gallery-to"
+                  type="date"
+                  className={styles.dateInput}
+                  value={filters.date_to}
+                  min={filters.date_from || undefined}
+                  onChange={(event) => updateFilter("date_to", event.target.value)}
+                />
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-sort">Sort by</label>
+                <Select
+                  id="gallery-sort"
+                  value={filters.sort}
+                  onChange={(event) => updateFilter("sort", event.target.value)}
+                >
+                  <option value="newest">Newest first</option>
+                  <option value="oldest">Oldest first</option>
+                  <option value="updated">Recently updated</option>
+                </Select>
+              </div>
+              <div className={styles.filterField}>
+                <label className={styles.filterLabel} htmlFor="gallery-child-filter">Child</label>
+                <Select
+                  id="gallery-child-filter"
+                  value={childFilterId}
+                  onChange={(event) => {
+                    setChildFilterId(event.target.value);
+                    setPage(1);
+                  }}
+                >
+                  <option value="">All children</option>
+                  {(kids || []).map((kid) => (
+                    <option key={kid.student_id} value={kid.student_id}>{kid.name}</option>
+                  ))}
+                </Select>
+              </div>
+            </>
+          )}
           <div className={styles.filterActions}>
             <Button variant="outline" onClick={resetFilters} disabled={!activeFilterCount}>
               <X size={15} aria-hidden="true" /> Clear filters
@@ -519,7 +553,7 @@ export default function ParentGallery() {
         </div>
       </Card>
 
-      {selectedAlbum && (
+      {tab !== "activities" && selectedAlbum && (
         <div className={styles.albumNotice}>
           <Images size={16} aria-hidden="true" />
           Showing {selectedAlbum.title}
@@ -651,7 +685,7 @@ export default function ParentGallery() {
           busy={busy}
           onClose={() => {
             setDetailId(null);
-            setReportTarget(null);
+            closeReport();
           }}
           onDownload={download}
           onReport={openReport}
@@ -662,7 +696,7 @@ export default function ParentGallery() {
           media={reportTarget}
           busy={busy}
           error={reportError}
-          onClose={() => setReportTarget(null)}
+          onClose={closeReport}
           onSubmit={submitReport}
         />
       )}

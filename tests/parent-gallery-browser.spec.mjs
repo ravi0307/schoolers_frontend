@@ -57,7 +57,7 @@ const MEDIA = [
     description: "Class 6 on stage.",
     media_kind: "image",
     preview_url: "/api/v1/media/files/annual.jpg?expires=1&token=preview",
-    thumbnail_url: null,
+    thumbnail_url: "/api/v1/media/files/annual-thumb.jpg?expires=1&token=preview",
     album_id: 1,
     album_title: "Annual Day 2026",
     category_name: "School Events",
@@ -190,6 +190,7 @@ async function installApiFixtures(page, overrides = {}) {
       return respond(pageOf(studentId === CHILDREN[0].student_id ? ACTIVITIES : []));
     }
     if (path.endsWith("/reports")) {
+      if (overrides.reportHandler) return overrides.reportHandler(route, request);
       return respond({
         report_id: 9,
         media_id: Number(path.split("/")[7]),
@@ -311,7 +312,76 @@ test("media details download through the API and reports use allow-listed reason
   await expect(details.getByRole("heading", { name: "Annual Day Photos" })).toBeVisible();
   await expect(details.getByText("The full performance.")).toHaveCount(0);
   await expect(details.locator('img[src*="media/files/annual.jpg"]')).toBeVisible();
+  await expect(details.locator('img[src*="media/files/annual-thumb.jpg"]')).toHaveCount(0);
   await expect(details.getByRole("button", { name: "Download" })).toBeVisible();
+});
+
+test("stale report results cannot close or pollute a newer report form", async ({ page }) => {
+  const pending = [];
+  let call = 0;
+  const reportBody = (mediaId, reportId) => ({
+    report_id: reportId,
+    media_id: mediaId,
+    reason: "other",
+    description: null,
+    status: "open",
+    created_at: "2026-11-28T09:00:00",
+    duplicate: false,
+  });
+  const fulfillReport = (route, mediaId, reportId) => route.fulfill({
+    status: 200,
+    contentType: "application/json",
+    body: JSON.stringify(reportBody(mediaId, reportId)),
+  });
+
+  await installApiFixtures(page, {
+    reportHandler: (route, request) => {
+      call += 1;
+      const mediaId = Number(new URL(request.url()).pathname.split("/").pop());
+      if (call <= 3) {
+        pending.push({ route, mediaId });
+        return;
+      }
+      return fulfillReport(route, mediaId, call);
+    },
+  });
+  await page.goto("/parent/gallery");
+
+  await page.getByRole("button", { name: "Report Annual Day Photos" }).click();
+  let dialog = page.getByRole("dialog");
+  await dialog.locator("#gallery-report-description").fill("A draft");
+  await dialog.getByRole("button", { name: "Submit report" }).click();
+  await expect.poll(() => pending.length).toBe(1);
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Report Annual Day Video" }).click();
+  dialog = page.getByRole("dialog");
+  await dialog.locator("#gallery-report-description").fill("B draft");
+  await pending[0].route.fulfill({
+    status: 400,
+    contentType: "application/json",
+    body: JSON.stringify({ detail: "Old report failed" }),
+  });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.locator("#gallery-report-description")).toHaveValue("B draft");
+  await expect(dialog.getByText("Old report failed")).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Submit report" }).click();
+  await expect.poll(() => pending.length).toBe(2);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Report Sports Day Highlights" }).click();
+  const third = page.getByRole("dialog");
+  await third.locator("#gallery-report-description").fill("C draft");
+  await fulfillReport(pending[1].route, pending[1].mediaId, 2);
+  await expect(third).toBeVisible();
+  await expect(third.locator("#gallery-report-description")).toHaveValue("C draft");
+  await expect(page.getByText("Thank you. Your report was sent to the school.")).toHaveCount(0);
+
+  await third.getByRole("button", { name: "Submit report" }).click();
+  await expect.poll(() => pending.length).toBe(3);
+  await fulfillReport(pending[2].route, pending[2].mediaId, 4);
+  await expect(third).toHaveCount(0);
+  await expect(page.getByText("Thank you. Your report was sent to the school.")).toBeVisible();
 });
 
 test("notification deep links open the exact media and album", async ({ page }) => {
@@ -329,6 +399,20 @@ test("activities are scoped to the selected child", async ({ page }) => {
   await page.getByRole("tab", { name: "My child's activities" }).click();
   await expect(page.getByRole("heading", { name: "Aarav Sharma's activities" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Annual Day Photos" })).toBeVisible();
+  for (const id of [
+    "gallery-search",
+    "gallery-type",
+    "gallery-album",
+    "gallery-category",
+    "gallery-year",
+    "gallery-from",
+    "gallery-to",
+    "gallery-sort",
+    "gallery-child-filter",
+  ]) {
+    await expect(page.locator(`#${id}`)).toHaveCount(0);
+  }
+  await expect(page.getByRole("button", { name: "Refresh gallery" })).toBeVisible();
 
   await page.locator("#gallery-child-context").selectOption("11");
   await expect(page.getByText("Viewing as Neha Sharma")).toBeVisible();

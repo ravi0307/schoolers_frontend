@@ -46,9 +46,13 @@ test("parent gallery page is read-only and keeps child and notification context"
     /downloadParentGalleryMedia/,
     /reportParentGalleryMedia/,
     /You already reported this item/,
+    /reportFormId\.current/,
+    /formId !== reportFormId\.current/,
+    /<ErrorBanner message=\{filterError \|\| null\} \/>/,
   ]) {
     assert.match(page, pattern, `ParentGallery is missing ${pattern}`);
   }
+  assert.doesNotMatch(page, /apiErrorMessage\(filterError\)/);
   assert.doesNotMatch(page, /action=\{/);
   assert.doesNotMatch(page, /canUpload/);
   assert.doesNotMatch(page, /deleteGalleryMedia/);
@@ -73,6 +77,7 @@ test("parent gallery exposes search, filters, sorting and all three views", () =
     /"My child's activities"/,
     /Clear filters/,
     /<Pagination/,
+    /\{tab !== "activities" && \(/,
   ]) {
     assert.match(page, pattern, `ParentGallery is missing ${pattern}`);
   }
@@ -98,9 +103,12 @@ test("media cards and drawers cover unavailable previews, downloads and reports"
     /controls/,
     /Submit report/,
     /maxLength=\{1000\}/,
+    /media\?\.preview_url \|\| media\?\.thumbnail_url/,
+    /src=\{source\}/,
   ]) {
     assert.match(drawers, pattern, `drawers are missing ${pattern}`);
   }
+  assert.doesNotMatch(drawers, /src=\{media\.thumbnail_url \|\| media\.preview_url\}/);
 });
 
 test("report reasons mirror the backend allow-list", () => {

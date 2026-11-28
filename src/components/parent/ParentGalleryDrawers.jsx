@@ -14,12 +14,15 @@ function formatDate(value) {
 }
 
 function DetailPreview({ media }) {
-  const [failed, setFailed] = useState(!media?.preview_url);
+  // The detail view shows the full signed preview; the thumbnail is only a
+  // fallback for rows that never received a preview URL.
+  const source = media?.preview_url || media?.thumbnail_url;
+  const [failed, setFailed] = useState(!source);
   useEffect(() => {
-    setFailed(!media?.preview_url);
-  }, [media?.preview_url]);
+    setFailed(!source);
+  }, [source, media?.media_id]);
 
-  if (!media?.preview_url || failed) {
+  if (!source || failed) {
     return (
       <div className={styles.previewFallback}>
         <Images size={34} aria-hidden="true" />
@@ -44,7 +47,7 @@ function DetailPreview({ media }) {
   return (
     <img
       className={styles.preview}
-      src={media.thumbnail_url || media.preview_url}
+      src={source}
       alt={media.title}
       onError={() => setFailed(true)}
     />
