@@ -175,6 +175,8 @@ test("attendance writes are scoped, draft-only and saved before submit", () => {
     /hasUnsavedStatuses/,
     /async function persistDraft\(\)/,
     /if \(hasUnsavedStatuses\) await persistDraft\(\);/,
+    /disabled=\{saving\}/,
+    /disabled=\{!canEdit \|\| saving\}/,
   ]);
   assert.ok(page.includes("You can only edit your own draft sheets"));
 });
@@ -190,7 +192,11 @@ test("published marks are changed only through teacher requests and admin approv
     /clearOnChange: true, clearOnError: true/,
     /const marksReady = !marksLoading && !marksError && marks != null/,
     /!owns \|\| !marksReady/,
-    /const stillDirty = draft !== undefined && String\(draft\) !== String\(persisted\)/,
+    /const \[editedMarkIds, setEditedMarkIds\] = useState\(\{\}\)/,
+    /setEditedMarkIds\(\{\}\)/,
+    /editedMarkIds\[mark\.mark_id\]/,
+    /setEditedMarkIds\(\(prev\) => \(\{ \.\.\.prev, \[mark\.mark_id\]: true \}\)\)/,
+    /delete next\[mark\.mark_id\]/,
     /if \(marks == null\) return;/,
   ]);
   // A Class Teacher can monitor another subject's marks but cannot write them.
@@ -265,16 +271,18 @@ test("school-wide broadcasts require an explicit teacher permission", () => {
   assert.match(page, /You need school broadcast permission/);
 });
 
-test("responsibility failures stay explicit and retryable", () => {
+test("responsibility and teaching-load failures stay explicit and retryable", () => {
   assertContains("src/context/TeacherContext.jsx", [
+    /loadRef\.current/,
+    /teachingLoadError/,
     /responsibilitiesError/,
     /retryResponsibilities/,
-    /\.then\(\(value\) => \(\{ ok: true, value \}\)\)/,
-    /\.catch\(\(\) => \(\{ ok: false \}\)\)/,
+    /loadResult\.ok \? asArray\(loadResult\.value\) : loadRef\.current/,
     /scopeResult\.ok \? null : "Could not load your teaching responsibilities\."/,
+    /loadResult\.ok \? null : "Could not load your teaching assignments\."/,
   ]);
   assertContains("src/pages/teacher/TeacherWorkspace.jsx", [
-    /responsibilitiesError/,
+    /const assignmentError = teachingLoadError \|\| responsibilitiesError/,
     /retryResponsibilities\?\.\(\)/,
     /Retry loading assignments/,
   ]);
@@ -315,13 +323,40 @@ test("teacher dashboard keeps timetable, broadcast and exam states accurate", ()
     /broadcastsError/,
     /refetchBroadcasts/,
     /const examsKnown = typeof examinationFlag === "boolean"/,
-    /const examStatusLabel = !examsKnown \? "—"/,
+    /const examsFailed = meStatus === "error"/,
     /Exam availability will appear once school settings load\./,
+    /Retry school settings/,
     /item\.is_class_teacher \? `\/teacher\/classes\/\$\{item\.class_id\}` : "\/teacher\/workspace"/,
   ]);
   assertContains("src/pages/teacher/TeacherDashboard.module.css", [
     /\.tableScroll \{/,
     /overflow-x: auto/,
+  ]);
+});
+
+test("dashboard never presents a stale report as today after rollover", () => {
+  assertContains("src/pages/teacher/TeacherDashboard.jsx", [
+    /refetch: refetchDashboard/,
+    /clearOnChange: true/,
+    /clearOnError: true/,
+    /Retry dashboard/,
+    /setClock\(new Date\(\)\);[\s\S]*?\}, \[data\]/,
+  ]);
+});
+
+test("failed settings loads are distinct from loading and retriable", () => {
+  assertContains("src/context/AuthContext.jsx", [
+    /const \[meStatus, setMeStatus\] = useState\("idle"\)/,
+    /const retryMe = useCallback/,
+    /setMeStatus\("loading"\)/,
+    /setMeStatus\("success"\)/,
+    /setMeStatus\("error"\)/,
+    /isAuthenticated: !!user, meStatus, retryMe/,
+  ]);
+  assertContains("src/pages/teacher/TeacherDashboard.jsx", [
+    /const \{ user, meStatus, retryMe \} = useAuth\(\)/,
+    /School settings failed to load/,
+    /onClick=\{retryMe\}/,
   ]);
 });
 

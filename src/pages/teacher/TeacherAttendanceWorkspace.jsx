@@ -193,6 +193,7 @@ export default function TeacherAttendanceWorkspace() {
             <select
               id="attendance-pair"
               value={selectedKey}
+              disabled={saving}
               onChange={(event) => setSelectedKey(event.target.value)}
             >
               {pairs.map((row) => (
@@ -204,7 +205,13 @@ export default function TeacherAttendanceWorkspace() {
           </div>
           <div className="field">
             <label htmlFor="attendance-date">Date</label>
-            <input id="attendance-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} />
+            <input
+              id="attendance-date"
+              type="date"
+              value={date}
+              disabled={saving}
+              onChange={(event) => setDate(event.target.value)}
+            />
           </div>
           <div style={{ display: "flex", alignItems: "end", gap: 8, flexWrap: "wrap" }}>
             <button className="btn primary" type="button" onClick={saveDraft} disabled={!canEdit || saving}>
@@ -242,7 +249,7 @@ export default function TeacherAttendanceWorkspace() {
                   <select
                     aria-label={`Attendance for ${student.name}`}
                     value={status}
-                    disabled={!canEdit}
+                    disabled={!canEdit || saving}
                     onChange={(event) =>
                       setStatuses((prev) => ({ ...prev, [student.student_id]: event.target.value }))
                     }
@@ -253,6 +260,7 @@ export default function TeacherAttendanceWorkspace() {
                     <button
                       className="btn ghost sm"
                       type="button"
+                      disabled={saving}
                       onClick={() => {
                         setCorrectionFor(row);
                         setCorrectionStatus(status);

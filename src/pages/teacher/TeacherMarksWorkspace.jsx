@@ -82,10 +82,16 @@ export default function TeacherMarksWorkspace() {
   );
   const marksReady = !marksLoading && !marksError && marks != null;
 
+  // A draft copied from the server is not an edit. Track user edits explicitly
+  // so a refetch can update untouched rows from another tab without reviving a
+  // stale "dirty" value.
+  const [editedMarkIds, setEditedMarkIds] = useState({});
+
   // An explicit scope change is the only moment when every unsaved score is
-  // discarded. Refetches inside the same scope must preserve other dirty rows.
+  // discarded. Refetches inside the same scope must preserve actual edits.
   useEffect(() => {
     setScoreDrafts({});
+    setEditedMarkIds({});
     setCorrectionMark(null);
     setCorrectionReason("");
   }, [classId, term, subjectId]);
@@ -97,14 +103,13 @@ export default function TeacherMarksWorkspace() {
     setScoreDrafts((previous) => {
       const next = {};
       for (const mark of visibleMarks) {
-        const persisted = mark.score ?? "";
-        const draft = previous[mark.mark_id];
-        const stillDirty = draft !== undefined && String(draft) !== String(persisted);
-        next[mark.mark_id] = stillDirty ? draft : persisted;
+        next[mark.mark_id] = editedMarkIds[mark.mark_id]
+          ? previous[mark.mark_id] ?? (mark.score ?? "")
+          : mark.score ?? "";
       }
       return next;
     });
-  }, [visibleMarks, marks]);
+  }, [visibleMarks, marks, editedMarkIds]);
 
   const studentName = (studentId) =>
     asArray(students).find((student) => sameId(student.student_id, studentId))?.name ||
@@ -120,6 +125,11 @@ export default function TeacherMarksWorkspace() {
     setSavingMarkId(mark.mark_id);
     try {
       await marksApi.upsertMark(mark.student_id, mark.subject_id, term, Number(raw));
+      setEditedMarkIds((previous) => {
+        const next = { ...previous };
+        delete next[mark.mark_id];
+        return next;
+      });
       toast("Mark saved as draft");
       refetchMarks();
     } catch (err) {
@@ -271,9 +281,10 @@ export default function TeacherMarksWorkspace() {
                     max={mark.max_marks ?? undefined}
                     value={scoreDrafts[mark.mark_id] ?? ""}
                     disabled={!editable}
-                    onChange={(event) =>
-                      setScoreDrafts((prev) => ({ ...prev, [mark.mark_id]: event.target.value }))
-                    }
+                    onChange={(event) => {
+                      setScoreDrafts((prev) => ({ ...prev, [mark.mark_id]: event.target.value }));
+                      setEditedMarkIds((prev) => ({ ...prev, [mark.mark_id]: true }));
+                    }}
                   />
                   <span>/{mark.max_marks ?? "—"}</span>
                   {editable ? (

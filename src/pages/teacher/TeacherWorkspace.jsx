@@ -25,6 +25,7 @@ export default function TeacherWorkspace() {
     responsibilities,
     isClassTeacher,
     hasPermission,
+    teachingLoadError,
     responsibilitiesError,
     retryResponsibilities,
   } = useTeacherContext();
@@ -62,6 +63,7 @@ export default function TeacherWorkspace() {
   }, [load, responsibilities.subject_assignments]);
   const subjectCount = new Set(subjectAssignments.map((row) => row.subject_id)).size;
   const catalogError = classesError || subjectsError;
+  const assignmentError = teachingLoadError || responsibilitiesError;
 
   return (
     <TeacherShell>
@@ -70,8 +72,8 @@ export default function TeacherWorkspace() {
         subtitle="Everything you are responsible for, in one place."
         badge={isClassTeacher ? "Class Teacher" : "Subject Teacher"}
       />
-      <ErrorBanner message={catalogError || responsibilitiesError || unreadError} />
-      {(catalogError || responsibilitiesError) && (
+      <ErrorBanner message={catalogError || assignmentError || unreadError} />
+      {(catalogError || assignmentError) && (
         <p>
           <button
             className="btn ghost sm"

@@ -147,11 +147,20 @@ function PanelLink({ to, children }) {
 }
 
 export default function TeacherDashboard() {
-  const { user } = useAuth();
+  const { user, meStatus, retryMe } = useAuth();
   const { unreadCount } = useTeacherNotifications();
   const [dashboardVersion, setDashboardVersion] = useState(0);
   const [clock, setClock] = useState(() => new Date());
-  const { data, loading, error } = useApi(() => reportsApi.teacherDashboard(), [dashboardVersion]);
+  const {
+    data,
+    loading,
+    error,
+    refetch: refetchDashboard,
+  } = useApi(() => reportsApi.teacherDashboard(), [dashboardVersion], {
+    // At day rollover, yesterday's snapshot must not linger under "today".
+    clearOnChange: true,
+    clearOnError: true,
+  });
   const {
     data: broadcasts,
     loading: broadcastsLoading,
@@ -170,6 +179,13 @@ export default function TeacherDashboard() {
   const leaveVisibility = asArray(snapshot.leave_visibility);
   const activities = asArray(snapshot.upcoming_activities);
   const recentBroadcasts = asArray(broadcasts).slice(0, 4);
+
+  // A snapshot can arrive after a boundary has already passed. Sample the
+  // clock again when it lands so the first render uses the current time and a
+  // missed boundary cannot leave a stale "Now" badge.
+  useEffect(() => {
+    setClock(new Date());
+  }, [data]);
 
   // Re-render at the next lesson start/end so a fetched is_current flag cannot
   // linger past the period. The day timer refetches the whole schedule at
@@ -206,15 +222,21 @@ export default function TeacherDashboard() {
     : "—";
   // /auth/me fills `features` after login. Until then the flag is unknown, not
   // false: the dashboard must not announce that examinations are disabled.
+  // A failed /auth/me load is a third state with its own message and retry.
   const examinationFlag = user?.features?.examinations_enabled;
   const examsKnown = typeof examinationFlag === "boolean";
   const examinationsEnabled = examinationFlag === true;
-  const examStatusLabel = !examsKnown ? "—" : examinationsEnabled ? "Enabled" : "Disabled";
-  const pendingMarksHint = !examsKnown
-    ? "exam availability loading"
-    : examinationsEnabled
-      ? "exam sessions with gaps"
-      : "examinations disabled";
+  const examsFailed = meStatus === "error";
+  const examStatusLabel = examsFailed
+    ? "Unavailable"
+    : !examsKnown ? "—" : examinationsEnabled ? "Enabled" : "Disabled";
+  const pendingMarksHint = examsFailed
+    ? "school settings unavailable"
+    : !examsKnown
+      ? "exam availability loading"
+      : examinationsEnabled
+        ? "exam sessions with gaps"
+        : "examinations disabled";
   const todayLabel = parseDate(snapshot.today) ? dateFormat.format(parseDate(snapshot.today)) : "—";
 
   return (
@@ -243,7 +265,14 @@ export default function TeacherDashboard() {
           }
         />
 
-        <ErrorBanner message={error} />
+        {error && (
+          <div style={{ display: "grid", gap: 8 }}>
+            <ErrorBanner message={`Dashboard could not be loaded: ${error}`} />
+            <button className="btn ghost sm" type="button" onClick={refetchDashboard}>
+              Retry dashboard
+            </button>
+          </div>
+        )}
         {loading && <Spinner />}
 
         {snapshot.staff_id != null && (
@@ -497,11 +526,21 @@ export default function TeacherDashboard() {
 
               <Panel
                 title="Pending marks"
-                subtitle={examsKnown
-                  ? (examinationsEnabled ? "Exam sessions with missing scores" : "Examinations are disabled for this school")
-                  : "Exam availability is loading"}
+                subtitle={examsFailed
+                  ? "School settings could not be loaded"
+                  : examsKnown
+                    ? (examinationsEnabled ? "Exam sessions with missing scores" : "Examinations are disabled for this school")
+                    : "Exam availability is loading"}
                 action={<PanelLink to="/teacher/academics/marks">Marks workspace</PanelLink>}
               >
+                {examsFailed && (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <ErrorBanner message="School settings failed to load, so exam availability is unavailable." />
+                    <button className="btn ghost sm" type="button" onClick={retryMe}>
+                      Retry school settings
+                    </button>
+                  </div>
+                )}
                 {asArray(pendingMarks.items).length ? (
                   <div className={styles.list}>
                     {pendingMarks.items.map((item) => (
@@ -521,11 +560,13 @@ export default function TeacherDashboard() {
                 ) : (
                   <Empty
                     title="No pending marks"
-                    description={examsKnown
-                      ? (examinationsEnabled
-                          ? "Every scheduled session has a score for each student."
-                          : "Exam features are switched off, so there are no exam sessions to fill.")
-                      : "Exam availability will appear once school settings load."}
+                    description={examsFailed
+                      ? "Retry school settings to confirm exam availability."
+                      : examsKnown
+                        ? (examinationsEnabled
+                            ? "Every scheduled session has a score for each student."
+                            : "Exam features are switched off, so there are no exam sessions to fill.")
+                        : "Exam availability will appear once school settings load."}
                   />
                 )}
               </Panel>

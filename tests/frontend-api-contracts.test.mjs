@@ -1283,8 +1283,8 @@ test("the session hydrates the school name and logo from /auth/me", () => {
   // A failure here must not sign the user out: the cached session still
   // works, the header just falls back to the portal label.
   assert.match(auth, /catch\s*\{[^}]*keep the cached session/s);
-  // It runs once per session, not on every render.
-  assert.match(auth, /\[user\?\.userId\]/);
+  // It runs once per session, plus an explicit retry, not on every render.
+  assert.match(auth, /\[user\?\.userId, meReloadKey\]/);
 });
 
 test("the branding does not add a request per page", () => {

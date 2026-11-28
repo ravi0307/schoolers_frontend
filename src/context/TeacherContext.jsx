@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "./AuthContext";
 import * as peopleApi from "../api/people";
 
@@ -25,36 +25,52 @@ export function TeacherProvider({ children }) {
   const [responsibilities, setResponsibilities] = useState(() => normalizeResponsibilities(null));
   const [selectedClassId, setSelectedClassId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [teachingLoadError, setTeachingLoadError] = useState(null);
   const [responsibilitiesError, setResponsibilitiesError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Keep the last good snapshot so a failed retry cannot erase assignments that
+  // were loaded successfully before the retry.
+  const loadRef = useRef([]);
+  const responsibilitiesRef = useRef(normalizeResponsibilities(null));
 
   const retryResponsibilities = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
     if (!user?.linkedPersonId) {
+      loadRef.current = [];
+      responsibilitiesRef.current = normalizeResponsibilities(null);
       setLoad([]);
-      setResponsibilities(normalizeResponsibilities(null));
+      setResponsibilities(responsibilitiesRef.current);
+      setTeachingLoadError(null);
       setResponsibilitiesError(null);
       setLoading(false);
       return;
     }
     let active = true;
     setLoading(true);
+    setTeachingLoadError(null);
     setResponsibilitiesError(null);
     Promise.all([
-      peopleApi.teachingLoad(user.linkedPersonId).catch(() => []),
-      // Keep a failed scope request distinguishable from a successful legacy
-      // `[]` response. Only the failure becomes an error state with a retry.
+      // Keep both failures distinguishable from a successful legacy `[]`.
+      peopleApi.teachingLoad(user.linkedPersonId)
+        .then((value) => ({ ok: true, value }))
+        .catch(() => ({ ok: false })),
       peopleApi.myTeacherResponsibilities()
         .then((value) => ({ ok: true, value }))
         .catch(() => ({ ok: false })),
-    ]).then(([teachingLoad, scopeResult]) => {
+    ]).then(([loadResult, scopeResult]) => {
       if (!active) return;
-      const nextLoad = asArray(teachingLoad);
-      const scope = scopeResult.ok ? scopeResult.value : null;
-      const nextResponsibilities = normalizeResponsibilities(scope);
+      const nextLoad = loadResult.ok ? asArray(loadResult.value) : loadRef.current;
+      const nextResponsibilities = scopeResult.ok
+        ? normalizeResponsibilities(scopeResult.value)
+        : responsibilitiesRef.current;
+      loadRef.current = nextLoad;
+      responsibilitiesRef.current = nextResponsibilities;
       setLoad(nextLoad);
       setResponsibilities(nextResponsibilities);
+      setTeachingLoadError(
+        loadResult.ok ? null : "Could not load your teaching assignments."
+      );
       setResponsibilitiesError(
         scopeResult.ok ? null : "Could not load your teaching responsibilities."
       );
@@ -135,6 +151,7 @@ export function TeacherProvider({ children }) {
         canMarkAttendance: canTeachSubject,
         hasPermission,
         loading,
+        teachingLoadError,
         responsibilitiesError,
         retryResponsibilities,
       }}
