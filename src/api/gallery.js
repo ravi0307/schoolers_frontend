@@ -38,3 +38,56 @@ export function updateGalleryMedia(mediaId, { title, classId, setClassId = false
  *  staff on media they uploaded. */
 export const deleteGalleryMedia = (mediaId) =>
   client.delete(`/media/${mediaId}`).then((r) => r.data);
+
+// ---------------------------------------------------------------------------
+// Parent gallery
+//
+// Parents only ever reach the read-only /media/parent/gallery/* routes. The
+// server resolves the school from the session and hides drafts, private items
+// and other schools' rows, so no client-side filtering is needed for safety.
+// ---------------------------------------------------------------------------
+
+export const parentGallerySummary = () =>
+  client.get("/media/parent/gallery/summary").then((r) => r.data);
+
+export const parentGalleryCategories = () =>
+  client.get("/media/parent/gallery/categories").then((r) => r.data);
+
+export const parentGalleryAcademicYears = () =>
+  client.get("/media/parent/gallery/academic-years").then((r) => r.data);
+
+export const parentGalleryMedia = (filters = {}) =>
+  client.get("/media/parent/gallery", { params: filters }).then((r) => r.data);
+
+export const parentGalleryAlbums = (filters = {}) =>
+  client.get("/media/parent/gallery/albums", { params: filters }).then((r) => r.data);
+
+export const parentGalleryAlbum = (albumId) =>
+  client.get(`/media/parent/gallery/albums/${albumId}`).then((r) => r.data);
+
+export const parentGalleryChildActivities = (studentId, params = {}) =>
+  client
+    .get(`/media/parent/gallery/children/${studentId}/activities`, { params })
+    .then((r) => r.data);
+
+export const parentGalleryMediaDetail = (mediaId) =>
+  client.get(`/media/parent/gallery/media/${mediaId}`).then((r) => r.data);
+
+/** Download through the authenticated API so the storage path stays private. */
+export async function downloadParentGalleryMedia(mediaId, title) {
+  const response = await client.get(`/media/parent/gallery/media/${mediaId}/download`, {
+    responseType: "blob",
+  });
+  const url = URL.createObjectURL(response.data);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  const suffix = String(response.headers?.["content-type"] || "").includes("video") ? ".mp4" : ".jpg";
+  anchor.download = `${String(title || `gallery-${mediaId}`).replace(/[^a-z0-9-_]+/gi, "-").toLowerCase()}${suffix}`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+export const reportParentGalleryMedia = (mediaId, payload) =>
+  client.post(`/media/parent/gallery/media/${mediaId}/reports`, payload).then((r) => r.data);
