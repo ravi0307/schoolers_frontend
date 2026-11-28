@@ -7,6 +7,7 @@ export default defineConfig({
     "login-browser.spec.mjs",
     "dropdown-browser.spec.mjs",
     "date-picker-browser.spec.mjs",
+    "parent-leave-browser.spec.mjs",
   ],
   timeout: 120_000,
   expect: { timeout: 10_000 },

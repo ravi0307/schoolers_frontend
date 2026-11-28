@@ -706,6 +706,7 @@
 }
 
 .calendarDay {
+  position: relative;
   display: flex;
   width: 100%;
   height: 2.15rem;
@@ -716,6 +717,16 @@
   color: var(--color-text);
   font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
+}
+
+.calendarHolidayMark {
+  position: absolute;
+  top: 0.2rem;
+  right: 0.2rem;
+  width: 0.35rem;
+  height: 0.35rem;
+  border-radius: var(--radius-full);
+  background: var(--color-text-muted);
 }
 
 .calendarLeaveApproved {
@@ -882,6 +893,7 @@
 }
 
 .studentCard {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -908,7 +920,7 @@
 .studentSelect {
   flex: 1;
   min-width: 0;
-  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  padding: var(--space-2) var(--space-4) var(--space-2) 0;
   border: 0;
   background: transparent;
   color: var(--color-text);
@@ -924,9 +936,14 @@
   opacity: 1;
 }
 
+/* The select spans the arrow; pointer-events keeps the icon decorative while
+   clicks in its area still reach the native select underneath. */
 .studentChevron {
-  flex: 0 0 auto;
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
   color: var(--color-text-muted);
+  transform: translateY(-50%);
   pointer-events: none;
 }
 

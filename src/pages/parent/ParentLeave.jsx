@@ -81,7 +81,9 @@ const LEAVE_TYPE_META = {
 };
 
 function leaveTypeMeta(type) {
-  return LEAVE_TYPE_META[type] || LEAVE_TYPE_META.Other;
+  // Backend values are untrusted: inherited keys such as "constructor" must
+  // fall back to the neutral type instead of resolving to Object.
+  return Object.hasOwn(LEAVE_TYPE_META, type) ? LEAVE_TYPE_META[type] : LEAVE_TYPE_META.Other;
 }
 
 const STATUS_OPTIONS = [
@@ -645,7 +647,14 @@ function StatusPill({ status }) {
 function LeaveDetails({ leave, child }) {
   const days = countOrFallback(leave);
   const decided = leave.status === "Approved" || leave.status === "Rejected";
-  const timelineState = leave.status === "Approved" ? "approved" : leave.status === "Rejected" ? "rejected" : "review";
+  const cancelled = leave.status === "Cancelled";
+  const timelineState = leave.status === "Approved"
+    ? "approved"
+    : leave.status === "Rejected"
+      ? "rejected"
+      : cancelled
+        ? "cancelled"
+        : "review";
   const photo = resolveMediaUrl(child?.photo_url);
   const studentName = child?.name || leave.requester_name || "Student name not recorded";
   const events = [
@@ -658,17 +667,33 @@ function LeaveDetails({ leave, child }) {
     },
     {
       key: "review",
-      label: "Under Review",
-      status: decided ? "Completed" : "In progress",
-      tone: decided ? "success" : "warning",
-      time: decided ? "Decision recorded" : "Awaiting school admin",
+      label: cancelled ? "Request Cancelled" : "Under Review",
+      status: cancelled ? "Cancelled" : decided ? "Completed" : "In progress",
+      tone: cancelled ? "muted" : decided ? "success" : "warning",
+      time: cancelled ? "Request no longer active" : decided ? "Decision recorded" : "Awaiting school admin",
     },
     {
       key: "decision",
-      label: timelineState === "approved" ? "Approved" : timelineState === "rejected" ? "Rejected" : "Awaiting decision",
-      status: timelineState === "review" ? "Pending" : "Completed",
-      tone: timelineState === "approved" ? "success" : timelineState === "rejected" ? "danger" : "muted",
-      time: decided ? formatDateTime(leave.reviewed_at) : "No decision recorded yet",
+      label: cancelled
+        ? "No decision needed"
+        : timelineState === "approved"
+          ? "Approved"
+          : timelineState === "rejected"
+            ? "Rejected"
+            : "Awaiting decision",
+      status: cancelled ? "Cancelled" : timelineState === "review" ? "Pending" : "Completed",
+      tone: cancelled
+        ? "muted"
+        : timelineState === "approved"
+          ? "success"
+          : timelineState === "rejected"
+            ? "danger"
+            : "muted",
+      time: cancelled
+        ? "Request closed by cancellation"
+        : decided
+          ? formatDateTime(leave.reviewed_at)
+          : "No decision recorded yet",
     },
   ];
 
@@ -949,7 +974,11 @@ function LeaveCalendar({ leaves, holidays }) {
                 const label = `${formatDate(iso)}${leaveStatus ? `, ${leaveStatus} leave` : ""}${isHoliday ? ", school holiday" : ""}`;
                 return (
                   <td key={iso} aria-label={label}>
-                    <span className={classes.join(" ").trim()} aria-hidden="true">{day}</span>
+                    <span className={classes.join(" ").trim()} aria-hidden="true">
+                      {day}
+                      {/* Holidays stay visible even when a leave outcome also colours the day. */}
+                      {isHoliday && <i className={styles.calendarHolidayMark} />}
+                    </span>
                   </td>
                 );
               })}
