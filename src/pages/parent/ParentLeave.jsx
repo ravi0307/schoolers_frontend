@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import {
+  AlertTriangle,
+  ArrowRight,
+  CalendarCheck2,
   CalendarDays,
   CalendarPlus,
   CheckCircle2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
@@ -14,9 +19,12 @@ import {
   Layers,
   LockKeyhole,
   Paperclip,
-  Pencil,
   Search,
   Send,
+  Stethoscope,
+  Thermometer,
+  User,
+  Users,
   X,
   XCircle,
 } from "lucide-react";
@@ -34,6 +42,7 @@ import { useToast } from "../../context/ToastContext";
 import * as leaveApi from "../../api/leave";
 import * as academicsApi from "../../api/academics";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
+import { lookupOwnMeta } from "../../utils/parentLeave";
 import styles from "./ParentLeave.module.css";
 
 /**
@@ -51,6 +60,24 @@ const LEAVE_TYPES = [
   "Emergency Leave",
   "Other",
 ];
+
+/**
+ * Each leave type gets a tinted icon so a long request list stays scannable.
+ * Unknown backend values fall back to the neutral "Other" treatment.
+ */
+const LEAVE_TYPE_META = {
+  "Sick Leave": { icon: Thermometer, tone: styles.typeSick },
+  "Medical Leave": { icon: Stethoscope, tone: styles.typeMedical },
+  "Personal Leave": { icon: User, tone: styles.typePersonal },
+  "Casual Leave": { icon: CalendarDays, tone: styles.typeCasual },
+  "Family Function": { icon: Users, tone: styles.typeFamily },
+  "Emergency Leave": { icon: AlertTriangle, tone: styles.typeEmergency },
+  Other: { icon: FileText, tone: styles.typeOther },
+};
+
+function leaveTypeMeta(type) {
+  return lookupOwnMeta(LEAVE_TYPE_META, type, LEAVE_TYPE_META.Other);
+}
 
 const STATUS_OPTIONS = [
   { value: "all", label: "All Statuses" },
@@ -358,6 +385,7 @@ function LeaveDrawer({
     <SideDrawer
       title={title}
       subtitle={subtitle}
+      icon={mode === "apply" ? <CalendarPlus size={18} /> : <CalendarDays size={18} />}
       onClose={onClose}
       closeLabel="Close leave drawer"
       footer={footer}
@@ -392,6 +420,8 @@ function LeaveForm({
   const holidayCount = dates.filter((iso) => holidaySet.has(iso)).length;
   const days = leaveDays(form.fromDate, form.toDate, form.duration);
   const student = kids.find((kid) => kid.student_id === form.studentId);
+  const typeMeta = leaveTypeMeta(form.leaveType);
+  const TypeIcon = typeMeta.icon;
 
   return (
     <form id="parent-leave-form" className={styles.form} onSubmit={onSubmit} noValidate>
@@ -405,116 +435,124 @@ function LeaveForm({
         </p>
       )}
 
-      <div className={styles.formSection}>
-        <h3 className={styles.formSectionTitle}>Request details</h3>
-        <div className={styles.formGrid}>
-          <FormField id="parent-leave-student" label="Student" required error={errors.studentId}>
-            <select
-              id="parent-leave-student"
-              className={styles.input}
-              value={form.studentId || ""}
-              onChange={(event) =>
-                onFieldChange(
-                  "studentId",
-                  event.target.value === "" ? "" : Number(event.target.value)
-                )
-              }
-              disabled={mode === "edit"}
-            >
-              {!student && <option value="">Select a child</option>}
-              {kids.map((kid) => (
-                <option key={kid.student_id} value={kid.student_id}>
-                  {kid.name} · {kid.class_name || `Class ${kid.class_id}`}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField id="parent-leave-type" label="Leave Type" required error={errors.leaveType}>
-            <select
-              id="parent-leave-type"
-              className={styles.input}
-              value={form.leaveType}
-              onChange={(event) => onFieldChange("leaveType", event.target.value)}
-              disabled={mode === "edit"}
-            >
-              {LEAVE_TYPES.map((type) => (
-                <option key={type} value={type}>{type}</option>
-              ))}
-              {form.leaveType && !LEAVE_TYPES.includes(form.leaveType) && (
-                <option value={form.leaveType}>{form.leaveType}</option>
-              )}
-            </select>
-          </FormField>
-        </div>
-
-        <fieldset className={styles.durationField}>
-          <legend className={styles.legend}>Duration <span className={styles.required} aria-hidden="true">*</span></legend>
-          <div className={styles.durationOptions}>
-            {["Full Day", "Half Day"].map((duration) => (
-              <label key={duration} className={styles.durationOption}>
-                <input
-                  type="radio"
-                  name="leave-duration"
-                  value={duration}
-                  checked={form.duration === duration}
-                  onChange={() => onFieldChange("duration", duration)}
-                  disabled={mode === "edit"}
-                />
-                <span>{duration}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div className={styles.formGrid}>
-          <FormField id="parent-leave-from" label="From Date" required error={errors.fromDate}>
-            <DatePicker
-              id="parent-leave-from"
-              type="date"
-              className={styles.input}
-              value={form.fromDate}
-              max={form.toDate || undefined}
-              disabled={mode === "edit"}
-              onChange={(event) => onFieldChange("fromDate", event.target.value)}
-            />
-          </FormField>
-          <FormField id="parent-leave-to" label="To Date" required error={errors.toDate}>
-            <DatePicker
-              id="parent-leave-to"
-              type="date"
-              className={styles.input}
-              value={form.toDate}
-              min={form.fromDate || undefined}
-              disabled={mode === "edit"}
-              onChange={(event) => onFieldChange("toDate", event.target.value)}
-            />
-          </FormField>
-        </div>
-
-        <div className={styles.daysSummary} role="status">
-          <span className={styles.daysSummaryLabel}>
-            <Info size={15} aria-hidden="true" />
-            Total Leave Days
+      <FormField id="parent-leave-student" label="Student" required error={errors.studentId}>
+        <div className={styles.studentCard}>
+          <span className={styles.studentAvatar} aria-hidden="true">
+            {initials(student?.name || "?")}
           </span>
-          <strong className={styles.daysSummaryValue}>{dayLabel(days)}</strong>
+          <select
+            id="parent-leave-student"
+            className={styles.studentSelect}
+            value={form.studentId || ""}
+            onChange={(event) =>
+              onFieldChange(
+                "studentId",
+                event.target.value === "" ? "" : Number(event.target.value)
+              )
+            }
+            disabled={mode === "edit"}
+          >
+            {!student && <option value="">Select a child</option>}
+            {kids.map((kid) => (
+              <option key={kid.student_id} value={kid.student_id}>
+                {kid.name} · {kid.class_name || `Class ${kid.class_id}`}
+              </option>
+            ))}
+          </select>
+          <ChevronDown size={16} className={styles.studentChevron} aria-hidden="true" />
         </div>
-        <p className={styles.daysHint} role="note">
-          The school receives only the selected dates. Half Day is a preview of the
-          leave-day count; the saved request remains date-based.
-        </p>
-        {form.fromDate && form.toDate && (weekendCount > 0 || holidayCount > 0) && (
-          <p className={styles.daysHint}>
-            This range includes {weekendCount > 0 ? `${weekendCount} weekend date${weekendCount === 1 ? "" : "s"}` : ""}
-            {weekendCount > 0 && holidayCount > 0 ? " and " : ""}
-            {holidayCount > 0 ? `${holidayCount} school holiday${holidayCount === 1 ? "" : "s"}` : ""}.
-            The leave service records the dates exactly as entered.
-          </p>
-        )}
+      </FormField>
+
+      <FormField id="parent-leave-type" label="Leave Type" required error={errors.leaveType}>
+        <div className={styles.selectWrap}>
+          <span className={`${styles.selectIcon} ${typeMeta.tone}`} aria-hidden="true">
+            <TypeIcon size={16} />
+          </span>
+          <select
+            id="parent-leave-type"
+            className={`${styles.input} ${styles.selectWithIcon}`}
+            value={form.leaveType}
+            onChange={(event) => onFieldChange("leaveType", event.target.value)}
+            disabled={mode === "edit"}
+          >
+            {LEAVE_TYPES.map((type) => (
+              <option key={type} value={type}>{type}</option>
+            ))}
+            {form.leaveType && !LEAVE_TYPES.includes(form.leaveType) && (
+              <option value={form.leaveType}>{form.leaveType}</option>
+            )}
+          </select>
+        </div>
+      </FormField>
+
+      <fieldset className={styles.durationField}>
+        <legend className={styles.legend}>Duration <span className={styles.required} aria-hidden="true">*</span></legend>
+        <div className={styles.segmented}>
+          {["Full Day", "Half Day"].map((duration) => (
+            <label key={duration} className={styles.segment}>
+              <input
+                type="radio"
+                className={styles.segmentInput}
+                name="leave-duration"
+                value={duration}
+                checked={form.duration === duration}
+                onChange={() => onFieldChange("duration", duration)}
+                disabled={mode === "edit"}
+              />
+              <span>{duration}</span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className={styles.formGrid}>
+        <FormField id="parent-leave-from" label="From Date" required error={errors.fromDate}>
+          <DatePicker
+            id="parent-leave-from"
+            type="date"
+            className={styles.input}
+            value={form.fromDate}
+            max={form.toDate || undefined}
+            disabled={mode === "edit"}
+            onChange={(event) => onFieldChange("fromDate", event.target.value)}
+          />
+        </FormField>
+        <FormField id="parent-leave-to" label="To Date" required error={errors.toDate}>
+          <DatePicker
+            id="parent-leave-to"
+            type="date"
+            className={styles.input}
+            value={form.toDate}
+            min={form.fromDate || undefined}
+            disabled={mode === "edit"}
+            onChange={(event) => onFieldChange("toDate", event.target.value)}
+          />
+        </FormField>
       </div>
 
-      <div className={styles.formSection}>
-        <h3 className={styles.formSectionTitle}>Reason and document</h3>
+      <div className={styles.daysSummary} role="status">
+        <span className={styles.daysSummaryLabel}>
+          <CalendarDays size={16} aria-hidden="true" />
+          Total Leave Days
+        </span>
+        <strong className={styles.daysSummaryValue}>{dayLabel(days)}</strong>
+      </div>
+      <p className={styles.daysHint} role="note">
+        The school receives only the selected dates. Half Day is a preview of the
+        leave-day count; the saved request remains date-based.
+      </p>
+      {form.fromDate && form.toDate && (weekendCount > 0 || holidayCount > 0) && (
+        <p className={styles.daysHint}>
+          This range includes {weekendCount > 0 ? `${weekendCount} weekend date${weekendCount === 1 ? "" : "s"}` : ""}
+          {weekendCount > 0 && holidayCount > 0 ? " and " : ""}
+          {holidayCount > 0 ? `${holidayCount} school holiday${holidayCount === 1 ? "" : "s"}` : ""}.
+          The leave service records the dates exactly as entered.
+        </p>
+      )}
+
+      <div className={styles.formDivider} aria-hidden="true" />
+
+      <div className={styles.reasonField}>
         <FormField id="parent-leave-reason" label="Reason" required error={errors.reason}>
           <textarea
             id="parent-leave-reason"
@@ -536,47 +574,52 @@ function LeaveForm({
             {form.reason.length} / {MAX_REASON}
           </span>
         </div>
+      </div>
 
-        <div className={styles.attachmentField}>
-          <span className={styles.fieldLabel}>Supporting Document <span className={styles.optional}>(optional)</span></span>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept=".pdf,.doc,.docx,image/png,image/jpeg"
-            className={styles.visuallyHidden}
-            onChange={onAttachment}
-            disabled={mode === "edit" || uploading}
-            tabIndex={-1}
-          />
+      <div className={styles.attachmentField}>
+        <span className={styles.fieldLabel}>Supporting Document <span className={styles.optional}>(optional)</span></span>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept=".pdf,.doc,.docx,image/png,image/jpeg"
+          className={styles.visuallyHidden}
+          onChange={onAttachment}
+          disabled={mode === "edit" || uploading}
+          tabIndex={-1}
+        />
+        <div className={styles.attachmentRow}>
+          <span className={styles.attachmentIcon} aria-hidden="true">
+            <Paperclip size={16} />
+          </span>
+          <div className={styles.attachmentCopy}>
+            <b title={form.attachment?.name || ""}>
+              {form.attachment ? form.attachment.name : "No file attached"}
+            </b>
+            <small>
+              {form.attachment
+                ? formatFileSize(form.attachment.size)
+                : "PDF, DOC, PNG or JPG"}
+            </small>
+          </div>
           {mode !== "edit" && (
             <button
               type="button"
-              className={styles.attachButton}
+              className={styles.browseButton}
               onClick={() => fileInputRef.current?.click()}
               disabled={uploading}
             >
-              <Paperclip size={15} aria-hidden="true" />
-              {uploading ? "Uploading..." : form.attachment ? "Replace file" : "Add supporting document"}
+              {uploading ? "Uploading..." : form.attachment ? "Replace" : "Choose File"}
             </button>
           )}
-          {form.attachment && (
-            <div className={styles.attachmentChip}>
-              <FileText size={15} aria-hidden="true" />
-              <span className={styles.attachmentName} title={form.attachment.name}>
-                {form.attachment.name}
-              </span>
-              <small className={styles.attachmentSize}>{formatFileSize(form.attachment.size)}</small>
-              {mode !== "edit" && (
-                <button
-                  type="button"
-                  className={styles.attachmentRemove}
-                  onClick={onRemoveAttachment}
-                  aria-label={`Remove ${form.attachment.name}`}
-                >
-                  <X size={13} aria-hidden="true" />
-                </button>
-              )}
-            </div>
+          {form.attachment && mode !== "edit" && (
+            <button
+              type="button"
+              className={styles.attachmentRemove}
+              onClick={onRemoveAttachment}
+              aria-label={`Remove ${form.attachment.name}`}
+            >
+              <X size={13} aria-hidden="true" />
+            </button>
           )}
         </div>
       </div>
@@ -718,10 +761,10 @@ function LeaveCalendar({ leaves, holidays }) {
   );
   const leaveByDate = useMemo(() => {
     const map = new Map();
-    // This calendar shows active leave only: Cancelled and Rejected requests
-    // are neither a closure nor a pending absence, and Rejected would collide
-    // with the holiday marker.
-    const priority = { Pending: 1, Approved: 2 };
+    // Active leave only: Cancelled requests are neither a closure nor an
+    // absence. Rejected leave is shown as a review outcome, while an approved
+    // request wins over a pending one when two requests overlap.
+    const priority = { Rejected: 1, Pending: 2, Approved: 3 };
     for (const leave of leaves) {
       if (!(leave.status in priority)) continue;
       for (const iso of eachDateIso(leave.from_date, leave.to_date)) {
@@ -732,7 +775,7 @@ function LeaveCalendar({ leaves, holidays }) {
     return map;
   }, [leaves]);
 
-  const firstWeekday = (new Date(month.year, month.month, 1).getDay() + 6) % 7;
+  const firstWeekday = new Date(month.year, month.month, 1).getDay();
   const daysInMonth = new Date(month.year, month.month + 1, 0).getDate();
   const todayIso = isoDate(new Date());
   const cells = [
@@ -767,7 +810,7 @@ function LeaveCalendar({ leaves, holidays }) {
       <table className={styles.calendarGrid} aria-label={`${MONTHS[month.month]} ${month.year}`}>
         <thead>
           <tr>
-            {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => (
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day) => (
               <th key={day} scope="col" abbr={day} className={styles.calendarWeekday}>
                 {day.slice(0, 1)}
               </th>
@@ -802,6 +845,7 @@ function LeaveCalendar({ leaves, holidays }) {
       <div className={styles.calendarLegend}>
         <span><i className={styles.legendApproved} aria-hidden="true" /> Approved</span>
         <span><i className={styles.legendPending} aria-hidden="true" /> Pending</span>
+        <span><i className={styles.legendRejected} aria-hidden="true" /> Rejected</span>
         <span><i className={styles.legendHoliday} aria-hidden="true" /> Holiday</span>
       </div>
     </section>
@@ -827,6 +871,7 @@ export default function ParentLeave() {
   const [submitting, setSubmitting] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [showAllActivity, setShowAllActivity] = useState(false);
+  const [showDateFilter, setShowDateFilter] = useState(false);
   const uploadGeneration = useRef(0);
 
   const {
@@ -935,6 +980,7 @@ export default function ParentLeave() {
 
   function clearFilters() {
     setFilters({ year: "all", status: "all", leaveType: "all", from: "", to: "", search: "" });
+    setShowDateFilter(false);
   }
 
   function setField(name, value) {
@@ -1048,6 +1094,7 @@ export default function ParentLeave() {
     <main className={styles.page}>
       <PageHeader
         className={styles.pageHeader}
+        icon={<CalendarCheck2 size={22} />}
         title="Leave Management"
         subtitle="Apply for leave and track your child's leave requests."
         action={
@@ -1067,15 +1114,6 @@ export default function ParentLeave() {
                   ))}
                 </select>
               </label>
-            )}
-            {selectedChild && (
-              <span className={styles.childChip}>
-                <span className={styles.childAvatar} aria-hidden="true">{initials(selectedChild.name)}</span>
-                <span className={styles.childCopy}>
-                  <b>{selectedChild.name}</b>
-                  <small>{selectedChild.class_name || `Class ${selectedChild.class_id}`}</small>
-                </span>
-              </span>
             )}
             <Button variant="primary" onClick={() => openDrawer("apply")} className={styles.applyButton}>
               <CalendarPlus size={16} aria-hidden="true" />
@@ -1142,7 +1180,7 @@ export default function ParentLeave() {
                 <input
                   type="search"
                   value={filters.search}
-                  placeholder="Search by request ID or reason"
+                  placeholder="Search requests"
                   onChange={(event) => setFilter("search", event.target.value)}
                 />
               </label>
@@ -1163,26 +1201,43 @@ export default function ParentLeave() {
                   ))}
                 </select>
               </label>
-              <div className={styles.dateFilter}>
-                <FormField id="leave-filter-from" label="From">
-                  <DatePicker
-                    id="leave-filter-from"
-                    type="date"
-                    value={filters.from}
-                    max={filters.to || undefined}
-                    onChange={(event) => setFilter("from", event.target.value)}
-                  />
-                </FormField>
-                <FormField id="leave-filter-to" label="To">
-                  <DatePicker
-                    id="leave-filter-to"
-                    type="date"
-                    value={filters.to}
-                    min={filters.from || undefined}
-                    onChange={(event) => setFilter("to", event.target.value)}
-                  />
-                </FormField>
-              </div>
+              <button
+                type="button"
+                className={`${styles.dateToggle} ${filters.from || filters.to ? styles.dateToggleActive : ""}`}
+                onClick={() => setShowDateFilter((value) => !value)}
+                aria-expanded={showDateFilter}
+                aria-controls="leave-date-range"
+              >
+                <CalendarDays size={15} aria-hidden="true" />
+                Date range
+                <ChevronDown
+                  size={14}
+                  aria-hidden="true"
+                  className={showDateFilter ? styles.chevronOpen : ""}
+                />
+              </button>
+              {showDateFilter && (
+                <div id="leave-date-range" className={styles.dateFilter}>
+                  <FormField id="leave-filter-from" label="From">
+                    <DatePicker
+                      id="leave-filter-from"
+                      type="date"
+                      value={filters.from}
+                      max={filters.to || undefined}
+                      onChange={(event) => setFilter("from", event.target.value)}
+                    />
+                  </FormField>
+                  <FormField id="leave-filter-to" label="To">
+                    <DatePicker
+                      id="leave-filter-to"
+                      type="date"
+                      value={filters.to}
+                      min={filters.from || undefined}
+                      onChange={(event) => setFilter("to", event.target.value)}
+                    />
+                  </FormField>
+                </div>
+              )}
               <Button variant="subtle" onClick={clearFilters}>Clear Filters</Button>
             </div>
 
@@ -1216,73 +1271,50 @@ export default function ParentLeave() {
                         <th scope="col">Leave Type</th>
                         <th scope="col">From Date</th>
                         <th scope="col">To Date</th>
-                        <th scope="col">Total Days</th>
+                        <th scope="col">Days</th>
                         <th scope="col">Reason</th>
-                        <th scope="col">Submitted Date</th>
                         <th scope="col">Status</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col">Action</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {pager.pageItems.map((leave) => (
-                        <tr key={leave.leave_id}>
-                          <td data-label="Request ID"><b className={styles.requestId}>{displayRequestId(leave.leave_id)}</b></td>
-                          <td data-label="Leave Type"><span className={styles.typeCell}>{leaveTypeLabel(leave)}</span></td>
-                          <td data-label="From Date">{formatDate(leave.from_date)}</td>
-                          <td data-label="To Date">{formatDate(leave.to_date)}</td>
-                          <td data-label="Total Days">{formatDays(leaveDays(leave.from_date, leave.to_date))}</td>
-                          <td data-label="Reason">
-                            <span className={styles.reasonCell} title={leave.reason || ""}>
-                              {leave.reason || "—"}
-                            </span>
-                          </td>
-                          <td data-label="Submitted Date">{formatDateTime(leave.created_at)}</td>
-                          <td data-label="Status"><StatusPill status={leave.status} /></td>
-                          <td data-label="Actions">
-                            <div className={styles.actions}>
+                      {pager.pageItems.map((leave) => {
+                        const typeMeta = leaveTypeMeta(leaveTypeLabel(leave));
+                        const TypeIcon = typeMeta.icon;
+                        return (
+                          <tr key={leave.leave_id}>
+                            <td data-label="Request ID"><b className={styles.requestId}>{displayRequestId(leave.leave_id)}</b></td>
+                            <td data-label="Leave Type">
+                              <span className={styles.typeCell}>
+                                <span className={`${styles.typeIcon} ${typeMeta.tone}`} aria-hidden="true">
+                                  <TypeIcon size={14} />
+                                </span>
+                                <span>{leaveTypeLabel(leave)}</span>
+                              </span>
+                            </td>
+                            <td data-label="From Date">{formatDate(leave.from_date)}</td>
+                            <td data-label="To Date">{formatDate(leave.to_date)}</td>
+                            <td data-label="Days"><span className={styles.daysCell}>{formatDays(leaveDays(leave.from_date, leave.to_date))}</span></td>
+                            <td data-label="Reason">
+                              <span className={styles.reasonCell} title={leave.reason || ""}>
+                                {leave.reason || "—"}
+                              </span>
+                            </td>
+                            <td data-label="Status"><StatusPill status={leave.status} /></td>
+                            <td data-label="Action">
                               <button
                                 type="button"
-                                className={styles.actionButton}
+                                className={styles.rowAction}
                                 onClick={() => openDrawer("view", leave)}
                                 aria-label={`View details for ${displayRequestId(leave.leave_id)}`}
+                                title="View details"
                               >
-                                <Eye size={14} aria-hidden="true" />
-                                View Details
+                                <Eye size={16} aria-hidden="true" />
                               </button>
-                              <button
-                                type="button"
-                                className={styles.actionIcon}
-                                disabled
-                                title="The leave service has no edit write"
-                                aria-label={`Edit unavailable for ${displayRequestId(leave.leave_id)}`}
-                              >
-                                <Pencil size={14} aria-hidden="true" />
-                              </button>
-                              <button
-                                type="button"
-                                className={styles.actionIcon}
-                                disabled
-                                title="The leave service has no withdraw write"
-                                aria-label={`Withdraw unavailable for ${displayRequestId(leave.leave_id)}`}
-                              >
-                                <LockKeyhole size={14} aria-hidden="true" />
-                              </button>
-                              {leave.attachment_url && (
-                                <a
-                                  className={styles.actionIcon}
-                                  href={resolveMediaUrl(leave.attachment_url)}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                  download
-                                  aria-label={`Download attachment for ${displayRequestId(leave.leave_id)}`}
-                                >
-                                  <Paperclip size={14} aria-hidden="true" />
-                                </a>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
+                            </td>
+                          </tr>
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1306,9 +1338,18 @@ export default function ParentLeave() {
                 <p className={styles.panelHint}>Status changes recorded for this child.</p>
               </div>
               {activity.length > 4 && (
-                <Button variant="subtle" onClick={() => setShowAllActivity((value) => !value)}>
+                <button
+                  type="button"
+                  className={styles.viewAll}
+                  onClick={() => setShowAllActivity((value) => !value)}
+                >
                   {showAllActivity ? "Show Less" : "View All"}
-                </Button>
+                  <ChevronRight
+                    size={14}
+                    aria-hidden="true"
+                    className={showAllActivity ? styles.chevronUp : ""}
+                  />
+                </button>
               )}
             </div>
             {visibleActivity.length ? (
@@ -1340,33 +1381,39 @@ export default function ParentLeave() {
           <LeaveCalendar leaves={yearLeaves} holidays={holidaysData} />
 
           <section className={styles.sideCard} aria-labelledby="attendance-impact">
-            <div className={styles.sideCardHead}>
+            <div className={styles.attendanceHead}>
+              <span className={styles.attendanceIcon} aria-hidden="true">
+                <CalendarCheck2 size={18} />
+              </span>
               <div>
                 <h2 id="attendance-impact" className={styles.sideCardTitle}>Attendance Impact</h2>
                 <p className={styles.sideCardHint}>
                   {dayLabel(summary.approvedDays)} approved {selectedYear ? `in ${selectedYear.label}` : "across all years"}.
                 </p>
               </div>
-              <CheckCircle2 size={18} aria-hidden="true" />
             </div>
             <p className={styles.sideText}>
               Approved leave requests stay linked to your child and are available to the
               school when attendance records are reviewed.
             </p>
-            <a className={styles.sideLink} href="/parent/attendance">
-              View Attendance <ChevronRight size={14} aria-hidden="true" />
-            </a>
+            <Link className={styles.attendanceButton} to="/parent/attendance">
+              View Attendance
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
           </section>
 
           <section className={styles.sideCard} aria-labelledby="leave-guidelines">
             <div className={styles.sideCardHead}>
-              <h2 id="leave-guidelines" className={styles.sideCardTitle}>Leave Guidelines</h2>
+              <h2 id="leave-guidelines" className={styles.sideCardTitle}>
+                <Info size={16} aria-hidden="true" />
+                Leave Guidelines
+              </h2>
             </div>
             <ul className={styles.guidelines}>
-              <li>Submit leave requests at least 1 day in advance, if possible.</li>
-              <li>Attach a medical certificate for sick leave when applicable.</li>
-              <li>Every request is subject to school administration review.</li>
-              <li>You will be notified once your request is processed.</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" />Submit leave requests at least 1 day in advance, if possible.</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" />Attach a medical certificate for sick leave when applicable.</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" />Every request is subject to school administration review.</li>
+              <li><CheckCircle2 size={14} aria-hidden="true" />You will be notified once your request is processed.</li>
             </ul>
           </section>
         </aside>

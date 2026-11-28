@@ -38,34 +38,32 @@ const TABS = [
   { key: "important", label: "Important" },
 ];
 
+// Availability comes from the preferences API; this list only supplies the
+// icon, name and a neutral description for channels the school has enabled.
 const CHANNEL_CARDS = [
   {
     key: "in_app",
     icon: Bell,
     title: "In-App",
-    available: true,
     detail: "Delivered to this notification inbox.",
   },
   {
     key: "email",
     icon: Mail,
     title: "Email",
-    available: true,
     detail: "Sent to the address on your parent account.",
   },
   {
     key: "sms",
     icon: Bell,
     title: "SMS",
-    available: false,
-    detail: "Not connected: the school has not configured an SMS provider.",
+    detail: "Text messages to the number on your parent account.",
   },
   {
     key: "push",
     icon: Bell,
     title: "Push",
-    available: false,
-    detail: "Not connected: the parent app has no push provider enabled.",
+    detail: "Alerts on the school mobile app.",
   },
 ];
 
@@ -103,7 +101,14 @@ export default function ParentCommunicationOverview() {
   const [search, setSearch] = useState("");
   const [marking, setMarking] = useState(false);
   const tabRefs = useRef({});
-  const { refreshUnreadCount } = useParentCommunication();
+  const { refreshUnreadCount, communicationVersion } = useParentCommunication();
+
+  // Summary counts describe the selected child, not the active feed tab or
+  // search term, so they must not reuse the feed query.
+  const childQuery = useMemo(
+    () => buildParentQuery({}, selectedChildId),
+    [selectedChildId],
+  );
 
   function handleTabKeyDown(event, index) {
     let nextIndex;
@@ -142,13 +147,13 @@ export default function ParentCommunicationOverview() {
     loading: summaryLoading,
     error: summaryError,
     refetch: refetchSummary,
-  } = useApi(() => communicationApi.parentCommunicationSummary(query), [query]);
+  } = useApi(() => communicationApi.parentCommunicationSummary(childQuery), [childQuery, communicationVersion]);
   const {
     data: feed,
     loading: feedLoading,
     error: feedError,
     refetch: refetchFeed,
-  } = useApi(() => communicationApi.parentCommunicationFeed(query), [query]);
+  } = useApi(() => communicationApi.parentCommunicationFeed(query), [query, communicationVersion]);
   const {
     data: events,
     loading: eventsLoading,
@@ -159,7 +164,11 @@ export default function ParentCommunicationOverview() {
     loading: importantLoading,
     error: importantError,
     refetch: refetchImportant,
-  } = useApi(() => communicationApi.parentCommunicationFeed(importantQuery), [importantQuery]);
+  } = useApi(() => communicationApi.parentCommunicationFeed(importantQuery), [importantQuery, communicationVersion]);
+  const {
+    data: preferences,
+    error: preferencesError,
+  } = useApi(() => communicationApi.parentNotificationPreferences(), []);
 
   const feedItems = feed?.items || [];
   const eventItems = events?.items || [];
@@ -168,7 +177,7 @@ export default function ParentCommunicationOverview() {
   async function markAllRead() {
     setMarking(true);
     try {
-      const outcome = await communicationApi.markAllParentNotificationsRead();
+      const outcome = await communicationApi.markAllParentNotificationsRead(childQuery);
       toast(
         `Marked ${outcome?.updated ?? 0} notification${outcome?.updated === 1 ? "" : "s"} as read`,
       );
@@ -427,20 +436,28 @@ export default function ParentCommunicationOverview() {
                 Manage <ArrowRight size={15} aria-hidden="true" />
               </Link>
             </div>
-            <ul className={comm.channelList}>
-              {CHANNEL_CARDS.map((channel) => (
-                <li key={channel.key} className={comm.channelRow}>
-                  <channel.icon className={comm.channelIcon} aria-hidden="true" />
-                  <span className={comm.itemBody}>
-                    <b>{channel.title}</b>
-                    <small>{channel.detail}</small>
-                  </span>
-                  <Pill tone={channel.available ? "ok" : "mute"}>
-                    {channel.available ? "Available" : "Unavailable"}
-                  </Pill>
-                </li>
-              ))}
-            </ul>
+            {preferencesError ? (
+              <ErrorBanner message={preferencesError} />
+            ) : (
+              <ul className={comm.channelList}>
+                {CHANNEL_CARDS.map((channel) => {
+                  const info = preferences?.channels?.[channel.key];
+                  const available = info?.available === true;
+                  return (
+                    <li key={channel.key} className={comm.channelRow}>
+                      <channel.icon className={comm.channelIcon} aria-hidden="true" />
+                      <span className={comm.itemBody}>
+                        <b>{channel.title}</b>
+                        <small>{info?.reason || channel.detail}</small>
+                      </span>
+                      <Pill tone={info ? (available ? "ok" : "mute") : "mute"}>
+                        {info ? (available ? "Available" : "Unavailable") : "Checking"}
+                      </Pill>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </Card>
         </section>
       </div>

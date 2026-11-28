@@ -13,6 +13,7 @@ import styles from "./SideDrawer.module.css";
 export default function SideDrawer({
   title,
   subtitle,
+  icon,
   onClose,
   closeLabel = "Close drawer",
   footer,
@@ -93,9 +94,12 @@ export default function SideDrawer({
         aria-describedby={subtitle ? subtitleId : undefined}
       >
         <header className={styles.top}>
-          <div className={styles.heading}>
-            <h2 id={titleId} className={styles.title}>{title}</h2>
-            {subtitle && <p id={subtitleId} className={styles.subtitle}>{subtitle}</p>}
+          <div className={styles.headingRow}>
+            {icon && <span className={styles.headingIcon} aria-hidden="true">{icon}</span>}
+            <div className={styles.heading}>
+              <h2 id={titleId} className={styles.title}>{title}</h2>
+              {subtitle && <p id={subtitleId} className={styles.subtitle}>{subtitle}</p>}
+            </div>
           </div>
           <button
             type="button"

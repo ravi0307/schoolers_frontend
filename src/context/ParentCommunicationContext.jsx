@@ -7,6 +7,9 @@ import { createContext, useContext } from "react";
  */
 export const ParentCommunicationContext = createContext({
   refreshUnreadCount: () => {},
+  // Incremented after a mark-all-read mutation so mounted communication views
+  // can refetch their own scoped data, not just the shell badge.
+  communicationVersion: 0,
 });
 
 export function useParentCommunication() {

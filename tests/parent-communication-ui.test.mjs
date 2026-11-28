@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { formatDateRange, formatDay } from "../src/utils/parentCommunication.js";
+import {
+  formatDateRange,
+  formatDay,
+  notificationContext,
+} from "../src/utils/parentCommunication.js";
 import { announcementView } from "../src/utils/parentDashboard.js";
 
 const read = (file) => fs.readFileSync(file, "utf8");
@@ -16,6 +20,8 @@ const sideDrawer = read("src/components/ui/SideDrawer.jsx");
 const inputComponent = read("src/components/ui/Input.jsx");
 const communicationContext = read("src/context/ParentCommunicationContext.jsx");
 const shell = read("src/components/layout/ParentShell.jsx");
+const webLayout = read("src/components/layout/WebLayout.jsx");
+const webLayoutCss = read("src/components/layout/WebLayout.module.css");
 const app = read("src/App.jsx");
 const home = read("src/pages/parent/ParentHome.jsx");
 
@@ -50,7 +56,7 @@ test("parent communication API calls stay on the scoped /parent routes", () => {
 });
 
 test("overview, announcements, notifications and preferences use real server data", () => {
-  assert.match(overview, /communicationApi\.parentCommunicationSummary\(query\)/);
+  assert.match(overview, /communicationApi\.parentCommunicationSummary\(childQuery\)/);
   assert.match(overview, /communicationApi\.parentCommunicationFeed\(query\)/);
   assert.match(overview, /communicationApi\.parentEvents\(eventQuery\)/);
   assert.ok(!overview.includes("derivedNotifications"));
@@ -65,11 +71,13 @@ test("overview, announcements, notifications and preferences use real server dat
   assert.match(announcements, /ErrorBanner/);
 
   assert.match(notifications, /communicationApi\.parentNotifications\(query\)/);
-  assert.match(notifications, /communicationApi\.parentNotificationDetail\(openId\)/);
+  assert.match(notifications, /communicationApi\.parentNotificationDetail\(openId, childQuery\)/);
+  assert.match(notifications, /childScopeKey/);
+  assert.match(notifications, /setOpenId\(null\);\s*\}, \[selectedChildId\]/);
   assert.match(notifications, /communicationApi\.markParentNotificationRead\(notificationId\)/);
   assert.match(notifications, /communicationApi\.markParentNotificationUnread\(notificationId\)/);
-  assert.match(notifications, /communicationApi\.markAllParentNotificationsRead\(\)/);
-  assert.match(notifications, /communicationApi\.parentUnreadCount\(\)/);
+  assert.match(notifications, /communicationApi\.markAllParentNotificationsRead\(childQuery\)/);
+  assert.match(notifications, /communicationApi\.parentUnreadCount\(childQuery\)/);
   assert.match(notifications, /comm\.itemRow/);
   assert.ok(!notifications.includes("derivedNotifications"));
 
@@ -77,8 +85,10 @@ test("overview, announcements, notifications and preferences use real server dat
   assert.match(preferences, /updateParentNotificationPreferences\(preferences\)/);
   assert.match(preferences, /entry\.mandatory/);
   assert.match(preferences, /entry\.available/);
-  assert.match(preferences, /In-App and Email are active\./);
-  assert.match(preferences, /SMS and Push are not connected yet/);
+  assert.match(preferences, /availableChannels\.map\(channelLabel\)/);
+  assert.match(preferences, /unavailableChannels\.map\(channelLabel\)/);
+  assert.doesNotMatch(preferences, /Two channels are currently available/);
+  assert.doesNotMatch(preferences, /In-App and Email are active\./);
 });
 
 test("notification actions do not nest a button inside a row button", () => {
@@ -123,9 +133,11 @@ test("communication routes and navigation keep the parent shell intact", () => {
   ]) {
     assert.ok(shell.includes(`to: "${route}"`), `missing nav ${route}`);
   }
-  assert.match(shell, /section: "Communication"/);
+  assert.match(shell, /label: "Communication",\s*icon: Megaphone,\s*items: \[/s);
   assert.match(shell, /communicationApi\.parentNotifications\(notificationQuery\)/);
-  assert.match(shell, /communicationApi\.parentUnreadCount\(\)/);
+  assert.match(shell, /communicationApi\.parentUnreadCount\(scope\)/);
+  assert.match(shell, /communicationApi\.markAllParentNotificationsRead\(scope\)/);
+  assert.ok(shell.includes('state={{ openId: item.notification_id }}'));
   assert.match(shell, /to="\/parent\/notifications"/);
   assert.doesNotMatch(shell, /leaveApi\.listMine/);
   assert.doesNotMatch(shell, /pendingLeaves/);
@@ -200,10 +212,13 @@ test("side drawer restores focus to a connected trigger or logical fallback", ()
 
 test("child switches and out-of-range pages cannot trap the user", () => {
   for (const source of [announcements, notifications]) {
-    assert.match(source, /useEffect\(\(\) => \{\s*setPage\(1\);\s*\}, \[selectedChildId\]\)/s);
+    assert.match(source, /useEffect\(\(\) => \{\s*setPage\(1\);[\s\S]*?\}, \[selectedChildId\]\)/s);
     assert.ok(source.includes("Number.isFinite(reportedPages)"));
     assert.ok(source.includes("bounds.page > 1 && pager"));
   }
+  // Notifications also close an open detail so another child's actions cannot
+  // be offered while the scoped refetch is pending or fails.
+  assert.match(notifications, /setPage\(1\);\s*setOpenId\(null\);\s*\}, \[selectedChildId\]\)/s);
 });
 
 test("feed tabs expose roving focus and a labelled panel", () => {
@@ -222,6 +237,45 @@ test("overview detail links carry the selected record into the drawer", () => {
   }
 });
 
+test("communication group shows the unread count in the shared responsive shell", () => {
+  assert.ok(webLayout.includes("function renderBadge(item)"));
+  assert.equal((webLayout.match(/\{renderBadge\(item\)\}/g) || []).length, 2);
+  assert.match(webLayoutCss, /\.navBadge \{/);
+  assert.match(webLayoutCss, /\.navLink\.navLinkActive \.navBadge \{/);
+  assert.match(webLayout, /function navAriaLabel\(item\)/);
+  assert.match(webLayout, /aria-label=\{navAriaLabel\(item\)\}/);
+  assert.match(webLayout, /`\$\{item\.label\}, \$\{item\.badge\} unread`/);
+});
+
+test("notification source identifiers are formatted without inventing details", () => {
+  assert.deepEqual(
+    notificationContext({
+      source_type: "attendance",
+      source_event_key: "attendance:7:2026-11-20:Absent",
+    }),
+    [
+      { label: "Attendance date", value: formatDay("2026-11-20") },
+      { label: "Status", value: "Absent" },
+    ],
+  );
+  const trip = notificationContext({
+    source_type: "trip_drop",
+    source_event_key: "trip:12:7:drop:Dropped",
+  });
+  assert.ok(trip.some((row) => row.label === "Trip" && row.value === "#12"));
+  assert.ok(trip.some((row) => row.label === "Outcome" && row.value === "Dropped"));
+  assert.deepEqual(notificationContext({ source_type: "general" }), [
+    { label: "Event", value: "General" },
+  ]);
+  assert.deepEqual(notificationContext({}), []);
+});
+
+test("overview availability comes from the preferences API", () => {
+  assert.match(overview, /communicationApi\.parentNotificationPreferences\(\)/);
+  assert.match(overview, /preferences\?\.channels\?\.\[channel\.key\]/);
+  assert.doesNotMatch(overview, /available: false,\s*detail:/);
+});
+
 test("communication mutations refresh the shell unread badge", () => {
   assert.ok(communicationContext.includes("refreshUnreadCount"));
   assert.ok(shell.includes("ParentCommunicationContext.Provider"));
@@ -230,6 +284,16 @@ test("communication mutations refresh the shell unread badge", () => {
   assert.ok(overview.includes("refreshUnreadCount()"));
   assert.ok(notifications.includes("useParentCommunication()"));
   assert.ok(notifications.includes("refreshUnreadCount()"));
+});
+
+test("mark-all-read refreshes mounted communication views via a shared signal", () => {
+  assert.match(communicationContext, /communicationVersion: 0/);
+  assert.match(shell, /setCommunicationVersion\(\(version\) => version \+ 1\)/);
+  assert.match(shell, /communicationVersion \}\)/);
+  for (const source of [overview, notifications]) {
+    assert.match(source, /communicationVersion \}\s*=\s*useParentCommunication\(\)/);
+    assert.match(source, /communicationVersion\]/);
+  }
 });
 
 test("saved preferences update the hook response before any refetch", () => {

@@ -47,7 +47,7 @@ test("parent navigation keeps every destination inside the shared responsive she
   ]) {
     assert.ok(shell.includes(`to: "${route}"`), `ParentShell lost ${route}`);
   }
-  assert.match(shell, /<WebLayout navItems=\{NAV\} portalLabel="PARENT PORTAL" collapsible>/);
+  assert.match(shell, /<WebLayout navItems=\{navItems\} portalLabel="PARENT PORTAL" collapsible>/);
   assert.match(shell, /label: "Transport"/);
   assert.match(shell, /to: "\/parent\/vehicle-status"/);
   assert.match(shell, /to: "\/parent\/trips"/);
@@ -153,7 +153,9 @@ test("the desktop sidebar collapses to an icon rail with tooltips and a flyout",
 
   // Icon-only rail keeps labels at hand through aria-label + tooltip, and the
   // nested group opens as a fixed flyout instead of inline children.
-  assert.match(layout, /aria-label=\{compact \? item\.label : undefined\}/);
+  assert.match(layout, /function navAriaLabel\(item\)/);
+  assert.match(layout, /aria-label=\{navAriaLabel\(item\)\}/);
+  assert.match(layout, /`\$\{item\.label\}, \$\{item\.badge\} unread`/);
   assert.match(layout, /className=\{styles\.tooltip\}/);
   assert.match(layout, /className=\{styles\.flyout\}/);
   assert.match(layout, /data-nav-flyout-trigger/);

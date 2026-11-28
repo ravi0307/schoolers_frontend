@@ -25,8 +25,8 @@ export const parentAnnouncements = (params) =>
   client.get("/parent/announcements", { params }).then((r) => r.data);
 export const parentAnnouncementDetail = (id, params) =>
   client.get(`/parent/announcements/${id}`, { params }).then((r) => r.data);
-export const acknowledgeParentAnnouncement = (id) =>
-  client.post(`/parent/announcements/${id}/acknowledge`).then((r) => r.data);
+export const acknowledgeParentAnnouncement = (id, params) =>
+  client.post(`/parent/announcements/${id}/acknowledge`, null, { params }).then((r) => r.data);
 export const downloadParentAttachment = async (
   broadcastId,
   attachmentId,
@@ -46,21 +46,22 @@ export const downloadParentAttachment = async (
   document.body.appendChild(anchor);
   anchor.click();
   anchor.remove();
-  URL.revokeObjectURL(url);
+  // Give the browser a turn to start the download before releasing the URL.
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
 };
 
 export const parentNotifications = (params) =>
   client.get("/parent/notifications", { params }).then((r) => r.data);
-export const parentNotificationDetail = (id) =>
-  client.get(`/parent/notifications/${id}`).then((r) => r.data);
+export const parentNotificationDetail = (id, params) =>
+  client.get(`/parent/notifications/${id}`, { params }).then((r) => r.data);
 export const markParentNotificationRead = (id) =>
   client.patch(`/parent/notifications/${id}/read`).then((r) => r.data);
 export const markParentNotificationUnread = (id) =>
   client.patch(`/parent/notifications/${id}/unread`).then((r) => r.data);
-export const markAllParentNotificationsRead = () =>
-  client.patch("/parent/notifications/read-all").then((r) => r.data);
-export const parentUnreadCount = () =>
-  client.get("/parent/notifications/unread-count").then((r) => r.data);
+export const markAllParentNotificationsRead = (params) =>
+  client.patch("/parent/notifications/read-all", null, { params }).then((r) => r.data);
+export const parentUnreadCount = (params) =>
+  client.get("/parent/notifications/unread-count", { params }).then((r) => r.data);
 
 export const parentNotificationPreferences = () =>
   client.get("/parent/notification-preferences").then((r) => r.data);

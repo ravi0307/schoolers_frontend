@@ -708,11 +708,12 @@ test("pagination caps every list at 25 records per page", () => {
   ];
 
   for (const file of paginatedPages) {
-    assertContains(file, [
-      /usePagination\(/,
-      /\.pageItems\.map\(/,
-      /<Pagination \{\.\.\./,
-    ]);
+    // The marketplace is server-paged so records beyond the first page are
+    // reachable; other lists still use the in-memory hook.
+    const hook = file === "src/pages/parent/ParentBarter.jsx"
+      ? /useServerPagination\(/
+      : /usePagination\(/;
+    assertContains(file, [hook, /\.pageItems\.map\(/, /<Pagination \{\.\.\./]);
   }
 
   // AdminStudents renders its own directory pager (10/20/50 rows, page numbers,

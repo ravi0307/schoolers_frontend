@@ -1,3 +1,13 @@
+/* Page shell for the Parent Barter marketplace. The detailed card, filter and
+   drawer styling lives in the shared barter stylesheet next to its components. */
+
+.page {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
 .listingCard,
 .formCard {
   min-width: 0;
@@ -5,8 +15,8 @@
 
 .listingTitle {
   display: block;
-  font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
+  font-size: var(--font-size-sm);
 }
 
 .listingMeta {
@@ -18,4 +28,10 @@
 
 .formCard {
   margin-top: var(--space-3);
+}
+
+@media (max-width: 48rem) {
+  .page {
+    gap: var(--space-3);
+  }
 }

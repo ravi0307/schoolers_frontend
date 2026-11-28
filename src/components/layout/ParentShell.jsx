@@ -4,6 +4,7 @@ import WebLayout from "../layout/WebLayout";
 import { useParentContext } from "../../context/ParentContext";
 import { ParentCommunicationContext } from "../../context/ParentCommunicationContext";
 import { useAuth } from "../../context/AuthContext";
+import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
 import { ErrorBanner, Spinner, initials } from "../ui/Primitives";
 import EmptyState from "../ui/EmptyState";
@@ -47,7 +48,7 @@ const NAV = [
     ],
   },
   {
-    section: "Schedule & Attendance",
+    section: "Student Services",
     items: [
       { to: "/parent/attendance", icon: Check, label: "Attendance" },
       { to: "/parent/timetable", icon: CalendarRange, label: "Timetable" },
@@ -63,16 +64,17 @@ const NAV = [
     ],
   },
   {
-    section: "Communication",
+    label: "Communication",
+    icon: Megaphone,
     items: [
-      { to: "/parent/communication", icon: Bell, label: "Communication" },
+      { to: "/parent/communication", icon: Bell, label: "Overview" },
       { to: "/parent/announcements", icon: Megaphone, label: "Announcements" },
       { to: "/parent/notifications", icon: Bell, label: "Notifications" },
       { to: "/parent/notification-preferences", icon: Settings, label: "Preferences" },
     ],
   },
   {
-    section: "Activities",
+    section: "Community",
     items: [
       { to: "/parent/gallery", icon: Image, label: "Gallery" },
       { to: "/parent/barter", icon: Backpack, label: "Barter" },
@@ -84,11 +86,16 @@ export default function ParentShell({ children }) {
   const { kids, selectedChild, selectedChildId, setSelectedChildId, loading, error } =
     useParentContext();
   const { user } = useAuth();
-  const notificationQuery = useMemo(() => {
-    const query = { page: 1, page_size: 5 };
-    if (selectedChildId) query.student_id = selectedChildId;
-    return query;
-  }, [selectedChildId]);
+  const toast = useToast();
+  // The bell, its panel and the sidebar badge all follow the selected child.
+  const scope = useMemo(
+    () => (selectedChildId ? { student_id: selectedChildId } : {}),
+    [selectedChildId],
+  );
+  const notificationQuery = useMemo(
+    () => ({ page: 1, page_size: 5, ...scope }),
+    [scope],
+  );
   const {
     data: notificationFeed,
     loading: notificationsLoading,
@@ -98,18 +105,43 @@ export default function ParentShell({ children }) {
   const {
     data: unreadCount,
     refetch: refetchUnreadCount,
-  } = useApi(() => communicationApi.parentUnreadCount(), []);
+  } = useApi(() => communicationApi.parentUnreadCount(scope), [scope]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [communicationVersion, setCommunicationVersion] = useState(0);
+  const [markingAll, setMarkingAll] = useState(false);
   const notificationsRef = useRef(null);
 
   const child = selectedChild || kids[0] || null;
   const parentName = user?.displayName || user?.name || "Parent";
   const notificationItems = notificationFeed?.items || [];
   const unread = Math.max(0, Number(unreadCount?.count) || 0);
-  const communicationActions = useMemo(
-    () => ({ refreshUnreadCount: refetchUnreadCount }),
-    [refetchUnreadCount],
+  const navItems = useMemo(
+    () =>
+      NAV.map((entry) =>
+        entry.label === "Communication"
+          ? { ...entry, badge: unread > 0 ? (unread > 9 ? "9+" : unread) : null }
+          : entry,
+      ),
+    [unread],
   );
+  const communicationActions = useMemo(
+    () => ({ refreshUnreadCount: refetchUnreadCount, communicationVersion }),
+    [refetchUnreadCount, communicationVersion],
+  );
+
+  async function markAllRead() {
+    setMarkingAll(true);
+    try {
+      await communicationApi.markAllParentNotificationsRead(scope);
+      refetchNotifications();
+      refetchUnreadCount();
+      setCommunicationVersion((version) => version + 1);
+    } catch (err) {
+      toast(err?.message || "Could not mark notifications as read");
+    } finally {
+      setMarkingAll(false);
+    }
+  }
 
   function toggleNotifications() {
     if (!notificationsOpen) {
@@ -184,7 +216,8 @@ export default function ParentShell({ children }) {
         {notificationItems.map((item) => (
           <li key={item.notification_id}>
             <Link
-              to={item.deep_link || "/parent/notifications"}
+              to="/parent/notifications"
+              state={{ openId: item.notification_id }}
               className={styles.notificationItem}
               onClick={() => setNotificationsOpen(false)}
             >
@@ -213,7 +246,7 @@ export default function ParentShell({ children }) {
 
   return (
     <ParentCommunicationContext.Provider value={communicationActions}>
-    <WebLayout navItems={NAV} portalLabel="PARENT PORTAL" collapsible>
+    <WebLayout navItems={navItems} portalLabel="PARENT PORTAL" collapsible>
       <div className={styles.portal}>
         <header className={styles.topbar}>
           <div className={styles.topbarStart}>{childSelector}</div>
@@ -240,7 +273,17 @@ export default function ParentShell({ children }) {
               </button>
               {notificationsOpen && (
                 <div className={styles.notificationPanel} role="dialog" aria-label="Notifications">
-                  <p className={styles.notificationTitle}>Notifications</p>
+                  <div className={styles.notificationHead}>
+                    <p className={styles.notificationTitle}>Notifications</p>
+                    <button
+                      type="button"
+                      className={styles.notificationMarkAll}
+                      disabled={markingAll || unread === 0}
+                      onClick={markAllRead}
+                    >
+                      {markingAll ? "Marking…" : "Mark all read"}
+                    </button>
+                  </div>
                   {notifications}
                   <Link
                     to="/parent/notifications"
