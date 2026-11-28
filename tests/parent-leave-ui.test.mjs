@@ -13,6 +13,7 @@ test("parent leave screen keeps the requested header, summary and table contract
   assert.ok(page.includes(`title="Leave Management"`));
   assert.ok(page.includes(`subtitle="Apply for leave and track your child's leave requests."`));
   assert.ok(page.includes("Apply for Leave"));
+  assert.ok(page.includes("icon={<CalendarCheck2"));
 
   for (const label of ["Total Leave Requests", "Approved", "Pending", "Rejected"]) {
     assert.ok(page.includes(label), `${label} summary card is required`);
@@ -23,11 +24,10 @@ test("parent leave screen keeps the requested header, summary and table contract
     "Leave Type",
     "From Date",
     "To Date",
-    "Total Days",
+    "Days",
     "Reason",
-    "Submitted Date",
     "Status",
-    "Actions",
+    "Action",
   ];
   for (const column of columns) {
     assert.ok(
@@ -35,10 +35,36 @@ test("parent leave screen keeps the requested header, summary and table contract
       `table column ${column} is required`
     );
   }
+  assert.ok(
+    !page.includes(`<th scope="col">Submitted Date</th>`),
+    "submitted date belongs in the details drawer, not the compact table"
+  );
 
   assert.ok(page.includes("No leave requests yet."));
   assert.ok(page.includes("Recent Leave Activity"));
   assert.ok(page.includes("buildActivity(yearLeaves)"));
+});
+
+test("the compact table uses one details action and a tinted leave-type icon", () => {
+  assert.ok(page.includes("function leaveTypeMeta(type)"));
+  for (const tone of [
+    "typeSick",
+    "typeMedical",
+    "typePersonal",
+    "typeCasual",
+    "typeFamily",
+    "typeEmergency",
+    "typeOther",
+  ]) {
+    assert.match(css, new RegExp(`\\.${tone}\\b`), `${tone} tint is required`);
+  }
+
+  assert.ok(page.includes("className={styles.rowAction}"));
+  assert.ok(page.includes("View details for"));
+  assert.equal((page.match(/<Eye\b/g) || []).length, 1, "only the row action uses an eye icon");
+  // The backend has no edit or withdraw transition; the UI must not imply one.
+  assert.ok(!page.includes("Edit unavailable for"));
+  assert.ok(!page.includes("Withdraw unavailable for"));
 });
 
 test("leave filters and pagination are backed by the scoped API", () => {
@@ -59,6 +85,12 @@ test("leave filters and pagination are backed by the scoped API", () => {
   assert.match(leaveApi, /listMine = \(\) => client\.get\("\/leave\/mine"\)/);
   assert.equal((page.match(/<DatePicker\b/g) || []).length, 4);
 
+  // The default toolbar stays compact; the two date pickers sit behind a disclosure.
+  assert.ok(page.includes("const [showDateFilter, setShowDateFilter] = useState(false)"));
+  assert.ok(page.includes('aria-controls="leave-date-range"'));
+  assert.ok(page.includes('aria-expanded={showDateFilter}'));
+  assert.ok(page.includes("{showDateFilter && ("));
+
   // Fallback years must be April–March so Jan–Mar leaves stay in their own filter.
   assert.ok(page.includes("function academicStartYear(date)"));
   assert.ok(page.includes("return date.getMonth() < 3 ? date.getFullYear() - 1 : date.getFullYear();"));
@@ -75,10 +107,12 @@ test("the apply drawer preserves real request data and only writes supported API
     /function LeaveDrawer\(\{\s*mode,\s*request,\s*title: titleOverride,\s*subtitle: subtitleOverride,\s*onClose,\s*children,\s*footer,\s*\}\)/
   );
   assert.ok(page.includes("<SideDrawer"));
+  assert.ok(page.includes('icon={mode === "apply"'));
   assert.ok(sideDrawer.includes('role="dialog"'));
   assert.ok(sideDrawer.includes('aria-modal="true"'));
   assert.ok(sideDrawer.includes("styles.scroll"));
   assert.ok(sideDrawer.includes("styles.footer"));
+  assert.ok(sideDrawer.includes("styles.headingIcon"));
 
   assert.ok(page.includes("leaveApi.createLeave({"));
   assert.ok(page.includes('requester_type: "Student"'));
@@ -87,10 +121,6 @@ test("the apply drawer preserves real request data and only writes supported API
   assert.ok(page.includes("resolveMediaUrl(leave.attachment_url)"));
   assert.ok(page.includes("notifyLeaveChanged()"));
 
-  // The backend has no edit or withdraw transition; the UI must not pretend it does.
-  assert.ok(page.includes("Edit unavailable for"));
-  assert.ok(page.includes("Withdraw unavailable for"));
-  assert.ok(page.includes("The leave service has no edit write"));
   for (const forbidden of [
     "leaveApi.update",
     "leaveApi.cancel",
@@ -118,6 +148,29 @@ test("validation, attachment limits and review fields stay honest", () => {
   assert.ok(page.includes("No decision recorded yet"));
 });
 
+test("the drawer form is a polished student, duration and document flow", () => {
+  for (const token of [
+    "styles.studentCard",
+    "styles.studentAvatar",
+    "styles.studentSelect",
+    "styles.segmented",
+    "styles.segment",
+    "styles.selectWrap",
+    "styles.selectIcon",
+    "styles.daysSummary",
+    "styles.attachmentRow",
+    "styles.attachmentCopy",
+    "styles.browseButton",
+    "styles.formDivider",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required`);
+  }
+
+  assert.ok(page.includes("Choose File"));
+  assert.ok(page.includes("PDF, DOC, PNG or JPG"));
+  assert.ok(page.includes("No file attached"));
+});
+
 test("review fixes keep child identity, uploads and calendar honest", () => {
   for (const token of [
     "function leaveBelongsToChild(leave, child, kids)",
@@ -143,11 +196,39 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
   }
 
   assert.ok(page.includes("<table className={styles.calendarGrid}"));
-  assert.ok(page.includes("const priority = { Pending: 1, Approved: 2 };"));
+  assert.ok(page.includes("const priority = { Rejected: 1, Pending: 2, Approved: 3 };"));
   assert.ok(!page.includes("calendarLeaveCancelled"), "cancelled leave is not an active marker");
   // Escape must reach the latest onClose without re-binding the listener.
   assert.ok(sideDrawer.includes("onCloseRef.current();"));
   assert.match(css, /\.calendarGrid\s*\{[\s\S]*border-collapse/);
+});
+
+test("the calendar uses Sun–Sat, rejected markers and a neutral holiday style", () => {
+  assert.ok(
+    page.includes('["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]'),
+    "weeks must start on Sunday"
+  );
+  assert.ok(page.includes("const firstWeekday = new Date(month.year, month.month, 1).getDay();"));
+  assert.ok(page.includes("legendApproved"));
+  assert.ok(page.includes("legendPending"));
+  assert.ok(page.includes("legendRejected"));
+  assert.ok(page.includes("legendHoliday"));
+  assert.match(css, /\.calendarLeaveRejected\s*\{/);
+
+  // Weekday cells are table headers, so flex/block would collapse them vertically.
+  assert.doesNotMatch(css, /\.calendarWeekday[^{]*\{[^}]*display:\s*(flex|block)/);
+  assert.match(css, /\.calendarHoliday\s*\{[^}]*var\(--color-neutral-100\)/);
+  assert.match(css, /\.calendarLegend\s*\{[^}]*flex-wrap/);
+});
+
+test("the activity timeline and side cards match the reference", () => {
+  assert.match(css, /\.activityItem:not\(:last-child\)::before/);
+  assert.ok(page.includes("className={styles.viewAll}"));
+  assert.ok(page.includes('className={styles.attendanceButton} to="/parent/attendance"'));
+  assert.ok(page.includes("<ArrowRight size={15}"));
+  assert.ok(page.includes("<Info size={16} aria-hidden=\"true\" />"));
+  assert.ok(page.includes("styles.guidelines"));
+  assert.match(css, /\.guidelines svg\s*\{[^}]*var\(--color-success\)/);
 });
 
 test("status colours and responsive drawer widths use tokens", () => {
