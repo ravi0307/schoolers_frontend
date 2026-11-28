@@ -15,7 +15,7 @@ function ViewerMedia({ current }) {
     return (
       <video
         className="media-viewer-media"
-        src={resolveMediaUrl(current.file_url)}
+        src={resolveMediaUrl(current.preview_url || current.file_url)}
         controls
         onError={() => setFailed(true)}
       />
@@ -24,7 +24,7 @@ function ViewerMedia({ current }) {
   return (
     <img
       className="media-viewer-media"
-      src={resolveMediaUrl(current.file_url)}
+      src={resolveMediaUrl(current.preview_url || current.file_url)}
       alt={current.title || "Gallery media"}
       onError={() => setFailed(true)}
     />

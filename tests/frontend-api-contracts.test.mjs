@@ -874,7 +874,7 @@ test("gallery drops fileless media, then renders thumbnails that open in the vie
   assertContains("src/components/gallery/GalleryView.jsx", [
     /buildGalleryCards\(data\)/,
     /kind=\{it\.media_kind\}/,
-    /resolveMediaUrl\(it\.file_url\)/,
+    /resolveMediaUrl\(it\.preview_url \|\| it\.file_url\)/,
     /key=\{it\.media_id\}/,
     /gallery-tile-meta/,
     /it\.posted_by/,

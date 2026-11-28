@@ -506,7 +506,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
             <span className={styles.preview}>
               <GalleryMedia
                 className={`gallery-media ${styles.previewMedia}`}
-                src={resolveMediaUrl(cover?.file_url)}
+                src={resolveMediaUrl(cover?.preview_url || cover?.file_url)}
                 alt={card.title}
                 kind={cover?.media_kind}
                 onDuration={(sec) => cover && rememberDuration(cover.media_id, sec)}
@@ -576,7 +576,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
           <span className={styles.preview}>
             <GalleryMedia
               className="gallery-media"
-              src={resolveMediaUrl(it.file_url)}
+              src={resolveMediaUrl(it.preview_url || it.file_url)}
               alt={it.title}
               kind={it.media_kind}
               onDuration={(sec) => rememberDuration(it.media_id, sec)}
@@ -757,7 +757,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                   onClick={() => setAlbumEditing((s) => ({ ...s, coverId: it.media_id }))}
                 >
                   <GalleryMedia
-                    src={resolveMediaUrl(it.file_url)}
+                    src={resolveMediaUrl(it.preview_url || it.file_url)}
                     alt={it.title}
                     kind={it.media_kind}
                     compact
@@ -960,7 +960,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                     <span className={styles.preview}>
                       <GalleryMedia
                         className="album-media"
-                        src={resolveMediaUrl(it.file_url)}
+                        src={resolveMediaUrl(it.preview_url || it.file_url)}
                         alt={it.title}
                         kind={it.media_kind}
                       />
