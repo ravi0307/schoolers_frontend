@@ -6,24 +6,30 @@ import {
   CalendarCheck2,
   CalendarDays,
   CalendarPlus,
+  CalendarRange,
   CheckCircle2,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
+  ClipboardList,
   Download,
   Eye,
   FileText,
+  GraduationCap,
+  Hash,
   History,
   Info,
   Layers,
   LockKeyhole,
+  MessageSquare,
   Paperclip,
   Search,
   Send,
   Stethoscope,
   Thermometer,
   User,
+  UserRound,
   Users,
   X,
   XCircle,
@@ -76,6 +82,8 @@ const LEAVE_TYPE_META = {
 };
 
 function leaveTypeMeta(type) {
+  // Backend values are untrusted: inherited keys such as "constructor" must
+  // fall back to the neutral type instead of resolving to Object.
   return lookupOwnMeta(LEAVE_TYPE_META, type, LEAVE_TYPE_META.Other);
 }
 
@@ -631,89 +639,187 @@ function StatusPill({ status }) {
   return <span className={`${styles.statusPill} ${statusClass(status)}`}>{status || "Pending"}</span>;
 }
 
-function DetailRow({ label, value, wide = false }) {
-  return (
-    <div className={`${styles.detailCell} ${wide ? styles.detailWide : ""}`}>
-      <dt className={styles.detailLabel}>{label}</dt>
-      <dd className={styles.detailValue}>{value}</dd>
-    </div>
-  );
-}
-
+/**
+ * Leave Details mirrors the Transport History trip drawer: a summary hero,
+ * student card, labelled information grid, a railed timeline and a remarks
+ * list. Every value comes from the parent-scoped leave record or the parent
+ * context child — no fabricated values and no review writes.
+ */
 function LeaveDetails({ leave, child }) {
   const days = countOrFallback(leave);
   const decided = leave.status === "Approved" || leave.status === "Rejected";
-  const timelineState = leave.status === "Approved" ? "approved" : leave.status === "Rejected" ? "rejected" : "review";
+  const cancelled = leave.status === "Cancelled";
+  const timelineState = leave.status === "Approved"
+    ? "approved"
+    : leave.status === "Rejected"
+      ? "rejected"
+      : cancelled
+        ? "cancelled"
+        : "review";
+  const photo = resolveMediaUrl(child?.photo_url);
+  const studentName = child?.name || leave.requester_name || "Student name not recorded";
+  const events = [
+    {
+      key: "submitted",
+      label: "Submitted",
+      status: "Completed",
+      tone: "success",
+      time: formatDateTime(leave.created_at),
+    },
+    {
+      key: "review",
+      label: cancelled ? "Request Cancelled" : "Under Review",
+      status: cancelled ? "Cancelled" : decided ? "Completed" : "In progress",
+      tone: cancelled ? "muted" : decided ? "success" : "warning",
+      time: cancelled ? "Request no longer active" : decided ? "Decision recorded" : "Awaiting school admin",
+    },
+    {
+      key: "decision",
+      label: cancelled
+        ? "No decision needed"
+        : timelineState === "approved"
+          ? "Approved"
+          : timelineState === "rejected"
+            ? "Rejected"
+            : "Awaiting decision",
+      status: cancelled ? "Cancelled" : timelineState === "review" ? "Pending" : "Completed",
+      tone: cancelled
+        ? "muted"
+        : timelineState === "approved"
+          ? "success"
+          : timelineState === "rejected"
+            ? "danger"
+            : "muted",
+      time: cancelled
+        ? "Request closed by cancellation"
+        : decided
+          ? formatDateTime(leave.reviewed_at)
+          : "No decision recorded yet",
+    },
+  ];
 
   return (
-    <div className={styles.details}>
-      <div className={styles.detailIdentity}>
-        <span className={styles.detailIcon} aria-hidden="true"><CalendarDays size={20} /></span>
-        <div className={styles.detailIdentityCopy}>
-          <b>{displayRequestId(leave.leave_id)}</b>
-          <span>{leaveTypeLabel(leave)} · {dayLabel(days)}</span>
+    <div className={styles.detailBody}>
+      <section className={styles.detailHero} aria-label="Leave request overview">
+        <div className={styles.detailHeroTop}>
+          <span className={styles.detailTypeBadge} data-tone={leaveTypeTone(leave)}>
+            <CalendarRange size={14} aria-hidden="true" />
+            {dayLabel(days)}
+          </span>
+          <StatusPill status={leave.status} />
         </div>
-        <StatusPill status={leave.status} />
-      </div>
-
-      <section className={styles.detailSection} aria-labelledby="leave-request-information">
-        <h3 id="leave-request-information" className={styles.detailSectionTitle}>Request Information</h3>
-        <dl className={styles.detailGrid}>
-          <DetailRow label="Student" value={child?.name || leave.requester_name || "—"} />
-          <DetailRow
-            label="Class"
-            value={child?.class_name || (child?.class_id ? `Class ${child.class_id}` : "—")}
-          />
-          <DetailRow label="Leave Type" value={leaveTypeLabel(leave)} />
-          <DetailRow label="Total Leave Days" value={dayLabel(days)} />
-          <DetailRow label="From Date" value={formatDate(leave.from_date)} />
-          <DetailRow label="To Date" value={formatDate(leave.to_date)} />
-          <DetailRow label="Submitted" value={formatDateTime(leave.created_at)} wide />
-          <DetailRow label="Reason" value={leave.reason || "—"} wide />
-        </dl>
+        <h3 className={styles.detailHeroTitle}>{leaveTypeLabel(leave)}</h3>
+        <div className={styles.detailMeta}>
+          <span><CalendarDays size={15} aria-hidden="true" /> {dateRange(leave.from_date, leave.to_date)}</span>
+          <span><Hash size={15} aria-hidden="true" /> {displayRequestId(leave.leave_id)}</span>
+        </div>
       </section>
 
-      <section className={styles.detailSection} aria-labelledby="leave-status-information">
-        <h3 id="leave-status-information" className={styles.detailSectionTitle}>Status Information</h3>
-        <dl className={styles.detailGrid}>
-          <DetailRow label="Current Status" value={<StatusPill status={leave.status} />} />
-          <DetailRow
-            label={leave.status === "Approved" ? "Approved On" : leave.status === "Rejected" ? "Rejected On" : "Reviewed On"}
-            value={decided ? formatDateTime(leave.reviewed_at) : "—"}
-          />
-          <DetailRow
+      <section className={styles.detailSection} aria-labelledby="leave-student-title">
+        <h3 id="leave-student-title" className={styles.detailSectionTitle}>
+          <UserRound size={17} aria-hidden="true" />
+          Student Information
+        </h3>
+        <div className={styles.studentCard}>
+          {photo ? (
+            <img className={styles.studentAvatar} src={photo} alt="" />
+          ) : (
+            <span className={styles.studentAvatar} aria-hidden="true">
+              {initials(studentName)}
+            </span>
+          )}
+          <div className={styles.detailStudentCopy}>
+            <p className={styles.detailStudentName}>{studentName}</p>
+            <p className={styles.detailStudentMeta}>
+              <GraduationCap size={14} aria-hidden="true" />
+              {child?.class_name || (child?.class_id ? `Class ${child.class_id}` : "Class not recorded")}
+            </p>
+            <p className={styles.detailStudentMeta}>
+              <Hash size={14} aria-hidden="true" />
+              {child?.admission_no ? `Admission No. ${child.admission_no}` : "Admission number not recorded"}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className={styles.detailSection} aria-labelledby="leave-request-information">
+        <h3 id="leave-request-information" className={styles.detailSectionTitle}>
+          <ClipboardList size={17} aria-hidden="true" />
+          Leave Information
+        </h3>
+        <div className={styles.detailInfoGrid}>
+          <LeaveInfoItem label="Leave Type" value={leaveTypeLabel(leave)} />
+          <LeaveInfoItem label="Duration" value={dayLabel(days)} />
+          <LeaveInfoItem label="From Date" value={formatDate(leave.from_date)} />
+          <LeaveInfoItem label="To Date" value={formatDate(leave.to_date)} />
+          <LeaveInfoItem label="Request ID" value={displayRequestId(leave.leave_id)} />
+          <LeaveInfoItem label="Submitted" value={formatDateTime(leave.created_at)} />
+        </div>
+      </section>
+
+      <section className={styles.detailSection} aria-labelledby="leave-timeline-title">
+        <h3 id="leave-timeline-title" className={styles.detailSectionTitle}>
+          <Clock3 size={17} aria-hidden="true" />
+          Request Timeline
+        </h3>
+        <ol className={styles.detailTimeline} aria-label="Leave request timeline">
+          {events.map((event, index) => (
+            <li key={event.key} className={styles.detailTimelineItem}>
+              <span className={styles.detailRail} aria-hidden="true">
+                <span className={styles.detailDot} data-tone={event.tone}>
+                  <LeaveTimelineIcon tone={event.tone} />
+                </span>
+                {index < events.length - 1 && <span className={styles.detailLine} />}
+              </span>
+              <div className={styles.detailTimelineBody}>
+                <div className={styles.detailTimelineHead}>
+                  <span className={styles.detailTimelineLabel}>{event.label}</span>
+                  <span className={styles.detailTimelineStatus} data-tone={event.tone}>
+                    {event.status}
+                  </span>
+                </div>
+                {event.time && event.time !== "—" && (
+                  <p className={styles.detailTimelineTime}>
+                    <Clock3 size={13} aria-hidden="true" />
+                    {event.time}
+                  </p>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className={styles.detailSection} aria-labelledby="leave-remarks-title">
+        <h3 id="leave-remarks-title" className={styles.detailSectionTitle}>
+          <MessageSquare size={17} aria-hidden="true" />
+          Remarks
+        </h3>
+        <div className={styles.detailRemarkList}>
+          <LeaveRemark label="Reason" value={leave.reason || "No reason recorded."} />
+          {leave.review_remark && (
+            <LeaveRemark label="Admin Remarks" value={leave.review_remark} />
+          )}
+          {!leave.review_remark && (
+            <LeaveRemark label="Admin Remarks" value="No administrator remarks recorded." />
+          )}
+          <LeaveRemark
             label={leave.status === "Approved" ? "Approved By" : "Reviewed By"}
             value={decided ? leave.reviewed_by || "—" : "—"}
           />
-          {leave.review_remark && (
-            <DetailRow label="Admin Remarks" value={leave.review_remark} wide />
-          )}
-        </dl>
-
-        <ol className={styles.timeline} aria-label="Leave request timeline">
-          <li className={styles.timelineStepDone}>
-            <span className={styles.timelineDot} aria-hidden="true"><CheckCircle2 size={14} /></span>
-            <div><b>Submitted</b><small>{formatDateTime(leave.created_at)}</small></div>
-          </li>
-          <li className={decided ? styles.timelineStepDone : styles.timelineStepActive}>
-            <span className={styles.timelineDot} aria-hidden="true"><Clock3 size={14} /></span>
-            <div><b>Under Review</b><small>{decided ? "Decision recorded" : "Awaiting school admin"}</small></div>
-          </li>
-          <li className={styles[`timelineStep${timelineState === "review" ? "Pending" : timelineState === "approved" ? "Done" : "Rejected"}`]}>
-            <span className={styles.timelineDot} aria-hidden="true">
-              {timelineState === "approved" ? <CheckCircle2 size={14} /> : timelineState === "rejected" ? <XCircle size={14} /> : <Clock3 size={14} />}
-            </span>
-            <div>
-              <b>{timelineState === "rejected" ? "Rejected" : timelineState === "approved" ? "Approved" : "Awaiting decision"}</b>
-              <small>{decided ? formatDateTime(leave.reviewed_at) : "No decision recorded yet"}</small>
-            </div>
-          </li>
-        </ol>
+          <LeaveRemark
+            label={leave.status === "Approved" ? "Approved On" : leave.status === "Rejected" ? "Rejected On" : "Reviewed On"}
+            value={decided ? formatDateTime(leave.reviewed_at) : "—"}
+          />
+        </div>
       </section>
 
       {leave.attachment_url && (
         <section className={styles.detailSection} aria-labelledby="leave-document-information">
-          <h3 id="leave-document-information" className={styles.detailSectionTitle}>Documents</h3>
+          <h3 id="leave-document-information" className={styles.detailSectionTitle}>
+            <FileText size={17} aria-hidden="true" />
+            Documents
+          </h3>
           <div className={styles.documentRow}>
             <span className={styles.documentIcon} aria-hidden="true"><FileText size={16} /></span>
             <span className={styles.documentName} title={attachmentFilename(leave.attachment_url)}>
@@ -743,6 +849,41 @@ function LeaveDetails({ leave, child }) {
       )}
     </div>
   );
+}
+
+/** Tints the duration badge with the same palette as the table's leave-type icons. */
+function leaveTypeTone(leave) {
+  const type = leave?.leave_type;
+  if (type === "Sick Leave" || type === "Emergency Leave") return "danger";
+  if (type === "Medical Leave") return "info";
+  if (type === "Personal Leave") return "primary";
+  if (type === "Casual Leave") return "warning";
+  if (type === "Family Function") return "success";
+  return "muted";
+}
+
+function LeaveInfoItem({ label, value }) {
+  return (
+    <div className={styles.detailInfoItem}>
+      <span className={styles.detailInfoLabel}>{label}</span>
+      <span className={styles.detailInfoValue}>{value || "Not recorded"}</span>
+    </div>
+  );
+}
+
+function LeaveRemark({ label, value }) {
+  return (
+    <div className={styles.detailRemark}>
+      <span className={styles.detailRemarkLabel}>{label}</span>
+      <span className={styles.detailRemarkValue}>{value}</span>
+    </div>
+  );
+}
+
+function LeaveTimelineIcon({ tone }) {
+  if (tone === "success") return <CheckCircle2 size={14} aria-hidden="true" />;
+  if (tone === "danger") return <XCircle size={14} aria-hidden="true" />;
+  return <Clock3 size={14} aria-hidden="true" />;
 }
 
 function countOrFallback(leave) {
@@ -834,7 +975,11 @@ function LeaveCalendar({ leaves, holidays }) {
                 const label = `${formatDate(iso)}${leaveStatus ? `, ${leaveStatus} leave` : ""}${isHoliday ? ", school holiday" : ""}`;
                 return (
                   <td key={iso} aria-label={label}>
-                    <span className={classes.join(" ").trim()} aria-hidden="true">{day}</span>
+                    <span className={classes.join(" ").trim()} aria-hidden="true">
+                      {day}
+                      {/* Holidays stay visible even when a leave outcome also colours the day. */}
+                      {isHoliday && <i className={styles.calendarHolidayMark} />}
+                    </span>
                   </td>
                 );
               })}

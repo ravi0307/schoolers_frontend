@@ -48,6 +48,7 @@ test("parent leave screen keeps the requested header, summary and table contract
 
 test("the compact table uses one details action and a tinted leave-type icon", () => {
   assert.ok(page.includes("function leaveTypeMeta(type)"));
+  assert.ok(page.includes("LEAVE_TYPE_META.Other"));
   for (const tone of [
     "typeSick",
     "typeMedical",
@@ -158,6 +159,81 @@ test("validation, attachment limits and review fields stay honest", () => {
   assert.ok(page.includes("No decision recorded yet"));
 });
 
+test("the leave details drawer mirrors the Trip Details layout", () => {
+  for (const token of [
+    "styles.detailBody",
+    "styles.detailHero",
+    "styles.detailHeroTop",
+    "styles.detailTypeBadge",
+    "styles.detailHeroTitle",
+    "styles.detailMeta",
+    "styles.detailSectionTitle",
+    "styles.studentCard",
+    "styles.studentAvatar",
+    "styles.detailStudentCopy",
+    "styles.detailStudentName",
+    "styles.detailStudentMeta",
+    "styles.detailInfoGrid",
+    "styles.detailInfoItem",
+    "styles.detailTimeline",
+    "styles.detailTimelineItem",
+    "styles.detailRail",
+    "styles.detailDot",
+    "styles.detailLine",
+    "styles.detailTimelineBody",
+    "styles.detailTimelineHead",
+    "styles.detailTimelineLabel",
+    "styles.detailTimelineStatus",
+    "styles.detailTimelineTime",
+    "styles.detailRemarkList",
+    "styles.detailRemark",
+    "styles.detailRemarkLabel",
+    "styles.detailRemarkValue",
+    "styles.documentRow",
+    "styles.detailNote",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required in the details drawer`);
+  }
+
+  for (const token of [
+    "function leaveTypeTone(leave)",
+    "function LeaveInfoItem({ label, value })",
+    "function LeaveRemark({ label, value })",
+    "function LeaveTimelineIcon({ tone })",
+    "Student Information",
+    "Leave Information",
+    "Request Timeline",
+    "Remarks",
+    "Documents",
+    "Awaiting school admin",
+    "Decision recorded",
+    "cancelled = leave.status === \"Cancelled\"",
+    "Request Cancelled",
+    "Request no longer active",
+    "No decision needed",
+    "Request closed by cancellation",
+    "No decision recorded yet",
+    "No administrator remarks recorded.",
+    "No reason recorded.",
+    "initials(studentName)",
+    "resolveMediaUrl(child?.photo_url)",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required`);
+  }
+
+  // The same badge/tone language and railed timeline as the trip drawer.
+  assert.match(css, /\.detailHero\s*\{[^}]*var\(--color-surface\)/);
+  assert.match(css, /\.detailTimelineItem\s*\{[^}]*grid-template-columns/);
+  assert.match(css, /\.detailDot\[data-tone="success"\]/);
+  assert.match(css, /\.detailDot\[data-tone="danger"\]/);
+  assert.match(css, /\.detailTimelineStatus\[data-tone="warning"\]/);
+  assert.match(css, /@media \(max-width: 40rem\)[\s\S]*\.detailInfoGrid/);
+
+  // View/Edit keep the sticky Close footer; Apply keeps Cancel + Submit.
+  assert.ok(page.includes('const drawerFooter = drawer.mode === "view" || drawer.mode === "edit" ? ('));
+  assert.ok(page.includes("closeLabel=\"Close leave drawer\""));
+});
+
 test("the drawer form is a polished student, duration and document flow", () => {
   for (const token of [
     "styles.studentCard",
@@ -179,6 +255,10 @@ test("the drawer form is a polished student, duration and document flow", () => 
   assert.ok(page.includes("Choose File"));
   assert.ok(page.includes("PDF, DOC, PNG or JPG"));
   assert.ok(page.includes("No file attached"));
+  assert.match(css, /\.studentCard\s*\{[^}]*position:\s*relative/);
+  assert.match(css, /\.studentSelect\s*\{[^}]*padding:[^;]*var\(--space-4\)/);
+  assert.match(css, /\.studentChevron\s*\{[^}]*position:\s*absolute/);
+  assert.match(css, /\.studentChevron\s*\{[^}]*pointer-events:\s*none/);
 });
 
 test("review fixes keep child identity, uploads and calendar honest", () => {
@@ -228,6 +308,9 @@ test("the calendar uses Sun–Sat, rejected markers and a neutral holiday style"
   // Weekday cells are table headers, so flex/block would collapse them vertically.
   assert.doesNotMatch(css, /\.calendarWeekday[^{]*\{[^}]*display:\s*(flex|block)/);
   assert.match(css, /\.calendarHoliday\s*\{[^}]*var\(--color-neutral-100\)/);
+  assert.ok(page.includes("styles.calendarHolidayMark"));
+  assert.match(css, /\.calendarDay\s*\{[^}]*position:\s*relative/);
+  assert.match(css, /\.calendarHolidayMark\s*\{[^}]*position:\s*absolute/);
   assert.match(css, /\.calendarLegend\s*\{[^}]*flex-wrap/);
 });
 
