@@ -8,7 +8,7 @@ import ProtectedRoute from "./components/layout/ProtectedRoute";
 import FeatureRoute from "./components/layout/FeatureRoute";
 import AdminShell from "./components/layout/AdminShell";
 import ParentShell from "./components/layout/ParentShell";
-import TeacherShell from "./components/layout/TeacherShell";
+import TeacherShell, { TeacherNotificationProvider } from "./components/layout/TeacherShell";
 import StaffShell from "./components/layout/StaffShell";
 
 import Login from "./pages/Login";
@@ -94,7 +94,7 @@ function RootRedirect() {
   if (!user) return <Navigate to="/login" replace />;
   const home = {
     parent: "/parent/home",
-    teacher: "/teacher/workspace",
+    teacher: "/teacher/dashboard",
     admin: "/admin/dashboard",
     subadmin: "/admin/dashboard",
     pilot: "/pilot/current-status",
@@ -157,12 +157,14 @@ export default function App() {
               element={
                 <ProtectedRoute roles={["teacher"]}>
                   <TeacherProvider>
-                    <TeacherShell />
+                    <TeacherNotificationProvider>
+                      <TeacherShell />
+                    </TeacherNotificationProvider>
                   </TeacherProvider>
                 </ProtectedRoute>
               }
             >
-              <Route index element={<Navigate to="workspace" replace />} />
+              <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="workspace" element={<TeacherWorkspace />} />
               <Route path="classes/:classId" element={<ClassWorkspace />} />
               <Route path="subjects/:classId/:subjectId" element={<SubjectWorkspace />} />
@@ -177,7 +179,7 @@ export default function App() {
               <Route path="gallery" element={<TeacherGallery />} />
               <Route path="report" element={<TeacherReport />} />
               <Route path="profile" element={<UserProfile />} />
-              <Route path="*" element={<Navigate to="/teacher/workspace" replace />} />
+              <Route path="*" element={<Navigate to="/teacher/dashboard" replace />} />
             </Route>
 
             {/* Staff */}

@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { createContext, useContext, useMemo } from "react";
 import {
   Bell,
   CalendarDays,
@@ -18,8 +18,8 @@ const NAV = [
   {
     section: "My Work",
     items: [
-      { to: "/teacher/workspace", icon: LayoutDashboard, label: "Workspace" },
-      { to: "/teacher/dashboard", icon: ClipboardList, label: "Student List" },
+      { to: "/teacher/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+      { to: "/teacher/workspace", icon: ClipboardList, label: "Workspace" },
       { to: "/teacher/timetable", icon: CalendarDays, label: "Timetable" },
     ],
   },
@@ -46,9 +46,28 @@ const NAV = [
   },
 ];
 
-export default function TeacherShell({ children }) {
+// The unread count belongs to the teacher, not to one page. Fetching it once
+// for the portal means the sidebar badge and the dashboard header can never
+// disagree, and visiting the dashboard does not add another inbox request.
+const TeacherNotificationsContext = createContext({ unreadCount: 0 });
+
+export function useTeacherNotifications() {
+  return useContext(TeacherNotificationsContext);
+}
+
+export function TeacherNotificationProvider({ children }) {
   const { data: unread } = useApi(() => communicationApi.teacherUnreadCount(), []);
   const unreadCount = Array.isArray(unread) ? 0 : Number(unread?.count) || 0;
+  const value = useMemo(() => ({ unreadCount }), [unreadCount]);
+  return (
+    <TeacherNotificationsContext.Provider value={value}>
+      {children}
+    </TeacherNotificationsContext.Provider>
+  );
+}
+
+export default function TeacherShell({ children }) {
+  const { unreadCount } = useTeacherNotifications();
   const navItems = useMemo(
     () => NAV.map((section) => ({
       ...section,

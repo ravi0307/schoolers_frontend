@@ -83,3 +83,13 @@ export const staffReports = (params = {}) =>
   client
     .get("/reports/staff", { params: reportParams(params) })
     .then((r) => r.data);
+
+/**
+ * The signed-in teacher's dashboard snapshot.
+ *
+ * There are deliberately no ids here: the server resolves the teacher, school
+ * and responsibilities from the session, so a teacher cannot point the page at
+ * another teacher's classes by editing a query string.
+ */
+export const teacherDashboard = () =>
+  client.get("/reports/teachers/me/dashboard").then((r) => r.data);

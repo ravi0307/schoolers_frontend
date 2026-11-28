@@ -31,7 +31,9 @@ export function AuthProvider({ children }) {
             prev.schoolLogoUrl === me.school_logo_url &&
             prev.displayName === me.display_name &&
             prev.username === me.username &&
-            prev.email === me.email
+            prev.email === me.email &&
+            prev.features?.examinations_enabled === me.features?.examinations_enabled &&
+            prev.markingSystem === me.marking_system
           ) {
             return prev;
           }
@@ -42,6 +44,8 @@ export function AuthProvider({ children }) {
             displayName: me.display_name,
             username: me.username,
             email: me.email,
+            features: me.features,
+            markingSystem: me.marking_system,
           };
           localStorage.setItem("schoolers_user", JSON.stringify(next));
           return next;

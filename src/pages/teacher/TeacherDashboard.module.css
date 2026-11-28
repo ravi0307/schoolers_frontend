@@ -1,0 +1,561 @@
+/* Teacher dashboard — a light workspace on the shared navy portal shell.
+   Every number rendered by the page comes from /reports/teachers/me/dashboard;
+   this file only supplies the visual system. */
+.dashboard {
+  --td-teal: #0d7d78;
+  --td-teal-soft: #e4f5f3;
+  --td-navy: #102f3f;
+  --td-muted: #617a89;
+  --td-line: #e3ebf0;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+/* ---- Header -------------------------------------------------------------- */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.headerActions :global(.avatar) {
+  border: 2px solid rgb(255 255 255 / 45%);
+}
+
+.chips {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.chip {
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  background: rgb(255 255 255 / 10%);
+  color: var(--color-text-muted-on-dark);
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.chip b {
+  color: var(--color-text-on-dark);
+  font-weight: 700;
+}
+
+.bell {
+  position: relative;
+  display: inline-flex;
+  width: 2.4rem;
+  height: 2.4rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(255 255 255 / 25%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 10%);
+  color: var(--color-text-on-dark);
+  text-decoration: none;
+}
+
+.bell:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.bellBadge {
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  display: grid;
+  min-width: 1.1rem;
+  height: 1.1rem;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--td-teal);
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  padding-inline: 0.2rem;
+}
+
+/* ---- KPI strip ----------------------------------------------------------- */
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.kpiCard {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--td-line);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: border-color var(--transition-fast), transform var(--transition-fast);
+}
+
+.kpiCard:hover {
+  border-color: var(--td-teal);
+  transform: translateY(-2px);
+  color: inherit;
+}
+
+.kpiIcon {
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--td-teal-soft);
+  color: var(--td-teal);
+}
+
+.kpiCopy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.kpiValue {
+  color: var(--td-navy);
+  font-size: 1.55rem;
+  font-weight: 800;
+  line-height: 1.05;
+}
+
+.kpiLabel {
+  color: var(--td-muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+  margin-top: 0.2rem;
+}
+
+.kpiHint {
+  color: var(--td-muted);
+  font-size: 0.68rem;
+  margin-top: 0.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.kpiArrow {
+  margin-left: auto;
+  flex: none;
+  color: var(--td-muted);
+}
+
+/* ---- Panels and grids ---------------------------------------------------- */
+.mainGrid,
+.insightsGrid,
+.workGrid,
+.classGrid2,
+.activityGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.mainGrid {
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+}
+
+.panel {
+  min-width: 0;
+  padding: 1.15rem 1.25rem;
+  border-radius: 14px;
+}
+
+.panelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+
+.panelTitle {
+  margin: 0;
+  color: var(--td-navy);
+  font-size: 1.05rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.panelSub {
+  margin: 0.2rem 0 0;
+  color: var(--td-muted);
+  font-size: 0.74rem;
+  line-height: 1.4;
+}
+
+.linkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex: none;
+  color: var(--td-teal);
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.linkBtn:hover {
+  text-decoration: underline;
+}
+
+/* ---- Timetable ----------------------------------------------------------- */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.table th {
+  padding: 0.5rem 0.45rem;
+  border-bottom: 1px solid var(--td-line);
+  color: var(--td-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.table td {
+  padding: 0.65rem 0.45rem;
+  border-bottom: 1px solid var(--td-line);
+  color: var(--color-text);
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.nowRow td {
+  background: var(--td-teal-soft);
+}
+
+.subjectCell {
+  color: var(--td-navy);
+  font-weight: 650;
+}
+
+.timeCell {
+  color: var(--td-muted);
+  white-space: nowrap;
+}
+
+/* ---- Class cards, rings and bars ---------------------------------------- */
+.classGrid {
+  display: grid;
+  max-height: 24rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+  align-content: start;
+}
+
+.classCard {
+  display: block;
+  padding: 0.8rem 0.85rem;
+  border: 1px solid var(--td-line);
+  border-radius: 12px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  text-decoration: none;
+  transition: border-color var(--transition-fast);
+}
+
+.classCard:hover {
+  border-color: var(--td-teal);
+  color: inherit;
+}
+
+.classTop {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.classIcon {
+  display: grid;
+  width: 1.9rem;
+  height: 1.9rem;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--td-teal-soft);
+  color: var(--td-teal);
+}
+
+.className {
+  display: block;
+  color: var(--td-navy);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.classRole {
+  display: block;
+  color: var(--td-muted);
+  font-size: 0.68rem;
+}
+
+.classFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-top: 0.7rem;
+}
+
+.attendanceStat {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.statValue {
+  display: block;
+  color: var(--td-navy);
+  font-size: 0.85rem;
+  font-weight: 750;
+  line-height: 1.1;
+}
+
+.statLabel {
+  display: block;
+  color: var(--td-muted);
+  font-size: 0.66rem;
+  margin-top: 0.15rem;
+}
+
+.ring {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+}
+
+.ring::after {
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+}
+
+.ring span {
+  position: relative;
+  z-index: 1;
+  color: var(--td-navy);
+  font-size: 0.62rem;
+  font-weight: 800;
+}
+
+.subjectTags {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-top: 0.65rem;
+}
+
+.tag {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--color-neutral-100);
+  color: var(--td-muted);
+  font-size: 0.68rem;
+}
+
+/* ---- Compact rows -------------------------------------------------------- */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--td-line);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+}
+
+.rowMain {
+  min-width: 0;
+  flex: 1;
+}
+
+.rowTitle {
+  color: var(--td-navy);
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.rowMeta {
+  margin-top: 0.15rem;
+  color: var(--td-muted);
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.rowAside {
+  flex: none;
+  text-align: right;
+}
+
+.trend {
+  display: flex;
+  height: 1.6rem;
+  align-items: flex-end;
+  gap: 2px;
+  margin-top: 0.45rem;
+}
+
+.trendBar {
+  flex: 1;
+  min-width: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--td-teal);
+}
+
+.barTrack {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-neutral-100);
+  margin-top: 0.45rem;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--td-teal);
+}
+
+/* ---- Activity feeds ------------------------------------------------------ */
+.feed {
+  display: flex;
+  max-height: 21rem;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow-y: auto;
+  padding-right: 0.2rem;
+}
+
+.feedItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid var(--td-line);
+  border-radius: 10px;
+  background: var(--color-surface-raised);
+}
+
+.feedDot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--td-teal);
+  margin-top: 0.3rem;
+}
+
+.broadcastDot {
+  background: var(--color-warning, #b7791f);
+}
+
+.feedBody {
+  min-width: 0;
+  flex: 1;
+}
+
+.feedMeta {
+  margin-top: 0.1rem;
+  color: var(--td-muted);
+  font-size: 0.72rem;
+}
+
+.feedAside {
+  flex: none;
+  color: var(--td-muted);
+  font-size: 0.66rem;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+
+.message {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0.35rem 0 0;
+  color: var(--color-text);
+  font-size: 0.76rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* ---- Responsive ---------------------------------------------------------- */
+@media (max-width: 75rem) {
+  .kpiGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .mainGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 48rem) {
+  .insightsGrid,
+  .workGrid,
+  .classGrid2,
+  .activityGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .classGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .headerActions {
+    justify-content: flex-start;
+  }
+
+  .chips {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 30rem) {
+  .kpiGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

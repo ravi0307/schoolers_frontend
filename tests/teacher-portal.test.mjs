@@ -140,6 +140,17 @@ test("teacher navigation is grouped, badged and keeps the legacy labels", () => 
   assert.match(shell, /badge: unreadCount \|\| undefined/);
 });
 
+test("teacher portal opens on the dashboard and shares one unread count", () => {
+  const app = source("src/App.jsx");
+  assert.match(app, /teacher: "\/teacher\/dashboard"/);
+  assert.match(app, /<Route index element=\{<Navigate to="dashboard" replace \/>\} \/>/);
+  assert.match(app, /<TeacherNotificationProvider>/);
+  const shell = source("src/components/layout/TeacherShell.jsx");
+  assert.match(shell, /export function TeacherNotificationProvider/);
+  assert.match(shell, /export function useTeacherNotifications/);
+  assert.match(shell, /useTeacherNotifications\(\)/);
+});
+
 test("attendance workflow cannot overwrite another teacher's locked sheet", () => {
   const page = source("src/pages/teacher/TeacherAttendanceWorkspace.jsx");
   assertContains("src/pages/teacher/TeacherAttendanceWorkspace.jsx", [
