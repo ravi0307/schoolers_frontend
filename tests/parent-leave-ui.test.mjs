@@ -148,6 +148,76 @@ test("validation, attachment limits and review fields stay honest", () => {
   assert.ok(page.includes("No decision recorded yet"));
 });
 
+test("the leave details drawer mirrors the Trip Details layout", () => {
+  for (const token of [
+    "styles.detailBody",
+    "styles.detailHero",
+    "styles.detailHeroTop",
+    "styles.detailTypeBadge",
+    "styles.detailHeroTitle",
+    "styles.detailMeta",
+    "styles.detailSectionTitle",
+    "styles.studentCard",
+    "styles.studentAvatar",
+    "styles.detailStudentCopy",
+    "styles.detailStudentName",
+    "styles.detailStudentMeta",
+    "styles.detailInfoGrid",
+    "styles.detailInfoItem",
+    "styles.detailTimeline",
+    "styles.detailTimelineItem",
+    "styles.detailRail",
+    "styles.detailDot",
+    "styles.detailLine",
+    "styles.detailTimelineBody",
+    "styles.detailTimelineHead",
+    "styles.detailTimelineLabel",
+    "styles.detailTimelineStatus",
+    "styles.detailTimelineTime",
+    "styles.detailRemarkList",
+    "styles.detailRemark",
+    "styles.detailRemarkLabel",
+    "styles.detailRemarkValue",
+    "styles.documentRow",
+    "styles.detailNote",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required in the details drawer`);
+  }
+
+  for (const token of [
+    "function leaveTypeTone(leave)",
+    "function LeaveInfoItem({ label, value })",
+    "function LeaveRemark({ label, value })",
+    "function LeaveTimelineIcon({ tone })",
+    "Student Information",
+    "Leave Information",
+    "Request Timeline",
+    "Remarks",
+    "Documents",
+    "Awaiting school admin",
+    "Decision recorded",
+    "No decision recorded yet",
+    "No administrator remarks recorded.",
+    "No reason recorded.",
+    "initials(studentName)",
+    "resolveMediaUrl(child?.photo_url)",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required`);
+  }
+
+  // The same badge/tone language and railed timeline as the trip drawer.
+  assert.match(css, /\.detailHero\s*\{[^}]*var\(--color-surface\)/);
+  assert.match(css, /\.detailTimelineItem\s*\{[^}]*grid-template-columns/);
+  assert.match(css, /\.detailDot\[data-tone="success"\]/);
+  assert.match(css, /\.detailDot\[data-tone="danger"\]/);
+  assert.match(css, /\.detailTimelineStatus\[data-tone="warning"\]/);
+  assert.match(css, /@media \(max-width: 40rem\)[\s\S]*\.detailInfoGrid/);
+
+  // View/Edit keep the sticky Close footer; Apply keeps Cancel + Submit.
+  assert.ok(page.includes('const drawerFooter = drawer.mode === "view" || drawer.mode === "edit" ? ('));
+  assert.ok(page.includes("closeLabel=\"Close leave drawer\""));
+});
+
 test("the drawer form is a polished student, duration and document flow", () => {
   for (const token of [
     "styles.studentCard",
