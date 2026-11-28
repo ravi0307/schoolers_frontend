@@ -245,13 +245,16 @@ function RichTextEditor({ value, onChange }) {
 
 export default function AdminBroadcast() {
   const { user } = useAuth();
-  const { classIds } = useTeacherContext();
+  const { classIds, hasPermission } = useTeacherContext();
+  const canSchoolBroadcast = hasPermission("school_broadcast");
   const { data, loading, error, refetch } = useApi(() => communicationApi.listBroadcasts(), []);
   const { data: classes } = useApi(() => academicsApi.listClasses(), []);
   const toast = useToast();
   const [formOpen, setFormOpen] = useState(false);
   const [editingBroadcastId, setEditingBroadcastId] = useState(null);
-  const [scope, setScope] = useState("school");
+  // Safe default: without an explicit admin grant a teacher can only speak to
+  // classes they actually teach. School-wide requires `school_broadcast`.
+  const [scope, setScope] = useState(() => (canSchoolBroadcast ? "school" : "class"));
   const [classId, setClassId] = useState("");
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
@@ -361,7 +364,7 @@ export default function AdminBroadcast() {
   function resetForm() {
     setFormOpen(false);
     setEditingBroadcastId(null);
-    setScope("school");
+    setScope(canSchoolBroadcast ? "school" : "class");
     setClassId("");
     setMessage("");
   }
@@ -383,6 +386,10 @@ export default function AdminBroadcast() {
     }
     if (scope === "class" && !myClasses.some((c) => String(c.class_id ?? c.id) === String(classId))) {
       toast("Select one of your teaching classes");
+      return;
+    }
+    if (scope === "school" && !canSchoolBroadcast) {
+      toast("You need school broadcast permission for that audience");
       return;
     }
 
@@ -430,7 +437,7 @@ export default function AdminBroadcast() {
                 setScope(event.target.value);
                 if (event.target.value !== "class") setClassId("");
               }} aria-label="Audience">
-                <option value="school">Entire school</option>
+                {canSchoolBroadcast && <option value="school">Entire school</option>}
                 <option value="class">Specific class</option>
               </Select>
             </div>

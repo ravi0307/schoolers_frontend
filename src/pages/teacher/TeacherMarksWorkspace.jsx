@@ -1,0 +1,306 @@
+import { useEffect, useMemo, useState } from "react";
+import TeacherShell from "../../components/layout/TeacherShell";
+import PageHeader from "../../components/ui/PageHeader";
+import { useTeacherContext } from "../../context/TeacherContext";
+import { useToast } from "../../context/ToastContext";
+import { useApi } from "../../hooks/useApi";
+import * as peopleApi from "../../api/people";
+import * as academicsApi from "../../api/academics";
+import * as marksApi from "../../api/marks";
+import { apiErrorMessage } from "../../api/client";
+import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
+import Pagination, { usePagination } from "../../components/ui/Pagination";
+import {
+  asArray,
+  classLabel,
+  formatDateTime,
+  sameId,
+  subjectLabel,
+} from "../../utils/teacherPortal";
+
+export default function TeacherMarksWorkspace() {
+  const { load, responsibilities, canTeachSubject } = useTeacherContext();
+  const toast = useToast();
+  const [term, setTerm] = useState("Term 1");
+  const [selectedKey, setSelectedKey] = useState("");
+  const [scoreDrafts, setScoreDrafts] = useState({});
+  const [savingMarkId, setSavingMarkId] = useState(null);
+  const [correctionMark, setCorrectionMark] = useState(null);
+  const [correctionScore, setCorrectionScore] = useState("");
+  const [correctionReason, setCorrectionReason] = useState("");
+
+  const options = useMemo(() => {
+    const pairs = [...asArray(load), ...asArray(responsibilities.subject_assignments)]
+      .filter((row) => row.class_id != null && row.subject_id != null);
+    const seen = new Set();
+    const owned = pairs.filter((row) => {
+      const key = `${row.class_id}:${row.subject_id}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+    const monitored = asArray(responsibilities.class_teacher_classes)
+      .filter((row) => row.class_id != null && !seen.has(`${row.class_id}:all`))
+      .map((row) => ({ class_id: row.class_id, subject_id: null, labelSuffix: "All subjects (read-only)" }));
+    return [...owned, ...monitored];
+  }, [load, responsibilities.class_teacher_classes, responsibilities.subject_assignments]);
+
+  useEffect(() => {
+    if (!selectedKey && options.length) {
+      const first = options[0];
+      setSelectedKey(`${first.class_id}:${first.subject_id ?? "all"}`);
+    }
+  }, [options, selectedKey]);
+
+  const selected = options.find(
+    (row) => `${row.class_id}:${row.subject_id ?? "all"}` === selectedKey
+  ) || null;
+  const classId = selected?.class_id;
+  const subjectId = selected?.subject_id ?? null;
+  const owns = Boolean(subjectId && canTeachSubject(classId, subjectId));
+
+  const { data: classes } = useApi(() => academicsApi.listClasses(), []);
+  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: students, loading: studentsLoading } = useApi(
+    () => (classId ? peopleApi.listStudents({ class_id: classId }) : Promise.resolve([])),
+    [classId]
+  );
+  const { data: marks, loading: marksLoading, error: marksError, refetch: refetchMarks } = useApi(
+    () => (classId ? marksApi.classMarks(classId, term) : Promise.resolve([])),
+    [classId, term]
+  );
+  const { data: requests, error: requestsError, refetch: refetchRequests } = useApi(
+    () => (owns ? marksApi.listMarkCorrectionRequests() : Promise.resolve([])),
+    [owns]
+  );
+
+  const visibleMarks = useMemo(
+    () => asArray(marks).filter((mark) => !subjectId || sameId(mark.subject_id, subjectId)),
+    [marks, subjectId]
+  );
+
+  useEffect(() => {
+    const next = {};
+    for (const mark of visibleMarks) next[mark.mark_id] = mark.score ?? "";
+    setScoreDrafts(next);
+    setCorrectionMark(null);
+    setCorrectionReason("");
+  }, [visibleMarks]);
+
+  const studentName = (studentId) =>
+    asArray(students).find((student) => sameId(student.student_id, studentId))?.name ||
+    `Student #${studentId}`;
+
+  async function saveMark(mark) {
+    if (!owns || mark.workflow_status === "published") return;
+    const raw = scoreDrafts[mark.mark_id];
+    if (raw === "" || raw == null || Number.isNaN(Number(raw))) {
+      toast("Enter a valid score");
+      return;
+    }
+    setSavingMarkId(mark.mark_id);
+    try {
+      await marksApi.upsertMark(mark.student_id, mark.subject_id, term, Number(raw));
+      toast("Mark saved as draft");
+      refetchMarks();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setSavingMarkId(null);
+    }
+  }
+
+  function startCorrection(mark) {
+    setCorrectionMark(mark);
+    setCorrectionScore(mark.score == null ? "" : String(mark.score));
+    setCorrectionReason("");
+  }
+
+  async function submitCorrection(event) {
+    event.preventDefault();
+    if (!correctionMark || correctionReason.trim().length < 3) {
+      toast("Give a reason for the correction");
+      return;
+    }
+    const numeric = Number(correctionScore);
+    if (correctionScore === "" || Number.isNaN(numeric)) {
+      toast("Enter the corrected score");
+      return;
+    }
+    setSavingMarkId(correctionMark.mark_id);
+    try {
+      await marksApi.createMarkCorrectionRequest({
+        mark_id: correctionMark.mark_id,
+        score: numeric,
+        assessment_status: "present",
+        reason: correctionReason.trim(),
+      });
+      toast("Correction request sent for approval");
+      setCorrectionMark(null);
+      setCorrectionReason("");
+      refetchRequests();
+      refetchMarks();
+    } catch (err) {
+      toast(apiErrorMessage(err));
+    } finally {
+      setSavingMarkId(null);
+    }
+  }
+
+  const pager = usePagination(visibleMarks);
+
+  return (
+    <TeacherShell>
+      <PageHeader
+        title="Marks Workspace"
+        subtitle="Enter marks you own and request approval before published marks change."
+        badge={owns ? "Subject Teacher" : "Read-only"}
+      />
+      <ErrorBanner message={marksError || requestsError} />
+
+      <section className="card white" style={{ marginBottom: 16 }}>
+        <div className="grid3">
+          <div className="field">
+            <label htmlFor="marks-scope">Class & subject</label>
+            <select
+              id="marks-scope"
+              value={selectedKey}
+              onChange={(event) => setSelectedKey(event.target.value)}
+            >
+              {options.map((row) => (
+                <option key={`${row.class_id}:${row.subject_id ?? "all"}`} value={`${row.class_id}:${row.subject_id ?? "all"}`}>
+                  {classLabel(row.class_id, classes)}
+                  {row.subject_id ? ` · ${subjectLabel(row.subject_id, subjects)}` : ` · ${row.labelSuffix}`}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="marks-term">Term</label>
+            <input
+              id="marks-term"
+              value={term}
+              onChange={(event) => setTerm(event.target.value)}
+              placeholder="Term 1"
+            />
+          </div>
+          <div style={{ display: "flex", alignItems: "end" }}>
+            {owns ? (
+              <Pill tone="ok">Your subject · drafts editable</Pill>
+            ) : (
+              <Pill tone="warn">Read-only monitoring · no write access</Pill>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {correctionMark && owns && (
+        <form className="card white" style={{ marginBottom: 16 }} onSubmit={submitCorrection}>
+          <div className="section-label">
+            Request correction · {studentName(correctionMark.student_id)} · {correctionMark.score}/{correctionMark.max_marks ?? "—"}
+          </div>
+          <p>Published marks are never overwritten directly. An admin reviews this request.</p>
+          <div className="grid2">
+            <div className="field">
+              <label htmlFor="marks-corrected-score">Corrected score</label>
+              <input
+                id="marks-corrected-score"
+                type="number"
+                value={correctionScore}
+                onChange={(event) => setCorrectionScore(event.target.value)}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="marks-correction-reason">Reason</label>
+              <input
+                id="marks-correction-reason"
+                value={correctionReason}
+                onChange={(event) => setCorrectionReason(event.target.value)}
+                placeholder="Why should this mark change?"
+              />
+            </div>
+          </div>
+          <div className="cta-row">
+            <button className="btn ghost" type="button" onClick={() => setCorrectionMark(null)}>Cancel</button>
+            <button className="btn primary" type="submit" disabled={savingMarkId === correctionMark.mark_id}>
+              Send for approval
+            </button>
+          </div>
+        </form>
+      )}
+
+      <section className="card white">
+        <div className="section-label">Marks · {term}</div>
+        {studentsLoading || marksLoading ? (
+          <Spinner />
+        ) : pager.total ? (
+          <>
+            {pager.pageItems.map((mark) => {
+              const published = mark.workflow_status === "published";
+              const editable = owns && !published;
+              return (
+                <div key={mark.mark_id} className="listitem">
+                  <div className="avatar" aria-hidden="true">{studentName(mark.student_id)[0]}</div>
+                  <div className="meta">
+                    <b>{studentName(mark.student_id)}</b>
+                    <span>{subjectLabel(mark.subject_id, subjects)} · {mark.workflow_status || "draft"}</span>
+                  </div>
+                  <input
+                    aria-label={`Score for ${studentName(mark.student_id)}`}
+                    type="number"
+                    min="0"
+                    max={mark.max_marks ?? undefined}
+                    value={scoreDrafts[mark.mark_id] ?? ""}
+                    disabled={!editable}
+                    onChange={(event) =>
+                      setScoreDrafts((prev) => ({ ...prev, [mark.mark_id]: event.target.value }))
+                    }
+                  />
+                  <span>/{mark.max_marks ?? "—"}</span>
+                  {editable ? (
+                    <button
+                      className="btn primary sm"
+                      type="button"
+                      disabled={savingMarkId === mark.mark_id}
+                      onClick={() => saveMark(mark)}
+                    >
+                      Save
+                    </button>
+                  ) : published && owns ? (
+                    <button className="btn ghost sm" type="button" onClick={() => startCorrection(mark)}>
+                      Request correction
+                    </button>
+                  ) : (
+                    <Pill tone="mute">Read-only</Pill>
+                  )}
+                </div>
+              );
+            })}
+            <Pagination {...pager} />
+          </>
+        ) : (
+          <Empty title="No marks yet" description="Marks for this class and term will appear here." />
+        )}
+      </section>
+
+      {owns && (
+        <section className="card white" style={{ marginTop: 16 }}>
+          <div className="section-label">My correction requests</div>
+          {asArray(requests).length ? (
+            asArray(requests).map((request) => (
+              <div key={request.request_id} className="listitem">
+                <div className="meta">
+                  <b>Request #{request.request_id}</b>
+                  <span>{request.reason} · {formatDateTime(request.created_at)}</span>
+                </div>
+                <Pill tone={request.status === "approved" ? "ok" : "warn"}>{request.status}</Pill>
+              </div>
+            ))
+          ) : (
+            <Empty description="You have not requested any mark corrections." />
+          )}
+        </section>
+      )}
+    </TeacherShell>
+  );
+}

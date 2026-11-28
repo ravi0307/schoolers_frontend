@@ -6,6 +6,27 @@ export const updateTeacher = (id, data) => client.patch(`/teachers/${id}`, data)
 export const deleteTeacher = (id) => client.delete(`/teachers/${id}`);
 export const teachingLoad = (id) => client.get(`/teachers/${id}/load`).then((r) => r.data);
 
+// Teacher Portal responsibilities. The server derives the actor from the JWT,
+// so the "me" route takes no teacher id and cannot be pointed at someone else.
+export const myTeacherResponsibilities = () =>
+  client.get("/teachers/me/responsibilities").then((r) => r.data);
+export const teacherResponsibilities = (teacherId, academicYearId) =>
+  client
+    .get(`/teachers/${teacherId}/responsibilities`, {
+      params: academicYearId ? { academic_year_id: academicYearId } : undefined,
+    })
+    .then((r) => r.data);
+export const listClassTeacherAssignments = (params) =>
+  client.get("/teacher-responsibilities/class", { params }).then((r) => r.data);
+export const assignClassTeacher = (data) =>
+  client.post("/teacher-responsibilities/class", data).then((r) => r.data);
+export const deactivateClassTeacherAssignment = (assignmentId) =>
+  client.patch(`/teacher-responsibilities/class/${assignmentId}`).then((r) => r.data);
+export const grantTeacherPermission = (teacherId, permissionKey) =>
+  client.put(`/teacher-permissions/${teacherId}/${permissionKey}`).then((r) => r.data);
+export const revokeTeacherPermission = (teacherId, permissionKey) =>
+  client.delete(`/teacher-permissions/${teacherId}/${permissionKey}`).then((r) => r.data);
+
 export const listStaff = (search) => client.get("/staff", { params: { search } }).then((r) => r.data);
 export const createStaff = (data) => client.post("/staff", data).then((r) => r.data);
 export const updateStaff = (id, data) => client.patch(`/staff/${id}`, data).then((r) => r.data);

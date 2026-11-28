@@ -67,3 +67,22 @@ export const parentNotificationPreferences = () =>
   client.get("/parent/notification-preferences").then((r) => r.data);
 export const updateParentNotificationPreferences = (preferences) =>
   client.put("/parent/notification-preferences", { preferences }).then((r) => r.data);
+
+// ---------------------------------------------------------------------------
+// Teacher Portal inbox. Every endpoint is scoped by the authenticated teacher;
+// the client never supplies a user, school or teacher id.
+// ---------------------------------------------------------------------------
+
+export const teacherNotifications = (params) =>
+  client.get("/teacher-notifications", { params }).then((r) => r.data);
+export const teacherNotificationDetail = (id) =>
+  client.get(`/teacher-notifications/${id}`).then((r) => r.data);
+export const teacherUnreadCount = () =>
+  client.get("/teacher-notifications/unread-count").then((r) => r.data);
+export const markTeacherNotificationRead = (id) =>
+  client.patch(`/teacher-notifications/${id}/read`).then((r) => r.data);
+export const markTeacherNotificationUnread = (id) =>
+  client.patch(`/teacher-notifications/${id}/unread`).then((r) => r.data);
+export const markAllTeacherNotificationsRead = () =>
+  client.patch("/teacher-notifications/read-all").then((r) => r.data);
+

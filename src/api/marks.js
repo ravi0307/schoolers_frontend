@@ -26,6 +26,16 @@ export const unwithholdMarks = (markIds) =>
   client.post("/marks/unwithhold", { mark_ids: markIds }).then((r) => r.data);
 export const correctMark = (markId, data) =>
   client.post(`/marks/${markId}/correct`, data).then((r) => r.data);
+
+// A teacher proposes a published-mark correction; the mark stays untouched
+// until an admin decides the request. The actor comes from the JWT server-side.
+export const createMarkCorrectionRequest = (data) =>
+  client.post("/marks/correction-requests", data).then((r) => r.data);
+export const listMarkCorrectionRequests = (status) =>
+  client.get("/marks/correction-requests", { params: status ? { status } : undefined }).then((r) => r.data);
+export const decideMarkCorrectionRequest = (requestId, data) =>
+  client.post(`/marks/correction-requests/${requestId}/decide`, data).then((r) => r.data);
+
 // Read-only correction audit trail: old/new values, reason, actor names,
 // and both timestamps (admin-only, school-scoped server-side).
 export const listCorrections = (markId) =>
