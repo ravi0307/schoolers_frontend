@@ -784,7 +784,13 @@ test("admin, teacher, and parent portals each expose the gallery route", () => {
   // Teachers upload, admins can also remove, parents only view.
   assertContains("src/pages/admin/AdminGallery.jsx", [/<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/]);
   assertContains("src/pages/teacher/TeacherGallery.jsx", [/<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/]);
-  assertContains("src/pages/parent/ParentGallery.jsx", [/<GalleryView empty=/]);
+  // Parents get a dedicated read-only gallery rather than the shared staff view.
+  assertContains("src/pages/parent/ParentGallery.jsx", [
+    /parentGalleryMedia/,
+    /parentGalleryAlbums/,
+    /MediaDetailsDrawer/,
+    /ReportDrawer/,
+  ]);
 });
 
 test("gallery role matrix keeps write controls off the read-only and teacher pages", () => {
@@ -868,7 +874,7 @@ test("gallery drops fileless media, then renders thumbnails that open in the vie
   assertContains("src/components/gallery/GalleryView.jsx", [
     /buildGalleryCards\(data\)/,
     /kind=\{it\.media_kind\}/,
-    /resolveMediaUrl\(it\.file_url\)/,
+    /resolveMediaUrl\(it\.preview_url \|\| it\.file_url\)/,
     /key=\{it\.media_id\}/,
     /gallery-tile-meta/,
     /it\.posted_by/,

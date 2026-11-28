@@ -340,6 +340,16 @@ test("removing an album reports items the user is not allowed to touch", () => {
 // The viewer itself
 // ---------------------------------------------------------------------------
 
+test("staff previews use the signed URL, not the stored file key", () => {
+  // /media/files now requires a signature. Both the grid and the lightbox
+  // must render the backend-issued preview_url; file_url stays only as a
+  // fallback for legacy responses that predate that field.
+  const lightbox = source("src/components/gallery/MediaLightbox.jsx");
+  assert.match(lightbox, /resolveMediaUrl\(current\.preview_url \|\| current\.file_url\)/);
+  const view = source("src/components/gallery/GalleryView.jsx");
+  assert.match(view, /resolveMediaUrl\(cover\?\.preview_url \|\| cover\?\.file_url\)/);
+});
+
 test("the viewer closes on Escape and pages with the arrow keys", () => {
   const text = source("src/components/gallery/MediaLightbox.jsx");
   assert.match(text, /event\.key === "Escape"/);

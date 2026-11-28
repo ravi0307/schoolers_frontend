@@ -9,6 +9,7 @@ export default defineConfig({
     "date-picker-browser.spec.mjs",
     "parent-leave-browser.spec.mjs",
     "parent-barter-browser.spec.mjs",
+    "parent-gallery-browser.spec.mjs",
   ],
   timeout: 120_000,
   expect: { timeout: 10_000 },
