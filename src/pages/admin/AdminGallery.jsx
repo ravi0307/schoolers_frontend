@@ -51,7 +51,7 @@ export default function AdminGallery() {
         />
       )}
       {/* Admins may manage any media in their own school, not just their uploads. */}
-      <GalleryView canUpload canManage formOpen={formOpen} onFormOpenChange={setFormOpen} onStatsChange={onStatsChange} key={galleryVersion} />
+      <GalleryView canUpload canManage formOpen={formOpen} onFormOpenChange={setFormOpen} onStatsChange={onStatsChange} refreshSignal={galleryVersion} />
     </AdminShell>
   );
 }

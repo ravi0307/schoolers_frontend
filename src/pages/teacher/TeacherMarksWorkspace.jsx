@@ -61,13 +61,15 @@ export default function TeacherMarksWorkspace() {
 
   const { data: classes } = useApi(() => academicsApi.listClasses(), []);
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
-  const { data: students, loading: studentsLoading } = useApi(
+  const { data: students, loading: studentsLoading, error: studentsError } = useApi(
     () => (classId ? peopleApi.listStudents({ class_id: classId }) : Promise.resolve([])),
-    [classId]
+    [classId],
+    { clearOnChange: true, clearOnError: true }
   );
   const { data: marks, loading: marksLoading, error: marksError, refetch: refetchMarks } = useApi(
     () => (classId ? marksApi.classMarks(classId, term) : Promise.resolve([])),
-    [classId, term]
+    [classId, term],
+    { clearOnChange: true, clearOnError: true }
   );
   const { data: requests, error: requestsError, refetch: refetchRequests } = useApi(
     () => (owns ? marksApi.listMarkCorrectionRequests() : Promise.resolve([])),
@@ -78,21 +80,38 @@ export default function TeacherMarksWorkspace() {
     () => asArray(marks).filter((mark) => !subjectId || sameId(mark.subject_id, subjectId)),
     [marks, subjectId]
   );
+  const marksReady = !marksLoading && !marksError && marks != null;
 
+  // An explicit scope change is the only moment when every unsaved score is
+  // discarded. Refetches inside the same scope must preserve other dirty rows.
   useEffect(() => {
-    const next = {};
-    for (const mark of visibleMarks) next[mark.mark_id] = mark.score ?? "";
-    setScoreDrafts(next);
+    setScoreDrafts({});
     setCorrectionMark(null);
     setCorrectionReason("");
-  }, [visibleMarks]);
+  }, [classId, term, subjectId]);
+
+  useEffect(() => {
+    // `clearOnChange` empties `marks` while a refetch is in flight. That is a
+    // loading state, not a new scope, so it must not discard unsaved scores.
+    if (marks == null) return;
+    setScoreDrafts((previous) => {
+      const next = {};
+      for (const mark of visibleMarks) {
+        const persisted = mark.score ?? "";
+        const draft = previous[mark.mark_id];
+        const stillDirty = draft !== undefined && String(draft) !== String(persisted);
+        next[mark.mark_id] = stillDirty ? draft : persisted;
+      }
+      return next;
+    });
+  }, [visibleMarks, marks]);
 
   const studentName = (studentId) =>
     asArray(students).find((student) => sameId(student.student_id, studentId))?.name ||
     `Student #${studentId}`;
 
   async function saveMark(mark) {
-    if (!owns || mark.workflow_status === "published") return;
+    if (!owns || !marksReady || mark.workflow_status === "published") return;
     const raw = scoreDrafts[mark.mark_id];
     if (raw === "" || raw == null || Number.isNaN(Number(raw))) {
       toast("Enter a valid score");
@@ -156,7 +175,7 @@ export default function TeacherMarksWorkspace() {
         subtitle="Enter marks you own and request approval before published marks change."
         badge={owns ? "Subject Teacher" : "Read-only"}
       />
-      <ErrorBanner message={marksError || requestsError} />
+      <ErrorBanner message={studentsError || marksError || requestsError} />
 
       <section className="card white" style={{ marginBottom: 16 }}>
         <div className="grid3">

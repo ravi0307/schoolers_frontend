@@ -112,10 +112,12 @@ function ActionIcon({ label, onClick, children, danger = false }) {
   );
 }
 
-export default function GalleryView({ canUpload = false, canManage = false, empty = "No gallery media yet.", formOpen: formOpenProp, onFormOpenChange, onStatsChange }) {
+export default function GalleryView({ canUpload = false, canManage = false, empty = "No gallery media yet.", formOpen: formOpenProp, onFormOpenChange, onStatsChange, refreshSignal = 0 }) {
   const toast = useToast();
   const { user } = useAuth();
-  const { data, loading, error, refetch } = useApi(() => galleryApi.listGallery(), []);
+  // `refreshSignal` revalidates gallery data without remounting this component,
+  // so an unfinished upload form survives approvals and batch completion.
+  const { data, loading, error, refetch } = useApi(() => galleryApi.listGallery(), [refreshSignal]);
   const [internalFormOpen, setInternalFormOpen] = useState(false);
   // Controlled mode lets a page render the Add toggle inside its own page
   // header (aligned with the title) instead of inside the content flow.

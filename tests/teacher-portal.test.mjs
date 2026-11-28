@@ -142,24 +142,39 @@ test("teacher navigation is grouped, badged and keeps the legacy labels", () => 
 
 test("teacher portal opens on the dashboard and shares one unread count", () => {
   const app = source("src/App.jsx");
+  const teacherStart = app.indexOf('path="/teacher"');
+  const teacherEnd = app.indexOf("{/* Staff */}", teacherStart);
+  assert.ok(teacherStart >= 0 && teacherEnd > teacherStart, "teacher route branch is missing");
+  const teacherRoutes = app.slice(teacherStart, teacherEnd);
   assert.match(app, /teacher: "\/teacher\/dashboard"/);
-  assert.match(app, /<Route index element=\{<Navigate to="dashboard" replace \/>\} \/>/);
-  assert.match(app, /<TeacherNotificationProvider>/);
+  assert.match(teacherRoutes, /<Route index element=\{<Navigate to="dashboard" replace \/>\} \/>/);
+  assert.match(teacherRoutes, /<TeacherNotificationProvider>/);
+
   const shell = source("src/components/layout/TeacherShell.jsx");
   assert.match(shell, /export function TeacherNotificationProvider/);
   assert.match(shell, /export function useTeacherNotifications/);
-  assert.match(shell, /useTeacherNotifications\(\)/);
+  assert.match(shell, /refetch: refreshUnreadCount/);
+  // Scope this to the shell body so the hook declaration cannot satisfy it.
+  const shellBody = shell.slice(shell.indexOf("export default function TeacherShell"));
+  assert.match(shellBody, /const \{ unreadCount \} = useTeacherNotifications\(\);/);
 });
 
-test("attendance workflow cannot overwrite another teacher's locked sheet", () => {
-  const page = source("src/pages/teacher/TeacherAttendanceWorkspace.jsx");
-  assertContains("src/pages/teacher/TeacherAttendanceWorkspace.jsx", [
+test("attendance writes are scoped, draft-only and saved before submit", () => {
+  const file = "src/pages/teacher/TeacherAttendanceWorkspace.jsx";
+  const page = source(file);
+  assertContains(file, [
     /attendanceApi\.saveAttendanceSession/,
     /attendanceApi\.submitAttendanceSession/,
     /attendanceApi\.requestAttendanceCorrection/,
     /row\.marked_by/,
-    /workflow !== "locked"/,
+    /workflow === "draft"/,
     /canTeachSubject\(classId, subjectId\)/,
+    /clearOnChange: true, clearOnError: true/,
+    /const sheetReady = !sheetLoading && !sheetError && sheet != null/,
+    /const rosterReady = !studentsLoading && !studentsError && students != null/,
+    /hasUnsavedStatuses/,
+    /async function persistDraft\(\)/,
+    /if \(hasUnsavedStatuses\) await persistDraft\(\);/,
   ]);
   assert.ok(page.includes("You can only edit your own draft sheets"));
 });
@@ -172,22 +187,32 @@ test("published marks are changed only through teacher requests and admin approv
     /mark\.workflow_status === "published"/,
     /canTeachSubject\(classId, subjectId\)/,
     /Published marks are never overwritten directly/,
+    /clearOnChange: true, clearOnError: true/,
+    /const marksReady = !marksLoading && !marksError && marks != null/,
+    /!owns \|\| !marksReady/,
+    /const stillDirty = draft !== undefined && String\(draft\) !== String\(persisted\)/,
+    /if \(marks == null\) return;/,
   ]);
   // A Class Teacher can monitor another subject's marks but cannot write them.
   assertContains("src/pages/teacher/ClassWorkspace.jsx", [
     /marksApi\.classMarks\(classId\)/,
     /canMonitorClass\(classId\)/,
+    /clearOnChange: true, clearOnError: true/,
   ]);
   assertContains("src/pages/teacher/SubjectWorkspace.jsx", [
     /owns \|\| canMonitorClass\(classId\)/,
     /createMarkCorrectionRequest/,
+    /clearOnChange: true, clearOnError: true/,
   ]);
 });
 
 test("teacher inbox is owned by the signed-in teacher", () => {
   assertContains("src/pages/teacher/TeacherNotifications.jsx", [
     /communicationApi\.teacherNotifications\(query\)/,
-    /communicationApi\.teacherUnreadCount\(\)/,
+    /clearOnChange: true/,
+    /const \{ unreadCount, refreshUnreadCount \} = useTeacherNotifications\(\);/,
+    /refreshUnreadCount\?\.\(\)/,
+    /const start = total \? \(page - 1\) \* PAGE_SIZE : 0;/,
     /communicationApi\.markTeacherNotificationRead/,
     /communicationApi\.markTeacherNotificationUnread/,
     /communicationApi\.markAllTeacherNotificationsRead/,
@@ -203,19 +228,32 @@ test("gallery drafts need approval without changing the shared GalleryView contr
   assertContains("src/components/gallery/TeacherGalleryBatchUpload.jsx", [
     /uploadGalleryBatch/,
     /drafts await admin approval/,
+    /if \(open\) return;/,
+    /setFiles\(\[\]\)/,
   ]);
   assertContains("src/pages/teacher/TeacherGallery.jsx", [
     /<TeacherGalleryBatchUpload/,
     /<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/,
+    /refreshSignal=\{galleryVersion\}/,
   ]);
   assertContains("src/pages/admin/AdminGallery.jsx", [
     /<GalleryApprovalQueue/,
     /<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/,
+    /refreshSignal=\{galleryVersion\}/,
+  ]);
+  assertOmits("src/pages/teacher/TeacherGallery.jsx", [/key=\{galleryVersion\}/]);
+  assertOmits("src/pages/admin/AdminGallery.jsx", [/key=\{galleryVersion\}/]);
+  assertContains("src/components/gallery/GalleryView.jsx", [
+    /refreshSignal = 0/,
+    /useApi\(\(\) => galleryApi\.listGallery\(\), \[refreshSignal\]\)/,
   ]);
   assertContains("src/components/gallery/GalleryApprovalQueue.jsx", [
     /approveGalleryUpload/,
     /rejectGalleryUpload/,
     /pending gallery approvals/i,
+    /item\.media_kind === "video"/,
+    /<video/,
+    /controls/,
   ]);
 });
 
@@ -225,6 +263,66 @@ test("school-wide broadcasts require an explicit teacher permission", () => {
   assert.match(page, /canSchoolBroadcast && <option value="school">/);
   assert.match(page, /scope === "school" && !canSchoolBroadcast/);
   assert.match(page, /You need school broadcast permission/);
+});
+
+test("responsibility failures stay explicit and retryable", () => {
+  assertContains("src/context/TeacherContext.jsx", [
+    /responsibilitiesError/,
+    /retryResponsibilities/,
+    /\.then\(\(value\) => \(\{ ok: true, value \}\)\)/,
+    /\.catch\(\(\) => \(\{ ok: false \}\)\)/,
+    /scopeResult\.ok \? null : "Could not load your teaching responsibilities\."/,
+  ]);
+  assertContains("src/pages/teacher/TeacherWorkspace.jsx", [
+    /responsibilitiesError/,
+    /retryResponsibilities\?\.\(\)/,
+    /Retry loading assignments/,
+  ]);
+});
+
+test("teacher workspace reports catalog failures instead of spinning forever", () => {
+  assertContains("src/pages/teacher/TeacherWorkspace.jsx", [
+    /loading: classesLoading/,
+    /error: classesError/,
+    /refetch: refetchClasses/,
+    /loading: subjectsLoading/,
+    /error: subjectsError/,
+    /refetch: refetchSubjects/,
+    /const catalogError = classesError \|\| subjectsError/,
+    /classesLoading \|\| subjectsLoading \? \(/,
+    /refetchClasses\(\);/,
+    /refetchSubjects\(\);/,
+  ]);
+});
+
+test("teacher workspace counts assignments from both supported sources", () => {
+  assertContains("src/pages/teacher/TeacherWorkspace.jsx", [
+    /const subjectAssignments = useMemo\(\(\) => \{/,
+    /\[\.\.\.asArray\(load\), \.\.\.asArray\(responsibilities\.subject_assignments\)\]/,
+    /subjectAssignments\.map\(\(row\) => row\.subject_id\)/,
+    /subjectAssignments\.length \? \(/,
+  ]);
+});
+
+test("teacher dashboard keeps timetable, broadcast and exam states accurate", () => {
+  const file = "src/pages/teacher/TeacherDashboard.jsx";
+  assertContains(file, [
+    /function periodStatus\(period, now\)/,
+    /setDashboardVersion\(\(version\) => version \+ 1\)/,
+    /const status = periodStatus\(period, clock\)/,
+    /styles\.tableScroll/,
+    /broadcastsLoading/,
+    /broadcastsError/,
+    /refetchBroadcasts/,
+    /const examsKnown = typeof examinationFlag === "boolean"/,
+    /const examStatusLabel = !examsKnown \? "—"/,
+    /Exam availability will appear once school settings load\./,
+    /item\.is_class_teacher \? `\/teacher\/classes\/\$\{item\.class_id\}` : "\/teacher\/workspace"/,
+  ]);
+  assertContains("src/pages/teacher/TeacherDashboard.module.css", [
+    /\.tableScroll \{/,
+    /overflow-x: auto/,
+  ]);
 });
 
 test("teacher portal helpers normalise legacy array responses and ids", () => {

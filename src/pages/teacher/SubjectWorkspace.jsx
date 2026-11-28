@@ -29,15 +29,18 @@ export default function SubjectWorkspace() {
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
   const { data: students, loading: studentsLoading } = useApi(
     () => (canView ? peopleApi.listStudents({ class_id: classId }) : Promise.resolve([])),
-    [classId, canView]
+    [classId, canView],
+    { clearOnChange: true, clearOnError: true }
   );
   const { data: marks, loading: marksLoading, error: marksError, refetch: refetchMarks } = useApi(
     () => (canView ? marksApi.classMarks(classId) : Promise.resolve([])),
-    [classId, canView]
+    [classId, canView],
+    { clearOnChange: true, clearOnError: true }
   );
   const { data: requests, error: requestsError, refetch: refetchRequests } = useApi(
     () => (owns ? marksApi.listMarkCorrectionRequests() : Promise.resolve([])),
-    [owns]
+    [owns],
+    { clearOnChange: true, clearOnError: true }
   );
 
   const subjectMarks = useMemo(

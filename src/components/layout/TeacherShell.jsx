@@ -47,18 +47,28 @@ const NAV = [
 ];
 
 // The unread count belongs to the teacher, not to one page. Fetching it once
-// for the portal means the sidebar badge and the dashboard header can never
-// disagree, and visiting the dashboard does not add another inbox request.
-const TeacherNotificationsContext = createContext({ unreadCount: 0 });
+// for the portal and sharing its refresher means the mounted sidebar badge and
+// the dashboard header can never disagree, and read-state changes invalidate
+// the same request instead of a separate hook instance.
+const TeacherNotificationsContext = createContext({
+  unreadCount: 0,
+  refreshUnreadCount: () => {},
+});
 
 export function useTeacherNotifications() {
   return useContext(TeacherNotificationsContext);
 }
 
 export function TeacherNotificationProvider({ children }) {
-  const { data: unread } = useApi(() => communicationApi.teacherUnreadCount(), []);
+  const { data: unread, refetch: refreshUnreadCount } = useApi(
+    () => communicationApi.teacherUnreadCount(),
+    []
+  );
   const unreadCount = Array.isArray(unread) ? 0 : Number(unread?.count) || 0;
-  const value = useMemo(() => ({ unreadCount }), [unreadCount]);
+  const value = useMemo(
+    () => ({ unreadCount, refreshUnreadCount }),
+    [unreadCount, refreshUnreadCount]
+  );
   return (
     <TeacherNotificationsContext.Provider value={value}>
       {children}

@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Bell, BookOpen, ClipboardCheck, Image, School, Trophy } from "lucide-react";
 import TeacherShell from "../../components/layout/TeacherShell";
@@ -20,23 +21,47 @@ export default function TeacherWorkspace() {
   const {
     classTeacherClassIds,
     classIds,
-    subjectsForSelectedClass,
+    load,
     responsibilities,
     isClassTeacher,
     hasPermission,
+    responsibilitiesError,
+    retryResponsibilities,
   } = useTeacherContext();
 
-  const { data: classes } = useApi(() => academicsApi.listClasses(), []);
-  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
+  const {
+    data: classes,
+    loading: classesLoading,
+    error: classesError,
+    refetch: refetchClasses,
+  } = useApi(() => academicsApi.listClasses(), []);
+  const {
+    data: subjects,
+    loading: subjectsLoading,
+    error: subjectsError,
+    refetch: refetchSubjects,
+  } = useApi(() => academicsApi.listSubjects(), []);
   const { data: unread, error: unreadError } = useApi(
     () => communicationApi.teacherUnreadCount(),
     []
   );
 
-  const subjectCount = new Set([
-    ...subjectsForSelectedClass,
-    ...asArray(responsibilities.subject_assignments).map((row) => row.subject_id),
-  ]).size;
+  // Teaching load and the responsibilities snapshot are two supported sources
+  // for the same assignment fact. Merge them before rendering or counting so a
+  // legacy [] snapshot cannot hide a taught subject.
+  const subjectAssignments = useMemo(() => {
+    const seen = new Set();
+    return [...asArray(load), ...asArray(responsibilities.subject_assignments)]
+      .filter((row) => row.class_id != null && row.subject_id != null)
+      .filter((row) => {
+        const key = `${row.class_id}:${row.subject_id}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+  }, [load, responsibilities.subject_assignments]);
+  const subjectCount = new Set(subjectAssignments.map((row) => row.subject_id)).size;
+  const catalogError = classesError || subjectsError;
 
   return (
     <TeacherShell>
@@ -45,9 +70,26 @@ export default function TeacherWorkspace() {
         subtitle="Everything you are responsible for, in one place."
         badge={isClassTeacher ? "Class Teacher" : "Subject Teacher"}
       />
-      <ErrorBanner message={unreadError} />
+      <ErrorBanner message={catalogError || responsibilitiesError || unreadError} />
+      {(catalogError || responsibilitiesError) && (
+        <p>
+          <button
+            className="btn ghost sm"
+            type="button"
+            onClick={() => {
+              if (catalogError) {
+                refetchClasses();
+                refetchSubjects();
+              }
+              retryResponsibilities?.();
+            }}
+          >
+            Retry loading assignments
+          </button>
+        </p>
+      )}
 
-      {classes === null && subjects === null ? (
+      {classesLoading || subjectsLoading ? (
         <Spinner />
       ) : (
         <>
@@ -84,8 +126,8 @@ export default function TeacherWorkspace() {
 
             <section className="card white">
               <div className="section-label">Subjects I teach</div>
-              {asArray(responsibilities.subject_assignments).length ? (
-                asArray(responsibilities.subject_assignments).map((row) => (
+              {subjectAssignments.length ? (
+                subjectAssignments.map((row) => (
                   <Link
                     key={`${row.class_id}:${row.subject_id}`}
                     to={`/teacher/subjects/${row.class_id}/${row.subject_id}`}

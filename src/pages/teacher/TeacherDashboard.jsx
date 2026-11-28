@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   Bell,
@@ -48,6 +49,34 @@ function formatTime(value) {
   if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return String(value);
   const suffix = hours >= 12 ? "PM" : "AM";
   return `${hours % 12 || 12}:${String(minutes).padStart(2, "0")} ${suffix}`;
+}
+
+function minutesFromTime(value) {
+  const [hours, minutes] = String(value || "").split(":").map(Number);
+  if (!Number.isFinite(hours) || !Number.isFinite(minutes)) return null;
+  return hours * 60 + minutes;
+}
+
+function nextLocalTime(value, from) {
+  const minutes = minutesFromTime(value);
+  if (minutes == null) return null;
+  const next = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  next.setMinutes(minutes, 0, 0);
+  return next > from ? next : null;
+}
+
+// The snapshot's is_current flag is only true at fetch time. Deriving the
+// badge from period times keeps "Now" accurate until the next boundary tick.
+function periodStatus(period, now) {
+  const start = minutesFromTime(period?.start_time);
+  const end = minutesFromTime(period?.end_time);
+  if (start == null || end == null || end <= start) {
+    return period?.is_current ? "now" : period?.is_upcoming ? "upcoming" : "done";
+  }
+  const current = now.getHours() * 60 + now.getMinutes();
+  if (current >= start && current < end) return "now";
+  if (current < start) return "upcoming";
+  return "done";
 }
 
 function percentLabel(value) {
@@ -120,13 +149,20 @@ function PanelLink({ to, children }) {
 export default function TeacherDashboard() {
   const { user } = useAuth();
   const { unreadCount } = useTeacherNotifications();
-  const { data, loading, error } = useApi(() => reportsApi.teacherDashboard(), []);
-  const { data: broadcasts } = useApi(() => communicationApi.listBroadcasts(), []);
+  const [dashboardVersion, setDashboardVersion] = useState(0);
+  const [clock, setClock] = useState(() => new Date());
+  const { data, loading, error } = useApi(() => reportsApi.teacherDashboard(), [dashboardVersion]);
+  const {
+    data: broadcasts,
+    loading: broadcastsLoading,
+    error: broadcastsError,
+    refetch: refetchBroadcasts,
+  } = useApi(() => communicationApi.listBroadcasts(), []);
 
   const snapshot = data || {};
   const classes = asArray(snapshot.classes);
   const timetable = snapshot.timetable || {};
-  const periods = asArray(timetable.periods);
+  const periods = useMemo(() => asArray(timetable.periods), [timetable.periods]);
   const pendingAttendance = snapshot.pending_attendance || {};
   const pendingMarks = snapshot.pending_marks || {};
   const classInsights = asArray(snapshot.class_insights);
@@ -135,12 +171,50 @@ export default function TeacherDashboard() {
   const activities = asArray(snapshot.upcoming_activities);
   const recentBroadcasts = asArray(broadcasts).slice(0, 4);
 
+  // Re-render at the next lesson start/end so a fetched is_current flag cannot
+  // linger past the period. The day timer refetches the whole schedule at
+  // rollover so tomorrow's timetable replaces today's rows.
+  useEffect(() => {
+    const now = new Date();
+    const times = [...new Set(
+      periods.flatMap((period) => [period.start_time, period.end_time]).filter(Boolean)
+    )];
+    const boundaries = times
+      .map((time) => nextLocalTime(time, now))
+      .filter(Boolean)
+      .sort((left, right) => left - right);
+    const next = boundaries[0];
+    if (!next) return undefined;
+    const timer = setTimeout(() => setClock(new Date()), next.getTime() - now.getTime() + 25);
+    return () => clearTimeout(timer);
+  }, [periods, clock]);
+
+  useEffect(() => {
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const timer = setTimeout(() => {
+      setClock(new Date());
+      setDashboardVersion((version) => version + 1);
+    }, midnight.getTime() - now.getTime() + 1000);
+    return () => clearTimeout(timer);
+  }, [dashboardVersion]);
+
   const classTeacherCount = classes.filter((row) => row.is_class_teacher).length;
   const displayName = user?.displayName || snapshot.name || "Teacher";
   const markingLabel = snapshot.marking_system
     ? snapshot.marking_system === "grades" ? "Grades" : "Marks"
     : "—";
-  const examinationsEnabled = user?.features?.examinations_enabled === true;
+  // /auth/me fills `features` after login. Until then the flag is unknown, not
+  // false: the dashboard must not announce that examinations are disabled.
+  const examinationFlag = user?.features?.examinations_enabled;
+  const examsKnown = typeof examinationFlag === "boolean";
+  const examinationsEnabled = examinationFlag === true;
+  const examStatusLabel = !examsKnown ? "—" : examinationsEnabled ? "Enabled" : "Disabled";
+  const pendingMarksHint = !examsKnown
+    ? "exam availability loading"
+    : examinationsEnabled
+      ? "exam sessions with gaps"
+      : "examinations disabled";
   const todayLabel = parseDate(snapshot.today) ? dateFormat.format(parseDate(snapshot.today)) : "—";
 
   return (
@@ -155,7 +229,7 @@ export default function TeacherDashboard() {
               <Avatar name={displayName} size={38} />
               <div className={styles.chips}>
                 <span className={styles.chip}>Marking system <b>{markingLabel}</b></span>
-                <span className={styles.chip}>Examinations <b>{examinationsEnabled ? "Enabled" : "Disabled"}</b></span>
+                <span className={styles.chip}>Examinations <b>{examStatusLabel}</b></span>
               </div>
               <Link
                 to="/teacher/notifications"
@@ -200,7 +274,7 @@ export default function TeacherDashboard() {
                 icon={Trophy}
                 label="Pending marks"
                 value={pendingMarks.count ?? 0}
-                hint={examinationsEnabled ? "exam sessions with gaps" : "examinations disabled"}
+                hint={pendingMarksHint}
                 to="/teacher/academics/marks"
               />
             </div>
@@ -212,36 +286,41 @@ export default function TeacherDashboard() {
                 action={<PanelLink to="/teacher/timetable">Full timetable</PanelLink>}
               >
                 {periods.length ? (
-                  <table className={styles.table}>
-                    <thead>
-                      <tr>
-                        <th>Period</th>
-                        <th>Time</th>
-                        <th>Subject</th>
-                        <th>Class</th>
-                        <th>Status</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {periods.map((period) => (
-                        <tr key={period.entry_id} className={period.is_current ? styles.nowRow : ""}>
-                          <td>{period.period_no ?? "—"}</td>
-                          <td className={styles.timeCell}>
-                            {formatTime(period.start_time)} – {formatTime(period.end_time)}
-                          </td>
-                          <td className={styles.subjectCell}>{period.subject_name || `Subject #${period.subject_id}`}</td>
-                          <td>{period.class_name}</td>
-                          <td>
-                            {period.is_current
-                              ? <Pill tone="ok">Now</Pill>
-                              : period.is_upcoming
-                                ? <Pill tone="warn">Upcoming</Pill>
-                                : <Pill tone="mute">Done</Pill>}
-                          </td>
+                  <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th>Period</th>
+                          <th>Time</th>
+                          <th>Subject</th>
+                          <th>Class</th>
+                          <th>Status</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                      </thead>
+                      <tbody>
+                        {periods.map((period) => {
+                          const status = periodStatus(period, clock);
+                          return (
+                            <tr key={period.entry_id} className={status === "now" ? styles.nowRow : ""}>
+                              <td>{period.period_no ?? "—"}</td>
+                              <td className={styles.timeCell}>
+                                {formatTime(period.start_time)} – {formatTime(period.end_time)}
+                              </td>
+                              <td className={styles.subjectCell}>{period.subject_name || `Subject #${period.subject_id}`}</td>
+                              <td>{period.class_name}</td>
+                              <td>
+                                {status === "now"
+                                  ? <Pill tone="ok">Now</Pill>
+                                  : status === "upcoming"
+                                    ? <Pill tone="warn">Upcoming</Pill>
+                                    : <Pill tone="mute">Done</Pill>}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 ) : (
                   <Empty
                     title="No periods today"
@@ -258,7 +337,11 @@ export default function TeacherDashboard() {
                 {classes.length ? (
                   <div className={styles.classGrid}>
                     {classes.map((item) => (
-                      <Link key={item.class_id} to={`/teacher/classes/${item.class_id}`} className={styles.classCard}>
+                      <Link
+                        key={item.class_id}
+                        to={item.is_class_teacher ? `/teacher/classes/${item.class_id}` : "/teacher/workspace"}
+                        className={styles.classCard}
+                      >
                         <div className={styles.classTop}>
                           <span className={styles.classIcon}><School size={16} aria-hidden="true" /></span>
                           <span>
@@ -414,7 +497,9 @@ export default function TeacherDashboard() {
 
               <Panel
                 title="Pending marks"
-                subtitle={examinationsEnabled ? "Exam sessions with missing scores" : "Examinations are disabled for this school"}
+                subtitle={examsKnown
+                  ? (examinationsEnabled ? "Exam sessions with missing scores" : "Examinations are disabled for this school")
+                  : "Exam availability is loading"}
                 action={<PanelLink to="/teacher/academics/marks">Marks workspace</PanelLink>}
               >
                 {asArray(pendingMarks.items).length ? (
@@ -436,7 +521,11 @@ export default function TeacherDashboard() {
                 ) : (
                   <Empty
                     title="No pending marks"
-                    description={examinationsEnabled ? "Every scheduled session has a score for each student." : "Exam features are switched off, so there are no exam sessions to fill."}
+                    description={examsKnown
+                      ? (examinationsEnabled
+                          ? "Every scheduled session has a score for each student."
+                          : "Exam features are switched off, so there are no exam sessions to fill.")
+                      : "Exam availability will appear once school settings load."}
                   />
                 )}
               </Panel>
@@ -539,7 +628,16 @@ export default function TeacherDashboard() {
                 subtitle="Messages you are allowed to see"
                 action={<PanelLink to="/teacher/broadcast">Broadcast</PanelLink>}
               >
-                {recentBroadcasts.length ? (
+                {broadcastsError ? (
+                  <div style={{ display: "grid", gap: 8 }}>
+                    <ErrorBanner message={`Broadcasts could not be loaded: ${broadcastsError}`} />
+                    <button className="btn ghost sm" type="button" onClick={refetchBroadcasts}>
+                      Retry broadcasts
+                    </button>
+                  </div>
+                ) : broadcastsLoading ? (
+                  <Spinner />
+                ) : recentBroadcasts.length ? (
                   <div className={styles.feed}>
                     {recentBroadcasts.map((broadcast) => (
                       <div key={broadcast.broadcast_id} className={styles.feedItem}>

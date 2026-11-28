@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useAuth } from "./AuthContext";
 import * as peopleApi from "../api/people";
 
@@ -25,28 +25,43 @@ export function TeacherProvider({ children }) {
   const [responsibilities, setResponsibilities] = useState(() => normalizeResponsibilities(null));
   const [selectedClassId, setSelectedClassId] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [responsibilitiesError, setResponsibilitiesError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const retryResponsibilities = useCallback(() => setReloadKey((key) => key + 1), []);
 
   useEffect(() => {
     if (!user?.linkedPersonId) {
       setLoad([]);
       setResponsibilities(normalizeResponsibilities(null));
+      setResponsibilitiesError(null);
       setLoading(false);
       return;
     }
     let active = true;
     setLoading(true);
+    setResponsibilitiesError(null);
     Promise.all([
       peopleApi.teachingLoad(user.linkedPersonId).catch(() => []),
-      peopleApi.myTeacherResponsibilities().catch(() => null),
-    ]).then(([teachingLoad, scope]) => {
+      // Keep a failed scope request distinguishable from a successful legacy
+      // `[]` response. Only the failure becomes an error state with a retry.
+      peopleApi.myTeacherResponsibilities()
+        .then((value) => ({ ok: true, value }))
+        .catch(() => ({ ok: false })),
+    ]).then(([teachingLoad, scopeResult]) => {
       if (!active) return;
       const nextLoad = asArray(teachingLoad);
+      const scope = scopeResult.ok ? scopeResult.value : null;
+      const nextResponsibilities = normalizeResponsibilities(scope);
       setLoad(nextLoad);
-      setResponsibilities(normalizeResponsibilities(scope));
+      setResponsibilities(nextResponsibilities);
+      setResponsibilitiesError(
+        scopeResult.ok ? null : "Could not load your teaching responsibilities."
+      );
       const classIds = [
         ...nextLoad.map((row) => row.class_id),
-        ...asArray(scope?.class_teacher_classes).map((row) => row.class_id),
-        ...asArray(scope?.subject_assignments).map((row) => row.class_id),
+        ...nextResponsibilities.class_teacher_classes.map((row) => row.class_id),
+        ...nextResponsibilities.subject_assignments.map((row) => row.class_id),
       ].filter((id) => id != null);
       setSelectedClassId((current) => {
         if (current != null && classIds.some((id) => String(id) === String(current))) return current;
@@ -57,7 +72,7 @@ export function TeacherProvider({ children }) {
     return () => {
       active = false;
     };
-  }, [user?.linkedPersonId]);
+  }, [user?.linkedPersonId, reloadKey]);
 
   const classTeacherClassIds = useMemo(
     () => responsibilities.class_teacher_classes.map((row) => row.class_id),
@@ -120,6 +135,8 @@ export function TeacherProvider({ children }) {
         canMarkAttendance: canTeachSubject,
         hasPermission,
         loading,
+        responsibilitiesError,
+        retryResponsibilities,
       }}
     >
       {children}

@@ -21,15 +21,18 @@ export default function ClassWorkspace() {
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
   const { data: students, loading: studentsLoading, error: studentsError } = useApi(
     () => (monitored ? peopleApi.listStudents({ class_id: classId }) : Promise.resolve([])),
-    [classId, monitored]
+    [classId, monitored],
+    { clearOnChange: true, clearOnError: true }
   );
   const { data: sheet, error: sheetError } = useApi(
     () => (monitored ? attendanceApi.classAttendanceSheet(classId, todayIso()) : Promise.resolve([])),
-    [classId, monitored]
+    [classId, monitored],
+    { clearOnChange: true, clearOnError: true }
   );
   const { data: marks, error: marksError } = useApi(
     () => (monitored ? marksApi.classMarks(classId) : Promise.resolve([])),
-    [classId, monitored]
+    [classId, monitored],
+    { clearOnChange: true, clearOnError: true }
   );
 
   const attendanceByStudent = useMemo(() => {

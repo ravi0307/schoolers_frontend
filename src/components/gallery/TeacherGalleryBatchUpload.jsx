@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { UploadCloud, X } from "lucide-react";
 import { useTeacherContext } from "../../context/TeacherContext";
 import { useToast } from "../../context/ToastContext";
@@ -23,6 +23,16 @@ export default function TeacherGalleryBatchUpload({ open, onClose, onUploaded })
   const [classId, setClassId] = useState("");
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+
+  // The form unmounts its native file input while closed. Clear the retained
+  // selection at the same time so reopening can never submit a hidden file.
+  useEffect(() => {
+    if (open) return;
+    setFiles([]);
+    setTitle("");
+    setClassId("");
+    setDescription("");
+  }, [open]);
 
   const allowedClasses = asArray(classes).filter((item) =>
     classIds.some((id) => String(id) === String(item.class_id ?? item.id))

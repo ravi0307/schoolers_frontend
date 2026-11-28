@@ -52,11 +52,18 @@ export default function TeacherAttendanceWorkspace() {
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
   const { data: students, loading: studentsLoading, error: studentsError } = useApi(
     () => (classId ? peopleApi.listStudents({ class_id: classId }) : Promise.resolve([])),
-    [classId]
+    [classId],
+    { clearOnChange: true, clearOnError: true }
   );
-  const { data: sheet, error: sheetError, refetch: refetchSheet } = useApi(
+  const {
+    data: sheet,
+    loading: sheetLoading,
+    error: sheetError,
+    refetch: refetchSheet,
+  } = useApi(
     () => (classId ? attendanceApi.classAttendanceSheet(classId, date) : Promise.resolve([])),
-    [classId, date]
+    [classId, date],
+    { clearOnChange: true, clearOnError: true }
   );
   const { data: corrections, error: correctionsError, refetch: refetchCorrections } = useApi(
     () => attendanceApi.attendanceCorrections(),
@@ -64,11 +71,27 @@ export default function TeacherAttendanceWorkspace() {
   );
 
   const rows = useMemo(() => asArray(sheet), [sheet]);
+  const savedStatuses = useMemo(() => {
+    const next = {};
+    for (const row of rows) next[row.student_id] = row.status || "Unmarked";
+    return next;
+  }, [rows]);
   const ownerIds = [...new Set(rows.map((row) => row.marked_by).filter((id) => id != null))];
   const ownedByMe = ownerIds.length === 0 || ownerIds.every((id) => sameId(id, user?.linkedPersonId));
   const workflow = rows[0]?.workflow_status || "draft";
   const sessionId = rows.find((row) => row.session_id)?.session_id || null;
-  const canEdit = owns && ownedByMe && workflow !== "locked";
+  // Writes are only safe once both the sheet and the roster belong to the
+  // currently selected class/date. useApi clears both on scope change/error,
+  // and a post-save refetch puts `sheetLoading` back on, so stale rows can
+  // never be saved under a new date.
+  const sheetReady = !sheetLoading && !sheetError && sheet != null;
+  const rosterReady = !studentsLoading && !studentsError && students != null;
+  const canEdit = owns && ownedByMe && workflow === "draft" && sheetReady && rosterReady;
+  const hasUnsavedStatuses = asArray(students).some(
+    (student) =>
+      (statuses[student.student_id] || "Unmarked") !==
+      (savedStatuses[student.student_id] || "Unmarked")
+  );
   const pager = usePagination(asArray(students));
 
   useEffect(() => {
@@ -80,6 +103,14 @@ export default function TeacherAttendanceWorkspace() {
     setCorrectionFor(null);
   }, [classId, date, rows]);
 
+  async function persistDraft() {
+    const entries = asArray(students).map((student) => ({
+      student_id: student.student_id,
+      status: statuses[student.student_id] || "Unmarked",
+    }));
+    await attendanceApi.saveAttendanceSession({ classId, date, subjectId, entries });
+  }
+
   async function saveDraft() {
     if (!canEdit) {
       toast("You can only edit your own draft sheets");
@@ -87,11 +118,7 @@ export default function TeacherAttendanceWorkspace() {
     }
     setSaving(true);
     try {
-      const entries = asArray(students).map((student) => ({
-        student_id: student.student_id,
-        status: statuses[student.student_id] || "Unmarked",
-      }));
-      await attendanceApi.saveAttendanceSession({ classId, date, subjectId, entries });
+      await persistDraft();
       toast("Draft saved");
       refetchSheet();
     } catch (err) {
@@ -106,8 +133,16 @@ export default function TeacherAttendanceWorkspace() {
       toast("Save a draft before submitting");
       return;
     }
+    if (!canEdit) {
+      toast("You can only edit your own draft sheets");
+      return;
+    }
     setSaving(true);
     try {
+      // The submit endpoint only changes workflow state. Persist local edits
+      // first so the server never submits yesterday's or previously saved
+      // choices; a failed save stops the flow before submission.
+      if (hasUnsavedStatuses) await persistDraft();
       await attendanceApi.submitAttendanceSession(sessionId);
       toast("Attendance submitted for approval");
       refetchSheet();
@@ -190,7 +225,7 @@ export default function TeacherAttendanceWorkspace() {
 
       <section className="card white">
         <div className="section-label">Student sheet · {date}</div>
-        {studentsLoading ? (
+        {studentsLoading || sheetLoading ? (
           <Spinner />
         ) : pager.total ? (
           <>

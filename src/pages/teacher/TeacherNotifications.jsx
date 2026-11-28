@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, MailOpen, RotateCcw, Search } from "lucide-react";
-import TeacherShell from "../../components/layout/TeacherShell";
+import TeacherShell, { useTeacherNotifications } from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination from "../../components/ui/Pagination";
 import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
@@ -23,6 +23,7 @@ function toneForPriority(priority) {
 export default function TeacherNotifications() {
   const navigate = useNavigate();
   const toast = useToast();
+  const { unreadCount, refreshUnreadCount } = useTeacherNotifications();
   const [filters, setFilters] = useState(FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
@@ -46,19 +47,16 @@ export default function TeacherNotifications() {
     loading,
     error,
     refetch,
-  } = useApi(() => communicationApi.teacherNotifications(query), [query]);
-  const { data: unread, refetch: refetchUnread } = useApi(
-    () => communicationApi.teacherUnreadCount(),
-    []
-  );
+  } = useApi(() => communicationApi.teacherNotifications(query), [query], {
+    clearOnChange: true,
+  });
 
   const items = asArray(result?.items);
-  const unreadCount = Array.isArray(unread) ? 0 : Number(unread?.count) || 0;
 
   const refresh = useCallback(() => {
     refetch();
-    refetchUnread();
-  }, [refetch, refetchUnread]);
+    refreshUnreadCount?.();
+  }, [refetch, refreshUnreadCount]);
 
   function updateFilter(key, value) {
     setPage(1);
@@ -107,7 +105,7 @@ export default function TeacherNotifications() {
 
   const pageCount = Math.max(1, Number(result?.total_pages) || 1);
   const total = Number(result?.total) || 0;
-  const start = total ? (page - 1) * PAGE_SIZE + 1 : 0;
+  const start = total ? (page - 1) * PAGE_SIZE : 0;
   const end = Math.min(page * PAGE_SIZE, total);
 
   return (

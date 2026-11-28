@@ -43,7 +43,16 @@ export default function GalleryApprovalQueue({ items, loading, error, onRefresh 
             : resolveMediaUrl(item.file_url);
           return (
             <div key={item.media_id} className="listitem" style={{ flexWrap: "wrap" }}>
-              {preview && item.media_kind !== "video" ? (
+              {preview && item.media_kind === "video" ? (
+                <video
+                  src={preview}
+                  controls
+                  muted
+                  preload="metadata"
+                  aria-label={`Preview of ${item.title || "pending video"}`}
+                  style={{ width: 96, height: 56, borderRadius: 8, background: "#000" }}
+                />
+              ) : preview ? (
                 <img
                   src={preview}
                   alt=""
