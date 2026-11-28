@@ -72,6 +72,8 @@ test("overview, announcements, notifications and preferences use real server dat
 
   assert.match(notifications, /communicationApi\.parentNotifications\(query\)/);
   assert.match(notifications, /communicationApi\.parentNotificationDetail\(openId, childQuery\)/);
+  assert.match(notifications, /childScopeKey/);
+  assert.match(notifications, /setOpenId\(null\);\s*\}, \[selectedChildId\]/);
   assert.match(notifications, /communicationApi\.markParentNotificationRead\(notificationId\)/);
   assert.match(notifications, /communicationApi\.markParentNotificationUnread\(notificationId\)/);
   assert.match(notifications, /communicationApi\.markAllParentNotificationsRead\(childQuery\)/);
@@ -210,10 +212,13 @@ test("side drawer restores focus to a connected trigger or logical fallback", ()
 
 test("child switches and out-of-range pages cannot trap the user", () => {
   for (const source of [announcements, notifications]) {
-    assert.match(source, /useEffect\(\(\) => \{\s*setPage\(1\);\s*\}, \[selectedChildId\]\)/s);
+    assert.match(source, /useEffect\(\(\) => \{\s*setPage\(1\);[\s\S]*?\}, \[selectedChildId\]\)/s);
     assert.ok(source.includes("Number.isFinite(reportedPages)"));
     assert.ok(source.includes("bounds.page > 1 && pager"));
   }
+  // Notifications also close an open detail so another child's actions cannot
+  // be offered while the scoped refetch is pending or fails.
+  assert.match(notifications, /setPage\(1\);\s*setOpenId\(null\);\s*\}, \[selectedChildId\]\)/s);
 });
 
 test("feed tabs expose roving focus and a labelled panel", () => {

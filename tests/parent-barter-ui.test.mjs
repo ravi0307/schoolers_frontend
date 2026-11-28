@@ -248,8 +248,8 @@ test("ParentBarter uses the guarded parent API for every data operation", () => 
   const endpoints = [
     "listBarterListings", "getBarterListing", "createBarterListing",
     "updateBarterListing", "setBarterListingStatus", "deleteBarterListing",
-    "getBarterMyListings", "getBarterSummary", "createBarterRequest",
-    "getBarterRequestsSent", "getBarterRequestsReceived", "acceptBarterRequest",
+    "getBarterMyListings", "listAllBarterMyListings", "getBarterSummary", "createBarterRequest",
+    "getBarterRequestsSent", "getBarterRequestsReceived", "getBarterRequestSnapshot", "acceptBarterRequest",
     "rejectBarterRequest", "withdrawBarterRequest", "counterBarterRequest",
     "getBarterTransactions", "getBarterTransaction", "confirmBarterTransaction",
     "getBarterFavourites", "addBarterFavourite", "removeBarterFavourite",
@@ -257,7 +257,9 @@ test("ParentBarter uses the guarded parent API for every data operation", () => 
     "createBarterInquiry", "replyBarterInquiry", "closeBarterInquiry",
     "reportBarterListing",
   ];
-  for (const endpoint of endpoints) assert.match(api, new RegExp(`export const ${endpoint}\\b`));
+  for (const endpoint of endpoints) {
+    assert.match(api, new RegExp(`export (?:const|async function) ${endpoint}\\b`));
+  }
 
   assert.match(api, /export const acceptBarterRequest = \(id, expectedRevision\)/);
   assert.match(api, /expected_revision: expectedRevision/);
@@ -286,6 +288,9 @@ test("image upload supports previews, up to eight files and a primary selection"
   assert.match(drawers, /uploadBarterImages\(files\)/);
   assert.match(drawers, /A listing can have at most 8 images/);
   assert.match(drawers, /URL\.createObjectURL\(files\[index\]\)/);
+  assert.match(drawers, /ownedPreviews/);
+  assert.match(drawers, /URL\.revokeObjectURL\(url\)/);
+  assert.match(drawers, /Dismiss photo error/);
   assert.match(drawers, /Make primary/);
   assert.match(drawers, /Remove image/);
   assert.match(drawers, /Up to 8 genuine photos/);
@@ -340,6 +345,10 @@ test("listing queries are server-paged and honour an explicit type filter", () =
     buildListingQuery({ ...EMPTY_FILTERS, tab: "exchange" }).listing_type,
     "exchange",
   );
+  assert.equal(
+    buildListingQuery({ ...EMPTY_FILTERS, tab: "sale", listingType: "all" }).listing_type,
+    undefined,
+  );
   assert.equal(buildTransactionQuery({}, 2, 10).page, 2);
   assert.equal(buildTransactionQuery({}, 2, 10).page_size, 10);
 
@@ -379,8 +388,8 @@ test("listing edits keep reserved status and wait for pending image uploads", ()
 });
 
 test("request responses keep their direction and buyers can accept counteroffers", () => {
-  assert.match(views, /setTagged\(\{ direction: tab, data \}\)/);
-  assert.match(views, /const current = tagged\.direction === tab \? tagged\.data : null/);
+  // The failed-tab-switch case is covered behaviorally in
+  // tests/parent-barter-browser.spec.mjs, not by source-pattern assertions.
   assert.match(views, /Accept Counteroffer/);
   assert.match(drawers, /canAcceptCounteroffer/);
   assert.match(drawers, /onRespond\?\.\(request, "accept"\)/);
@@ -395,7 +404,12 @@ test("mutations only close their own drawer and replies update the open thread",
   assert.match(page, /const closeOwnDrawer = \{ owner, close: true \}/);
   assert.match(page, /onSuccess: \(updated\) =>/);
   assert.match(page, /replyVersion: \(current\.replyVersion \|\| 0\) \+ 1/);
+  assert.match(page, /pendingMutations\.current \+= 1/);
+  assert.match(page, /pendingMutations\.current === 0/);
+  assert.match(page, /statusChangeFailed/);
+  assert.match(drawers, /disabled=\{submitting\} onClick=\{\(\) => onCloseInquiry/);
   assert.match(drawers, /useEffect\(\(\) => \{\s*setBody\(""\);/s);
+  assert.match(drawers, /disabled=\{submitting\}/);
   assert.match(drawers, /replyVersion = 0/);
 });
 
@@ -404,4 +418,5 @@ test("favourite changes refresh the open detail drawer", () => {
   assert.match(page, /setFavouriteVersion\(\(version\) => version \+ 1\)/);
   assert.match(page, /favouriteVersion=\{favouriteVersion\}/);
   assert.match(drawers, /\[listingId, favouriteVersion\]/);
+  assert.match(drawers, /disabled=\{favouriteBusy \|\| loading \|\| Boolean\(error\) \|\| !listing\}/);
 });

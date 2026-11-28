@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   BadgeCheck,
   Ban,
@@ -55,11 +55,16 @@ const STATUS_QUERY = {
   expired: "expired",
 };
 
-function ListShell({ loading, error, items, pager, render, emptyTitle, emptyDescription }) {
+function ListShell({ loading, error, items, pager, render, emptyTitle, emptyDescription, onRetry }) {
   return (
     <>
       {loading && <Spinner label="Loading records" />}
-      <ErrorBanner message={error} />
+      {error && (
+        <div className={styles.filterActions}>
+          <ErrorBanner message={error} />
+          {onRetry && <Button variant="outline" onClick={onRetry}>Retry</Button>}
+        </div>
+      )}
       {!loading && (
         <>
           {items.length ? (
@@ -85,9 +90,10 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToke
     () => ({ page, page_size: BARTER_LIST_PAGE_SIZE, status: STATUS_QUERY[tab] }),
     [tab, page],
   );
-  const { data, loading, error } = useApi(
+  const { data, loading, error, refetch } = useApi(
     () => barterApi.getBarterMyListings(query),
     [query, refreshToken],
+    { clearOnChange: true, clearOnError: true },
   );
   const items = data?.items || [];
   const pager = useServerPagination({
@@ -135,6 +141,7 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToke
         pager={pager}
         emptyTitle="No listings here"
         emptyDescription="Listings you create will appear here."
+        onRetry={refetch}
         render={(listing) => (
           <ListRow
             key={listing.listing_id}
@@ -159,18 +166,22 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToke
 export function RequestsView({ onView, onRespond, onCounter, refreshToken = 0 }) {
   const [tab, setTab] = useState("sent");
   const [page, setPage] = useState(1);
+  const [fetchDirection, setFetchDirection] = useState(tab);
   const query = useMemo(() => ({ page, page_size: BARTER_LIST_PAGE_SIZE }), [page]);
-  const fetcher = tab === "sent"
-    ? () => barterApi.getBarterRequestsSent(query)
-    : () => barterApi.getBarterRequestsReceived(query);
-  const { data, loading, error } = useApi(fetcher, [tab, query, refreshToken]);
-  // Keep the rows tied to the direction that produced them. If a received
-  // fetch fails, useApi retains the sent rows; they must not be relabelled.
-  const [tagged, setTagged] = useState({ direction: tab, data: null });
-  useEffect(() => {
-    if (data) setTagged({ direction: tab, data });
-  }, [data, tab]);
-  const current = tagged.direction === tab ? tagged.data : null;
+  const { data, loading, error, refetch } = useApi(
+    async () => {
+      // Tag the response with the direction that started this request. A
+      // failed tab switch must never relabel the previously fetched rows.
+      const direction = tab;
+      setFetchDirection(direction);
+      return direction === "sent"
+        ? barterApi.getBarterRequestsSent(query)
+        : barterApi.getBarterRequestsReceived(query);
+    },
+    [tab, query, refreshToken],
+    { clearOnChange: true, clearOnError: true },
+  );
+  const current = fetchDirection === tab ? data : null;
   const items = (current?.items || []).map((item) => ({ ...item, direction: tab }));
   const pager = useServerPagination({
     page,
@@ -197,6 +208,7 @@ export function RequestsView({ onView, onRespond, onCounter, refreshToken = 0 })
         pager={pager}
         emptyTitle={tab === "sent" ? "No requests sent" : "No requests received"}
         emptyDescription="Offers and exchange proposals on listings will appear here."
+        onRetry={refetch}
         render={(request) => (
           <ListRow
             key={request.request_id}
@@ -244,9 +256,10 @@ export function HistoryView({ onView, onConfirm, refreshToken = 0 }) {
     () => buildTransactionQuery(filters, page, BARTER_LIST_PAGE_SIZE),
     [filters, page],
   );
-  const { data, loading, error } = useApi(
+  const { data, loading, error, refetch } = useApi(
     () => barterApi.getBarterTransactions(query),
     [query, refreshToken],
+    { clearOnChange: true, clearOnError: true },
   );
   const items = data?.items || [];
   const pager = useServerPagination({
@@ -295,6 +308,7 @@ export function HistoryView({ onView, onConfirm, refreshToken = 0 }) {
         pager={pager}
         emptyTitle="No transactions yet"
         emptyDescription="Completed and confirmed exchanges are kept here as history."
+        onRetry={refetch}
         render={(transaction) => {
           const party = confirmationParty(transaction);
           return (

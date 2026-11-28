@@ -73,6 +73,7 @@ export default function ParentBarter() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [drawer, setDrawer] = useState(null);
   const drawerRef = useRef(null);
+  const pendingMutations = useRef(0);
   const [busy, setBusy] = useState(false);
   const [favouriteBusy, setFavouriteBusy] = useState(null);
   const [favouriteVersion, setFavouriteVersion] = useState(0);
@@ -93,11 +94,17 @@ export default function ParentBarter() {
     data: listings,
     loading: listingsLoading,
     error: listingsError,
-  } = useApi(() => barterApi.listBarterListings(query), [query, refreshToken]);
+    refetch: refetchListings,
+  } = useApi(
+    () => barterApi.listBarterListings(query),
+    [query, refreshToken],
+    { clearOnChange: true, clearOnError: true },
+  );
   const { data: favourites } = useApi(() => barterApi.getBarterFavourites(), [refreshToken]);
   const { data: myListings } = useApi(
-    () => barterApi.getBarterMyListings(myListingsQuery),
+    () => barterApi.listAllBarterMyListings(myListingsQuery),
     [myListingsQuery, refreshToken],
+    { clearOnChange: true, clearOnError: true },
   );
 
   const favouriteIds = new Set((favourites || []).map((item) => item.listing_id));
@@ -133,6 +140,8 @@ export default function ParentBarter() {
   }
 
   function changeMarketTab(tab) {
+    // "all" is an explicit override: on a type quick-tab it removes the type
+    // restriction instead of silently keeping the tab's type in the query.
     setFilters((current) => ({
       ...current,
       tab,
@@ -151,18 +160,31 @@ export default function ParentBarter() {
   }
 
   async function mutate(action, message, options = {}) {
-    const { owner = null, close = false, onSuccess } = options;
+    const { owner = null, close = false, onSuccess, onError, refreshOnError = false } = options;
+    // A ref counter keeps submission controls locked until every overlapping
+    // mutation finishes; an older `finally` cannot unlock a newer operation.
+    pendingMutations.current += 1;
     setBusy(true);
     try {
       const result = await action();
-      if (close && owner && drawerRef.current === owner) setDrawerNow(null);
-      toast(message);
+      const shouldClose = typeof close === "function" ? close(result) : close;
+      if (shouldClose && owner && drawerRef.current === owner) setDrawerNow(null);
+      toast(typeof message === "function" ? message(result) : message);
       refresh();
       if (onSuccess) await onSuccess(result);
     } catch (err) {
       toast(apiErrorMessage(err));
+      if (refreshOnError) refresh();
+      if (onError) {
+        try {
+          await onError(err);
+        } catch (recoveryErr) {
+          toast(apiErrorMessage(recoveryErr));
+        }
+      }
     } finally {
-      setBusy(false);
+      pendingMutations.current -= 1;
+      if (pendingMutations.current === 0) setBusy(false);
     }
   }
 
@@ -197,12 +219,25 @@ export default function ParentBarter() {
       mutate(() => barterApi.createBarterListing(payload), "Listing published successfully", closeOwnDrawer);
     } else if (owner.type === "edit") {
       const { status: _ignoredStatus, ...update } = payload;
-      mutate(async () => {
-        await barterApi.updateBarterListing(owner.listing.listing_id, update);
-        if (status && status !== owner.listing.status) {
-          await barterApi.setBarterListingStatus(owner.listing.listing_id, status);
-        }
-      }, "Listing updated", closeOwnDrawer);
+      mutate(
+        async () => {
+          await barterApi.updateBarterListing(owner.listing.listing_id, update);
+          if (status && status !== owner.listing.status) {
+            try {
+              await barterApi.setBarterListingStatus(owner.listing.listing_id, status);
+            } catch (statusError) {
+              // The field edits are already saved. Report partial success and
+              // keep the drawer open so only the status change is retried.
+              return { statusChangeFailed: true, statusError };
+            }
+          }
+          return {};
+        },
+        (result) => result?.statusChangeFailed
+          ? "Listing edits saved. The item is still active; retry the status change."
+          : "Listing updated",
+        { ...closeOwnDrawer, close: (result) => !result?.statusChangeFailed },
+      );
     } else if (owner.type === "request") {
       mutate(() => barterApi.createBarterRequest(payload), "Request sent to the seller", closeOwnDrawer);
     } else if (owner.type === "inquiryNew") {
@@ -236,10 +271,26 @@ export default function ParentBarter() {
   function respondRequest(request, action, options = {}) {
     if (action === "accept") {
       // Bind acceptance to the counteroffer revision the parent actually saw.
+      // If it is stale, reload both the drawer snapshot and the list so a retry
+      // uses the current revision instead of replaying the rejected one.
       mutate(
         () => barterApi.acceptBarterRequest(request.request_id, request.revision),
         "Request accepted",
-        options,
+        {
+          ...options,
+          refreshOnError: true,
+          onError: async (err) => {
+            const current = await barterApi.getBarterRequestSnapshot(request);
+            if (
+              current &&
+              drawerRef.current?.type === "requestDetail" &&
+              drawerRef.current.request.request_id === request.request_id
+            ) {
+              setDrawerNow((drawerNow) => ({ ...drawerNow, request: current }));
+            }
+            await options.onError?.(err);
+          },
+        },
       );
       return;
     }
@@ -293,7 +344,7 @@ export default function ParentBarter() {
             <div className={barterStyles.filterField}>
               <label htmlFor="barter-filter-type">Listing Type</label>
               <select id="barter-filter-type" className={barterStyles.formSelect} value={filters.listingType} onChange={(e) => setFilter("listingType", e.target.value)}>
-                <option value="">All types</option>
+                <option value="all">All types</option>
                 <option value="sale">For Sale</option>
                 <option value="exchange">For Exchange</option>
                 <option value="free">Free</option>
@@ -338,7 +389,12 @@ export default function ParentBarter() {
           </div>
 
           {listingsLoading && <Spinner label="Loading marketplace" />}
-          <ErrorBanner message={listingsError} />
+          {listingsError && (
+            <div className={barterStyles.filterActions}>
+              <ErrorBanner message={listingsError} />
+              <Button variant="outline" onClick={refetchListings}>Retry</Button>
+            </div>
+          )}
           {!listingsLoading && (
             <>
               {pager.pageItems.length ? (

@@ -70,6 +70,7 @@ export default function ParentNotifications() {
     () => buildParentQuery({}, selectedChildId),
     [selectedChildId],
   );
+  const childScopeKey = useMemo(() => JSON.stringify(childQuery), [childQuery]);
   const {
     data: result,
     loading,
@@ -81,24 +82,30 @@ export default function ParentNotifications() {
     [childQuery, communicationVersion],
   );
   const {
-    data: detail,
+    data: detailData,
     loading: detailLoading,
     error: detailError,
     refetch: refetchDetail,
   } = useApi(
-    () =>
-      openId != null
-        ? communicationApi.parentNotificationDetail(openId, childQuery)
-        : Promise.resolve(null),
-    [openId, childQuery, communicationVersion],
+    async () => {
+      if (openId == null) return null;
+      const loaded = await communicationApi.parentNotificationDetail(openId, childQuery);
+      // Tag the detail with the child scope that requested it. A retained
+      // response from another child must never enable actions here.
+      return loaded ? { ...loaded, childScopeKey } : null;
+    },
+    [openId, childQuery, childScopeKey, communicationVersion],
+    { clearOnChange: true, clearOnError: true },
   );
 
   const bounds = pageBounds(result, pageSize);
   const items = result?.items || [];
+  const detail = detailData?.childScopeKey === childScopeKey ? detailData : null;
   const detailContext = detail ? notificationContext(detail) : [];
 
   useEffect(() => {
     setPage(1);
+    setOpenId(null);
   }, [selectedChildId]);
 
   useEffect(() => {

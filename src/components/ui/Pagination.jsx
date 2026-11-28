@@ -24,9 +24,11 @@ export function useServerPagination({
     setPage(1);
   }, [resetKey, setPage]);
 
+  // While a query is loading or has failed, `total` is unknown. Clamping to a
+  // one-page fallback would silently jump back to page 1 and hide the error.
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount, setPage]);
+    if (count > 0 && page > pageCount) setPage(pageCount);
+  }, [count, page, pageCount, setPage]);
 
   const start = (page - 1) * pageSize;
   return {

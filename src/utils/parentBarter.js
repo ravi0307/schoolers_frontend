@@ -204,7 +204,8 @@ export function buildListingQuery(
   const query = { page, page_size: pageSize, sort: filters.sort || "newest" };
   if (filters.search?.trim()) query.search = filters.search.trim();
   if (filters.category) query.category = filters.category;
-  if (filters.listingType) query.listing_type = filters.listingType;
+  // `listingType: "all"` is a deliberate override of the quick-tab default.
+  if (filters.listingType && filters.listingType !== "all") query.listing_type = filters.listingType;
   if (filters.condition) query.condition = filters.condition;
   if (filters.minPrice !== "" && filters.minPrice !== null && filters.minPrice !== undefined) {
     query.min_price = Number(filters.minPrice);
@@ -215,8 +216,8 @@ export function buildListingQuery(
   if (filters.location?.trim()) query.location = filters.location.trim();
   if (filters.availability) query.availability = filters.availability;
   if (filters.tab === "requests") query.scope = "requests";
-  // An explicit Listing Type choice wins over the quick tab. Otherwise the tab
-  // narrows the type, which keeps the dropdown and the results in sync.
+  // An explicit Listing Type choice (including the "all" override) wins over
+  // the quick tab. Otherwise the tab narrows the type to match the dropdown.
   else if (!filters.listingType) {
     if (filters.tab === "sale") query.listing_type = "sale";
     else if (filters.tab === "exchange") query.listing_type = "exchange";

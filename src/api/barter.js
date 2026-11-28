@@ -27,6 +27,22 @@ export const deleteBarterListing = (id) =>
   client.delete(`/barter/listings/${id}`).then((r) => r.data);
 export const getBarterMyListings = (query = {}) =>
   client.get("/barter/my-listings", params(query)).then((r) => r.data);
+/** Collect every page of the parent's listings for the exchange selectors. */
+export async function listAllBarterMyListings(query = {}) {
+  const pageSize = query.page_size || 100;
+  const items = [];
+  let page = query.page || 1;
+  let total = Infinity;
+  while (items.length < total) {
+    const result = await getBarterMyListings({ ...query, page, page_size: pageSize });
+    const batch = result?.items || [];
+    items.push(...batch);
+    total = Number(result?.total);
+    if (!batch.length || batch.length < pageSize || !Number.isFinite(total)) break;
+    page += 1;
+  }
+  return { items, total: Number.isFinite(total) ? total : items.length };
+}
 export const getBarterSummary = () => client.get("/barter/summary").then((r) => r.data);
 
 export const getBarterCategories = () => client.get("/barter/categories").then((r) => r.data);
@@ -39,6 +55,27 @@ export const getBarterRequestsSent = (query = {}) =>
   client.get("/barter/requests/sent", params(query)).then((r) => r.data);
 export const getBarterRequestsReceived = (query = {}) =>
   client.get("/barter/requests/received", params(query)).then((r) => r.data);
+/** Reload a request after a revision conflict so a retry uses current terms. */
+export async function getBarterRequestSnapshot(request) {
+  if (!request?.request_id) return null;
+  const directions = request.direction === "sent" || request.direction === "received"
+    ? [request.direction]
+    : ["sent", "received"];
+  for (const direction of directions) {
+    const list = direction === "sent" ? getBarterRequestsSent : getBarterRequestsReceived;
+    let page = 1;
+    for (;;) {
+      const result = await list({ page, page_size: 100 });
+      const batch = result?.items || [];
+      const found = batch.find((item) => String(item.request_id) === String(request.request_id));
+      if (found) return { ...found, direction };
+      const total = Number(result?.total);
+      if (!batch.length || batch.length < 100 || !Number.isFinite(total) || page * 100 >= total) break;
+      page += 1;
+    }
+  }
+  return null;
+}
 export const acceptBarterRequest = (id, expectedRevision) =>
   client.patch(
     `/barter/requests/${id}/accept`,

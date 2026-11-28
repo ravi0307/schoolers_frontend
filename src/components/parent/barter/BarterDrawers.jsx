@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   Heart,
@@ -61,6 +61,7 @@ export function ListingDetailsDrawer({
   const { data, loading, error } = useApi(
     () => barterApi.getBarterListing(listingId),
     [listingId, favouriteVersion],
+    { clearOnChange: true, clearOnError: true },
   );
   const listing = data || initial;
   const [selectedImage, setSelectedImage] = useState(0);
@@ -90,7 +91,7 @@ export function ListingDetailsDrawer({
           <Button
             variant="outline"
             onClick={() => onFavourite?.(listing)}
-            disabled={favouriteBusy || !listing}
+            disabled={favouriteBusy || loading || Boolean(error) || !listing}
             aria-pressed={Boolean(listing?.is_favourite)}
           >
             <Heart size={14} fill={listing?.is_favourite ? "currentColor" : "none"} aria-hidden="true" />
@@ -195,11 +196,19 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
   const [form, setForm] = useState(() => formFromListing(listing));
   const [errors, setErrors] = useState({});
   const [uploading, setUploading] = useState(false);
+  // Only local previews are owned by this form. Server-fetched images are
+  // cleaned up by BarterImage, so their URLs must not be revoked here.
+  const ownedPreviews = useRef(new Set());
 
   useEffect(() => {
     setForm(formFromListing(listing));
     setErrors({});
     setUploading(false);
+  }, [listing]);
+
+  useEffect(() => () => {
+    for (const url of ownedPreviews.current) URL.revokeObjectURL(url);
+    ownedPreviews.current.clear();
   }, [listing]);
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
@@ -217,14 +226,19 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
     setUploading(true);
     try {
       const uploaded = await barterApi.uploadBarterImages(files);
+      const previews = uploaded.map((image, index) => ({
+        image_id: image.image_id,
+        file_url: image.file_url,
+        preview: URL.createObjectURL(files[index]),
+        primary: false,
+      }));
+      for (const image of previews) ownedPreviews.current.add(image.preview);
       setForm((current) => ({
         ...current,
         images: [
           ...current.images,
-          ...uploaded.map((image, index) => ({
-            image_id: image.image_id,
-            file_url: image.file_url,
-            preview: URL.createObjectURL(files[index]),
+          ...previews.map((image, index) => ({
+            ...image,
             primary: current.images.length === 0 && index === 0,
           })),
         ],
@@ -249,7 +263,10 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
     setErrors((current) => ({ ...current, images: "" }));
     setForm((current) => {
       const target = current.images[index];
-      if (target?.preview?.startsWith?.("blob:")) URL.revokeObjectURL(target.preview);
+      if (target?.preview?.startsWith?.("blob:")) {
+        URL.revokeObjectURL(target.preview);
+        ownedPreviews.current.delete(target.preview);
+      }
       const images = current.images.filter((_, i) => i !== index).map((item, i) => ({ ...item, primary: i === 0 }));
       return { ...current, images };
     });
@@ -351,7 +368,19 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
           <input type="file" accept="image/*" multiple disabled={uploading} onChange={handleFiles} aria-label="Upload listing images" />
         </label>
         {uploading && <p className={styles.sectionHint} role="status">Uploading images… saving is paused until they finish.</p>}
-        {errors.images && <p className={styles.formError} role="alert">{errors.images}</p>}
+        {errors.images && (
+          <div className={styles.imageErrorRow}>
+            <p className={styles.formError} role="alert">{errors.images}</p>
+            <button
+              type="button"
+              className={styles.tinyButton}
+              onClick={() => setErrors((current) => ({ ...current, images: "" }))}
+              aria-label="Dismiss photo error"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {form.images.length > 0 && (
           <div className={styles.imageGrid}>
             {form.images.map((image, index) => (
@@ -475,12 +504,12 @@ export function InquiryDrawer({ listing, inquiry, currentUserId, onClose, onSubm
         <Footer>
           <Button variant="outline" onClick={onClose}>Close</Button>
           {isThread && inquiry.status === "open" && (
-            <Button variant="outline" onClick={() => onCloseInquiry?.(inquiry)}>Close Inquiry</Button>
+            <Button variant="outline" disabled={submitting} onClick={() => onCloseInquiry?.(inquiry)}>Close Inquiry</Button>
           )}
           <Button
             variant="primary"
             loading={submitting}
-            disabled={!body.trim() || (isThread && inquiry.status !== "open")}
+            disabled={!body.trim() || submitting || (isThread && inquiry.status !== "open")}
             onClick={() => (isThread ? onReply?.(inquiry, body) : onSubmit?.(listing, body))}
           >
             {isThread ? "Send Reply" : "Send Inquiry"}
@@ -505,7 +534,7 @@ export function InquiryDrawer({ listing, inquiry, currentUserId, onClose, onSubm
           </Section>
           {inquiry.status === "open" ? (
             <FormField id="barter-reply" label="Reply">
-              <textarea id="barter-reply" className={styles.formTextarea} value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} />
+              <textarea id="barter-reply" className={styles.formTextarea} value={body} onChange={(e) => setBody(e.target.value)} maxLength={2000} disabled={submitting} />
             </FormField>
           ) : (
             <div className={styles.notice}>This inquiry is closed. Open a new inquiry from the listing if needed.</div>
