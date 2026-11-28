@@ -56,10 +56,11 @@ export function ListingDetailsDrawer({
   onReport,
   onInquiry,
   favouriteBusy,
+  favouriteVersion = 0,
 }) {
   const { data, loading, error } = useApi(
     () => barterApi.getBarterListing(listingId),
-    [listingId],
+    [listingId, favouriteVersion],
   );
   const listing = data || initial;
   const [selectedImage, setSelectedImage] = useState(0);
@@ -144,6 +145,8 @@ export function ListingDetailsDrawer({
                       alt={`${listing.title} photo ${index + 1}`}
                       className={`${styles.thumb} ${index === selectedImage ? styles.isPrimary : ""}`.trim()}
                       onClick={() => setSelectedImage(index)}
+                      ariaLabel={`Show photo ${index + 1} for ${listing.title}`}
+                      pressed={index === selectedImage}
                     />
                   ))}
                 </div>
@@ -191,21 +194,27 @@ export function ListingDetailsDrawer({
 export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
   const [form, setForm] = useState(() => formFromListing(listing));
   const [errors, setErrors] = useState({});
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     setForm(formFromListing(listing));
     setErrors({});
+    setUploading(false);
   }, [listing]);
 
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
 
   async function handleFiles(event) {
-    const files = Array.from(event.target.files || []);
+    const input = event.target;
+    const files = Array.from(input.files || []);
     if (!files.length) return;
     if (form.images.length + files.length > 8) {
       setErrors((current) => ({ ...current, images: "A listing can have at most 8 images" }));
+      input.value = "";
       return;
     }
+    setErrors((current) => ({ ...current, images: "" }));
+    setUploading(true);
     try {
       const uploaded = await barterApi.uploadBarterImages(files);
       setForm((current) => ({
@@ -222,8 +231,10 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
       }));
     } catch (err) {
       setErrors((current) => ({ ...current, images: err?.message || "Could not upload images" }));
+    } finally {
+      setUploading(false);
+      input.value = "";
     }
-    event.target.value = "";
   }
 
   function makePrimary(index) {
@@ -235,6 +246,7 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
   }
 
   function removeImage(index) {
+    setErrors((current) => ({ ...current, images: "" }));
     setForm((current) => {
       const target = current.images[index];
       if (target?.preview?.startsWith?.("blob:")) URL.revokeObjectURL(target.preview);
@@ -244,11 +256,21 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
   }
 
   function submit(status) {
-    const found = validateListingForm(form, status === "active");
+    if (uploading) {
+      setErrors((current) => ({ ...current, images: "Wait for images to finish uploading" }));
+      return;
+    }
+    if (errors.images) return;
+    const found = validateListingForm(form, status !== "draft");
     setErrors(found);
     if (Object.keys(found).length) return;
     onSave?.(toListingPayload(form, status), status);
   }
+
+  // Editing a non-draft listing keeps its current status. Only a new or draft
+  // listing is published; a reserved listing stays reserved when saved.
+  const primaryStatus = listing && listing.status !== "draft" ? listing.status : "active";
+  const saveDisabled = submitting || uploading || Boolean(errors.images);
 
   return (
     <SideDrawer
@@ -258,9 +280,16 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
       footer={
         <Footer>
           <Button variant="outline" onClick={onClose}>Cancel</Button>
-          <Button variant="outline" disabled={submitting} onClick={() => submit("draft")}>Save as Draft</Button>
-          <Button variant="primary" loading={submitting} onClick={() => submit("active")}>
-            {listing?.status === "active" ? "Save Changes" : "Publish Listing"}
+          {(!listing || ["draft", "active"].includes(listing.status)) && (
+            <Button variant="outline" disabled={saveDisabled} onClick={() => submit("draft")}>Save as Draft</Button>
+          )}
+          <Button
+            variant="primary"
+            disabled={saveDisabled}
+            loading={submitting}
+            onClick={() => submit(primaryStatus)}
+          >
+            {listing && listing.status !== "draft" ? "Save Changes" : "Publish Listing"}
           </Button>
         </Footer>
       }
@@ -319,14 +348,19 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
       <Section title="Images" hint="Up to 8 genuine photos. Choose a primary image; the first image is used on the card.">
         <label className={styles.filterField}>
           <span className={styles.formLabel}><ImagePlus size={14} aria-hidden="true" /> Upload images</span>
-          <input type="file" accept="image/*" multiple onChange={handleFiles} aria-label="Upload listing images" />
+          <input type="file" accept="image/*" multiple disabled={uploading} onChange={handleFiles} aria-label="Upload listing images" />
         </label>
+        {uploading && <p className={styles.sectionHint} role="status">Uploading images… saving is paused until they finish.</p>}
         {errors.images && <p className={styles.formError} role="alert">{errors.images}</p>}
         {form.images.length > 0 && (
           <div className={styles.imageGrid}>
             {form.images.map((image, index) => (
               <div key={`${image.image_id}-${index}`} className={`${styles.imageTile} ${image.primary ? styles.isPrimary : ""}`.trim()}>
-                <img src={image.preview || image.file_url} alt={`Uploaded image ${index + 1}`} />
+                {image.preview?.startsWith?.("blob:") ? (
+                  <img src={image.preview} alt={`Uploaded image ${index + 1}`} />
+                ) : (
+                  <BarterImage imageId={image.image_id} alt={`Uploaded image ${index + 1}`} />
+                )}
                 <div className={styles.imageTools}>
                   <button type="button" className={`${styles.tinyButton} ${image.primary ? styles.isActive : ""}`.trim()} onClick={() => makePrimary(index)}>
                     {image.primary ? "Primary" : "Make primary"}
@@ -424,9 +458,13 @@ export function RequestDrawer({ listing, action, myListings = [], initialExchang
   );
 }
 
-export function InquiryDrawer({ listing, inquiry, currentUserId, onClose, onSubmit, onReply, onCloseInquiry, submitting }) {
+export function InquiryDrawer({ listing, inquiry, currentUserId, onClose, onSubmit, onReply, onCloseInquiry, submitting, replyVersion = 0 }) {
   const [body, setBody] = useState("");
   const isThread = Boolean(inquiry);
+
+  useEffect(() => {
+    setBody("");
+  }, [inquiry?.inquiry_id, replyVersion]);
 
   return (
     <SideDrawer
@@ -592,6 +630,7 @@ export function RequestDetailDrawer({ request, onClose, onRespond, submitting })
   const [counter, setCounter] = useState(String(request?.counter_price ?? request?.offered_price ?? ""));
   const isReceived = request?.direction === "received";
   const active = ["pending", "countered"].includes(request?.status);
+  const canAcceptCounteroffer = active && !isReceived && request?.status === "countered";
 
   return (
     <SideDrawer
@@ -609,7 +648,12 @@ export function RequestDetailDrawer({ request, onClose, onRespond, submitting })
             </>
           )}
           {active && !isReceived && (
-            <Button variant="outline" disabled={submitting} onClick={() => onRespond?.(request, "withdraw")}>Withdraw Request</Button>
+            <>
+              {canAcceptCounteroffer && (
+                <Button variant="primary" disabled={submitting} onClick={() => onRespond?.(request, "accept")}>Accept Counteroffer</Button>
+              )}
+              <Button variant="outline" disabled={submitting} onClick={() => onRespond?.(request, "withdraw")}>Withdraw Request</Button>
+            </>
           )}
         </Footer>
       }

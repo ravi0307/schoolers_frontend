@@ -237,6 +237,9 @@ test("communication group shows the unread count in the shared responsive shell"
   assert.equal((webLayout.match(/\{renderBadge\(item\)\}/g) || []).length, 2);
   assert.match(webLayoutCss, /\.navBadge \{/);
   assert.match(webLayoutCss, /\.navLink\.navLinkActive \.navBadge \{/);
+  assert.match(webLayout, /function navAriaLabel\(item\)/);
+  assert.match(webLayout, /aria-label=\{navAriaLabel\(item\)\}/);
+  assert.match(webLayout, /`\$\{item\.label\}, \$\{item\.badge\} unread`/);
 });
 
 test("notification source identifiers are formatted without inventing details", () => {
@@ -276,6 +279,16 @@ test("communication mutations refresh the shell unread badge", () => {
   assert.ok(overview.includes("refreshUnreadCount()"));
   assert.ok(notifications.includes("useParentCommunication()"));
   assert.ok(notifications.includes("refreshUnreadCount()"));
+});
+
+test("mark-all-read refreshes mounted communication views via a shared signal", () => {
+  assert.match(communicationContext, /communicationVersion: 0/);
+  assert.match(shell, /setCommunicationVersion\(\(version\) => version \+ 1\)/);
+  assert.match(shell, /communicationVersion \}\)/);
+  for (const source of [overview, notifications]) {
+    assert.match(source, /communicationVersion \}\s*=\s*useParentCommunication\(\)/);
+    assert.match(source, /communicationVersion\]/);
+  }
 });
 
 test("saved preferences update the hook response before any refetch", () => {

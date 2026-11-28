@@ -289,13 +289,20 @@ export default function WebLayout({
     );
   }
 
+  function navAriaLabel(item) {
+    if (!compact) return undefined;
+    return item.badge == null || item.badge === ""
+      ? item.label
+      : `${item.label}, ${item.badge} unread`;
+  }
+
   function renderLink(item, { child = false } = {}) {
     return (
       <NavLink
         key={item.to}
         to={item.to}
         onClick={closeDrawer}
-        aria-label={compact ? item.label : undefined}
+        aria-label={navAriaLabel(item)}
         onMouseEnter={(event) => showTooltip(event, item.label)}
         onMouseLeave={hideTooltip}
         onFocus={(event) => showTooltip(event, item.label)}
@@ -328,7 +335,7 @@ export default function WebLayout({
           aria-expanded={compact ? flyout?.label === item.label : expanded}
           aria-controls={compact ? undefined : groupId}
           aria-haspopup={compact ? "true" : undefined}
-          aria-label={compact ? item.label : undefined}
+          aria-label={navAriaLabel(item)}
           onMouseEnter={(event) => showTooltip(event, item.label)}
           onMouseLeave={hideTooltip}
           onFocus={(event) => showTooltip(event, item.label)}

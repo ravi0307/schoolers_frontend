@@ -101,7 +101,7 @@ export default function ParentCommunicationOverview() {
   const [search, setSearch] = useState("");
   const [marking, setMarking] = useState(false);
   const tabRefs = useRef({});
-  const { refreshUnreadCount } = useParentCommunication();
+  const { refreshUnreadCount, communicationVersion } = useParentCommunication();
 
   // Summary counts describe the selected child, not the active feed tab or
   // search term, so they must not reuse the feed query.
@@ -147,13 +147,13 @@ export default function ParentCommunicationOverview() {
     loading: summaryLoading,
     error: summaryError,
     refetch: refetchSummary,
-  } = useApi(() => communicationApi.parentCommunicationSummary(childQuery), [childQuery]);
+  } = useApi(() => communicationApi.parentCommunicationSummary(childQuery), [childQuery, communicationVersion]);
   const {
     data: feed,
     loading: feedLoading,
     error: feedError,
     refetch: refetchFeed,
-  } = useApi(() => communicationApi.parentCommunicationFeed(query), [query]);
+  } = useApi(() => communicationApi.parentCommunicationFeed(query), [query, communicationVersion]);
   const {
     data: events,
     loading: eventsLoading,
@@ -164,7 +164,7 @@ export default function ParentCommunicationOverview() {
     loading: importantLoading,
     error: importantError,
     refetch: refetchImportant,
-  } = useApi(() => communicationApi.parentCommunicationFeed(importantQuery), [importantQuery]);
+  } = useApi(() => communicationApi.parentCommunicationFeed(importantQuery), [importantQuery, communicationVersion]);
   const {
     data: preferences,
     error: preferencesError,

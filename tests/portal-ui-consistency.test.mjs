@@ -153,7 +153,9 @@ test("the desktop sidebar collapses to an icon rail with tooltips and a flyout",
 
   // Icon-only rail keeps labels at hand through aria-label + tooltip, and the
   // nested group opens as a fixed flyout instead of inline children.
-  assert.match(layout, /aria-label=\{compact \? item\.label : undefined\}/);
+  assert.match(layout, /function navAriaLabel\(item\)/);
+  assert.match(layout, /aria-label=\{navAriaLabel\(item\)\}/);
+  assert.match(layout, /`\$\{item\.label\}, \$\{item\.badge\} unread`/);
   assert.match(layout, /className=\{styles\.tooltip\}/);
   assert.match(layout, /className=\{styles\.flyout\}/);
   assert.match(layout, /data-nav-flyout-trigger/);

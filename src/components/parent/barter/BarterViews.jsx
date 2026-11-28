@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   BadgeCheck,
   Ban,
@@ -12,11 +12,12 @@ import {
   UserRound,
 } from "lucide-react";
 import Button from "../../ui/Button";
-import Pagination, { usePagination } from "../../ui/Pagination";
+import Pagination, { usePagination, useServerPagination } from "../../ui/Pagination";
 import { Empty, ErrorBanner, Spinner } from "../../ui/Primitives";
 import { useApi } from "../../../hooks/useApi";
 import * as barterApi from "../../../api/barter";
 import {
+  BARTER_LIST_PAGE_SIZE,
   buildTransactionQuery,
   conditionLabel,
   formatDate,
@@ -77,15 +78,31 @@ function ListShell({ loading, error, items, pager, render, emptyTitle, emptyDesc
   );
 }
 
-export function MyListingsView({ onView, onEdit, onStatus, onDelete }) {
+export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToken = 0 }) {
   const [tab, setTab] = useState("all");
-  const query = useMemo(() => ({ page: 1, page_size: 100, status: STATUS_QUERY[tab] }), [tab]);
+  const [page, setPage] = useState(1);
+  const query = useMemo(
+    () => ({ page, page_size: BARTER_LIST_PAGE_SIZE, status: STATUS_QUERY[tab] }),
+    [tab, page],
+  );
   const { data, loading, error } = useApi(
     () => barterApi.getBarterMyListings(query),
-    [query],
+    [query, refreshToken],
   );
   const items = data?.items || [];
-  const pager = usePagination(items, 10);
+  const pager = useServerPagination({
+    page,
+    setPage,
+    items,
+    total: data?.total,
+    resetKey: tab,
+    pageSize: BARTER_LIST_PAGE_SIZE,
+  });
+
+  function changeTab(next) {
+    setTab(next);
+    setPage(1);
+  }
 
   function statusActions(listing) {
     const buttons = [];
@@ -110,7 +127,7 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete }) {
 
   return (
     <div className={styles.page}>
-      <TabStrip tabs={MY_TABS} active={tab} onChange={setTab} label="My listings status" />
+      <TabStrip tabs={MY_TABS} active={tab} onChange={changeTab} label="My listings status" />
       <ListShell
         loading={loading}
         error={error}
@@ -139,20 +156,40 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete }) {
   );
 }
 
-export function RequestsView({ onView, onRespond, onCounter }) {
+export function RequestsView({ onView, onRespond, onCounter, refreshToken = 0 }) {
   const [tab, setTab] = useState("sent");
-  const query = useMemo(() => ({ page: 1, page_size: 100 }), []);
+  const [page, setPage] = useState(1);
+  const query = useMemo(() => ({ page, page_size: BARTER_LIST_PAGE_SIZE }), [page]);
   const fetcher = tab === "sent"
     ? () => barterApi.getBarterRequestsSent(query)
     : () => barterApi.getBarterRequestsReceived(query);
-  const { data, loading, error } = useApi(fetcher, [tab, query]);
-  const items = (data?.items || []).map((item) => ({ ...item, direction: tab }));
-  const pager = usePagination(items, 10);
+  const { data, loading, error } = useApi(fetcher, [tab, query, refreshToken]);
+  // Keep the rows tied to the direction that produced them. If a received
+  // fetch fails, useApi retains the sent rows; they must not be relabelled.
+  const [tagged, setTagged] = useState({ direction: tab, data: null });
+  useEffect(() => {
+    if (data) setTagged({ direction: tab, data });
+  }, [data, tab]);
+  const current = tagged.direction === tab ? tagged.data : null;
+  const items = (current?.items || []).map((item) => ({ ...item, direction: tab }));
+  const pager = useServerPagination({
+    page,
+    setPage,
+    items,
+    total: current?.total,
+    resetKey: tab,
+    pageSize: BARTER_LIST_PAGE_SIZE,
+  });
   const active = (request) => ["pending", "countered"].includes(request.status);
+
+  function changeTab(next) {
+    setTab(next);
+    setPage(1);
+  }
 
   return (
     <div className={styles.page}>
-      <TabStrip tabs={[{ value: "sent", label: "Requests Sent" }, { value: "received", label: "Requests Received" }]} active={tab} onChange={setTab} label="Request direction" />
+      <TabStrip tabs={[{ value: "sent", label: "Requests Sent" }, { value: "received", label: "Requests Received" }]} active={tab} onChange={changeTab} label="Request direction" />
       <ListShell
         loading={loading}
         error={error}
@@ -184,6 +221,9 @@ export function RequestsView({ onView, onRespond, onCounter }) {
                     <Button variant="outline" onClick={() => onCounter(request)}>Counter Offer</Button>
                   </>
                 )}
+                {active(request) && tab === "sent" && request.status === "countered" && (
+                  <Button variant="primary" onClick={() => onRespond(request, "accept")}>Accept Counteroffer</Button>
+                )}
                 {active(request) && tab === "sent" && (
                   <Button variant="outline" onClick={() => onRespond(request, "withdraw")}>Withdraw</Button>
                 )}
@@ -197,15 +237,26 @@ export function RequestsView({ onView, onRespond, onCounter }) {
   );
 }
 
-export function HistoryView({ onView, onConfirm }) {
+export function HistoryView({ onView, onConfirm, refreshToken = 0 }) {
   const [filters, setFilters] = useState({ type: "all", from: "", to: "" });
-  const query = useMemo(() => buildTransactionQuery(filters), [filters]);
+  const [page, setPage] = useState(1);
+  const query = useMemo(
+    () => buildTransactionQuery(filters, page, BARTER_LIST_PAGE_SIZE),
+    [filters, page],
+  );
   const { data, loading, error } = useApi(
     () => barterApi.getBarterTransactions(query),
-    [query],
+    [query, refreshToken],
   );
   const items = data?.items || [];
-  const pager = usePagination(items, 10);
+  const pager = useServerPagination({
+    page,
+    setPage,
+    items,
+    total: data?.total,
+    resetKey: filters,
+    pageSize: BARTER_LIST_PAGE_SIZE,
+  });
 
   function confirmationParty(transaction) {
     if (transaction.my_role === "seller" && !transaction.seller_confirmed_at) return "seller";
@@ -234,7 +285,7 @@ export function HistoryView({ onView, onConfirm }) {
           <input id="history-to" type="date" className={styles.formInput} value={filters.to} onChange={(e) => setFilters((f) => ({ ...f, to: e.target.value }))} />
         </div>
         <div className={styles.filterActions}>
-          <Button variant="outline" onClick={() => setFilters({ type: "all", from: "", to: "" })}>Clear Filters</Button>
+          <Button variant="outline" onClick={() => { setFilters({ type: "all", from: "", to: "" }); setPage(1); }}>Clear Filters</Button>
         </div>
       </div>
       <ListShell
@@ -273,8 +324,8 @@ export function HistoryView({ onView, onConfirm }) {
   );
 }
 
-export function InquiriesView({ onOpen }) {
-  const { data, loading, error } = useApi(() => barterApi.getBarterInquiries(), []);
+export function InquiriesView({ onOpen, refreshToken = 0 }) {
+  const { data, loading, error } = useApi(() => barterApi.getBarterInquiries(), [refreshToken]);
   const items = data || [];
   const pager = usePagination(items, 10);
 

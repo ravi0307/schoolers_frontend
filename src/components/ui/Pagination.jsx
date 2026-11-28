@@ -4,6 +4,43 @@ export const PAGE_SIZE = 25;
 
 const EMPTY_LIST = [];
 
+/**
+ * Pager state for APIs that return a page of rows plus the server-side total.
+ * `resetKey` should change whenever filters change, but not on refresh, so a
+ * refresh keeps the parent on the page they were reading.
+ */
+export function useServerPagination({
+  page,
+  setPage,
+  items,
+  total = 0,
+  resetKey,
+  pageSize = PAGE_SIZE,
+}) {
+  const count = Math.max(0, Number(total) || 0);
+  const pageCount = Math.max(1, Math.ceil(count / pageSize));
+
+  useEffect(() => {
+    setPage(1);
+  }, [resetKey, setPage]);
+
+  useEffect(() => {
+    if (page > pageCount) setPage(pageCount);
+  }, [page, pageCount, setPage]);
+
+  const start = (page - 1) * pageSize;
+  return {
+    page,
+    setPage,
+    pageCount,
+    pageItems: items || EMPTY_LIST,
+    pageSize,
+    total: count,
+    start,
+    end: Math.min(start + (items?.length || 0), count),
+  };
+}
+
 export function usePagination(items, pageSize = PAGE_SIZE) {
   const list = items || EMPTY_LIST;
   const [page, setPage] = useState(1);

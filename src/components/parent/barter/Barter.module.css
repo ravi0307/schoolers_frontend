@@ -351,6 +351,19 @@
   border-color: #0b6e99;
 }
 
+.thumbButton {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  background: transparent;
+}
+
+.thumbImage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 .drawerSection {
   display: flex;
   flex-direction: column;

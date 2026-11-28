@@ -180,6 +180,9 @@ export function listingActions(listing) {
   ];
 }
 
+export const MARKETPLACE_PAGE_SIZE = 12;
+export const BARTER_LIST_PAGE_SIZE = 10;
+
 export const EMPTY_FILTERS = {
   search: "",
   category: "",
@@ -193,8 +196,12 @@ export const EMPTY_FILTERS = {
   tab: "all",
 };
 
-export function buildListingQuery(filters = EMPTY_FILTERS) {
-  const query = { page: 1, page_size: 100, sort: filters.sort || "newest" };
+export function buildListingQuery(
+  filters = EMPTY_FILTERS,
+  page = 1,
+  pageSize = MARKETPLACE_PAGE_SIZE,
+) {
+  const query = { page, page_size: pageSize, sort: filters.sort || "newest" };
   if (filters.search?.trim()) query.search = filters.search.trim();
   if (filters.category) query.category = filters.category;
   if (filters.listingType) query.listing_type = filters.listingType;
@@ -208,14 +215,22 @@ export function buildListingQuery(filters = EMPTY_FILTERS) {
   if (filters.location?.trim()) query.location = filters.location.trim();
   if (filters.availability) query.availability = filters.availability;
   if (filters.tab === "requests") query.scope = "requests";
-  else if (filters.tab === "sale") query.listing_type = "sale";
-  else if (filters.tab === "exchange") query.listing_type = "exchange";
-  else if (filters.tab === "free") query.listing_type = "free";
+  // An explicit Listing Type choice wins over the quick tab. Otherwise the tab
+  // narrows the type, which keeps the dropdown and the results in sync.
+  else if (!filters.listingType) {
+    if (filters.tab === "sale") query.listing_type = "sale";
+    else if (filters.tab === "exchange") query.listing_type = "exchange";
+    else if (filters.tab === "free") query.listing_type = "free";
+  }
   return query;
 }
 
-export function buildTransactionQuery({ type = "all", from = "", to = "" } = {}) {
-  const query = { page: 1, page_size: 100 };
+export function buildTransactionQuery(
+  { type = "all", from = "", to = "" } = {},
+  page = 1,
+  pageSize = BARTER_LIST_PAGE_SIZE,
+) {
+  const query = { page, page_size: pageSize };
   if (type && type !== "all") query.transaction_type = type;
   if (from) query.date_from = from;
   if (to) query.date_to = to;
@@ -258,7 +273,9 @@ export function formFromListing(listing) {
     images: (listing.images || []).map((image, index) => ({
       image_id: image.image_id,
       file_url: image.file_url,
-      preview: image.file_url,
+      // Existing files are rendered through the authenticated image endpoint;
+      // only freshly uploaded blobs use a direct preview.
+      preview: null,
       primary: index === 0,
     })),
   };

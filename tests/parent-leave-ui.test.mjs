@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
+import { lookupOwnMeta } from "../src/utils/parentLeave.js";
 
 const read = (file) => fs.readFileSync(file, "utf8");
 const page = read("src/pages/parent/ParentLeave.jsx");
@@ -65,6 +66,15 @@ test("the compact table uses one details action and a tinted leave-type icon", (
   // The backend has no edit or withdraw transition; the UI must not imply one.
   assert.ok(!page.includes("Edit unavailable for"));
   assert.ok(!page.includes("Withdraw unavailable for"));
+});
+
+test("leave type metadata ignores inherited object keys", () => {
+  const fallback = { icon: "FileText", tone: "typeOther" };
+  const meta = { "Sick Leave": { icon: "Thermometer", tone: "typeSick" }, Other: fallback };
+  assert.equal(lookupOwnMeta(meta, "constructor", fallback), fallback);
+  assert.equal(lookupOwnMeta(meta, "toString", fallback), fallback);
+  assert.equal(lookupOwnMeta(meta, "Sick Leave", fallback), meta["Sick Leave"]);
+  assert.match(page, /lookupOwnMeta\(LEAVE_TYPE_META, type, LEAVE_TYPE_META\.Other\)/);
 });
 
 test("leave filters and pagination are backed by the scoped API", () => {

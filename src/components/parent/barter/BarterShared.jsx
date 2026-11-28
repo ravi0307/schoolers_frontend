@@ -43,7 +43,16 @@ export function TypeTag({ type }) {
  * fetch them directly (it cannot send the Bearer header). Resolve to a blob
  * URL instead, and fall back to the inline placeholder when none exists.
  */
-export function BarterImage({ imageId, src, alt = "", className, style }) {
+export function BarterImage({
+  imageId,
+  src,
+  alt = "",
+  className,
+  style,
+  onClick,
+  ariaLabel,
+  pressed,
+}) {
   const [url, setUrl] = useState(src || FALLBACK_IMAGE);
 
   useEffect(() => {
@@ -69,7 +78,30 @@ export function BarterImage({ imageId, src, alt = "", className, style }) {
     };
   }, [imageId, src]);
 
-  return <img src={url} alt={alt} className={className} style={style} loading="lazy" />;
+  const image = (
+    <img
+      src={url}
+      alt={alt}
+      className={onClick ? styles.thumbImage : className}
+      style={onClick ? undefined : style}
+      loading="lazy"
+    />
+  );
+
+  if (!onClick) return image;
+
+  return (
+    <button
+      type="button"
+      className={`${styles.thumbButton} ${className || ""}`.trim()}
+      style={style}
+      onClick={onClick}
+      aria-label={ariaLabel || alt}
+      aria-pressed={pressed === undefined ? undefined : Boolean(pressed)}
+    >
+      {image}
+    </button>
+  );
 }
 
 export function SchoolStrip({ schoolName, verified = true }) {

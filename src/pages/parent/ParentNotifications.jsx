@@ -53,7 +53,7 @@ export default function ParentNotifications() {
   const location = useLocation();
   const toast = useToast();
   const { selectedChildId } = useParentContext();
-  const { refreshUnreadCount } = useParentCommunication();
+  const { refreshUnreadCount, communicationVersion } = useParentCommunication();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
@@ -75,10 +75,10 @@ export default function ParentNotifications() {
     loading,
     error,
     refetch,
-  } = useApi(() => communicationApi.parentNotifications(query), [query]);
+  } = useApi(() => communicationApi.parentNotifications(query), [query, communicationVersion]);
   const { data: unread, refetch: refetchUnread } = useApi(
     () => communicationApi.parentUnreadCount(childQuery),
-    [childQuery],
+    [childQuery, communicationVersion],
   );
   const {
     data: detail,
@@ -90,7 +90,7 @@ export default function ParentNotifications() {
       openId != null
         ? communicationApi.parentNotificationDetail(openId, childQuery)
         : Promise.resolve(null),
-    [openId, childQuery],
+    [openId, childQuery, communicationVersion],
   );
 
   const bounds = pageBounds(result, pageSize);

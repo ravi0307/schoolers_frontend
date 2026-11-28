@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { BookOpen, Plus, Search, SlidersHorizontal } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import Button from "../../components/ui/Button";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
-import Pagination, { usePagination } from "../../components/ui/Pagination";
+import Pagination, { useServerPagination } from "../../components/ui/Pagination";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { useToast } from "../../context/ToastContext";
@@ -13,6 +13,7 @@ import {
   CATEGORIES,
   CONDITIONS,
   EMPTY_FILTERS,
+  MARKETPLACE_PAGE_SIZE,
   buildListingQuery,
 } from "../../utils/parentBarter";
 import {
@@ -71,11 +72,17 @@ export default function ParentBarter() {
   const [view, setView] = useState("marketplace");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [drawer, setDrawer] = useState(null);
+  const drawerRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [favouriteBusy, setFavouriteBusy] = useState(null);
+  const [favouriteVersion, setFavouriteVersion] = useState(0);
   const [refreshToken, setRefreshToken] = useState(0);
+  const [page, setPage] = useState(1);
 
-  const query = useMemo(() => buildListingQuery(filters), [filters]);
+  const query = useMemo(
+    () => buildListingQuery(filters, page, MARKETPLACE_PAGE_SIZE),
+    [filters, page],
+  );
   const myListingsQuery = useMemo(() => ACTIVE_MY_STATUS, []);
 
   const {
@@ -98,7 +105,14 @@ export default function ParentBarter() {
     ...listing,
     is_favourite: favouriteIds.has(listing.listing_id),
   }));
-  const pager = usePagination(items, 12);
+  const pager = useServerPagination({
+    page,
+    setPage,
+    items,
+    total: listings?.total,
+    resetKey: filters,
+    pageSize: MARKETPLACE_PAGE_SIZE,
+  });
   const schoolName = summary?.school_name || listings?.items?.[0]?.school_name;
   const exchangeListings = (myListings?.items || []).filter(
     (item) => ["active", "reserved"].includes(item.status) && item.listing_type === "exchange",
@@ -110,19 +124,41 @@ export default function ParentBarter() {
 
   function setFilter(key, value) {
     setFilters((current) => ({ ...current, [key]: value }));
+    setPage(1);
   }
 
   function clearFilters() {
     setFilters({ ...EMPTY_FILTERS, tab: filters.tab });
+    setPage(1);
   }
 
-  async function mutate(action, message, closeDrawer = true) {
+  function changeMarketTab(tab) {
+    setFilters((current) => ({
+      ...current,
+      tab,
+      listingType: ["sale", "exchange", "free"].includes(tab) ? tab : "",
+    }));
+    setPage(1);
+  }
+
+  // Keep a synchronous ref so a save that resolves after the parent switched
+  // drawers cannot clear the newer drawer.
+  function setDrawerNow(next) {
+    const resolved = typeof next === "function" ? next(drawerRef.current) : next;
+    drawerRef.current = resolved;
+    setDrawer(resolved);
+    return resolved;
+  }
+
+  async function mutate(action, message, options = {}) {
+    const { owner = null, close = false, onSuccess } = options;
     setBusy(true);
     try {
-      await action();
-      if (closeDrawer) setDrawer(null);
+      const result = await action();
+      if (close && owner && drawerRef.current === owner) setDrawerNow(null);
       toast(message);
       refresh();
+      if (onSuccess) await onSuccess(result);
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
@@ -131,11 +167,11 @@ export default function ParentBarter() {
   }
 
   function openDetails(listing) {
-    setDrawer({ type: "details", listingId: listing.listing_id, listing });
+    setDrawerNow({ type: "details", listingId: listing.listing_id, listing });
   }
 
   function openAction(listing, action, extra = {}) {
-    setDrawer({ type: "request", listing, action, initialExchangeId: extra.exchange_listing_id });
+    setDrawerNow({ type: "request", listing, action, initialExchangeId: extra.exchange_listing_id });
   }
 
   async function toggleFavourite(listing) {
@@ -145,6 +181,7 @@ export default function ParentBarter() {
       if (listing.is_favourite) await barterApi.removeBarterFavourite(listing.listing_id);
       else await barterApi.addBarterFavourite(listing.listing_id);
       refresh();
+      setFavouriteVersion((version) => version + 1);
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
@@ -154,36 +191,55 @@ export default function ParentBarter() {
 
   function handleDrawerSubmit(payload, status) {
     if (!drawer) return;
-    if (drawer.type === "create") {
-      mutate(() => barterApi.createBarterListing(payload), "Listing published successfully");
-    } else if (drawer.type === "edit") {
+    const owner = drawer;
+    const closeOwnDrawer = { owner, close: true };
+    if (owner.type === "create") {
+      mutate(() => barterApi.createBarterListing(payload), "Listing published successfully", closeOwnDrawer);
+    } else if (owner.type === "edit") {
       const { status: _ignoredStatus, ...update } = payload;
       mutate(async () => {
-        await barterApi.updateBarterListing(drawer.listing.listing_id, update);
-        if (status && status !== drawer.listing.status) {
-          await barterApi.setBarterListingStatus(drawer.listing.listing_id, status);
+        await barterApi.updateBarterListing(owner.listing.listing_id, update);
+        if (status && status !== owner.listing.status) {
+          await barterApi.setBarterListingStatus(owner.listing.listing_id, status);
         }
-      }, "Listing updated");
-    } else if (drawer.type === "request") {
-      mutate(() => barterApi.createBarterRequest(payload), "Request sent to the seller");
-    } else if (drawer.type === "inquiryNew") {
+      }, "Listing updated", closeOwnDrawer);
+    } else if (owner.type === "request") {
+      mutate(() => barterApi.createBarterRequest(payload), "Request sent to the seller", closeOwnDrawer);
+    } else if (owner.type === "inquiryNew") {
       mutate(
-        () => barterApi.createBarterInquiry({ listing_id: drawer.listing.listing_id, body: payload }),
+        () => barterApi.createBarterInquiry({ listing_id: owner.listing.listing_id, body: payload }),
         "Inquiry sent securely",
+        closeOwnDrawer,
       );
-    } else if (drawer.type === "inquiryThread") {
-      mutate(() => barterApi.replyBarterInquiry(drawer.inquiry.inquiry_id, payload), "Reply sent", false);
-    } else if (drawer.type === "report") {
-      mutate(() => barterApi.reportBarterListing(payload), "Report submitted to your school");
+    } else if (owner.type === "inquiryThread") {
+      mutate(
+        () => barterApi.replyBarterInquiry(owner.inquiry.inquiry_id, payload),
+        "Reply sent",
+        {
+          owner,
+          close: false,
+          onSuccess: (updated) => {
+            if (drawerRef.current !== owner) return;
+            setDrawerNow((current) => ({
+              ...current,
+              inquiry: updated || owner.inquiry,
+              replyVersion: (current.replyVersion || 0) + 1,
+            }));
+          },
+        },
+      );
+    } else if (owner.type === "report") {
+      mutate(() => barterApi.reportBarterListing(payload), "Report submitted to your school", closeOwnDrawer);
     }
   }
 
-  function respondRequest(request, action) {
+  function respondRequest(request, action, options = {}) {
     if (action === "accept") {
       // Bind acceptance to the counteroffer revision the parent actually saw.
       mutate(
         () => barterApi.acceptBarterRequest(request.request_id, request.revision),
         "Request accepted",
+        options,
       );
       return;
     }
@@ -192,7 +248,11 @@ export default function ParentBarter() {
       withdraw: barterApi.withdrawBarterRequest,
     }[action];
     if (!api) return;
-    mutate(() => api(request.request_id), `Request ${action === "withdraw" ? "withdrawn" : action + "ed"}`);
+    mutate(
+      () => api(request.request_id),
+      `Request ${action === "withdraw" ? "withdrawn" : action + "ed"}`,
+      options,
+    );
   }
 
   return (
@@ -202,7 +262,7 @@ export default function ParentBarter() {
         subtitle="Buy, sell, exchange or donate items within your school community."
         icon={<BookOpen size={22} aria-hidden="true" />}
         action={
-          <Button variant="primary" onClick={() => setDrawer({ type: "create" })}>
+          <Button variant="primary" disabled={busy} onClick={() => setDrawerNow({ type: "create" })}>
             <Plus size={16} aria-hidden="true" /> Create Listing
           </Button>
         }
@@ -216,7 +276,7 @@ export default function ParentBarter() {
           <SummaryCards summary={summary} onNavigate={setView} />
           <ErrorBanner message={summaryError} />
 
-          <TabStrip tabs={MARKET_TABS} active={filters.tab} onChange={(tab) => setFilter("tab", tab)} label="Marketplace categories" />
+          <TabStrip tabs={MARKET_TABS} active={filters.tab} onChange={changeMarketTab} label="Marketplace categories" />
 
           <div className={barterStyles.filterBar}>
             <div className={barterStyles.filterField}>
@@ -290,7 +350,7 @@ export default function ParentBarter() {
                       onView={openDetails}
                       onAction={openAction}
                       onFavourite={toggleFavourite}
-                      onInquiry={(item) => setDrawer({ type: "inquiryNew", listing: item })}
+                      onInquiry={(item) => setDrawerNow({ type: "inquiryNew", listing: item })}
                       favouriteBusy={favouriteBusy === listing.listing_id}
                     />
                   ))}
@@ -308,9 +368,9 @@ export default function ParentBarter() {
 
       {view === "my-listings" && (
         <MyListingsView
-          key={`my-listings-${refreshToken}`}
+          refreshToken={refreshToken}
           onView={openDetails}
-          onEdit={(listing) => setDrawer({ type: "edit", listing })}
+          onEdit={(listing) => setDrawerNow({ type: "edit", listing })}
           onStatus={(listing, status) => mutate(
             () => status === "withdrawn"
               ? barterApi.deleteBarterListing(listing.listing_id)
@@ -323,17 +383,17 @@ export default function ParentBarter() {
 
       {view === "requests" && (
         <RequestsView
-          key={`requests-${refreshToken}`}
-          onView={(request) => setDrawer({ type: "requestDetail", request })}
+          refreshToken={refreshToken}
+          onView={(request) => setDrawerNow({ type: "requestDetail", request })}
           onRespond={respondRequest}
-          onCounter={(request) => setDrawer({ type: "requestDetail", request })}
+          onCounter={(request) => setDrawerNow({ type: "requestDetail", request })}
         />
       )}
 
       {view === "history" && (
         <HistoryView
-          key={`history-${refreshToken}`}
-          onView={(transaction) => setDrawer({ type: "transaction", transactionId: transaction.transaction_id, transaction })}
+          refreshToken={refreshToken}
+          onView={(transaction) => setDrawerNow({ type: "transaction", transactionId: transaction.transaction_id, transaction })}
           onConfirm={(transaction, party) => mutate(
             () => barterApi.confirmBarterTransaction(transaction.transaction_id, party),
             "Completion confirmed",
@@ -343,8 +403,8 @@ export default function ParentBarter() {
 
       {view === "inquiries" && (
         <InquiriesView
-          key={`inquiries-${refreshToken}`}
-          onOpen={(inquiry) => setDrawer({ type: "inquiryThread", inquiry })}
+          refreshToken={refreshToken}
+          onOpen={(inquiry) => setDrawerNow({ type: "inquiryThread", inquiry, replyVersion: 0 })}
         />
       )}
 
@@ -355,18 +415,19 @@ export default function ParentBarter() {
           listingId={drawer.listingId}
           initial={drawer.listing}
           myListings={exchangeListings}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onAction={openAction}
           onFavourite={toggleFavourite}
-          onReport={(listing) => setDrawer({ type: "report", listing })}
-          onInquiry={(listing) => setDrawer({ type: "inquiryNew", listing })}
+          onReport={(listing) => setDrawerNow({ type: "report", listing })}
+          onInquiry={(listing) => setDrawerNow({ type: "inquiryNew", listing })}
           favouriteBusy={Boolean(favouriteBusy)}
+          favouriteVersion={favouriteVersion}
         />
       )}
       {(drawer?.type === "create" || drawer?.type === "edit") && (
         <ListingFormDrawer
           listing={drawer.type === "edit" ? drawer.listing : null}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onSave={handleDrawerSubmit}
           submitting={busy}
         />
@@ -377,7 +438,7 @@ export default function ParentBarter() {
           action={drawer.action}
           myListings={myListings?.items || []}
           initialExchangeId={drawer.initialExchangeId}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onSubmit={(payload) => handleDrawerSubmit(payload)}
           submitting={busy}
         />
@@ -386,7 +447,7 @@ export default function ParentBarter() {
         <InquiryDrawer
           listing={drawer.listing}
           currentUserId={user?.userId}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onSubmit={(listing, body) => handleDrawerSubmit(body)}
           submitting={busy}
         />
@@ -395,19 +456,21 @@ export default function ParentBarter() {
         <InquiryDrawer
           inquiry={drawer.inquiry}
           currentUserId={user?.userId}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onReply={(inquiry, body) => handleDrawerSubmit(body)}
           onCloseInquiry={(inquiry) => mutate(
             () => barterApi.closeBarterInquiry(inquiry.inquiry_id),
             "Inquiry closed",
+            { owner: drawer, close: true },
           )}
+          replyVersion={drawer.replyVersion || 0}
           submitting={busy}
         />
       )}
       {drawer?.type === "report" && (
         <ReportDrawer
           listing={drawer.listing}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onSubmit={(listing, payload) => handleDrawerSubmit(payload)}
           submitting={busy}
         />
@@ -416,10 +479,11 @@ export default function ParentBarter() {
         <TransactionDrawer
           transactionId={drawer.transactionId}
           initial={drawer.transaction}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onConfirm={(transaction, party) => mutate(
             () => barterApi.confirmBarterTransaction(transaction.transaction_id, party),
             "Completion confirmed",
+            { owner: drawer, close: true },
           )}
           submitting={busy}
         />
@@ -427,12 +491,17 @@ export default function ParentBarter() {
       {drawer?.type === "requestDetail" && (
         <RequestDetailDrawer
           request={drawer.request}
-          onClose={() => setDrawer(null)}
+          onClose={() => setDrawerNow(null)}
           onRespond={(request, action, extra) => {
+            const owner = drawer;
             if (action === "counter" && extra?.counter_price > 0) {
-              mutate(() => barterApi.counterBarterRequest(request.request_id, extra), "Counter offer sent");
+              mutate(
+                () => barterApi.counterBarterRequest(request.request_id, extra),
+                "Counter offer sent",
+                { owner, close: true },
+              );
             } else {
-              respondRequest(request, action);
+              respondRequest(request, action, { owner, close: true });
             }
           }}
           submitting={busy}

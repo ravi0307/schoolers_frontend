@@ -3,9 +3,11 @@ import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import {
+  BARTER_LIST_PAGE_SIZE,
   CATEGORIES,
   CONDITIONS,
   EMPTY_FILTERS,
+  MARKETPLACE_PAGE_SIZE,
   LISTING_STATUSES,
   LISTING_TYPES,
   REPORT_REASONS,
@@ -14,6 +16,7 @@ import {
   buildTransactionQuery,
   conditionLabel,
   emptyListingForm,
+  formFromListing,
   formatDate,
   formatPrice,
   labelFor,
@@ -39,6 +42,7 @@ const drawers = source("src/components/parent/barter/BarterDrawers.jsx");
 const views = source("src/components/parent/barter/BarterViews.jsx");
 const barterStyles = source("src/components/parent/barter/Barter.module.css");
 const shell = source("src/components/layout/ParentShell.jsx");
+const pagination = source("src/components/ui/Pagination.jsx");
 
 test("barter vocabulary covers every required category, condition and status", () => {
   assert.deepEqual(CATEGORIES.map((item) => item.value), [
@@ -119,7 +123,7 @@ test("filters and transactions never encode a client-supplied school identity", 
   });
   assert.deepEqual(query, {
     page: 1,
-    page_size: 100,
+    page_size: MARKETPLACE_PAGE_SIZE,
     sort: "price_asc",
     search: "maths book",
     category: "books_stationery",
@@ -134,7 +138,7 @@ test("filters and transactions never encode a client-supplied school identity", 
   assert.deepEqual(buildListingQuery({ ...EMPTY_FILTERS, tab: "free" }).listing_type, "free");
   assert.deepEqual(buildTransactionQuery({ type: "exchange", from: "2026-01-01", to: "2026-01-31" }), {
     page: 1,
-    page_size: 100,
+    page_size: BARTER_LIST_PAGE_SIZE,
     transaction_type: "exchange",
     date_from: "2026-01-01",
     date_to: "2026-01-31",
@@ -231,7 +235,7 @@ test("ParentBarter exposes all nine screens, filters and marketplace actions", (
   }
 
   assert.match(page, /const VIEWS = \[/);
-  assert.match(page, /usePagination\(/);
+  assert.match(page, /useServerPagination\(/);
   assert.match(page, /\.pageItems\.map\(/);
   assert.match(page, /<Pagination \{\.\.\.pager\} \/>/);
   assert.match(page, /<ListingDetailsDrawer/);
@@ -323,4 +327,81 @@ test("barter layout is responsive and the page shell stays intact", () => {
   assert.match(barterStyles, /\.listRow \{[^}]*flex-direction: column/s);
   assert.match(pageStyles, /\.page \{[^}]*flex-direction: column/s);
   assert.match(pageStyles, /@media \(max-width: 48rem\)/);
+});
+
+test("listing queries are server-paged and honour an explicit type filter", () => {
+  assert.equal(buildListingQuery(EMPTY_FILTERS, 3, 12).page, 3);
+  assert.equal(buildListingQuery(EMPTY_FILTERS, 3, 12).page_size, 12);
+  assert.equal(
+    buildListingQuery({ ...EMPTY_FILTERS, tab: "sale", listingType: "free" }).listing_type,
+    "free",
+  );
+  assert.equal(
+    buildListingQuery({ ...EMPTY_FILTERS, tab: "exchange" }).listing_type,
+    "exchange",
+  );
+  assert.equal(buildTransactionQuery({}, 2, 10).page, 2);
+  assert.equal(buildTransactionQuery({}, 2, 10).page_size, 10);
+
+  assert.match(pagination, /export function useServerPagination\(/);
+  assert.match(pagination, /Math\.ceil\(count \/ pageSize\)/);
+  assert.match(views, /import Pagination, \{ usePagination, useServerPagination \}/);
+  for (const text of [page, views]) {
+    assert.match(text, /total: (?:listings|data|current)\?\.total/);
+    assert.match(text, /resetKey:/);
+  }
+  assert.match(page, /buildListingQuery\(filters, page, MARKETPLACE_PAGE_SIZE\)/);
+  assert.doesNotMatch(page, /key=\{`my-listings-\$\{refreshToken\}`\}/);
+  assert.doesNotMatch(page, /key=\{`requests-\$\{refreshToken\}`\}/);
+  assert.match(page, /refreshToken=\{refreshToken\}/);
+});
+
+test("listing edits keep reserved status and wait for pending image uploads", () => {
+  assert.match(drawers, /const \[uploading, setUploading\] = useState\(false\)/);
+  assert.match(drawers, /setUploading\(true\)/);
+  assert.match(drawers, /setUploading\(false\)/);
+  assert.match(drawers, /if \(uploading\) \{/);
+  assert.match(drawers, /saveDisabled = submitting \|\| uploading \|\| Boolean\(errors\.images\)/);
+  assert.match(drawers, /disabled=\{saveDisabled\}/);
+  assert.match(drawers, /disabled=\{uploading\} onChange=\{handleFiles\}/);
+  assert.match(drawers, /primaryStatus = listing && listing\.status !== "draft" \? listing\.status : "active"/);
+  assert.match(drawers, /\{listing && listing\.status !== "draft" \? "Save Changes" : "Publish Listing"\}/);
+  assert.match(page, /if \(status && status !== owner\.listing\.status\)/);
+
+  const existing = formFromListing({ images: [{ image_id: 9, file_url: "https://example.test/9.png" }] });
+  assert.equal(existing.images[0].image_id, 9);
+  assert.equal(existing.images[0].preview, null);
+  assert.match(drawers, /image\.preview\?\.startsWith\?\.\("blob:"\)/);
+  assert.match(drawers, /<BarterImage imageId=\{image\.image_id\}/);
+  assert.match(shared, /type="button"/);
+  assert.match(shared, /onClick=\{onClick\}/);
+  assert.match(shared, /aria-pressed=\{pressed === undefined \? undefined : Boolean\(pressed\)\}/);
+});
+
+test("request responses keep their direction and buyers can accept counteroffers", () => {
+  assert.match(views, /setTagged\(\{ direction: tab, data \}\)/);
+  assert.match(views, /const current = tagged\.direction === tab \? tagged\.data : null/);
+  assert.match(views, /Accept Counteroffer/);
+  assert.match(drawers, /canAcceptCounteroffer/);
+  assert.match(drawers, /onRespond\?\.\(request, "accept"\)/);
+  assert.match(page, /barterApi\.acceptBarterRequest\(request\.request_id, request\.revision\)/);
+});
+
+test("mutations only close their own drawer and replies update the open thread", () => {
+  assert.match(page, /const drawerRef = useRef\(null\)/);
+  assert.match(page, /function setDrawerNow\(next\)/);
+  assert.match(page, /drawerRef\.current === owner/);
+  assert.match(page, /setDrawerNow\(null\)/);
+  assert.match(page, /const closeOwnDrawer = \{ owner, close: true \}/);
+  assert.match(page, /onSuccess: \(updated\) =>/);
+  assert.match(page, /replyVersion: \(current\.replyVersion \|\| 0\) \+ 1/);
+  assert.match(drawers, /useEffect\(\(\) => \{\s*setBody\(""\);/s);
+  assert.match(drawers, /replyVersion = 0/);
+});
+
+test("favourite changes refresh the open detail drawer", () => {
+  assert.match(page, /const \[favouriteVersion, setFavouriteVersion\] = useState\(0\)/);
+  assert.match(page, /setFavouriteVersion\(\(version\) => version \+ 1\)/);
+  assert.match(page, /favouriteVersion=\{favouriteVersion\}/);
+  assert.match(drawers, /\[listingId, favouriteVersion\]/);
 });

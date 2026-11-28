@@ -107,6 +107,7 @@ export default function ParentShell({ children }) {
     refetch: refetchUnreadCount,
   } = useApi(() => communicationApi.parentUnreadCount(scope), [scope]);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [communicationVersion, setCommunicationVersion] = useState(0);
   const [markingAll, setMarkingAll] = useState(false);
   const notificationsRef = useRef(null);
 
@@ -124,8 +125,8 @@ export default function ParentShell({ children }) {
     [unread],
   );
   const communicationActions = useMemo(
-    () => ({ refreshUnreadCount: refetchUnreadCount }),
-    [refetchUnreadCount],
+    () => ({ refreshUnreadCount: refetchUnreadCount, communicationVersion }),
+    [refetchUnreadCount, communicationVersion],
   );
 
   async function markAllRead() {
@@ -134,6 +135,7 @@ export default function ParentShell({ children }) {
       await communicationApi.markAllParentNotificationsRead(scope);
       refetchNotifications();
       refetchUnreadCount();
+      setCommunicationVersion((version) => version + 1);
     } catch (err) {
       toast(err?.message || "Could not mark notifications as read");
     } finally {
