@@ -101,7 +101,12 @@ export default function ParentBarter() {
     { clearOnChange: true, clearOnError: true },
   );
   const { data: favourites } = useApi(() => barterApi.getBarterFavourites(), [refreshToken]);
-  const { data: myListings } = useApi(
+  const {
+    data: myListings,
+    loading: myListingsLoading,
+    error: myListingsError,
+    refetch: refetchMyListings,
+  } = useApi(
     () => barterApi.listAllBarterMyListings(myListingsQuery),
     [myListingsQuery, refreshToken],
     { clearOnChange: true, clearOnError: true },
@@ -471,6 +476,9 @@ export default function ParentBarter() {
           listingId={drawer.listingId}
           initial={drawer.listing}
           myListings={exchangeListings}
+          myListingsLoading={myListingsLoading}
+          myListingsError={myListingsError}
+          onRetryMyListings={refetchMyListings}
           onClose={() => setDrawerNow(null)}
           onAction={openAction}
           onFavourite={toggleFavourite}

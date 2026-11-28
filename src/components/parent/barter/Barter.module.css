@@ -386,6 +386,30 @@
   gap: var(--space-2);
 }
 
+.exchangePicker {
+  display: flex;
+  min-width: 11rem;
+  flex: 1 1 11rem;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.exchangeHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.72rem;
+}
+
+.exchangeError {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: #a63d33;
+  font-size: 0.72rem;
+}
+
 .formGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

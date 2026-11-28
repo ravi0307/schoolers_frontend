@@ -41,6 +41,22 @@ const LISTING = {
   images: [],
 };
 
+const EXCHANGE_LISTING = {
+  ...LISTING,
+  listing_id: 78,
+  title: "Science textbook",
+  listing_type: "exchange",
+  exchange_item: "Maths textbook",
+};
+
+const EXCHANGE_INVENTORY = {
+  ...LISTING,
+  listing_id: 88,
+  title: "My science book",
+  listing_type: "exchange",
+  status: "active",
+};
+
 async function installApiFixtures(page, overrides = {}) {
   await page.addInitScript((user) => {
     localStorage.setItem("schoolers_access_token", "barter-browser-token");
@@ -83,7 +99,12 @@ async function installApiFixtures(page, overrides = {}) {
     if (path.includes("/barter/favourites")) {
       return request.method() === "GET" ? respond([]) : respond({});
     }
-    if (path.includes("/barter/my-listings")) return respond({ items: [], total: 0 });
+    if (path.includes("/barter/my-listings")) {
+      const result = await overrides.myListings?.({ request, url }) ?? {
+        body: { items: [], total: 0 },
+      };
+      return respond(result.body, result.status);
+    }
     if (path.includes("/barter/requests/sent")) {
       const result = await overrides.sent?.({ request, url }) ?? { body: { items: [], total: 0 } };
       return respond(result.body, result.status);
@@ -185,6 +206,85 @@ test("favourite action stays disabled when its detail refetch fails", async ({ p
   await save.click();
   await expect(page.getByText("Detail refresh failed")).toBeVisible();
   await expect(save).toBeDisabled();
+});
+
+test("exchange inventory failures are shown and retryable beside the selector", async ({ page }) => {
+  let failMyListings = true;
+  await installApiFixtures(page, {
+    listings: () => ({ body: { items: [EXCHANGE_LISTING], total: 1 } }),
+    listingDetail: () => ({ body: EXCHANGE_LISTING }),
+    myListings: () => failMyListings
+      ? { status: 500, body: { detail: "Exchange inventory unavailable" } }
+      : { body: { items: [EXCHANGE_INVENTORY], total: 1 } },
+  });
+
+  await page.goto("/parent/barter");
+  await page.getByRole("button", { name: "View Details" }).click();
+  const dialog = page.getByRole("dialog");
+
+  await expect(dialog.getByText("Exchange inventory unavailable")).toBeVisible();
+  const selector = dialog.getByRole("combobox", { name: "Select one of my listings" });
+  await expect(selector).toBeDisabled();
+  await expect(selector.locator("option")).toHaveCount(1);
+  await expect(selector.locator("option")).toHaveText("Inventory unavailable");
+  await expect(dialog.getByRole("button", { name: "Propose Exchange" })).toBeDisabled();
+
+  failMyListings = false;
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByText("Exchange inventory unavailable")).toHaveCount(0);
+  await expect(selector).toBeEnabled();
+  await selector.selectOption("88");
+  await expect(dialog.getByRole("button", { name: "Propose Exchange" })).toBeEnabled();
+});
+
+test("cancelling a pending image upload does not create unrevoked blob previews", async ({ page }) => {
+  await page.addInitScript(() => {
+    const createObjectURL = URL.createObjectURL.bind(URL);
+    window.__createdFilePreviews = [];
+    URL.createObjectURL = (value) => {
+      if (typeof File !== "undefined" && value instanceof File) {
+        window.__createdFilePreviews.push(value.name);
+      }
+      return createObjectURL(value);
+    };
+  });
+  await installApiFixtures(page);
+
+  let uploadStarted = false;
+  let uploadFinished = false;
+  let releaseUpload;
+  const uploadGate = new Promise((resolve) => {
+    releaseUpload = resolve;
+  });
+  await page.route("**/api/v1/barter/images", async (route) => {
+    uploadStarted = true;
+    await uploadGate;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify([{ image_id: 9, file_url: "https://example.test/9.png" }]),
+    });
+    uploadFinished = true;
+  });
+
+  await page.goto("/parent/barter");
+  await page.getByRole("button", { name: "Create Listing" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Upload listing images").setInputFiles({
+    name: "pending-upload.png",
+    mimeType: "image/png",
+    buffer: Buffer.from("fake-image-bytes"),
+  });
+  await expect.poll(() => uploadStarted).toBe(true);
+  await expect(dialog.getByText("Uploading images…")).toBeVisible();
+
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  releaseUpload();
+  await expect.poll(() => uploadFinished).toBe(true);
+  await page.waitForTimeout(100);
+
+  expect(await page.evaluate(() => window.__createdFilePreviews)).toEqual([]);
 });
 
 test("barter and notifications render at desktop and mobile widths without JS errors", async ({ page }) => {

@@ -290,6 +290,11 @@ test("image upload supports previews, up to eight files and a primary selection"
   assert.match(drawers, /URL\.createObjectURL\(files\[index\]\)/);
   assert.match(drawers, /ownedPreviews/);
   assert.match(drawers, /URL\.revokeObjectURL\(url\)/);
+  assert.match(drawers, /const uploadGeneration = useRef\(0\)/);
+  assert.match(drawers, /uploadGeneration\.current \+= 1/);
+  assert.match(drawers, /const generation = uploadGeneration\.current/);
+  assert.match(drawers, /const isCurrent = \(\) => generation === uploadGeneration\.current/);
+  assert.match(drawers, /if \(!isCurrent\(\)\) return;/);
   assert.match(drawers, /Dismiss photo error/);
   assert.match(drawers, /Make primary/);
   assert.match(drawers, /Remove image/);
@@ -419,4 +424,22 @@ test("favourite changes refresh the open detail drawer", () => {
   assert.match(page, /favouriteVersion=\{favouriteVersion\}/);
   assert.match(drawers, /\[listingId, favouriteVersion\]/);
   assert.match(drawers, /disabled=\{favouriteBusy \|\| loading \|\| Boolean\(error\) \|\| !listing\}/);
+});
+
+test("exchange inventory failures stay visible and retryable in the detail drawer", () => {
+  assert.match(page, /loading: myListingsLoading/);
+  assert.match(page, /error: myListingsError/);
+  assert.match(page, /refetch: refetchMyListings/);
+  assert.match(page, /myListingsLoading=\{myListingsLoading\}/);
+  assert.match(page, /myListingsError=\{myListingsError\}/);
+  assert.match(page, /onRetryMyListings=\{refetchMyListings\}/);
+  assert.match(drawers, /myListingsError && \(/);
+  assert.match(drawers, /Inventory unavailable/);
+  assert.match(drawers, /onClick=\{onRetryMyListings\}>Retry<\/Button>/);
+  assert.match(
+    drawers,
+    /!exchangeId \|\| myListingsLoading \|\| Boolean\(myListingsError\)/,
+  );
+  assert.match(barterStyles, /\.exchangePicker \{/);
+  assert.match(barterStyles, /\.exchangeError \{/);
 });

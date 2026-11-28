@@ -50,6 +50,9 @@ export function ListingDetailsDrawer({
   listingId,
   initial,
   myListings = [],
+  myListingsLoading = false,
+  myListingsError = null,
+  onRetryMyListings,
   onClose,
   onAction,
   onFavourite,
@@ -98,26 +101,47 @@ export function ListingDetailsDrawer({
             {listing?.is_favourite ? "Saved" : "Save Listing"}
           </Button>
           {listing?.listing_type === "exchange" && (
-            <label className={styles.formField} style={{ minWidth: "11rem" }}>
-              <span className={styles.formLabel}>Your listing to exchange</span>
-              <select
-                className={styles.formSelect}
-                value={exchangeId}
-                onChange={(event) => setExchangeId(event.target.value)}
-                aria-label="Select one of my listings"
-              >
-                <option value="">Select a listing</option>
-                {myListings.map((item) => (
-                  <option key={item.listing_id} value={item.listing_id}>{item.title}</option>
-                ))}
-              </select>
-            </label>
+            <div className={styles.exchangePicker}>
+              <label className={styles.formField} style={{ minWidth: "11rem" }}>
+                <span className={styles.formLabel}>Your listing to exchange</span>
+                <select
+                  className={styles.formSelect}
+                  value={exchangeId}
+                  onChange={(event) => setExchangeId(event.target.value)}
+                  aria-label="Select one of my listings"
+                  disabled={myListingsLoading || Boolean(myListingsError)}
+                >
+                  <option value="">
+                    {myListingsLoading
+                      ? "Loading your listings…"
+                      : myListingsError
+                        ? "Inventory unavailable"
+                        : "Select a listing"}
+                  </option>
+                  {myListings.map((item) => (
+                    <option key={item.listing_id} value={item.listing_id}>{item.title}</option>
+                  ))}
+                </select>
+              </label>
+              {myListingsLoading && (
+                <p className={styles.exchangeHint} role="status">Loading your exchange listings…</p>
+              )}
+              {myListingsError && (
+                <div className={styles.exchangeError} role="alert">
+                  <span>{myListingsError}</span>
+                  <Button variant="outline" onClick={onRetryMyListings}>Retry</Button>
+                </div>
+              )}
+            </div>
           )}
           {actions.map((action) => (
             <Button
               key={action.key}
               variant="primary"
-              disabled={action.key === "propose" && !exchangeId}
+              disabled={
+                action.key === "propose" &&
+                (!exchangeId || myListingsLoading || Boolean(myListingsError))
+              }
               onClick={() => onAction?.(listing, action.key, { exchange_listing_id: exchangeId })}
             >
               {action.label}
@@ -199,6 +223,9 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
   // Only local previews are owned by this form. Server-fetched images are
   // cleaned up by BarterImage, so their URLs must not be revoked here.
   const ownedPreviews = useRef(new Set());
+  // A pending upload that completes after this form is reset or unmounted must
+  // not create blob URLs that no later cleanup can revoke.
+  const uploadGeneration = useRef(0);
 
   useEffect(() => {
     setForm(formFromListing(listing));
@@ -207,6 +234,7 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
   }, [listing]);
 
   useEffect(() => () => {
+    uploadGeneration.current += 1;
     for (const url of ownedPreviews.current) URL.revokeObjectURL(url);
     ownedPreviews.current.clear();
   }, [listing]);
@@ -224,8 +252,11 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
     }
     setErrors((current) => ({ ...current, images: "" }));
     setUploading(true);
+    const generation = uploadGeneration.current;
+    const isCurrent = () => generation === uploadGeneration.current;
     try {
       const uploaded = await barterApi.uploadBarterImages(files);
+      if (!isCurrent()) return;
       const previews = uploaded.map((image, index) => ({
         image_id: image.image_id,
         file_url: image.file_url,
@@ -244,10 +275,12 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
         ],
       }));
     } catch (err) {
-      setErrors((current) => ({ ...current, images: err?.message || "Could not upload images" }));
+      if (isCurrent()) {
+        setErrors((current) => ({ ...current, images: err?.message || "Could not upload images" }));
+      }
     } finally {
-      setUploading(false);
       input.value = "";
+      if (isCurrent()) setUploading(false);
     }
   }
 
