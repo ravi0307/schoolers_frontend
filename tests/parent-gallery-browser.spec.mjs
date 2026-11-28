@@ -280,6 +280,19 @@ test("album cards open the album filter instead of a staff editor", async ({ pag
   await page.getByRole("tab", { name: "Albums" }).click();
   await expect(page.getByRole("heading", { name: "School albums" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open album Annual Day 2026" })).toBeVisible();
+  for (const id of ["gallery-type", "gallery-album", "gallery-child-filter"]) {
+    await expect(page.locator(`#${id}`)).toHaveCount(0);
+  }
+  for (const id of [
+    "gallery-search",
+    "gallery-category",
+    "gallery-year",
+    "gallery-from",
+    "gallery-to",
+    "gallery-sort",
+  ]) {
+    await expect(page.locator(`#${id}`)).toBeVisible();
+  }
 
   await page.getByRole("button", { name: "Open album Annual Day 2026" }).click();
   await expect(page.getByRole("tab", { name: "All media" })).toHaveAttribute("aria-selected", "true");

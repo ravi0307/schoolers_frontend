@@ -439,31 +439,35 @@ export default function ParentGallery() {
                   </Button>
                 </div>
               </div>
-              <div className={styles.filterField}>
-                <label className={styles.filterLabel} htmlFor="gallery-type">Media type</label>
-                <Select
-                  id="gallery-type"
-                  value={filters.media_type}
-                  onChange={(event) => updateFilter("media_type", event.target.value)}
-                >
-                  <option value="">All media</option>
-                  <option value="image">Photos</option>
-                  <option value="video">Videos</option>
-                </Select>
-              </div>
-              <div className={styles.filterField}>
-                <label className={styles.filterLabel} htmlFor="gallery-album">Album</label>
-                <Select
-                  id="gallery-album"
-                  value={filters.album_id}
-                  onChange={(event) => updateFilter("album_id", event.target.value)}
-                >
-                  <option value="">All albums</option>
-                  {albumChoices.map((album) => (
-                    <option key={album.album_id} value={album.album_id}>{album.title}</option>
-                  ))}
-                </Select>
-              </div>
+              {tab === "media" && (
+                <>
+                  <div className={styles.filterField}>
+                    <label className={styles.filterLabel} htmlFor="gallery-type">Media type</label>
+                    <Select
+                      id="gallery-type"
+                      value={filters.media_type}
+                      onChange={(event) => updateFilter("media_type", event.target.value)}
+                    >
+                      <option value="">All media</option>
+                      <option value="image">Photos</option>
+                      <option value="video">Videos</option>
+                    </Select>
+                  </div>
+                  <div className={styles.filterField}>
+                    <label className={styles.filterLabel} htmlFor="gallery-album">Album</label>
+                    <Select
+                      id="gallery-album"
+                      value={filters.album_id}
+                      onChange={(event) => updateFilter("album_id", event.target.value)}
+                    >
+                      <option value="">All albums</option>
+                      {albumChoices.map((album) => (
+                        <option key={album.album_id} value={album.album_id}>{album.title}</option>
+                      ))}
+                    </Select>
+                  </div>
+                </>
+              )}
               <div className={styles.filterField}>
                 <label className={styles.filterLabel} htmlFor="gallery-category">Category</label>
                 <Select
@@ -524,22 +528,24 @@ export default function ParentGallery() {
                   <option value="updated">Recently updated</option>
                 </Select>
               </div>
-              <div className={styles.filterField}>
-                <label className={styles.filterLabel} htmlFor="gallery-child-filter">Child</label>
-                <Select
-                  id="gallery-child-filter"
-                  value={childFilterId}
-                  onChange={(event) => {
-                    setChildFilterId(event.target.value);
-                    setPage(1);
-                  }}
-                >
-                  <option value="">All children</option>
-                  {(kids || []).map((kid) => (
-                    <option key={kid.student_id} value={kid.student_id}>{kid.name}</option>
-                  ))}
-                </Select>
-              </div>
+              {tab === "media" && (
+                <div className={styles.filterField}>
+                  <label className={styles.filterLabel} htmlFor="gallery-child-filter">Child</label>
+                  <Select
+                    id="gallery-child-filter"
+                    value={childFilterId}
+                    onChange={(event) => {
+                      setChildFilterId(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All children</option>
+                    {(kids || []).map((kid) => (
+                      <option key={kid.student_id} value={kid.student_id}>{kid.name}</option>
+                    ))}
+                  </Select>
+                </div>
+              )}
             </>
           )}
           <div className={styles.filterActions}>
@@ -553,7 +559,7 @@ export default function ParentGallery() {
         </div>
       </Card>
 
-      {tab !== "activities" && selectedAlbum && (
+      {tab === "media" && selectedAlbum && (
         <div className={styles.albumNotice}>
           <Images size={16} aria-hidden="true" />
           Showing {selectedAlbum.title}

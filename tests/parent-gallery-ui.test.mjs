@@ -78,6 +78,7 @@ test("parent gallery exposes search, filters, sorting and all three views", () =
     /Clear filters/,
     /<Pagination/,
     /\{tab !== "activities" && \(/,
+    /\{tab === "media" && \(/,
   ]) {
     assert.match(page, pattern, `ParentGallery is missing ${pattern}`);
   }
