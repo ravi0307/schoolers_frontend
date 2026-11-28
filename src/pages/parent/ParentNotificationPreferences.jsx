@@ -10,13 +10,14 @@ import { useApi } from "../../hooks/useApi";
 import * as communicationApi from "../../api/communication";
 import { apiErrorMessage } from "../../api/client";
 import {
-  CHANNEL_LABELS,
   CHANNEL_ORDER,
   PREFERENCE_CATEGORIES,
   categoryLabel,
   channelLabel,
 } from "../../utils/parentCommunication";
 import comm from "../../components/parent/Communication.module.css";
+
+const EMPTY_CHANNELS = {};
 
 function draftFrom(preferences) {
   const draft = {};
@@ -117,7 +118,12 @@ export default function ParentNotificationPreferences() {
     }
   }
 
-  const channels = response?.channels || CHANNEL_LABELS;
+  const channels = response?.channels || EMPTY_CHANNELS;
+  const hasChannelInfo = Boolean(response?.channels);
+  const availableChannels = CHANNEL_ORDER.filter((channel) => channels[channel]?.available);
+  const unavailableChannels = CHANNEL_ORDER.filter(
+    (channel) => channels[channel] && !channels[channel].available,
+  );
 
   return (
     <main className={comm.page}>
@@ -135,10 +141,20 @@ export default function ParentNotificationPreferences() {
       <Card className={comm.notice}>
         <Info aria-hidden="true" />
         <div>
-          <b>Two channels are currently available</b>
+          <b>
+            {hasChannelInfo
+              ? `${availableChannels.length} channel${availableChannels.length === 1 ? "" : "s"} currently available`
+              : "Checking available channels"}
+          </b>
           <p>
-            In-App and Email are active. SMS and Push are not connected yet and
-            stay switched off until the school enables a provider.
+            {hasChannelInfo
+              ? availableChannels.length
+                ? `${availableChannels.map(channelLabel).join(" and ")} ${availableChannels.length === 1 ? "is" : "are"} active.`
+                : "No delivery channel is configured for this school yet."
+              : "Loading delivery channel availability."}
+            {hasChannelInfo && unavailableChannels.length > 0
+              ? ` ${unavailableChannels.map(channelLabel).join(" and ")} ${unavailableChannels.length === 1 ? "is" : "are"} not connected and stay switched off until the school enables a provider.`
+              : ""}
           </p>
         </div>
       </Card>
@@ -178,7 +194,10 @@ export default function ParentNotificationPreferences() {
 
           <div className={comm.channelNotes}>
             {CHANNEL_ORDER.map((channel) => {
-              const info = channels[channel] || { available: channel === "in_app" || channel === "email" };
+              const info = channels[channel] || {
+                available: false,
+                reason: "Availability has not been reported by the server.",
+              };
               return (
                 <div key={channel} className={comm.channelNote}>
                   <b>{channelLabel(channel)}</b>

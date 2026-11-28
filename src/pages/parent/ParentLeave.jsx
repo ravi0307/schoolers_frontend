@@ -48,6 +48,7 @@ import { useToast } from "../../context/ToastContext";
 import * as leaveApi from "../../api/leave";
 import * as academicsApi from "../../api/academics";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
+import { lookupOwnMeta } from "../../utils/parentLeave";
 import styles from "./ParentLeave.module.css";
 
 /**
@@ -83,7 +84,7 @@ const LEAVE_TYPE_META = {
 function leaveTypeMeta(type) {
   // Backend values are untrusted: inherited keys such as "constructor" must
   // fall back to the neutral type instead of resolving to Object.
-  return Object.hasOwn(LEAVE_TYPE_META, type) ? LEAVE_TYPE_META[type] : LEAVE_TYPE_META.Other;
+  return lookupOwnMeta(LEAVE_TYPE_META, type, LEAVE_TYPE_META.Other);
 }
 
 const STATUS_OPTIONS = [

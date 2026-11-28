@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Bell, CheckCheck, MailOpen, RotateCcw, Search } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
@@ -22,6 +22,7 @@ import {
   categoryLabel,
   formatDateTime,
   itemTone,
+  notificationContext,
   pageBounds,
   priorityTone,
 } from "../../utils/parentCommunication";
@@ -44,6 +45,7 @@ const CATEGORIES = [
   "fees",
   "general",
   "announcement",
+  "events",
 ];
 
 export default function ParentNotifications() {
@@ -51,7 +53,7 @@ export default function ParentNotifications() {
   const location = useLocation();
   const toast = useToast();
   const { selectedChildId } = useParentContext();
-  const { refreshUnreadCount } = useParentCommunication();
+  const { refreshUnreadCount, communicationVersion } = useParentCommunication();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
@@ -63,34 +65,47 @@ export default function ParentNotifications() {
     () => buildParentQuery({ ...filters, page, page_size: pageSize }, selectedChildId),
     [filters, page, pageSize, selectedChildId],
   );
+  // Counts and detail stay on the same child scope as the visible list.
+  const childQuery = useMemo(
+    () => buildParentQuery({}, selectedChildId),
+    [selectedChildId],
+  );
+  const childScopeKey = useMemo(() => JSON.stringify(childQuery), [childQuery]);
   const {
     data: result,
     loading,
     error,
     refetch,
-  } = useApi(() => communicationApi.parentNotifications(query), [query]);
+  } = useApi(() => communicationApi.parentNotifications(query), [query, communicationVersion]);
   const { data: unread, refetch: refetchUnread } = useApi(
-    () => communicationApi.parentUnreadCount(),
-    [],
+    () => communicationApi.parentUnreadCount(childQuery),
+    [childQuery, communicationVersion],
   );
   const {
-    data: detail,
+    data: detailData,
     loading: detailLoading,
     error: detailError,
     refetch: refetchDetail,
   } = useApi(
-    () =>
-      openId != null
-        ? communicationApi.parentNotificationDetail(openId)
-        : Promise.resolve(null),
-    [openId],
+    async () => {
+      if (openId == null) return null;
+      const loaded = await communicationApi.parentNotificationDetail(openId, childQuery);
+      // Tag the detail with the child scope that requested it. A retained
+      // response from another child must never enable actions here.
+      return loaded ? { ...loaded, childScopeKey } : null;
+    },
+    [openId, childQuery, childScopeKey, communicationVersion],
+    { clearOnChange: true, clearOnError: true },
   );
 
   const bounds = pageBounds(result, pageSize);
   const items = result?.items || [];
+  const detail = detailData?.childScopeKey === childScopeKey ? detailData : null;
+  const detailContext = detail ? notificationContext(detail) : [];
 
   useEffect(() => {
     setPage(1);
+    setOpenId(null);
   }, [selectedChildId]);
 
   useEffect(() => {
@@ -170,7 +185,7 @@ export default function ParentNotifications() {
   async function markAllRead() {
     setBusy(true);
     try {
-      const outcome = await communicationApi.markAllParentNotificationsRead();
+      const outcome = await communicationApi.markAllParentNotificationsRead(childQuery);
       toast(`Marked ${outcome?.updated ?? 0} notification${outcome?.updated === 1 ? "" : "s"} as read`);
       refreshAll();
     } catch (err) {
@@ -397,6 +412,19 @@ export default function ParentNotifications() {
                   )}
                 </dl>
               </section>
+              {detailContext.length > 0 && (
+                <section className={comm.drawerSection}>
+                  <h3 className={comm.drawerHeading}>Source details</h3>
+                  <dl className={comm.definition}>
+                    {detailContext.map((row) => (
+                      <Fragment key={row.label}>
+                        <dt>{row.label}</dt>
+                        <dd>{row.value}</dd>
+                      </Fragment>
+                    ))}
+                  </dl>
+                </section>
+              )}
             </>
           ) : (
             <EmptyState>This notification is no longer available.</EmptyState>

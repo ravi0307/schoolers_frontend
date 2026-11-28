@@ -14,7 +14,8 @@ import { apiErrorMessage } from "../api/client";
  *    that started under one filter set cannot refresh the list for a
  *    different one that was applied while the request was in flight.
  */
-export function useApi(fetcher, deps = []) {
+export function useApi(fetcher, deps = [], options = {}) {
+  const { clearOnChange = false, clearOnError = false } = options;
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -32,19 +33,24 @@ export function useApi(fetcher, deps = []) {
     requestId.current = id;
     setLoading(true);
     setError(null);
+    // Views that page or scope their results must not present an older
+    // response as if it belonged to the current query while this request runs.
+    if (clearOnChange) setData(null);
     Promise.resolve()
       .then(() => latestFetcher.current())
       .then((result) => {
         if (id === requestId.current) setData(result);
       })
       .catch((err) => {
-        if (id === requestId.current) setError(apiErrorMessage(err));
+        if (id !== requestId.current) return;
+        if (clearOnError) setData(null);
+        setError(apiErrorMessage(err));
       })
       .finally(() => {
         if (id === requestId.current) setLoading(false);
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, clearOnChange, clearOnError]);
 
   useEffect(() => {
     run();

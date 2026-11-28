@@ -151,3 +151,66 @@ export function pageBounds(response, fallbackPageSize = 10) {
   const end = Math.min(total, start + pageSize);
   return { page, pageSize, total, start, end };
 }
+
+function readableToken(value) {
+  return String(value || "")
+    .split("_")
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+/**
+ * Turn the identifiers already stored on a notification into display rows.
+ * The structured source records stay in their own module APIs; this helper
+ * only formats source_type/source_event_key so the drawer shows real context
+ * without inventing records or duplicating module business logic.
+ */
+export function notificationContext(notification = {}) {
+  const parts = String(notification.source_event_key || "").split(":").filter(Boolean);
+  const [prefix] = parts;
+  const rows = [];
+
+  if (prefix === "attendance") {
+    if (parts[2]) rows.push({ label: "Attendance date", value: formatDay(parts[2]) });
+    if (parts[3]) rows.push({ label: "Status", value: readableToken(parts[3]) });
+  } else if (prefix === "transport") {
+    if (parts[1]) rows.push({ label: "Route", value: `#${parts[1]}` });
+    if (parts[3]) rows.push({ label: "Outcome", value: readableToken(parts[3]) });
+    if (parts[4]) rows.push({ label: "Recorded", value: formatDay(parts[4]) });
+  } else if (prefix === "trip") {
+    if (parts[1]) rows.push({ label: "Trip", value: `#${parts[1]}` });
+    if (parts[3]) rows.push({ label: "Journey", value: readableToken(parts[3]) });
+    if (parts[4]) rows.push({ label: "Outcome", value: readableToken(parts[4]) });
+  } else if (prefix === "exam") {
+    if (parts[1]) rows.push({ label: "Examination", value: `#${parts[1]}` });
+    for (let index = 2; index < parts.length - 1; index += 2) {
+      const field = parts[index];
+      if (field === "student" || field === "session") {
+        if (field === "session" && parts[index + 1]) {
+          rows.push({ label: "Academic session", value: `#${parts[index + 1]}` });
+        }
+        continue;
+      }
+      rows.push({ label: readableToken(field), value: readableToken(parts[index + 1]) });
+    }
+    if (parts[parts.length - 1] === "published") {
+      rows.push({ label: "Publication", value: "Published" });
+    }
+  } else if (prefix === "leave") {
+    if (parts[1]) rows.push({ label: "Leave request", value: `#${parts[1]}` });
+    if (parts[2]) rows.push({ label: "Decision", value: readableToken(parts[2]) });
+  } else if (prefix === "media") {
+    if (parts[1]) rows.push({ label: "Album", value: `#${parts[1]}` });
+    if (parts[2]) rows.push({ label: "Status", value: readableToken(parts[2]) });
+  } else if (prefix === "broadcast") {
+    if (parts[1]) rows.push({ label: "Announcement", value: `#${parts[1]}` });
+    if (parts[2]) rows.push({ label: "Action", value: readableToken(parts[2]) });
+  } else if (parts.length > 1) {
+    rows.push({ label: "Reference", value: parts.slice(1).join(":") });
+  }
+
+  if (rows.length === 0 && notification.source_type) {
+    rows.push({ label: "Event", value: readableToken(notification.source_type) });
+  }
+  return rows;
+}
