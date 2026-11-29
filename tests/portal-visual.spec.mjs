@@ -194,6 +194,33 @@ async function installApiFixtures(context, role) {
       ];
     } else if (pathname.endsWith("/periods")) {
       body = [];
+    } else if (/\/attendance\/classes\/\d+\/range$/.test(pathname)) {
+      body = {
+        class_id: 1,
+        date_from: `${iso.slice(0, 8)}01`,
+        date_to: iso,
+        present: 24,
+        absent: 6,
+        marked_days: 30,
+        students: [
+          { student_id: 10, student_name: "Aarav Sharma", admission_no: "BHA-010", roll_number: "10", present: 12, absent: 3, unmarked_days: 0, percentage: 80 },
+          { student_id: 11, student_name: "Riya Verma", admission_no: "BHA-011", roll_number: "11", present: 12, absent: 3, unmarked_days: 0, percentage: 80 },
+        ],
+      };
+    } else if (pathname.endsWith("/attendance/corrections")) {
+      body = [{
+        request_id: 41,
+        attendance_id: 301,
+        student_id: 10,
+        date: iso,
+        requested_status: "Present",
+        reason: "Bus delay was verified with the transport office.",
+        status: "pending",
+        requested_by: 2,
+        decided_by: null,
+        decision_note: null,
+        created_at: `${iso}T09:15:00`,
+      }];
     } else if (pathname.includes("/attendance") && url.searchParams.get("student_id") === "10") {
       body = [
         { attendance_id: 1, student_id: 10, class_id: 1, date: iso, status: "Present" },

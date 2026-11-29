@@ -259,6 +259,7 @@ export default function TeacherAttendanceWorkspace() {
       toast("Draft saved");
       refetchSheet();
       refetchRange();
+      refetchTrend();
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
@@ -282,6 +283,7 @@ export default function TeacherAttendanceWorkspace() {
       toast("Attendance submitted for approval");
       refetchSheet();
       refetchRange();
+      refetchTrend();
       refetchHistory();
     } catch (err) {
       toast(apiErrorMessage(err));

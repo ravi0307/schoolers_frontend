@@ -6,6 +6,7 @@ import {
   asArray,
   attendanceClassOptions,
   attendancePercentage,
+  formatDate,
   hasTeachingAssignment,
   monthBounds,
   monthTitle,
@@ -297,7 +298,10 @@ test("admin attendance is registered, navigable and approval-only", () => {
   assert.match(shell, /CalendarCheck2/);
 
   assertContains("src/pages/admin/AdminAttendance.jsx", [
-    /classAttendanceRange\(classId, bounds\.dateFrom, bounds\.dateTo\)/,
+    /const \{ dateFrom, dateTo \} = monthBounds\(month\);/,
+    /classAttendanceRange\(classId, dateFrom, dateTo\)/,
+    /\[classId, month\]/,
+    /formatDate\(request\.date\)/,
     /attendanceApi\.attendanceCorrections\(/,
     /attendanceApi\.decideAttendanceCorrection\(/,
     /\["admin", "subadmin"\]\.includes\(user\?\.role\)/,
@@ -309,6 +313,55 @@ test("admin attendance is registered, navigable and approval-only", () => {
     /submitAttendanceSession/,
     /requestAttendanceCorrection/,
   ]);
+});
+
+test("admin attendance refreshes the cutoff and shows the target mark date", () => {
+  const page = source("src/pages/admin/AdminAttendance.jsx");
+  assert.ok(page.indexOf("monthBounds(month)") > page.indexOf("useApi("));
+  assert.match(page, /Attendance \{formatDate\(request\.date\)\}/);
+  assert.match(page, /const \{ dateFrom, dateTo \} = monthBounds\(month\);/);
+  assert.doesNotMatch(page, /bounds\.dateFrom|bounds\.dateTo/);
+
+  const css = source("src/pages/admin/AdminAttendance.module.css");
+  const mobile = css.slice(css.indexOf("@media (max-width: 48rem)"));
+  assert.match(mobile, /\.noteInput \{\s*flex: 0 0 auto;\s*\}/);
+  assert.match(css.slice(0, css.indexOf("@media (max-width: 48rem)")), /\.noteInput \{\s*flex: 1 1 12rem;/);
+});
+
+test("attendance helpers format date-only values without a UTC shift", () => {
+  assert.match(formatDate("2026-11-29"), /29 Nov 2026/);
+  assert.equal(formatDate(null), "Date unavailable");
+});
+
+test("legacy attendance page adopts an owned class for single-class coordinators", () => {
+  const page = source("src/pages/teacher/TeacherAttendance.jsx");
+  assert.match(page, /if \(!classTeacherClassIds\.some\(\(id\) => sameId\(id, selectedClassId\)\)\)/);
+  assert.match(page, /setSelectedClassId\(classTeacherClassIds\[0\]\)/);
+});
+
+test("attendance mutations refresh the monthly trend immediately", () => {
+  const workspace = source("src/pages/teacher/TeacherAttendanceWorkspace.jsx");
+  const afterSave = workspace.slice(
+    workspace.indexOf("async function saveDraft"),
+    workspace.indexOf("async function submitSheet")
+  );
+  const afterSubmit = workspace.slice(
+    workspace.indexOf("async function submitSheet"),
+    workspace.indexOf("async function submitCorrection")
+  );
+  for (const handler of [afterSave, afterSubmit]) {
+    assert.match(handler, /refetchTrend\(\);/);
+  }
+});
+
+test("visual fixtures populate the admin attendance range and correction queue", () => {
+  const fixtures = source("tests/portal-visual.spec.mjs");
+  assert.ok(fixtures.includes('\\/attendance\\/classes\\/\\d+\\/range$/'));
+  assert.match(fixtures, /marked_days: 30/);
+  assert.match(fixtures, /student_name: "Aarav Sharma"/);
+  assert.match(fixtures, /pathname\.endsWith\("\/attendance\/corrections"\)/);
+  assert.match(fixtures, /status: "pending"/);
+  assert.match(fixtures, /date: iso/);
 });
 
 test("published marks are changed only through teacher requests and admin approval", () => {

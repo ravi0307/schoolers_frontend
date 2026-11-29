@@ -28,6 +28,16 @@ export default function TeacherAttendance() {
   // assigned Class Teacher may write, even if they also teach the class.
   const canMarkClass = classTeacherClassIds.some((id) => sameId(id, selectedClassId));
 
+  // A shared selection may point at a subject-only class from another portal
+  // page. This screen only marks owned classes, so adopt one before rendering
+  // the single-class (no picker) case. An owned selection is left untouched.
+  useEffect(() => {
+    if (loadLoading || !classTeacherClassIds.length) return;
+    if (!classTeacherClassIds.some((id) => sameId(id, selectedClassId))) {
+      setSelectedClassId(classTeacherClassIds[0]);
+    }
+  }, [loadLoading, classTeacherClassIds, selectedClassId, setSelectedClassId]);
+
   const { data: students, loading, error } = useApi(
     () => (canMarkClass ? peopleApi.listStudents({ class_id: selectedClassId }) : Promise.resolve([])),
     [selectedClassId, canMarkClass]

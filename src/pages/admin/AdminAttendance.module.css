@@ -486,6 +486,10 @@
     flex-direction: column;
   }
 
+  .noteInput {
+    flex: 0 0 auto;
+  }
+
   .decisionButton {
     width: 100%;
   }

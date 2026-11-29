@@ -19,6 +19,18 @@ export function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 }
 
+/** Date-only formatter that avoids the UTC-shift bug of `new Date("YYYY-MM-DD")`. */
+export function formatDate(value) {
+  if (!value) return "Date unavailable";
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value));
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(value);
+  return Number.isNaN(date.getTime())
+    ? String(value)
+    : date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
 export function classLabel(classId, classes = []) {
   const match = asArray(classes).find(
     (item) => String(item.class_id ?? item.id) === String(classId)

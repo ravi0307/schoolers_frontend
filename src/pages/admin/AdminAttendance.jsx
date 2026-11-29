@@ -25,6 +25,7 @@ import {
   asArray,
   attendancePercentage,
   classLabel,
+  formatDate,
   formatDateTime,
   monthBounds,
   monthTitle,
@@ -51,7 +52,6 @@ export default function AdminAttendance() {
   const [decisionNotes, setDecisionNotes] = useState({});
   const [decidingId, setDecidingId] = useState(null);
 
-  const bounds = useMemo(() => monthBounds(month), [month]);
   const monthOptions = useMemo(
     () => previousMonths(todayIso().slice(0, 7), 6).reverse(),
     []
@@ -68,8 +68,15 @@ export default function AdminAttendance() {
     error: rangeError,
     refetch: refetchRange,
   } = useApi(
-    () => (classId ? attendanceApi.classAttendanceRange(classId, bounds.dateFrom, bounds.dateTo) : Promise.resolve(null)),
-    [classId, bounds.dateFrom, bounds.dateTo],
+    () => {
+      // Recompute on every run so a refresh after midnight includes today's
+      // attendance instead of reusing a stale memoized cutoff.
+      const { dateFrom, dateTo } = monthBounds(month);
+      return classId
+        ? attendanceApi.classAttendanceRange(classId, dateFrom, dateTo)
+        : Promise.resolve(null);
+    },
+    [classId, month],
     { clearOnChange: true, clearOnError: true }
   );
   const {
@@ -326,7 +333,7 @@ export default function AdminAttendance() {
                           <div className={styles.queueMeta}>
                             <b>Request #{request.request_id}</b>
                             <span>
-                              Student #{request.student_id} · {request.requested_status} · {formatDateTime(request.created_at)}
+                              Attendance {formatDate(request.date)} · Student #{request.student_id} · {request.requested_status} · {formatDateTime(request.created_at)}
                             </span>
                             <span className={styles.reason}>{request.reason}</span>
                           </div>
