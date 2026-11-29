@@ -280,7 +280,7 @@ export default function TeacherMarksWorkspace() {
                     min="0"
                     max={mark.max_marks ?? undefined}
                     value={scoreDrafts[mark.mark_id] ?? ""}
-                    disabled={!editable}
+                    disabled={!editable || savingMarkId === mark.mark_id}
                     onChange={(event) => {
                       setScoreDrafts((prev) => ({ ...prev, [mark.mark_id]: event.target.value }));
                       setEditedMarkIds((prev) => ({ ...prev, [mark.mark_id]: true }));
