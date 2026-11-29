@@ -59,7 +59,8 @@ export default function TeacherMarks() {
 
   const { data: marks, error: marksError, refetch: refetchMarks } = useApi(
     () => (selectedClassId && term ? marksApi.classMarks(selectedClassId, term) : Promise.resolve([])),
-    [selectedClassId, term]
+    [selectedClassId, term],
+    { clearOnChange: true, clearOnError: true }
   );
 
   const subjectName = useMemo(() => {
