@@ -75,10 +75,15 @@ export default function TeacherMarksEntry() {
   const [statusFilter, setStatusFilter] = useState("");
   const entryInputRefs = useRef({});
   const [importFile, setImportFile] = useState(null);
+  const importFileRef = useRef(importFile);
   const [preview, setPreview] = useState(null);
   const [previewing, setPreviewing] = useState(false);
   const [committing, setCommitting] = useState(false);
   const [downloading, setDownloading] = useState("");
+
+  useEffect(() => {
+    importFileRef.current = importFile;
+  }, [importFile]);
 
   const {
     data: examData,
@@ -393,18 +398,30 @@ export default function TeacherMarksEntry() {
   async function previewUpload(event) {
     event.preventDefault();
     if (!importFile || !canEdit || previewing) return;
+    const currentFile = importFile;
+    const currentSessionId = sessionId;
     setPreviewing(true);
     try {
-      const result = await marksApi.previewImport(sessionId, importFile);
+      const result = await marksApi.previewImport(currentSessionId, currentFile);
+      // Discard preview responses for a replaced file or changed session.
+      if (importFileRef.current !== currentFile || sessionId !== currentSessionId) {
+        return;
+      }
       setPreview(result || null);
       if (Number(result?.summary?.invalid) > 0) {
         toast("Preview contains invalid rows. Fix the file and preview again.");
       }
     } catch (error) {
+      if (importFileRef.current !== currentFile || sessionId !== currentSessionId) {
+        return;
+      }
       setPreview(null);
       toast(apiErrorMessage(error));
     } finally {
-      setPreviewing(false);
+      // Only clear loading if the file/session still match.
+      if (importFileRef.current === currentFile && sessionId === currentSessionId) {
+        setPreviewing(false);
+      }
     }
   }
 

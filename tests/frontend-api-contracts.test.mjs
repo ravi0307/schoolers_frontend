@@ -681,7 +681,7 @@ test("teacher marks entry gates submission, corrections, and import commits", ()
     /Your proposed value is recorded as a request\. The mark stays unchanged/,
     /a teacher never decides requests/,
     /marksApi\.importTemplate\(sessionId\)/,
-    /marksApi\.previewImport\(sessionId, importFile\)/,
+    /marksApi\.previewImport\(currentSessionId, currentFile\)/,
     /const previewValid = Boolean\(preview\?\.batch_id\) && previewInvalid === 0/,
     /disabled=\{!previewValid \|\| committing\}/,
     /marksApi\.commitImport\(preview\.batch_id\)/,
