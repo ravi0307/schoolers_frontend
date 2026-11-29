@@ -22,3 +22,37 @@ export const getStaffAttendanceRange = (dateFrom, dateTo) =>
 
 export const markStaffAttendance = (date, entries) =>
   client.post("/attendance/staff/mark", { date, entries }).then((r) => r.data);
+
+// Teacher Portal attendance workflow. Drafts are editable only by the owning
+// teacher; submit locks the sheet; corrections are requested here and decided
+// by an admin. The server derives the school and actor from the token.
+export const saveAttendanceSession = ({ classId, date, subjectId, entries }) =>
+  client.post("/attendance/sessions", {
+    class_id: classId,
+    date,
+    subject_id: subjectId ?? null,
+    entries,
+  }).then((r) => r.data);
+
+export const submitAttendanceSession = (sessionId) =>
+  client.post(`/attendance/sessions/${sessionId}/submit`).then((r) => r.data);
+
+export const classAttendanceSheet = (classId, date) =>
+  client.get(`/attendance/classes/${classId}/sheet`, { params: { date } }).then((r) => r.data);
+
+export const attendanceCorrections = (status) =>
+  client.get("/attendance/corrections", { params: status ? { status } : undefined }).then((r) => r.data);
+
+export const requestAttendanceCorrection = ({ attendanceId, requestedStatus, reason }) =>
+  client.post("/attendance/corrections", {
+    attendance_id: attendanceId,
+    requested_status: requestedStatus,
+    reason,
+  }).then((r) => r.data);
+
+export const decideAttendanceCorrection = (requestId, { approve, decisionNote }) =>
+  client.post(`/attendance/corrections/${requestId}/decide`, {
+    approve,
+    decision_note: decisionNote ?? null,
+  }).then((r) => r.data);
+

@@ -8,7 +8,7 @@ import ProtectedRoute from "./components/layout/ProtectedRoute";
 import FeatureRoute from "./components/layout/FeatureRoute";
 import AdminShell from "./components/layout/AdminShell";
 import ParentShell from "./components/layout/ParentShell";
-import TeacherShell from "./components/layout/TeacherShell";
+import TeacherShell, { TeacherNotificationProvider } from "./components/layout/TeacherShell";
 import StaffShell from "./components/layout/StaffShell";
 
 import Login from "./pages/Login";
@@ -39,6 +39,14 @@ import TeacherTimetable from "./pages/teacher/TeacherTimetable";
 import TeacherBroadcast from "./pages/teacher/TeacherBroadcast";
 import TeacherGallery from "./pages/teacher/TeacherGallery";
 import TeacherReport from "./pages/teacher/TeacherReport";
+// Teacher Portal redesign. Legacy routes above stay registered so saved
+// links, tests and existing browser sessions keep working unchanged.
+import TeacherWorkspace from "./pages/teacher/TeacherWorkspace";
+import ClassWorkspace from "./pages/teacher/ClassWorkspace";
+import SubjectWorkspace from "./pages/teacher/SubjectWorkspace";
+import TeacherAttendanceWorkspace from "./pages/teacher/TeacherAttendanceWorkspace";
+import TeacherMarksWorkspace from "./pages/teacher/TeacherMarksWorkspace";
+import TeacherNotifications from "./pages/teacher/TeacherNotifications";
 
 import StaffBroadcast from "./pages/staff/StaffBroadcast";
 import StaffGallery from "./pages/staff/StaffGallery";
@@ -149,12 +157,20 @@ export default function App() {
               element={
                 <ProtectedRoute roles={["teacher"]}>
                   <TeacherProvider>
-                    <TeacherShell />
+                    <TeacherNotificationProvider>
+                      <TeacherShell />
+                    </TeacherNotificationProvider>
                   </TeacherProvider>
                 </ProtectedRoute>
               }
             >
               <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="workspace" element={<TeacherWorkspace />} />
+              <Route path="classes/:classId" element={<ClassWorkspace />} />
+              <Route path="subjects/:classId/:subjectId" element={<SubjectWorkspace />} />
+              <Route path="academics/attendance" element={<TeacherAttendanceWorkspace />} />
+              <Route path="academics/marks" element={<TeacherMarksWorkspace />} />
+              <Route path="notifications" element={<TeacherNotifications />} />
               <Route path="dashboard" element={<TeacherDashboard />} />
               <Route path="attendance" element={<TeacherAttendance />} />
               <Route path="marks" element={<TeacherMarks />} />

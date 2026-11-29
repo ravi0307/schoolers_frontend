@@ -605,22 +605,40 @@ test("teacher marks save shows the new score immediately and refreshes server da
   ]);
 });
 
-test("teacher student list expands an accordion with details, attendance %, and marks", () => {
-  assertContains("src/pages/teacher/TeacherDashboard.jsx", [
-    /div className="section-label">Personal Details</,
-    /Detail label="Parent"/,
-    /Detail label="Parent Phone"/,
-    /attendanceApi\.getAttendance\(openId\)/,
-    /status === "Present"/,
-    /marksApi\.studentMarks\(openId\)/,
-    /academicsApi\.listSubjects\(\)/,
-    /className="section-label" style=\{\{ marginTop: 14 \}\}>Attendance</,
-    /attStats\.percent/,
-    /marks\.map\(\(m\) => \(/,
-    /subjectName\[m\.subject_id\]/,
-    /margin: "0 12px 12px"/,
-    /setOpenId\(open \? null : s\.student_id\)/,
+test("teacher dashboard reads one session-scoped aggregate and covers every responsibility", () => {
+  assertContains("src/api/reports.js", [
+    /export const teacherDashboard = \(\) =>/,
+    /client\.get\("\/reports\/teachers\/me\/dashboard"\)/,
   ]);
+  assertContains("src/pages/teacher/TeacherDashboard.jsx", [
+    /reportsApi\.teacherDashboard\(\)/,
+    /Today's timetable/,
+    /My classes/,
+    /Attendance overview/,
+    /Academic performance/,
+    /Pending attendance/,
+    /Pending marks/,
+    /Class insights/,
+    /Leave visibility/,
+    /Upcoming activities/,
+    /Recent Broadcasts/,
+    /communicationApi\.listBroadcasts\(\)/,
+    /useTeacherNotifications\(\)/,
+    /user\?\.features\?\.examinations_enabled/,
+    /snapshot\.marking_system/,
+  ]);
+  const dashboard = source("src/pages/teacher/TeacherDashboard.jsx");
+  assert.doesNotMatch(dashboard, /BroadcastFeed|Announcements/);
+  // It is a read-only snapshot: none of the workflow write calls may leak in.
+  for (const forbidden of [
+    "saveAttendanceSession",
+    "submitAttendanceSession",
+    "upsertMark",
+    "createBroadcast",
+    "timetableApi.updateEntry",
+  ]) {
+    assert.ok(!dashboard.includes(forbidden), `dashboard must not call ${forbidden}`);
+  }
 });
 
 test("teacher timetable shows subject names and times from the weekly grid", () => {
@@ -696,7 +714,6 @@ test("pagination caps every list at 25 records per page", () => {
     "src/components/gallery/GalleryView.jsx",
     "src/pages/master/MasterSchools.jsx",
     "src/pages/master/MasterSchoolDetail.jsx",
-    "src/pages/teacher/TeacherDashboard.jsx",
     "src/pages/teacher/TeacherAttendance.jsx",
     "src/pages/teacher/TeacherMarks.jsx",
     "src/pages/teacher/TeacherBroadcast.jsx",
@@ -1266,8 +1283,8 @@ test("the session hydrates the school name and logo from /auth/me", () => {
   // A failure here must not sign the user out: the cached session still
   // works, the header just falls back to the portal label.
   assert.match(auth, /catch\s*\{[^}]*keep the cached session/s);
-  // It runs once per session, not on every render.
-  assert.match(auth, /\[user\?\.userId\]/);
+  // It runs once per session, plus an explicit retry, not on every render.
+  assert.match(auth, /\[user\?\.userId, meReloadKey\]/);
 });
 
 test("the branding does not add a request per page", () => {

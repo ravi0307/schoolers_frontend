@@ -91,3 +91,28 @@ export async function downloadParentGalleryMedia(mediaId, title) {
 
 export const reportParentGalleryMedia = (mediaId, payload) =>
   client.post(`/media/parent/gallery/media/${mediaId}/reports`, payload).then((r) => r.data);
+
+// ---------------------------------------------------------------------------
+// Teacher Portal gallery workflow. Batch uploads arrive as drafts and stay
+// hidden from parents until an admin approves them through the same API.
+// ---------------------------------------------------------------------------
+
+export function uploadGalleryBatch({ files, title, classId, albumId, studentIds = [], description }) {
+  const form = new FormData();
+  for (const file of files) form.append("files", file);
+  form.append("title", title);
+  if (classId) form.append("class_id", classId);
+  if (albumId) form.append("album_id", albumId);
+  for (const studentId of studentIds) form.append("student_ids", studentId);
+  if (description) form.append("description", description);
+  return client
+    .post("/media/gallery/uploads", form, { headers: { "Content-Type": "multipart/form-data" } })
+    .then((r) => r.data);
+}
+
+export const pendingGalleryUploads = () =>
+  client.get("/media/gallery/pending").then((r) => r.data);
+export const approveGalleryUpload = (mediaId) =>
+  client.post(`/media/gallery/${mediaId}/approve`).then((r) => r.data);
+export const rejectGalleryUpload = (mediaId) =>
+  client.post(`/media/gallery/${mediaId}/reject`).then((r) => r.data);

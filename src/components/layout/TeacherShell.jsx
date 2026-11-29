@@ -1,19 +1,97 @@
+import { createContext, useContext, useMemo } from "react";
+import {
+  Bell,
+  CalendarDays,
+  ClipboardList,
+  FileText,
+  Image,
+  LayoutDashboard,
+  Megaphone,
+  Trophy,
+  UserRoundCheck,
+} from "lucide-react";
 import WebLayout from "../layout/WebLayout";
-import { CalendarDays, ClipboardList, FileText, Image, Megaphone, Trophy, UserRoundCheck } from "lucide-react";
+import { useApi } from "../../hooks/useApi";
+import * as communicationApi from "../../api/communication";
 
 const NAV = [
-  { to: "/teacher/dashboard", icon: ClipboardList, label: "Student List" },
-  { to: "/teacher/attendance", icon: UserRoundCheck, label: "Attendance" },
-  { to: "/teacher/marks", icon: Trophy, label: "Marks" },
-  { to: "/teacher/timetable", icon: CalendarDays, label: "Timetable" },
-  { to: "/teacher/broadcast", icon: Megaphone, label: "Broadcast" },
-  { to: "/teacher/gallery", icon: Image, label: "Gallery" },
-  { to: "/teacher/report", icon: FileText, label: "My Report" },
+  {
+    section: "My Work",
+    items: [
+      { to: "/teacher/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+      { to: "/teacher/workspace", icon: ClipboardList, label: "Workspace" },
+      { to: "/teacher/timetable", icon: CalendarDays, label: "Timetable" },
+    ],
+  },
+  {
+    section: "Academics",
+    items: [
+      { to: "/teacher/academics/attendance", icon: UserRoundCheck, label: "Attendance" },
+      { to: "/teacher/academics/marks", icon: Trophy, label: "Marks" },
+    ],
+  },
+  {
+    section: "Communication",
+    items: [
+      { to: "/teacher/broadcast", icon: Megaphone, label: "Broadcast" },
+      { to: "/teacher/notifications", icon: Bell, label: "Notifications" },
+    ],
+  },
+  {
+    section: "School",
+    items: [
+      { to: "/teacher/gallery", icon: Image, label: "Gallery" },
+      { to: "/teacher/report", icon: FileText, label: "My Report" },
+    ],
+  },
 ];
 
-export default function TeacherShell({ children }) {
+// The unread count belongs to the teacher, not to one page. Fetching it once
+// for the portal and sharing its refresher means the mounted sidebar badge and
+// the dashboard header can never disagree, and read-state changes invalidate
+// the same request instead of a separate hook instance.
+const TeacherNotificationsContext = createContext({
+  unreadCount: 0,
+  refreshUnreadCount: () => {},
+});
+
+export function useTeacherNotifications() {
+  return useContext(TeacherNotificationsContext);
+}
+
+export function TeacherNotificationProvider({ children }) {
+  const { data: unread, refetch: refreshUnreadCount } = useApi(
+    () => communicationApi.teacherUnreadCount(),
+    []
+  );
+  const unreadCount = Array.isArray(unread) ? 0 : Number(unread?.count) || 0;
+  const value = useMemo(
+    () => ({ unreadCount, refreshUnreadCount }),
+    [unreadCount, refreshUnreadCount]
+  );
   return (
-    <WebLayout navItems={NAV} portalLabel="TEACHER PORTAL">
+    <TeacherNotificationsContext.Provider value={value}>
+      {children}
+    </TeacherNotificationsContext.Provider>
+  );
+}
+
+export default function TeacherShell({ children }) {
+  const { unreadCount } = useTeacherNotifications();
+  const navItems = useMemo(
+    () => NAV.map((section) => ({
+      ...section,
+      items: section.items.map((item) =>
+        item.to === "/teacher/notifications"
+          ? { ...item, badge: unreadCount || undefined }
+          : item
+      ),
+    })),
+    [unreadCount]
+  );
+
+  return (
+    <WebLayout navItems={navItems} portalLabel="TEACHER PORTAL">
       {children}
     </WebLayout>
   );
