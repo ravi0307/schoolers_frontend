@@ -368,11 +368,17 @@ export default function TeacherDashboard() {
     (row) => String(row.class_id) === String(insightClassId),
   ) || classInsights[0] || null;
 
+  // The chart only draws subjects with a numeric average, so the fallback
+  // class must be chosen from that same set; otherwise a class whose first
+  // subject has no average would be selected and render no rows at all.
+  const fallbackPerformanceRow = subjectInsights.find(
+    (row) => typeof row.performance?.average === "number",
+  );
   const performanceClassId = activeInsight?.class_id
-    ?? subjectInsights.find((row) => row.performance)?.class_id
+    ?? fallbackPerformanceRow?.class_id
     ?? null;
   const performanceClassName = activeInsight?.class_name
-    || subjectInsights.find((row) => row.performance)?.class_name
+    || fallbackPerformanceRow?.class_name
     || null;
 
   const performanceRows = useMemo(() => {
@@ -401,6 +407,15 @@ export default function TeacherDashboard() {
         total: row.performance.total,
       }));
   }, [activeInsight, performanceClassId, subjectInsights]);
+
+  // role="img" makes the bar labels presentational, so the accessible name
+  // has to carry the data itself.
+  const performanceSummary = [
+    `Subject performance${performanceClassName ? ` for ${performanceClassName}` : ""}`,
+    performanceRows
+      .map((row) => `${row.subject_name || `Subject #${row.subject_id}`} ${percentLabel(row.average)}`)
+      .join(", "),
+  ].join(": ");
 
   const leaveItems = leaveVisibility.flatMap((group) => (
     asArray(group.items).map((item) => ({ ...item, class_name: group.class_name }))
@@ -876,7 +891,7 @@ export default function TeacherDashboard() {
                           <div
                             className={styles.chartBars}
                             role="img"
-                            aria-label={`Subject performance${performanceClassName ? ` for ${performanceClassName}` : ""}`}
+                            aria-label={performanceSummary}
                           >
                             {performanceRows.map((row, index) => {
                               const height = Math.max(2, Math.min(100, row.average));
