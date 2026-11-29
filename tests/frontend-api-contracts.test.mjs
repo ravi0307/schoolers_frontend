@@ -285,6 +285,18 @@ test("authentication persists and clears the complete session lifecycle", () => 
   assert.match(auth, /setUser\(null\)/);
 });
 
+test("stale access tokens are refreshed before protected requests start", () => {
+  const clientSource = source("src/api/client.js");
+  assert.match(clientSource, /const REFRESH_SKEW_MS = 30_000/);
+  assert.match(clientSource, /function tokenNeedsRefresh\(token\)/);
+  assert.match(clientSource, /client\.interceptors\.request\.use\(async/);
+  assert.match(clientSource, /await refreshAccessToken\(\)/);
+  // The reactive 401 retry remains as the fallback for a token that expires
+  // between the request interceptor and the server handling the call.
+  assert.match(clientSource, /original\._retry = true/);
+  assert.match(clientSource, /status === 401/);
+});
+
 test("pilot broadcast is a routed tab that sends school-scoped broadcasts", () => {
   assertContains("src/App.jsx", [/import PilotBroadcast from/, /path="broadcast" element=\{<PilotBroadcast \/>\}/]);
   assertContains("src/pages/pilot/PilotBroadcast.jsx", [
@@ -1058,6 +1070,7 @@ const ADMIN_NAV = [
   "/admin/support",
   "/admin/students",
   "/admin/classes",
+  "/admin/attendance",
   "/admin/subjects",
   "/admin/staff",
   "/admin/academic-calendar",

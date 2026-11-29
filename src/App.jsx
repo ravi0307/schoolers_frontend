@@ -56,6 +56,7 @@ import StaffReport from "./pages/staff/StaffReport";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminClasses from "./pages/admin/AdminClasses";
+import AdminAttendance from "./pages/admin/AdminAttendance";
 import AdminTimetable from "./pages/admin/AdminTimetable";
 import AdminHolidays from "./pages/admin/AdminHolidays";
 import AdminGallery from "./pages/admin/AdminGallery";
@@ -216,6 +217,7 @@ export default function App() {
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<AdminDashboard />} />
               <Route path="classes" element={<AdminClasses />} />
+              <Route path="attendance" element={<AdminAttendance />} />
               <Route path="timetable" element={<AdminTimetable />} />
               <Route path="holidays" element={<AdminHolidays />} />
               <Route path="subjects" element={<AdminSubjects />} />

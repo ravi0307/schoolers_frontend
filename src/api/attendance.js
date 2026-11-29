@@ -24,13 +24,15 @@ export const markStaffAttendance = (date, entries) =>
   client.post("/attendance/staff/mark", { date, entries }).then((r) => r.data);
 
 // Teacher Portal attendance workflow. Drafts are editable only by the owning
-// teacher; submit locks the sheet; corrections are requested here and decided
-// by an admin. The server derives the school and actor from the token.
-export const saveAttendanceSession = ({ classId, date, subjectId, entries }) =>
+// Class Teacher; submit locks the sheet; corrections are requested here and
+// decided by an admin. Sheets are class-scoped: subject_id is always null so a
+// payload can never smuggle in a subject-teacher write grant. The server
+// derives the school and actor from the token.
+export const saveAttendanceSession = ({ classId, date, entries }) =>
   client.post("/attendance/sessions", {
     class_id: classId,
     date,
-    subject_id: subjectId ?? null,
+    subject_id: null,
     entries,
   }).then((r) => r.data);
 
@@ -39,6 +41,23 @@ export const submitAttendanceSession = (sessionId) =>
 
 export const classAttendanceSheet = (classId, date) =>
   client.get(`/attendance/classes/${classId}/sheet`, { params: { date } }).then((r) => r.data);
+
+// Monthly-style roll-up used by both Class Teacher and Subject Teacher views.
+export const classAttendanceRange = (classId, dateFrom, dateTo) =>
+  client.get(`/attendance/classes/${classId}/range`, {
+    params: { date_from: dateFrom, date_to: dateTo },
+  }).then((r) => r.data);
+
+// Append-only audit trail behind the per-student history drawer.
+export const attendanceHistory = ({ studentId, classId, dateFrom, dateTo }) =>
+  client.get("/attendance/history", {
+    params: {
+      student_id: studentId,
+      ...(classId != null ? { class_id: classId } : {}),
+      ...(dateFrom ? { date_from: dateFrom } : {}),
+      ...(dateTo ? { date_to: dateTo } : {}),
+    },
+  }).then((r) => r.data);
 
 export const attendanceCorrections = (status) =>
   client.get("/attendance/corrections", { params: status ? { status } : undefined }).then((r) => r.data);

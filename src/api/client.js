@@ -24,41 +24,72 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
+const REFRESH_SKEW_MS = 30_000;
+
+function tokenNeedsRefresh(token) {
+  if (!token) return true;
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = payload.padEnd(Math.ceil(payload.length / 4) * 4, "=");
+    const { exp } = JSON.parse(atob(padded));
+    return typeof exp !== "number" || exp * 1000 - Date.now() <= REFRESH_SKEW_MS;
+  } catch {
+    return true;
+  }
+}
+
 let isRefreshing = false;
 let queue = [];
+
+/** Refresh once and share the new token with every request waiting on it. */
+function refreshAccessToken() {
+  if (isRefreshing) {
+    return new Promise((resolve, reject) => queue.push({ resolve, reject }));
+  }
+  isRefreshing = true;
+  const refresh_token = localStorage.getItem("schoolers_refresh_token");
+  return axios.post(`${BASE_URL}/auth/refresh`, { refresh_token })
+    .then(({ data }) => {
+      localStorage.setItem("schoolers_access_token", data.access_token);
+      queue.forEach((p) => p.resolve(data.access_token));
+      queue = [];
+      return data.access_token;
+    })
+    .catch((refreshErr) => {
+      queue.forEach((p) => p.reject(refreshErr));
+      queue = [];
+      localStorage.clear();
+      window.location.href = "/login";
+      throw refreshErr;
+    })
+    .finally(() => {
+      isRefreshing = false;
+    });
+}
+
+// Refresh before a request starts when the stored access token is expired or
+// about to expire. Otherwise a page's parallel mount requests all fail with
+// 401 first and are only recovered by the response interceptor below.
+client.interceptors.request.use(async (config) => {
+  if (config.url?.includes("/auth/refresh")) return config;
+  const token = localStorage.getItem("schoolers_access_token");
+  if (localStorage.getItem("schoolers_refresh_token") && tokenNeedsRefresh(token)) {
+    config.headers.Authorization = `Bearer ${await refreshAccessToken()}`;
+    return config;
+  }
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
 
 client.interceptors.response.use(
   (res) => res,
   async (error) => {
     const original = error.config;
     if (error.response?.status === 401 && !original._retry && localStorage.getItem("schoolers_refresh_token")) {
-      if (isRefreshing) {
-        return new Promise((resolve, reject) => {
-          queue.push({ resolve, reject });
-        }).then((token) => {
-          original.headers.Authorization = `Bearer ${token}`;
-          return client(original);
-        });
-      }
       original._retry = true;
-      isRefreshing = true;
-      try {
-        const refresh_token = localStorage.getItem("schoolers_refresh_token");
-        const { data } = await axios.post(`${BASE_URL}/auth/refresh`, { refresh_token });
-        localStorage.setItem("schoolers_access_token", data.access_token);
-        queue.forEach((p) => p.resolve(data.access_token));
-        queue = [];
-        original.headers.Authorization = `Bearer ${data.access_token}`;
-        return client(original);
-      } catch (refreshErr) {
-        queue.forEach((p) => p.reject(refreshErr));
-        queue = [];
-        localStorage.clear();
-        window.location.href = "/login";
-        return Promise.reject(refreshErr);
-      } finally {
-        isRefreshing = false;
-      }
+      const token = await refreshAccessToken();
+      original.headers.Authorization = `Bearer ${token}`;
+      return client(original);
     }
     return Promise.reject(error);
   }
