@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import {
   CalendarDays,
   Camera,
+  ChevronRight,
   Download,
   Flag,
   Images,
@@ -26,7 +27,7 @@ function formatDuration(seconds) {
 }
 
 /** A preview that never exposes a raw storage path and survives expired URLs. */
-function MediaPreview({ item, onOpen }) {
+function MediaPreview({ item, onOpen, compact = false }) {
   const source = item.thumbnail_url || item.preview_url;
   const [failed, setFailed] = useState(!source);
 
@@ -38,13 +39,13 @@ function MediaPreview({ item, onOpen }) {
   return (
     <button
       type="button"
-      className={styles.previewButton}
+      className={compact ? styles.thumbButton : styles.previewButton}
       onClick={() => onOpen(item.media_id)}
       aria-label={`Open ${item.title || "gallery media"}`}
     >
       {failed ? (
         <span className={styles.previewFallback}>
-          <Images size={28} aria-hidden="true" />
+          <Images size={compact ? 22 : 28} aria-hidden="true" />
           <span>Preview unavailable</span>
         </span>
       ) : isVideo && !item.thumbnail_url ? (
@@ -67,7 +68,7 @@ function MediaPreview({ item, onOpen }) {
       )}
       {isVideo && !failed && (
         <span className={styles.playBadge} aria-hidden="true">
-          <Play size={18} fill="currentColor" />
+          <Play size={compact ? 14 : 18} fill="currentColor" />
         </span>
       )}
       {isVideo && formatDuration(item.duration_seconds) && (
@@ -143,7 +144,8 @@ export function AlbumCard({ album, onOpen }) {
           <img className={styles.preview} src={album.cover_url} alt="" loading="lazy" />
         ) : (
           <span className={styles.albumFallback}>
-            <Images size={30} aria-hidden="true" />
+            <Images size={34} aria-hidden="true" />
+            <span>School album</span>
           </span>
         )}
         <span className={styles.albumCount}>{album.media_count} items</span>
@@ -156,11 +158,14 @@ export function AlbumCard({ album, onOpen }) {
           {album.category_name && <span className={styles.category}>{album.category_name}</span>}
         </div>
         <h3 className={styles.cardTitle}>{album.title}</h3>
-        <p className={styles.cardMeta}>
-          {formatDate(album.event_date || album.published_at) || "School album"}
-        </p>
         <p className={styles.albumCounts}>
-          {album.photo_count} photos · {album.video_count} videos
+          <Camera size={14} aria-hidden="true" /> {album.photo_count} photos
+          <span className={styles.countDivider} aria-hidden="true">·</span>
+          <Video size={14} aria-hidden="true" /> {album.video_count} videos
+        </p>
+        <p className={styles.cardMeta}>
+          <CalendarDays size={13} aria-hidden="true" />
+          {formatDate(album.event_date || album.published_at) || "School album"}
         </p>
       </div>
     </article>
@@ -170,9 +175,9 @@ export function AlbumCard({ album, onOpen }) {
 export function ActivityCard({ activity, onOpen }) {
   const item = activity.media;
   return (
-    <article className={styles.card}>
-      <MediaPreview item={item} onOpen={onOpen} />
-      <div className={styles.cardBody}>
+    <article className={styles.activityRow}>
+      <MediaPreview item={item} onOpen={onOpen} compact />
+      <div className={styles.activityInfo}>
         <div className={styles.kindRow}>
           <span className={styles.kindLabel}>
             <CalendarDays size={14} aria-hidden="true" /> Child activity
@@ -183,10 +188,20 @@ export function ActivityCard({ activity, onOpen }) {
         <p className={styles.cardMeta}>
           {formatDate(activity.event_date || item.published_at) || "Shared with your family"}
         </p>
-        <button type="button" className={styles.textButton} onClick={() => onOpen(item.media_id)}>
-          View details
-        </button>
       </div>
+      <span className={styles.activityCounts}>
+        <Camera size={14} aria-hidden="true" /> {activity.album?.photo_count ?? 0}
+        <span className={styles.countDivider} aria-hidden="true">·</span>
+        <Video size={14} aria-hidden="true" /> {activity.album?.video_count ?? 0}
+      </span>
+      <button
+        type="button"
+        className={styles.rowButton}
+        onClick={() => onOpen(item.media_id)}
+        aria-label={`Open details for ${item.title}`}
+      >
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
     </article>
   );
 }
