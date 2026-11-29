@@ -125,6 +125,7 @@ function Ring({ percent, size = 44 }) {
   return (
     <div
       className={`${styles.ring}${large ? ` ${styles.ringLarge}` : ""}`}
+      role="img"
       style={{
         width: size,
         height: size,
