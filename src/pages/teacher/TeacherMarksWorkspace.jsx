@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import TeacherShell from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import { useTeacherContext } from "../../context/TeacherContext";
@@ -25,6 +25,10 @@ export default function TeacherMarksWorkspace() {
   const [selectedKey, setSelectedKey] = useState("");
   const [scoreDrafts, setScoreDrafts] = useState({});
   const [savingMarkId, setSavingMarkId] = useState(null);
+  // One mark write at a time, across all rows. The ref closes the gap between
+  // a click and the next render, and records which request owns the lock.
+  const savingMarkRef = useRef(null);
+  const markSaveInFlight = savingMarkId != null;
   const [correctionMark, setCorrectionMark] = useState(null);
   const [correctionScore, setCorrectionScore] = useState("");
   const [correctionReason, setCorrectionReason] = useState("");
@@ -117,11 +121,13 @@ export default function TeacherMarksWorkspace() {
 
   async function saveMark(mark) {
     if (!owns || !marksReady || mark.workflow_status === "published") return;
+    if (savingMarkRef.current != null) return;
     const raw = scoreDrafts[mark.mark_id];
     if (raw === "" || raw == null || Number.isNaN(Number(raw))) {
       toast("Enter a valid score");
       return;
     }
+    savingMarkRef.current = mark.mark_id;
     setSavingMarkId(mark.mark_id);
     try {
       await marksApi.upsertMark(mark.student_id, mark.subject_id, term, Number(raw));
@@ -135,7 +141,11 @@ export default function TeacherMarksWorkspace() {
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      setSavingMarkId(null);
+      // Only the request that owns the lock may release it.
+      if (savingMarkRef.current === mark.mark_id) {
+        savingMarkRef.current = null;
+        setSavingMarkId(null);
+      }
     }
   }
 
@@ -151,11 +161,13 @@ export default function TeacherMarksWorkspace() {
       toast("Give a reason for the correction");
       return;
     }
+    if (savingMarkRef.current != null) return;
     const numeric = Number(correctionScore);
     if (correctionScore === "" || Number.isNaN(numeric)) {
       toast("Enter the corrected score");
       return;
     }
+    savingMarkRef.current = correctionMark.mark_id;
     setSavingMarkId(correctionMark.mark_id);
     try {
       await marksApi.createMarkCorrectionRequest({
@@ -172,7 +184,10 @@ export default function TeacherMarksWorkspace() {
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
-      setSavingMarkId(null);
+      if (savingMarkRef.current === correctionMark.mark_id) {
+        savingMarkRef.current = null;
+        setSavingMarkId(null);
+      }
     }
   }
 
@@ -251,7 +266,7 @@ export default function TeacherMarksWorkspace() {
           </div>
           <div className="cta-row">
             <button className="btn ghost" type="button" onClick={() => setCorrectionMark(null)}>Cancel</button>
-            <button className="btn primary" type="submit" disabled={savingMarkId === correctionMark.mark_id}>
+            <button className="btn primary" type="submit" disabled={markSaveInFlight}>
               Send for approval
             </button>
           </div>
@@ -280,7 +295,7 @@ export default function TeacherMarksWorkspace() {
                     min="0"
                     max={mark.max_marks ?? undefined}
                     value={scoreDrafts[mark.mark_id] ?? ""}
-                    disabled={!editable || savingMarkId === mark.mark_id}
+                    disabled={!editable || markSaveInFlight}
                     onChange={(event) => {
                       setScoreDrafts((prev) => ({ ...prev, [mark.mark_id]: event.target.value }));
                       setEditedMarkIds((prev) => ({ ...prev, [mark.mark_id]: true }));
@@ -291,7 +306,7 @@ export default function TeacherMarksWorkspace() {
                     <button
                       className="btn primary sm"
                       type="button"
-                      disabled={savingMarkId === mark.mark_id}
+                      disabled={markSaveInFlight}
                       onClick={() => saveMark(mark)}
                     >
                       Save

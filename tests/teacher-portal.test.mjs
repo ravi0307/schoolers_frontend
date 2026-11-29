@@ -198,7 +198,12 @@ test("published marks are changed only through teacher requests and admin approv
     /setEditedMarkIds\(\(prev\) => \(\{ \.\.\.prev, \[mark\.mark_id\]: true \}\)\)/,
     /delete next\[mark\.mark_id\]/,
     /if \(marks == null\) return;/,
-    /disabled=\{!editable \|\| savingMarkId === mark\.mark_id\}/,
+    /const savingMarkRef = useRef\(null\)/,
+    /const markSaveInFlight = savingMarkId != null/,
+    /if \(savingMarkRef\.current != null\) return;/,
+    /if \(savingMarkRef\.current === mark\.mark_id\)/,
+    /disabled=\{!editable \|\| markSaveInFlight\}/,
+    /disabled=\{markSaveInFlight\}/,
   ]);
   // A Class Teacher can monitor another subject's marks but cannot write them.
   assertContains("src/pages/teacher/ClassWorkspace.jsx", [
