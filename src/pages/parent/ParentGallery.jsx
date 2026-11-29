@@ -223,6 +223,12 @@ export default function ParentGallery() {
     [shouldLoadActivities, selectedChildId, activityKey, refreshVersion],
     { clearOnChange: true },
   );
+  // The server can shrink total_pages between refreshes. Keep the parent on a
+  // valid page even when the new final page has no rows left to render.
+  const activityPageCount = Math.max(1, Number(activityResult?.total_pages) || 1);
+  useEffect(() => {
+    if (activityResult && activityPage > activityPageCount) setActivityPage(activityPageCount);
+  }, [activityResult, activityPage, activityPageCount]);
 
   const { data: selectedAlbumDetail } = useApi(
     () => (filters.album_id ? galleryApi.parentGalleryAlbum(filters.album_id) : null),
@@ -372,10 +378,12 @@ export default function ParentGallery() {
       : null)
     || null;
   const isAlbumView = tab === "media" && Boolean(filters.album_id);
+  const activeAlbumSearch = isAlbumView && Boolean(filters.search);
   const items = mediaResult?.items || EMPTY_LIST;
   const albums = albumResult?.items || EMPTY_LIST;
   const activities = activityResult?.items || EMPTY_LIST;
-  const filterError = summaryError || categoryError || yearError || mediaError || albumError || activityError;
+  const filterError = summaryError || categoryError || yearError || mediaError || albumError || activityError
+    || (isAlbumView ? detailError : null);
   const activeFilterCount = Object.values(filters).filter(Boolean).length + (childFilterId ? 1 : 0);
 
   const viewerItems = tab === "activities" ? activities.map((row) => row.media) : items;
@@ -695,10 +703,10 @@ export default function ParentGallery() {
         </div>
       )}
 
-      {isAlbumView && selectedAlbum && (
+      {isAlbumView && (
         <section className={styles.albumHero} aria-label="Album details">
           <div className={styles.heroCover}>
-            {selectedAlbum.cover_url ? (
+            {selectedAlbum?.cover_url ? (
               <img src={selectedAlbum.cover_url} alt="" />
             ) : (
               <span className={styles.heroCoverFallback}>
@@ -714,34 +722,59 @@ export default function ParentGallery() {
             >
               <ArrowLeft size={15} aria-hidden="true" /> Back to gallery
             </button>
-            <div className={styles.breadcrumb}>
-              Gallery <ChevronRight size={14} aria-hidden="true" /> {selectedAlbum.title}
-              <span className={styles.heroShowing}>Showing {selectedAlbum.title}</span>
-            </div>
-            <h2 className={styles.albumTitle}>{selectedAlbum.title}</h2>
-            {selectedAlbum.description && (
-              <p className={styles.albumDescription}>{selectedAlbum.description}</p>
+            {selectedAlbum ? (
+              <>
+                <div className={styles.breadcrumb}>
+                  Gallery <ChevronRight size={14} aria-hidden="true" /> {selectedAlbum.title}
+                  <span className={styles.heroShowing}>Showing {selectedAlbum.title}</span>
+                </div>
+                <h2 className={styles.albumTitle}>{selectedAlbum.title}</h2>
+                {selectedAlbum.description && (
+                  <p className={styles.albumDescription}>{selectedAlbum.description}</p>
+                )}
+                <div className={styles.heroMeta}>
+                  <span className={styles.metaChip}>
+                    <CalendarDays size={15} aria-hidden="true" />
+                    {formatDate(selectedAlbum.event_date || selectedAlbum.published_at) || "School album"}
+                  </span>
+                  <span className={styles.metaChip}>
+                    <Camera size={15} aria-hidden="true" /> {selectedAlbum.photo_count} photos
+                  </span>
+                  <span className={styles.metaChip}>
+                    <Video size={15} aria-hidden="true" /> {selectedAlbum.video_count} videos
+                  </span>
+                  <span className={styles.metaChip}>
+                    <UserRound size={15} aria-hidden="true" /> Published by {schoolName}
+                  </span>
+                </div>
+              </>
+            ) : (
+              <p className={styles.albumUnavailable}>
+                Album details are unavailable right now. Its media is still shown below.
+              </p>
             )}
-            <div className={styles.heroMeta}>
-              <span className={styles.metaChip}>
-                <CalendarDays size={15} aria-hidden="true" />
-                {formatDate(selectedAlbum.event_date || selectedAlbum.published_at) || "School album"}
-              </span>
-              <span className={styles.metaChip}>
-                <Camera size={15} aria-hidden="true" /> {selectedAlbum.photo_count} photos
-              </span>
-              <span className={styles.metaChip}>
-                <Video size={15} aria-hidden="true" /> {selectedAlbum.video_count} videos
-              </span>
-              <span className={styles.metaChip}>
-                <UserRound size={15} aria-hidden="true" /> Published by {schoolName}
-              </span>
-            </div>
+            {activeAlbumSearch && (
+              <div className={styles.albumSearch} role="status">
+                <Search size={15} aria-hidden="true" />
+                <span>Search: <strong>{filters.search}</strong></span>
+                <button
+                  type="button"
+                  className={styles.clearAlbumSearch}
+                  onClick={() => {
+                    setSearchInput("");
+                    updateFilter("search", "");
+                  }}
+                  aria-label="Clear album search"
+                >
+                  <X size={14} aria-hidden="true" /> Clear
+                </button>
+              </div>
+            )}
             <div className={styles.albumMediaTabs} role="tablist" aria-label="Album media">
               {[
-                { id: "", label: "All", count: selectedAlbum.media_count },
-                { id: "image", label: "Photos", count: selectedAlbum.photo_count },
-                { id: "video", label: "Videos", count: selectedAlbum.video_count },
+                { id: "", label: "All", count: selectedAlbum?.media_count },
+                { id: "image", label: "Photos", count: selectedAlbum?.photo_count },
+                { id: "video", label: "Videos", count: selectedAlbum?.video_count },
               ].map((entry) => (
                 <button
                   key={entry.id || "all"}
@@ -751,7 +784,7 @@ export default function ParentGallery() {
                   className={`${styles.albumMediaTab} ${filters.media_type === entry.id ? styles.albumMediaTabActive : ""}`.trim()}
                   onClick={() => updateFilter("media_type", entry.id)}
                 >
-                  {entry.label} <span>({entry.count})</span>
+                  {entry.label}{entry.count != null && <span> ({entry.count})</span>}
                 </button>
               ))}
             </div>
@@ -855,52 +888,58 @@ export default function ParentGallery() {
           </>
         )}
 
-        {tab === "activities" && selectedChildId != null && activities.length > 0 && (
+        {tab === "activities" && selectedChildId != null && (
           <>
-            <section className={styles.childBanner} aria-label="Child activity summary">
-              <span className={styles.childAvatar}>{initials(selectedChild?.name)}</span>
-              <span className={styles.childInfo}>
-                <span className={styles.childName}>{selectedChild?.name || "Your child"}</span>
-                <span className={styles.childClass}>
-                  {selectedChild?.class_name || "Student"} · Activities in view
-                </span>
-              </span>
-              <span className={styles.childStats}>
-                <span className={styles.childStat}>
-                  <span className={styles.childStatValue}>{childAlbumCount}</span>
-                  <span className={styles.childStatLabel}>Albums</span>
-                </span>
-                <span className={styles.childStat}>
-                  <span className={styles.childStatValue}>{childPhotoCount}</span>
-                  <span className={styles.childStatLabel}>Photos</span>
-                </span>
-                <span className={styles.childStat}>
-                  <span className={styles.childStatValue}>{childVideoCount}</span>
-                  <span className={styles.childStatLabel}>Videos</span>
-                </span>
-              </span>
-            </section>
-            <div className={styles.activityList}>
-              {activities.map((activity) => (
-                <ActivityCard
-                  key={activity.media.media_id}
-                  activity={activity}
-                  onOpen={setDetailId}
+            {activities.length > 0 && (
+              <>
+                <section className={styles.childBanner} aria-label="Child activity summary">
+                  <span className={styles.childAvatar}>{initials(selectedChild?.name)}</span>
+                  <span className={styles.childInfo}>
+                    <span className={styles.childName}>{selectedChild?.name || "Your child"}</span>
+                    <span className={styles.childClass}>
+                      {selectedChild?.class_name || "Student"} · Activities in view
+                    </span>
+                  </span>
+                  <span className={styles.childStats}>
+                    <span className={styles.childStat}>
+                      <span className={styles.childStatValue}>{childAlbumCount}</span>
+                      <span className={styles.childStatLabel}>Albums</span>
+                    </span>
+                    <span className={styles.childStat}>
+                      <span className={styles.childStatValue}>{childPhotoCount}</span>
+                      <span className={styles.childStatLabel}>Photos</span>
+                    </span>
+                    <span className={styles.childStat}>
+                      <span className={styles.childStatValue}>{childVideoCount}</span>
+                      <span className={styles.childStatLabel}>Videos</span>
+                    </span>
+                  </span>
+                </section>
+                <div className={styles.activityList}>
+                  {activities.map((activity) => (
+                    <ActivityCard
+                      key={activity.media.media_id}
+                      activity={activity}
+                      onOpen={setDetailId}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+            {(activities.length > 0 || activityPageCount > 1) && (
+              <Card className={styles.pagerCard}>
+                <Pagination
+                  page={activityPage}
+                  setPage={setActivityPage}
+                  pageCount={activityPageCount}
+                  total={activityResult?.total || 0}
+                  start={(activityPage - 1) * PAGE_SIZE}
+                  end={Math.min(activityPage * PAGE_SIZE, activityResult?.total || 0)}
+                  pageSize={PAGE_SIZE}
+                  label="activities"
                 />
-              ))}
-            </div>
-            <Card className={styles.pagerCard}>
-              <Pagination
-                page={activityPage}
-                setPage={setActivityPage}
-                pageCount={Math.max(1, Number(activityResult?.total_pages) || 1)}
-                total={activityResult?.total || 0}
-                start={(activityPage - 1) * PAGE_SIZE}
-                end={Math.min(activityPage * PAGE_SIZE, activityResult?.total || 0)}
-                pageSize={PAGE_SIZE}
-                label="activities"
-              />
-            </Card>
+              </Card>
+            )}
           </>
         )}
       </section>

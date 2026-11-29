@@ -79,9 +79,17 @@ test("parent gallery exposes search, filters, sorting and all three views", () =
     /<Pagination/,
     /\{tab !== "activities" && \(/,
     /\{tab === "media" && \(/,
+    /activeAlbumSearch/,
+    /aria-label="Clear album search"/,
+    /\{isAlbumView && \(/,
+    /activities\.length > 0 \|\| activityPageCount > 1/,
   ]) {
     assert.match(page, pattern, `ParentGallery is missing ${pattern}`);
   }
+  assert.doesNotMatch(
+    page,
+    /\{tab === "activities" && selectedChildId != null && activities\.length > 0 && \(/,
+  );
 });
 
 test("media cards and drawers cover unavailable previews, downloads and reports", () => {
@@ -106,10 +114,14 @@ test("media cards and drawers cover unavailable previews, downloads and reports"
     /maxLength=\{1000\}/,
     /media\?\.preview_url \|\| media\?\.thumbnail_url/,
     /src=\{source\}/,
+    /media\?\.media_kind === "video"/,
+    /src=\{reportSource\}/,
+    /aria-label="Report preview unavailable"/,
   ]) {
     assert.match(drawers, pattern, `drawers are missing ${pattern}`);
   }
   assert.doesNotMatch(drawers, /src=\{media\.thumbnail_url \|\| media\.preview_url\}/);
+  assert.doesNotMatch(drawers, /const reportSource = media\?\.thumbnail_url \|\| media\?\.preview_url/);
 });
 
 test("report reasons mirror the backend allow-list", () => {

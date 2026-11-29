@@ -173,7 +173,8 @@ async function installApiFixtures(page, overrides = {}) {
     if (path.endsWith("/media/parent/gallery/categories")) return respond(CATEGORIES);
     if (path.endsWith("/media/parent/gallery/academic-years")) return respond(YEARS);
     if (path.endsWith("/media/parent/gallery/albums")) {
-      let items = overrides.albums || ALBUMS;
+      const isChoiceRequest = url.searchParams.get("page_size") === "60" && overrides.albumChoices;
+      let items = isChoiceRequest ? overrides.albumChoices : (overrides.albums || ALBUMS);
       if (url.searchParams.get("search")) {
         items = items.filter((album) =>
           album.title.toLowerCase().includes(url.searchParams.get("search").toLowerCase()));
@@ -182,11 +183,12 @@ async function installApiFixtures(page, overrides = {}) {
     }
     if (path.includes("/media/parent/gallery/albums/")) {
       const albumId = Number(path.split("/").pop());
-      const album = ALBUMS.find((entry) => entry.album_id === albumId);
+      const album = overrides.albumDetail || ALBUMS.find((entry) => entry.album_id === albumId);
       return album ? respond(album) : route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
     }
     if (path.includes("/media/parent/gallery/children/")) {
       const studentId = Number(path.split("/")[7]);
+      if (overrides.activityHandler) return respond(overrides.activityHandler(url, studentId));
       return respond(pageOf(studentId === CHILDREN[0].student_id ? ACTIVITIES : []));
     }
     if (path.endsWith("/reports")) {
@@ -432,6 +434,106 @@ test("activities are scoped to the selected child", async ({ page }) => {
   await expect(page.getByText("No activities have been shared for Neha Sharma yet.")).toBeVisible();
   expect(requests.some((entry) =>
     entry.path === "/api/v1/media/parent/gallery/children/11/activities")).toBe(true);
+});
+
+test("report target falls back for a video without a thumbnail", async ({ page }) => {
+  await installApiFixtures(page, {
+    media: [{
+      ...MEDIA[1],
+      media_id: 4,
+      title: "Sports Day Video",
+      preview_url: "/api/v1/media/files/sports.mp4?expires=1&token=preview",
+      thumbnail_url: null,
+      album_id: 2,
+      album_title: "Sports Day",
+    }],
+  });
+  await page.goto("/parent/gallery");
+
+  await page.getByRole("button", { name: "Report Sports Day Video" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.locator("img")).toHaveCount(0);
+  await expect(dialog.getByRole("img", { name: "Report preview unavailable" })).toBeVisible();
+});
+
+test("album view shows and clears the active media search", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/parent/gallery");
+
+  await page.locator("#gallery-search").fill("performance");
+  await page.getByRole("button", { name: "Apply search" }).click();
+  await expect(page.getByRole("button", { name: "Open Annual Day Video" })).toBeVisible();
+  await chooseSelect(page, "gallery-album", "Annual Day 2026");
+
+  await expect(page.getByRole("button", { name: "Clear album search" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Annual Day Video" })).toBeVisible();
+  await page.getByRole("button", { name: "Clear album search" }).click();
+  await expect(page.getByRole("button", { name: "Clear album search" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open Annual Day Photos" })).toBeVisible();
+});
+
+test("album exit stays available when album details fail", async ({ page }) => {
+  const missingAlbum = {
+    ...ALBUMS[0],
+    album_id: 999,
+    title: "Archived Album",
+    cover_url: null,
+  };
+  await installApiFixtures(page, {
+    albums: [missingAlbum],
+    albumChoices: [],
+    media: [{
+      ...MEDIA[0],
+      media_id: 9,
+      title: "Archived Album Photos",
+      album_id: 999,
+      album_title: "Archived Album",
+    }],
+  });
+  await page.goto("/parent/gallery");
+
+  await page.getByRole("tab", { name: "Albums" }).click();
+  await page.getByRole("button", { name: "Open album Archived Album" }).click();
+  await expect(page.getByRole("button", { name: "Back to gallery" })).toBeVisible();
+  await expect(page.getByText("Album details are unavailable right now.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open Archived Album Photos" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Back to gallery" }).click();
+  await expect(page.locator("#gallery-search")).toBeVisible();
+});
+
+test("activity page clamps when the final page becomes empty", async ({ page }) => {
+  let shrinkPages = false;
+  const requests = await installApiFixtures(page, {
+    activityHandler: (url, studentId) => {
+      const requestedPage = Number(url.searchParams.get("page") || 1);
+      const lastItem = {
+        ...ACTIVITIES[0],
+        media: { ...MEDIA[0], media_id: 12, title: "Last activity" },
+      };
+      const items = requestedPage === 2 ? [lastItem] : ACTIVITIES;
+      return {
+        items: studentId === CHILDREN[0].student_id && !(shrinkPages && requestedPage > 1) ? items : [],
+        total: shrinkPages ? 12 : 13,
+        page: requestedPage,
+        page_size: 12,
+        total_pages: shrinkPages ? 1 : 2,
+      };
+    },
+  });
+  const latestPage = () => requests
+    .filter((entry) => entry.path.includes("/children/10/activities"))
+    .at(-1)?.query.page;
+
+  await page.goto("/parent/gallery");
+  await page.getByRole("tab", { name: "My child's activities" }).click();
+  await expect(page.getByRole("button", { name: "Next page" })).toBeVisible();
+  await page.getByRole("button", { name: "2", exact: true }).click();
+  await expect.poll(latestPage).toBe("2");
+
+  shrinkPages = true;
+  await page.getByRole("button", { name: "Refresh gallery" }).click();
+  await expect.poll(latestPage).toBe("1");
 });
 
 test("gallery renders at desktop and mobile widths without errors", async ({ page }) => {

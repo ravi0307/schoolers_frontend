@@ -204,7 +204,12 @@ export function MediaDetailsDrawer({
 export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
   const [reason, setReason] = useState(REPORT_REASONS[0].value);
   const [description, setDescription] = useState("");
-  const reportSource = media?.thumbnail_url || media?.preview_url;
+  // A video's preview URL points at the player, not at an image. Only use a
+  // signed photo URL here; videos fall back to the icon unless they have a
+  // real poster/thumbnail.
+  const reportSource = media?.media_kind === "video"
+    ? media?.thumbnail_url
+    : (media?.thumbnail_url || media?.preview_url);
 
   useEffect(() => {
     setReason(REPORT_REASONS[0].value);
@@ -239,7 +244,11 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
             {reportSource ? (
               <img src={reportSource} alt="" />
             ) : (
-              <span className={styles.reportThumbFallback}>
+              <span
+                className={styles.reportThumbFallback}
+                role="img"
+                aria-label="Report preview unavailable"
+              >
                 <Images size={20} aria-hidden="true" />
               </span>
             )}
