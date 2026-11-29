@@ -123,6 +123,18 @@ export function TeacherProvider({ children }) {
     return classTeacherClassIds.some((id) => String(id) === String(classId));
   }
 
+  // Read scope is deliberately broader than class monitoring: a subject teacher
+  // may open the directory for a class they teach without gaining the class
+  // teacher's monitoring workflow. The server remains the source of truth.
+  function canReadClassStudents(classId) {
+    if (classId == null) return false;
+    return classIds.some((id) => String(id) === String(classId));
+  }
+
+  function canBrowseStudents() {
+    return classIds.length > 0;
+  }
+
   function canTeachSubject(classId, subjectId) {
     if (classId == null || subjectId == null) return false;
     const matches = (row) =>
@@ -147,6 +159,8 @@ export function TeacherProvider({ children }) {
         staffId: responsibilities.staff_id || user?.linkedPersonId || null,
         isClassTeacher,
         canMonitorClass,
+        canReadClassStudents,
+        canBrowseStudents,
         canTeachSubject,
         canMarkAttendance: canTeachSubject,
         hasPermission,

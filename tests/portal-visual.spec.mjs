@@ -33,6 +33,9 @@ const screens = [
   { role: "staff", path: "/staff/report" },
   { role: "staff", path: "/staff/profile" },
   { role: "teacher", path: "/teacher/dashboard" },
+  { role: "teacher", path: "/teacher/classes" },
+  { role: "teacher", path: "/teacher/students" },
+  { role: "teacher", path: "/teacher/students/10" },
   { role: "teacher", path: "/teacher/attendance" },
   { role: "teacher", path: "/teacher/marks" },
   { role: "teacher", path: "/teacher/timetable" },
@@ -59,6 +62,20 @@ async function installApiFixtures(context, role) {
     const url = new URL(route.request().url());
     const pathname = url.pathname;
     let body = [];
+
+    // Parent dashboard endpoints
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    const shiftIso = (days) => {
+      const date = new Date(today);
+      date.setDate(date.getDate() + days);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
+    const tripIso = (days) => {
+      const date = new Date(TRIP_FIXTURE_DATE);
+      date.setDate(date.getDate() + days);
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    };
 
     if (pathname.endsWith("/auth/me")) {
       body = {
@@ -87,26 +104,70 @@ async function installApiFixtures(context, role) {
       }];
     } else if (pathname.endsWith("/teachers/2/load")) {
       body = [{ class_id: 1, subject_id: 1, teacher_id: 2, is_class_teacher: true }];
+    } else if (pathname.endsWith("/teachers/me/responsibilities")) {
+      body = {
+        staff_id: 2,
+        class_teacher_classes: [
+          { class_id: 1, class_name: "Grade 6", academic_year_id: 1 },
+        ],
+        subject_assignments: [
+          { class_id: 2, subject_id: 1, subject_name: "Mathematics", academic_year_id: 1 },
+          { class_id: 1, subject_id: 2, subject_name: "Science", academic_year_id: 1 },
+        ],
+        permissions: [],
+      };
+    } else if (pathname.endsWith("/reports/teachers/me/dashboard")) {
+      const classFixtures = [
+        { class_id: 1, class_name: "Grade 6", is_class_teacher: true, student_count: 32, subjects: [{ subject_id: 2, subject_name: "Science" }], attendance: { marked: 30, present: 27, absent: 2, leave: 1, percent: 90 } },
+        { class_id: 2, class_name: "Grade 7", is_class_teacher: false, student_count: 28, subjects: [{ subject_id: 1, subject_name: "Mathematics" }], attendance: { marked: 26, present: 22, absent: 3, leave: 1, percent: 84.62 } },
+      ];
+      body = {
+        staff_id: 2,
+        name: "Sam teacher",
+        role_title: "Teacher",
+        marking_system: "marks",
+        today: iso,
+        classes: classFixtures,
+        timetable: { date: iso, day_of_week: "Monday", periods: [] },
+        pending_attendance: { count: 0, items: [] },
+        pending_marks: { count: 0, items: [] },
+        class_insights: [],
+        subject_insights: [],
+        leave_visibility: [],
+        upcoming_activities: [],
+        recent_broadcasts: [],
+      };
+    } else if (pathname.endsWith("/teacher/me/students")) {
+      body = {
+        students: [
+          { student_id: 10, school_id: 1, class_id: 1, class_name: "Grade 6", admission_no: "BHA-010", roll_number: "10", name: "Aarav Sharma", date_of_birth: "2014-05-10", gender: "M", photo_url: null, present_today: true, attendance_status: "present", is_active: true },
+          { student_id: 11, school_id: 1, class_id: 2, class_name: "Grade 7", admission_no: "BHA-011", roll_number: "7", name: "Riya Verma", date_of_birth: "2013-08-21", gender: "F", photo_url: null, present_today: false, attendance_status: "absent", is_active: true },
+        ],
+        total: 2,
+        page: 1,
+        page_size: 25,
+        summary: { my_classes: 2, total_students: 60, average_attendance: 87.3, class_average: null },
+      };
+    } else if (/^\/api\/v1\/teacher\/me\/students\/\d+$/.test(pathname)) {
+      body = {
+        student_id: 10, school_id: 1, class_id: 1, class_name: "Grade 6",
+        admission_no: "BHA-010", roll_number: "10", name: "Aarav Sharma",
+        date_of_birth: "2014-05-10", gender: "M", photo_url: null,
+        present_today: true, attendance_status: "present", is_active: true,
+        class_teacher_name: "Meera Nair",
+        academic_year_id: 1, academic_year_name: "2026 – 2027",
+        subjects: [
+          { subject_id: 2, subject_name: "Science", ownership: "teaches" },
+          { subject_id: 1, subject_name: "Mathematics", ownership: "read_only" },
+        ],
+        attendance: { percent: 90, present: 27, absent: 2, leave: 1, total_marked: 30, date_from: iso, date_to: iso },
+      };
     } else if (pathname.endsWith("/reports/staff/me")) {
       body = {
         attendance: { marked_days: 0, present: 0, absent: 0 },
         salary: { window_size: 0, window: [], records: [] },
       };
     }
-
-    // Parent dashboard endpoints
-    const today = new Date();
-    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    const shiftIso = (days) => {
-      const date = new Date(today);
-      date.setDate(date.getDate() + days);
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    };
-    const tripIso = (days) => {
-      const date = new Date(TRIP_FIXTURE_DATE);
-      date.setDate(date.getDate() + days);
-      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-    };
 
     if (pathname.includes("/timetable/class/1/day")) {
       body = {
@@ -119,6 +180,11 @@ async function installApiFixtures(context, role) {
           { entry_id: 3, period_id: 3, subject_id: 3, period_start_time: "10:40:00", period_end_time: "11:20:00" },
         ],
       };
+    } else if (pathname.endsWith("/classes")) {
+      body = [
+        { class_id: 1, name: "Grade 6", is_active: true },
+        { class_id: 2, name: "Grade 7", is_active: true },
+      ];
     } else if (pathname.endsWith("/subjects")) {
       body = [
         { subject_id: 1, name: "Mathematics", is_active: true },
@@ -433,6 +499,34 @@ for (const screen of screens) {
     await context.close();
   });
 }
+
+test("teacher student row opens a deep-linkable read-only profile drawer", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  await authenticate(context, "teacher");
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", (error) => pageErrors.push(error.message));
+
+  await page.goto(`${baseURL}/teacher/students`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Student Directory" })).toBeVisible();
+  await page.getByRole("button", { name: "Aarav Sharma", exact: true }).click();
+
+  await expect(page).toHaveURL(/\/teacher\/students\/10$/);
+  const drawer = page.getByRole("dialog", { name: "Aarav Sharma" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByText("Meera Nair")).toBeVisible();
+  await expect(drawer.getByText("Science")).toBeVisible();
+
+  await page.getByRole("button", { name: "Close student profile" }).click();
+  await expect(page).toHaveURL(/\/teacher\/students$/);
+  await expect(drawer).toHaveCount(0);
+
+  await page.goto(`${baseURL}/teacher/students/10`, { waitUntil: "networkidle" });
+  await expect(page.getByRole("dialog", { name: "Aarav Sharma" })).toBeVisible();
+  assert.deepEqual(pageErrors, []);
+
+  await context.close();
+});
 
 test("parent trip history renders recorded journeys and reuses the Leave details drawer", async ({ browser, baseURL }) => {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });

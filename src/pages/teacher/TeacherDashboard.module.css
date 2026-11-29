@@ -2,18 +2,18 @@
    Every number rendered by the page comes from /reports/teachers/me/dashboard;
    this file only supplies the visual system. */
 .dashboard {
-  --td-teal: #0d7d78;
+  --td-teal: #0a6b67;
   --td-teal-soft: #e4f5f3;
   --td-navy: #102f3f;
-  --td-muted: #617a89;
+  --td-muted: #4f6675;
   --td-line: #e3ebf0;
   --td-blue: #2563eb;
   --td-blue-soft: #eaf1ff;
-  --td-green: #1f9d63;
+  --td-green: #15803d;
   --td-green-soft: #e9f9f0;
   --td-purple: #7c3aed;
   --td-purple-soft: #f2ecff;
-  --td-orange: #ea580c;
+  --td-orange: #c2410c;
   --td-orange-soft: #fff2e8;
   display: flex;
   width: 100%;

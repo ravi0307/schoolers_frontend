@@ -47,6 +47,8 @@ import SubjectWorkspace from "./pages/teacher/SubjectWorkspace";
 import TeacherAttendanceWorkspace from "./pages/teacher/TeacherAttendanceWorkspace";
 import TeacherMarksWorkspace from "./pages/teacher/TeacherMarksWorkspace";
 import TeacherNotifications from "./pages/teacher/TeacherNotifications";
+import TeacherClasses from "./pages/teacher/TeacherClasses";
+import StudentDirectory from "./pages/teacher/StudentDirectory";
 
 import StaffBroadcast from "./pages/staff/StaffBroadcast";
 import StaffGallery from "./pages/staff/StaffGallery";
@@ -166,7 +168,10 @@ export default function App() {
             >
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="workspace" element={<TeacherWorkspace />} />
+              <Route path="classes" element={<TeacherClasses />} />
               <Route path="classes/:classId" element={<ClassWorkspace />} />
+              <Route path="students" element={<StudentDirectory />} />
+              <Route path="students/:studentId" element={<StudentDirectory />} />
               <Route path="subjects/:classId/:subjectId" element={<SubjectWorkspace />} />
               <Route path="academics/attendance" element={<TeacherAttendanceWorkspace />} />
               <Route path="academics/marks" element={<TeacherMarksWorkspace />} />

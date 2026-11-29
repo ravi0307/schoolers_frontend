@@ -530,7 +530,7 @@ export default function TeacherDashboard() {
                   label="My classes"
                   value={classes.length}
                   hint={`${classTeacherCount} as class teacher`}
-                  to="/teacher/workspace"
+                  to="/teacher/classes"
                   tone="blue"
                 />
                 <KpiCard
@@ -590,7 +590,7 @@ export default function TeacherDashboard() {
                   <QuickAction to="/teacher/timetable" icon={CalendarDays}>
                     View Timetable
                   </QuickAction>
-                  <QuickAction to="/teacher/workspace" icon={ClipboardList}>
+                  <QuickAction to="/teacher/classes" icon={ClipboardList}>
                     My Classes
                   </QuickAction>
                   <QuickAction to="/teacher/broadcast" icon={Megaphone}>
@@ -657,7 +657,12 @@ export default function TeacherDashboard() {
                 <Panel
                   title="My classes"
                   subtitle="Only classes you coordinate or teach"
-                  action={<PanelLink to="/teacher/workspace">View All</PanelLink>}
+                  action={
+                    <div className={styles.panelActions}>
+                      <PanelLink to="/teacher/classes">My classes</PanelLink>
+                      <PanelLink to="/teacher/students">Students</PanelLink>
+                    </div>
+                  }
                 >
                   {classes.length ? (
                     <div className={styles.classGrid}>

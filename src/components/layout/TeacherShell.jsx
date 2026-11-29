@@ -7,8 +7,10 @@ import {
   Image,
   LayoutDashboard,
   Megaphone,
+  School,
   Trophy,
   UserRoundCheck,
+  UsersRound,
 } from "lucide-react";
 import WebLayout from "../layout/WebLayout";
 import { useApi } from "../../hooks/useApi";
@@ -20,6 +22,14 @@ const NAV = [
     items: [
       { to: "/teacher/dashboard", icon: LayoutDashboard, label: "Dashboard" },
       { to: "/teacher/workspace", icon: ClipboardList, label: "Workspace" },
+      {
+        label: "My Classes & Students",
+        icon: UsersRound,
+        items: [
+          { to: "/teacher/classes", icon: School, label: "My Classes" },
+          { to: "/teacher/students", icon: UsersRound, label: "Student Directory" },
+        ],
+      },
       { to: "/teacher/timetable", icon: CalendarDays, label: "Timetable" },
     ],
   },

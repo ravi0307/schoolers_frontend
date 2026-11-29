@@ -373,3 +373,82 @@ test("teacher portal helpers normalise legacy array responses and ids", () => {
   assert.equal(sameId(null, 1), false);
   assert.match(todayIso(), /^\d{4}-\d{2}-\d{2}$/);
 });
+
+test("class and student screens use the JWT-scoped teacher APIs", () => {
+  assertContains("src/api/people.js", [
+    /teacherStudentsPage = \(params\) =>/,
+    /client\.get\("\/teacher\/me\/students"/,
+    /teacherStudentDetail = \(studentId, params\) =>/,
+    /client\.get\(`\/teacher\/me\/students\/\$\{studentId\}`/,
+  ]);
+  assertContains("src/App.jsx", [
+    /import TeacherClasses from "\.\/pages\/teacher\/TeacherClasses"/,
+    /import StudentDirectory from "\.\/pages\/teacher\/StudentDirectory"/,
+    /<Route path="classes" element=\{<TeacherClasses \/>\} \/>/,
+    /<Route path="students" element=\{<StudentDirectory \/>\} \/>/,
+    /<Route path="students\/:studentId" element=\{<StudentDirectory \/>\} \/>/,
+  ]);
+  assertContains("src/pages/teacher/TeacherClasses.jsx", [
+    /reportsApi\.teacherDashboard\(\)/,
+    /\/teacher\/students\?class_id=\$\{item\.class_id\}/,
+    /clearOnChange: true/,
+  ]);
+  assertContains("src/pages/teacher/StudentDirectory.jsx", [
+    /peopleApi\.teacherStudentsPage\(query\)/,
+    /peopleApi\.teacherStudentDetail\(studentId\)/,
+    /attendance_category/,
+    /clearOnChange: true/,
+    /clearOnError: true/,
+  ]);
+});
+
+test("student profile is a deep-linkable teacher-safe drawer", () => {
+  assertContains("src/pages/teacher/StudentDirectory.jsx", [
+    /const \{ studentId \} = useParams\(\)/,
+    /navigate\(`\/teacher\/students\/\$\{student.student_id\}\$\{location.search\}`\)/,
+    /navigate\(`\/teacher\/students\$\{location.search\}`/,
+    /<StudentProfileDrawer/,
+  ]);
+  assertContains("src/pages/teacher/StudentProfileDrawer.jsx", [
+    /import SideDrawer from "\.\.\/\.\.\/components\/ui\/SideDrawer"/,
+    /class_teacher_name/,
+    /academic_year_name/,
+    /subject\.ownership === "teaches"/,
+    /attendance\.total_marked/,
+  ]);
+  const sensitive = [
+    /parent/i,
+    /aadhaar/i,
+    /address/i,
+    /contact/i,
+    /certificate/i,
+    /documents?/i,
+    /message parent/i,
+    /export students/i,
+    /download csv/i,
+    /StudentViewDrawer/,
+  ];
+  assertOmits("src/pages/teacher/StudentDirectory.jsx", sensitive);
+  assertOmits("src/pages/teacher/StudentProfileDrawer.jsx", sensitive);
+});
+
+test("student read scope is broader than class monitoring but explicit", () => {
+  assertContains("src/context/TeacherContext.jsx", [
+    /function canMonitorClass\(classId\)/,
+    /function canReadClassStudents\(classId\)/,
+    /function canBrowseStudents\(\)/,
+    /canReadClassStudents,/,
+    /canBrowseStudents,/,
+  ]);
+  assertContains("src/components/layout/TeacherShell.jsx", [
+    /label: "My Classes & Students"/,
+    /to: "\/teacher\/classes"/,
+    /to: "\/teacher\/students"/,
+    /badge: unreadCount \|\| undefined/,
+  ]);
+  assertContains("src/pages/teacher/TeacherDashboard.jsx", [
+    /to="\/teacher\/classes"/,
+    /<PanelLink to="\/teacher\/students">Students<\/PanelLink>/,
+    /item\.is_class_teacher \? `\/teacher\/classes\/\$\{item\.class_id\}` : "\/teacher\/workspace"/,
+  ]);
+});
