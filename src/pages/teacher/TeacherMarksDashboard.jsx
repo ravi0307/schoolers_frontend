@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { Calendar, Edit, FileText, Send, ShieldCheck, RefreshCw } from "lucide-react";
 import TeacherShell from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Tabs from "../../components/ui/Tabs";
@@ -39,15 +40,22 @@ const TABS = [
 ];
 
 const EMPTY_FILTERS = { year: "", period: "", type: "", class: "", subject: "", status: "" };
+const KPI_ICONS = {
+  upcoming: Calendar,
+  pending_marks: Edit,
+  drafts: FileText,
+  submitted: Send,
+  published: ShieldCheck,
+  pending_corrections: RefreshCw,
+};
+
 const SUMMARY_CARDS = [
-  ["total_examinations", "Total Examinations"],
-  ["upcoming", "Upcoming"],
-  ["active", "Active"],
-  ["pending_marks", "Pending Marks"],
-  ["drafts", "Drafts"],
-  ["submitted", "Submitted"],
-  ["published", "Published"],
-  ["pending_corrections", "Pending Corrections"],
+  { key: "upcoming", label: "Upcoming Exams", tone: "info" },
+  { key: "pending_marks", label: "Pending Marks", tone: "warn" },
+  { key: "drafts", label: "Draft", tone: "info" },
+  { key: "submitted", label: "Submitted", tone: "success" },
+  { key: "published", label: "Published", tone: "success" },
+  { key: "pending_corrections", label: "Correction Requests", tone: "danger" },
 ];
 
 const display = (value, fallback = "—") => (value == null || value === "" ? fallback : String(value));
@@ -59,6 +67,15 @@ function workflowTone(status) {
   if (key === "published") return "ok";
   if (key === "submitted" || key === "locked") return "info";
   if (key === "draft") return "warn";
+  return "mute";
+}
+
+function statusPillTone(status) {
+  const key = String(status || "").toLowerCase();
+  if (key === "published" || key === "submitted") return "ok";
+  if (key === "draft") return "warn";
+  if (key === "upcoming") return "info";
+  if (key === "correction request" || key === "correction_request") return "danger";
   return "mute";
 }
 
@@ -418,13 +435,45 @@ export default function TeacherMarksDashboard() {
                   <td>{display(row.class_name)}</td>
                   <td>{display(row.subject_name)}</td>
                   <td className={styles.nowrap}>{row.exam_date ? formatDate(row.exam_date) : "—"}</td>
-                  <td><Pill tone={workflowTone(row.workflow_status)}>{display(row.workflow_status)}</Pill></td>
+                  <td>
+                    <Pill tone={statusPillTone(row.workflow_status)}>
+                      {display(row.workflow_status)}
+                    </Pill>
+                  </td>
                   <td>
                     {compact ? (
                       <button type="button" className="btn primary sm" onClick={() => openSession(row)}>
                         {sessionAction(row)}
                       </button>
-                    ) : renderAction(row, true)}
+                    ) : (
+                      <div className={styles.toolbar}>
+                        <button
+                          type="button"
+                          className="btn primary sm"
+                          onClick={() => {
+                            setDetailExam(null);
+                            openSession(row);
+                          }}
+                        >
+                          {sessionAction(row)}
+                        </button>
+                        {Number(row.pending_corrections) > 0 && (
+                          <button
+                            type="button"
+                            className="btn ghost sm"
+                            onClick={() => {
+                              setDetailExam(null);
+                              setActiveTab("corrections");
+                            }}
+                          >
+                            View Corrections
+                          </button>
+                        )}
+                        <button type="button" className="btn ghost sm" aria-label="More actions">
+                          ⋮
+                        </button>
+                      </div>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -440,12 +489,20 @@ export default function TeacherMarksDashboard() {
     return (
       <div className={styles.tabPanel}>
         <section className={styles.kpiGridWide} aria-label="Examination summary">
-          {SUMMARY_CARDS.map(([key, label]) => (
-            <article key={key} className={`${styles.kpiCard} ${styles.kpiAccent}`}>
-              <span className={styles.kpiLabel}>{label}</span>
-              <strong className={styles.kpiValue}>{count(summary?.[key])}</strong>
-            </article>
-          ))}
+          {SUMMARY_CARDS.map(({ key, label, tone }) => {
+            const Icon = KPI_ICONS[key] || Calendar;
+            return (
+              <article key={key} className={`${styles.kpiCard} ${styles.kpiAccent}`}>
+                <span className={styles.kpiChip}>
+                  <Icon size={18} strokeWidth={2} />
+                </span>
+                <span className={styles.kpiLabel}>{label}</span>
+                <strong className={styles.kpiValue} data-tone={tone}>
+                  {count(summary?.[key])}
+                </strong>
+              </article>
+            );
+          })}
         </section>
         {renderFilters()}
         <section className={styles.panel}>

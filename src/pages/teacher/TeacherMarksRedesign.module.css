@@ -1,7 +1,6 @@
 /* Shared styling for the teacher Marks & Examinations workspace.
    The shell supplies the dark teal sidebar and navy header; this workspace
    stays light with teal/cyan accents and never hard-codes a palette. */
-
 .page {
   display: flex;
   flex-direction: column;
@@ -24,6 +23,7 @@
   color: var(--color-primary-dark);
 }
 
+/* Button styles */
 .page :global(.btn.ghost) {
   background: var(--color-surface-raised);
   border-color: var(--color-primary-light);
@@ -41,6 +41,7 @@
   color: var(--color-text-on-dark);
 }
 
+/* Focus states */
 .page :global(button:focus-visible),
 .page :global(select:focus-visible),
 .page :global(input:focus-visible),
@@ -48,12 +49,11 @@
   outline-color: var(--color-focus);
 }
 
+/* Tabs */
 .tabs {
   margin-bottom: var(--space-2);
 }
 
-/* Segmented tabs mirror the mockup while keeping the shared accessible Tabs
-   component and its role-based keyboard behaviour. */
 .tabs :global([role="tablist"]) {
   display: flex;
   flex-wrap: nowrap;
@@ -80,18 +80,19 @@
   transition: background var(--transition-fast), color var(--transition-fast);
 }
 
-.tabs :global([role="tablist"]) :global([role="tab"][aria-selected="true"]) {
+.tabs :global([role="tab"][aria-selected="true"]) {
   background: var(--color-primary);
   border-color: var(--color-primary);
   color: var(--color-text-on-dark);
   box-shadow: var(--shadow-sm);
 }
 
-.tabs :global([role="tablist"]) :global([role="tab"]:hover:not([aria-selected="true"])) {
+.tabs :global([role="tab"]:hover:not([aria-selected="true"])) {
   background: var(--color-info-light);
   color: var(--color-primary-dark);
 }
 
+/* Panel */
 .tabs :global([role="tabpanel"]) {
   padding-top: var(--space-4);
 }
@@ -139,6 +140,7 @@
   font-weight: var(--font-weight-semibold);
 }
 
+/* KPI Grid */
 .kpiGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -147,7 +149,7 @@
 
 .kpiGridWide {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: var(--space-3);
 }
 
@@ -155,84 +157,90 @@
    positional rather than data-driven, so no server value is reinterpreted. */
 .kpiCard {
   --kpi-surface: var(--color-info-light);
-  --kpi-chip: var(--color-primary);
-  --kpi-chip-ink: var(--color-text-on-dark);
+  --kpi-chip-bg: var(--color-neutral-0);
+  --kpi-chip-ink: var(--color-primary);
   --kpi-ink: var(--color-primary-dark);
 
-  position: relative;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-3);
   min-height: 5.25rem;
   min-width: 0;
-  padding: var(--space-3) var(--space-3) var(--space-3) calc(var(--space-4) + 2.5rem);
+  padding: var(--space-3) var(--space-4);
   background: var(--kpi-surface);
   border: var(--border-width-thin) solid var(--color-primary-light);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
-  overflow: hidden;
 }
 
-.kpiCard::before {
-  content: "";
-  position: absolute;
-  left: var(--space-3);
-  top: 50%;
-  width: 2.5rem;
-  height: 2.5rem;
+.kpiChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: var(--radius-md);
-  background: var(--kpi-chip);
-  transform: translateY(-50%);
+  background: var(--kpi-chip-bg);
+  color: var(--kpi-chip-ink);
+  box-shadow: var(--shadow-sm);
 }
 
-.kpiCard::after {
-  content: "";
-  position: absolute;
-  left: calc(var(--space-3) + 0.75rem);
-  top: 50%;
-  width: 1rem;
-  height: 1rem;
-  border: 2px solid var(--kpi-chip-ink);
-  border-radius: var(--radius-full);
-  opacity: 0.75;
-  transform: translateY(-50%);
+.kpiBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
 }
 
-.kpiCard:nth-child(5n + 2) {
-  --kpi-surface: var(--color-success-light);
-  --kpi-chip: var(--color-success);
-  --kpi-ink: var(--color-success-dark);
+/* Specific pastel palette matching the mockup's six tiles. */
+.kpiCard:nth-child(1) {
+  --kpi-surface: #e8f1f8;
+  --kpi-chip-bg: #ffffff;
+  --kpi-chip-ink: #2f6f92;
+  --kpi-ink: #1c5573;
 }
 
-.kpiCard:nth-child(5n + 3) {
-  --kpi-surface: var(--color-warning-surface);
-  --kpi-chip: var(--color-warning);
-  --kpi-ink: var(--color-warning-text);
+.kpiCard:nth-child(2) {
+  --kpi-surface: #fdf3d9;
+  --kpi-chip-bg: #ffffff;
+  --kpi-chip-ink: #b9821c;
+  --kpi-ink: #a9761a;
 }
 
-.kpiCard:nth-child(5n + 4) {
-  --kpi-surface: var(--color-error-light);
-  --kpi-chip: var(--color-danger);
-  --kpi-ink: var(--color-error-dark);
+.kpiCard:nth-child(3) {
+  --kpi-surface: #eee9fb;
+  --kpi-chip-bg: #ffffff;
+  --kpi-chip-ink: #6b4bc4;
+  --kpi-ink: #5b3fb0;
 }
 
-.kpiCard:nth-child(5n + 5) {
-  --kpi-surface: var(--color-neutral-100);
-  --kpi-chip: var(--color-secondary);
-  --kpi-ink: var(--color-secondary);
+.kpiCard:nth-child(4) {
+  --kpi-surface: #e3f6e8;
+  --kpi-chip-bg: #ffffff;
+  --kpi-chip-ink: #2f9e5b;
+  --kpi-ink: #238a4c;
 }
 
-.kpiAccent {
-  border-top: 3px solid var(--kpi-ink);
+.kpiCard:nth-child(5) {
+  --kpi-surface: #e2f5f2;
+  --kpi-chip-bg: #ffffff;
+  --kpi-chip-ink: #1f9e8f;
+  --kpi-ink: #178b7e;
+}
+
+.kpiCard:nth-child(6) {
+  --kpi-surface: #fde6e6;
+  --kpi-chip-bg: #ffffff;
+  --kpi-chip-ink: #d64545;
+  --kpi-ink: #c0392b;
 }
 
 .kpiLabel {
   color: var(--kpi-ink, var(--color-text-muted));
   font-size: var(--font-size-label);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-label);
-  text-transform: uppercase;
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
 }
 
 .kpiValue {
@@ -247,6 +255,7 @@
   font-size: var(--font-size-meta);
 }
 
+/* Filter Grid */
 .filterGrid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -254,6 +263,7 @@
   align-items: end;
 }
 
+/* Field styling */
 .field {
   display: flex;
   flex-direction: column;
@@ -300,6 +310,7 @@ button:focus-visible {
   resize: vertical;
 }
 
+/* Search row */
 .searchRow {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -308,6 +319,7 @@ button:focus-visible {
   margin-top: var(--space-3);
 }
 
+/* Toolbar */
 .toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -323,6 +335,7 @@ button:focus-visible {
   margin-top: var(--space-4);
 }
 
+/* Table styling */
 .tableScroll {
   width: 100%;
   overflow-x: auto;
@@ -621,11 +634,13 @@ button:focus-visible {
   padding: var(--space-1) var(--space-3);
 }
 
+/* Dense table */
 .denseTable th,
 .denseTable td {
   padding: var(--space-2);
 }
 
+/* Cell input and select */
 .cellInput,
 .cellSelect {
   height: 2.25rem;
@@ -633,6 +648,7 @@ button:focus-visible {
   font-size: var(--font-size-sm);
 }
 
+/* Import panel */
 .importPanel {
   display: grid;
   gap: var(--space-3);
@@ -643,6 +659,7 @@ button:focus-visible {
   font-size: var(--font-size-sm);
 }
 
+/* Preview grid */
 .previewGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -656,11 +673,13 @@ button:focus-visible {
   font-size: var(--font-size-sm);
 }
 
+/* Missing panel */
 .missingPanel {
   display: grid;
   gap: var(--space-3);
 }
 
+/* Read-only banner */
 .readOnlyBanner {
   display: flex;
   align-items: center;
@@ -684,6 +703,7 @@ button:focus-visible {
   box-shadow: 0 0 0 3px var(--color-neutral-0);
 }
 
+/* Responsive breakpoints */
 @media (max-width: 68rem) {
   .kpiGridWide { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .kpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
