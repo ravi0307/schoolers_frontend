@@ -1,5 +1,12 @@
 export const asArray = (value) => (Array.isArray(value) ? value : []);
 
+// The teacher dashboard only lists subjects the signed-in teacher actually
+// teaches in a class. A class-teacher-only class has an empty list, while a
+// teacher with both roles keeps their subjects here.
+export function hasTeachingAssignment(item) {
+  return asArray(item?.subjects).length > 0;
+}
+
 export function todayIso() {
   const now = new Date();
   const pad = (part) => String(part).padStart(2, "0");

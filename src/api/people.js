@@ -62,6 +62,13 @@ export const listStudents = async (params = {}) => {
   return students;
 };
 export const getStudentsSummary = (params) => client.get("/students/summary", { params }).then((r) => r.data);
+
+// Teacher-scoped directory. The server derives the teacher and school from the
+// JWT; no teacher or school id is accepted from the browser.
+export const teacherStudentsPage = (params) =>
+  client.get("/teacher/me/students", { params }).then((r) => r.data);
+export const teacherStudentDetail = (studentId, params) =>
+  client.get(`/teacher/me/students/${studentId}`, { params }).then((r) => r.data);
 export const createStudent = (data) => client.post("/students", data).then((r) => r.data);
 export const updateStudent = (id, data) => client.patch(`/students/${id}`, data).then((r) => r.data);
 export const deleteStudent = (id) => client.delete(`/students/${id}`);
