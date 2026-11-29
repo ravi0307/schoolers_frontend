@@ -1,5 +1,15 @@
-import { useEffect, useState } from "react";
-import { CalendarDays, Flag, Images, Video } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  CalendarDays,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Flag,
+  Images,
+  Maximize2,
+  ShieldCheck,
+  Video,
+} from "lucide-react";
 import Button from "../ui/Button";
 import SideDrawer from "../ui/SideDrawer";
 import { ErrorBanner, Spinner } from "../ui/Primitives";
@@ -13,59 +23,118 @@ function formatDate(value) {
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
 }
 
-function DetailPreview({ media }) {
+function durationLabel(seconds) {
+  const total = Number(seconds);
+  if (!Number.isFinite(total) || total <= 0) return "";
+  return `${Math.floor(total / 60)}:${String(Math.floor(total % 60)).padStart(2, "0")}`;
+}
+
+function DetailPreview({ media, position, onNavigate }) {
   // The detail view shows the full signed preview; the thumbnail is only a
   // fallback for rows that never received a preview URL.
   const source = media?.preview_url || media?.thumbnail_url;
   const [failed, setFailed] = useState(!source);
+  const stageRef = useRef(null);
+
   useEffect(() => {
     setFailed(!source);
   }, [source, media?.media_id]);
 
-  if (!source || failed) {
-    return (
-      <div className={styles.previewFallback}>
-        <Images size={34} aria-hidden="true" />
-        <span>Preview unavailable</span>
-      </div>
-    );
+  function toggleFullscreen() {
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.();
+    } else {
+      stageRef.current?.requestFullscreen?.();
+    }
   }
-  if (media.media_kind === "video") {
-    // Keep the player mounted on load errors: the poster still explains what
-    // the item is, and a short-lived signed URL can be refreshed by reopening.
-    return (
-      <video
-        className={styles.preview}
-        src={media.preview_url}
-        poster={media.thumbnail_url}
-        controls
-        preload="metadata"
-        aria-label={media.title}
-      />
-    );
-  }
+
   return (
-    <img
-      className={styles.preview}
-      src={source}
-      alt={media.title}
-      onError={() => setFailed(true)}
-    />
+    <div className={styles.previewStage} ref={stageRef}>
+      {!source || failed ? (
+        <div className={styles.previewFallback}>
+          <Images size={34} aria-hidden="true" />
+          <span>Preview unavailable</span>
+        </div>
+      ) : media.media_kind === "video" ? (
+        // Keep the player mounted on load errors: the poster still explains
+        // what the item is, and a short-lived signed URL can be refreshed by
+        // reopening.
+        <video
+          className={styles.preview}
+          src={source}
+          poster={media.thumbnail_url}
+          controls
+          preload="metadata"
+          aria-label={media.title}
+        />
+      ) : (
+        <img
+          className={styles.preview}
+          src={source}
+          alt={media.title}
+          onError={() => setFailed(true)}
+        />
+      )}
+      {position && (
+        <span className={styles.stagePosition} aria-label={`Media ${position}`}>
+          {position}
+        </span>
+      )}
+      {onNavigate && (
+        <>
+          <button
+            type="button"
+            className={`${styles.stageNav} ${styles.stagePrev}`}
+            onClick={() => onNavigate(-1)}
+            aria-label="Previous media"
+          >
+            <ChevronLeft size={20} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={`${styles.stageNav} ${styles.stageNext}`}
+            onClick={() => onNavigate(1)}
+            aria-label="Next media"
+          >
+            <ChevronRight size={20} aria-hidden="true" />
+          </button>
+        </>
+      )}
+      <button
+        type="button"
+        className={styles.stageFullscreen}
+        onClick={toggleFullscreen}
+        aria-label="View full screen"
+      >
+        <Maximize2 size={17} aria-hidden="true" />
+      </button>
+    </div>
   );
 }
 
-export function MediaDetailsDrawer({ media, loading, error, busy, onClose, onDownload, onReport }) {
+export function MediaDetailsDrawer({
+  media,
+  loading,
+  error,
+  busy,
+  schoolName,
+  position,
+  onNavigate,
+  onClose,
+  onDownload,
+  onReport,
+}) {
   const footer = (
     <>
-      <Button variant="outline" onClick={onClose}>Close</Button>
       {media?.allow_download && (
         <Button variant="primary" loading={busy} onClick={() => onDownload(media)}>
-          Download
+          <Camera size={16} aria-hidden="true" /> Download
         </Button>
       )}
       <Button variant="outline" onClick={() => onReport(media)}>
         <Flag size={16} aria-hidden="true" /> Report
       </Button>
+      <Button variant="ghost" onClick={onClose}>Close</Button>
     </>
   );
 
@@ -81,38 +150,50 @@ export function MediaDetailsDrawer({ media, loading, error, busy, onClose, onDow
       <ErrorBanner message={error} />
       {media && (
         <div className={styles.details}>
-          <DetailPreview media={media} />
-          {media.description && <p className={styles.description}>{media.description}</p>}
+          <DetailPreview media={media} position={position} onNavigate={onNavigate} />
+          <div className={styles.badges}>
+            <span className={styles.badge}>
+              {media.media_kind === "video" ? (
+                <Video size={14} aria-hidden="true" />
+              ) : (
+                <Camera size={14} aria-hidden="true" />
+              )}
+              {media.media_kind === "video" ? "Video" : "Photo"}
+            </span>
+            {media.album_title && (
+              <span className={styles.badge}><Images size={14} aria-hidden="true" /> {media.album_title}</span>
+            )}
+            {media.category_name && <span className={styles.badgeSoft}>{media.category_name}</span>}
+          </div>
           <dl className={styles.meta}>
             <div>
-              <dt>Album</dt>
-              <dd>{media.album_title || "School gallery"}</dd>
-            </div>
-            <div>
-              <dt>Category</dt>
-              <dd>{media.category_name || "General"}</dd>
-            </div>
-            {media.duration_seconds > 0 && (
-              <div>
-                <dt>Duration</dt>
-                <dd>
-                  {Math.floor(media.duration_seconds / 60)}:
-                  {String(media.duration_seconds % 60).padStart(2, "0")}
-                </dd>
-              </div>
-            )}
-            <div>
-              <dt>Event date</dt>
+              <dt><CalendarDays size={14} aria-hidden="true" /> Event date</dt>
               <dd>{formatDate(media.event_date)}</dd>
             </div>
             <div>
-              <dt>Shared on</dt>
+              <dt><CalendarDays size={14} aria-hidden="true" /> Shared on</dt>
               <dd>{formatDate(media.published_at)}</dd>
             </div>
+            {media.duration_seconds > 0 && (
+              <div>
+                <dt><Video size={14} aria-hidden="true" /> Duration</dt>
+                <dd>{durationLabel(media.duration_seconds)}</dd>
+              </div>
+            )}
+            <div>
+              <dt><ShieldCheck size={14} aria-hidden="true" /> School</dt>
+              <dd>{schoolName || "Your school"}</dd>
+            </div>
           </dl>
+          <section className={styles.descriptionBlock}>
+            <h3 className={styles.blockTitle}>Description</h3>
+            <p className={styles.description}>
+              {media.description || "No description was provided for this item."}
+            </p>
+          </section>
           <p className={styles.note}>
-            <CalendarDays size={15} aria-hidden="true" />
-            This media is published for parents by your school. Downloads are available only when the school allows them.
+            <ShieldCheck size={15} aria-hidden="true" />
+            Published for parents by your school. Downloads are available only when the school allows them.
           </p>
         </div>
       )}
@@ -123,6 +204,7 @@ export function MediaDetailsDrawer({ media, loading, error, busy, onClose, onDow
 export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
   const [reason, setReason] = useState(REPORT_REASONS[0].value);
   const [description, setDescription] = useState("");
+  const reportSource = media?.preview_url || media?.thumbnail_url;
 
   useEffect(() => {
     setReason(REPORT_REASONS[0].value);
@@ -152,8 +234,23 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
     >
       <ErrorBanner message={error} />
       <div className={styles.reportForm}>
+        {media && (
+          <div className={styles.reportTarget}>
+            {reportSource ? (
+              <img src={reportSource} alt="" />
+            ) : (
+              <span className={styles.reportThumbFallback}>
+                <Images size={20} aria-hidden="true" />
+              </span>
+            )}
+            <span>
+              <strong>{media.title}</strong>
+              <small>{media.album_title || "School gallery"}</small>
+            </span>
+          </div>
+        )}
         <label className={styles.field} htmlFor="gallery-report-reason">
-          <span>Reason</span>
+          <span>Report Reason</span>
           <select
             id="gallery-report-reason"
             className={styles.control}
@@ -166,7 +263,9 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
           </select>
         </label>
         <label className={styles.field} htmlFor="gallery-report-description">
-          <span>What should the school know? <em>(optional)</em></span>
+          <span>
+            Additional Details <em>(optional)</em>
+          </span>
           <textarea
             id="gallery-report-description"
             className={styles.textarea}
@@ -177,7 +276,11 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
             placeholder="Add a short explanation for the school"
           />
         </label>
-        <p className={styles.note}>Your report is sent privately to your school. It is not shown to other parents.</p>
+        <span className={styles.counter}>{description.length}/1000</span>
+        <p className={styles.note}>
+          <ShieldCheck size={15} aria-hidden="true" />
+          Your report is sent privately to your school. It is not shown to other parents.
+        </p>
       </div>
     </SideDrawer>
   );
