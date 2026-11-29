@@ -46,6 +46,11 @@ import ClassWorkspace from "./pages/teacher/ClassWorkspace";
 import SubjectWorkspace from "./pages/teacher/SubjectWorkspace";
 import TeacherAttendanceWorkspace from "./pages/teacher/TeacherAttendanceWorkspace";
 import TeacherMarksWorkspace from "./pages/teacher/TeacherMarksWorkspace";
+// The redesigned Marks & Examinations workspace replaces both legacy entry
+// screens on the visible routes; hidden aliases below keep old deep links to
+// the original components addressable without changing their behavior.
+import TeacherMarksDashboard from "./pages/teacher/TeacherMarksDashboard";
+import TeacherMarksEntry from "./pages/teacher/TeacherMarksEntry";
 import TeacherNotifications from "./pages/teacher/TeacherNotifications";
 import TeacherClasses from "./pages/teacher/TeacherClasses";
 import StudentDirectory from "./pages/teacher/StudentDirectory";
@@ -175,11 +180,14 @@ export default function App() {
               <Route path="students/:studentId" element={<StudentDirectory />} />
               <Route path="subjects/:classId/:subjectId" element={<SubjectWorkspace />} />
               <Route path="academics/attendance" element={<TeacherAttendanceWorkspace />} />
-              <Route path="academics/marks" element={<TeacherMarksWorkspace />} />
+              <Route path="academics/marks" element={<TeacherMarksDashboard />} />
+              <Route path="academics/marks/entry/:sessionId" element={<TeacherMarksEntry />} />
               <Route path="notifications" element={<TeacherNotifications />} />
               <Route path="dashboard" element={<TeacherDashboard />} />
               <Route path="attendance" element={<TeacherAttendance />} />
-              <Route path="marks" element={<TeacherMarks />} />
+              <Route path="marks" element={<TeacherMarksDashboard />} />
+              <Route path="legacy/marks" element={<TeacherMarks />} />
+              <Route path="legacy/marks-workspace" element={<TeacherMarksWorkspace />} />
               <Route path="timetable" element={<TeacherTimetable />} />
               <Route path="broadcast" element={<TeacherBroadcast />} />
               <Route path="gallery" element={<TeacherGallery />} />

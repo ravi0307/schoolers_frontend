@@ -3,6 +3,7 @@ import TeacherShell from "../../components/layout/TeacherShell";
 import ClassPicker from "../../components/ui/ClassPicker";
 import Select from "../../components/ui/Select";
 import { useTeacherContext } from "../../context/TeacherContext";
+import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
@@ -15,11 +16,15 @@ import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 const SESSION_STATUSES = ["present", "absent", "missing", "exempt"];
 
 export default function TeacherMarks() {
+  const { user } = useAuth();
   const { load, classIds, selectedClassId, setSelectedClassId, subjectsForSelectedClass, loading: loadLoading } =
     useTeacherContext();
   const toast = useToast();
   const [editing, setEditing] = useState(null); // {studentId, subjectId}
   const [scoreInput, setScoreInput] = useState("");
+  // Legacy term marks have no examination context, so the period name always
+  // comes from the school's configured academic periods — never a guess.
+  const [term, setTerm] = useState("");
   const [extraScores, setExtraScores] = useState({});
   // Session mode (Phase 6): examination-based entry alongside the legacy
   // term grid below. The legacy path is untouched.
@@ -34,10 +39,27 @@ export default function TeacherMarks() {
   );
 
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: years } = useApi(() => academicsApi.listAcademicYears(), []);
+  // Periods are year-scoped on the server; default to the school's active
+  // year so the legacy term picker still reflects configured periods.
+  const periodYearId = useMemo(() => {
+    const yearRows = Array.isArray(years) ? years : [];
+    return (yearRows.find((year) => year.is_active !== false) || yearRows[0])?.year_id ?? null;
+  }, [years]);
+  const { data: periods } = useApi(
+    () => (periodYearId != null
+      ? academicsApi.listAcademicPeriods(Number(periodYearId))
+      : Promise.resolve([])),
+    [periodYearId]
+  );
+  const termOptions = useMemo(
+    () => (Array.isArray(periods) ? periods : []).map((period) => period.name).filter(Boolean),
+    [periods]
+  );
 
   const { data: marks, error: marksError, refetch: refetchMarks } = useApi(
-    () => (selectedClassId ? marksApi.classMarks(selectedClassId, "Term 1") : Promise.resolve([])),
-    [selectedClassId]
+    () => (selectedClassId && term ? marksApi.classMarks(selectedClassId, term) : Promise.resolve([])),
+    [selectedClassId, term]
   );
 
   const subjectName = useMemo(() => {
@@ -53,6 +75,10 @@ export default function TeacherMarks() {
   }, [marks, extraScores]);
 
   async function save(studentId, subjectId) {
+    if (!term) {
+      toast("Choose an academic period before saving marks");
+      return;
+    }
     const raw = Number(scoreInput);
     if (scoreInput.trim() === "" || Number.isNaN(raw) || raw < 0 || raw > 100) {
       toast("Enter a score between 0 and 100");
@@ -60,7 +86,7 @@ export default function TeacherMarks() {
     }
     const score = Math.round(raw); // the API stores whole marks
     try {
-      await marksApi.upsertMark(studentId, subjectId, "Term 1", score);
+      await marksApi.upsertMark(studentId, subjectId, term, score);
       setExtraScores((prev) => ({ ...prev, [`${studentId}:${subjectId}`]: score }));
       toast("Marks updated");
       setEditing(null);
@@ -109,7 +135,7 @@ export default function TeacherMarks() {
     // Gate on the chosen session: fetching at exam selection 403s for exams
     // this teacher isn't in and shows a raw error instead of the empty state.
     () => (mode === "session" && activeSession
-      ? marksApi.examinationResults(examId, "entry")
+      ? marksApi.examinationResults(examId, "entry", user?.schoolId)
       : Promise.resolve(null)),
     [mode, activeSession?.session_id]
   );
@@ -305,6 +331,23 @@ export default function TeacherMarks() {
             </>
           )}
         </div>
+      )}
+
+      {mode === "term" && (
+        <div className="meta" style={{ margin: "8px 0" }}>
+          <label htmlFor="legacy-marks-period">Academic period</label>
+          <select
+            id="legacy-marks-period"
+            value={term}
+            onChange={(event) => { setEditing(null); setTerm(event.target.value); }}
+          >
+            <option value="">Select period</option>
+            {termOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </div>
+      )}
+      {mode === "term" && !term && (
+        <ErrorBanner message="Select an academic period to view legacy term marks." />
       )}
 
       {mode === "term" && loading && <Spinner />}

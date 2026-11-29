@@ -1,0 +1,868 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import TeacherShell from "../../components/layout/TeacherShell";
+import PageHeader from "../../components/ui/PageHeader";
+import DataTable from "../../components/ui/DataTable";
+import SideDrawer from "../../components/ui/SideDrawer";
+import Skeleton from "../../components/ui/Skeleton";
+import { ConfirmDialog, Empty, Pill } from "../../components/ui/Primitives";
+import { useApi } from "../../hooks/useApi";
+import { useToast } from "../../context/ToastContext";
+import { apiErrorMessage } from "../../api/client";
+import * as academicsApi from "../../api/academics";
+import * as marksApi from "../../api/marks";
+import {
+  asArray,
+  assessmentLabel,
+  canEnterSession,
+  downloadText,
+  examinationRows,
+  formatDate,
+  formatDateTime,
+  rosterCounters,
+  sameId,
+} from "../../utils/teacherPortal";
+import styles from "./TeacherMarksRedesign.module.css";
+
+// Assessment states are part of the marks workflow contract, not school data.
+// Academic values (years, periods, exam types, maxima, grade bands) are never
+// invented here — they all come from the session payload or its catalogs.
+const ASSESSMENT_STATUSES = ["present", "absent", "missing", "exempt"];
+
+const COUNTER_CARDS = [
+  ["total", "Students"],
+  ["entered", "Entered"],
+  ["missing", "Missing"],
+  ["absent", "Absent"],
+  ["exempt", "Exempt"],
+  ["passed", "Passed"],
+  ["failed", "Failed"],
+  ["average", "Average %"],
+  ["highest", "Highest %"],
+  ["lowest", "Lowest %"],
+];
+
+const display = (value) => (value == null || value === "" ? "—" : String(value));
+const shownCount = (value, suffix = "") => (value == null ? "—" : `${value}${suffix}`);
+const idOf = (value) => (value == null || value === "" ? null : Number(value));
+
+function workflowTone(status) {
+  const key = String(status || "").toLowerCase();
+  if (key === "published") return "ok";
+  if (key === "submitted" || key === "locked") return "info";
+  if (key === "draft") return "warn";
+  return "mute";
+}
+
+export default function TeacherMarksEntry() {
+  const { sessionId } = useParams();
+  const navigate = useNavigate();
+  const toast = useToast();
+
+  const [drafts, setDrafts] = useState({});
+  const [dirtyIds, setDirtyIds] = useState({});
+  const dirtyRef = useRef({});
+  const [savingIds, setSavingIds] = useState({});
+  const [savingAll, setSavingAll] = useState(false);
+  const [submitPrompt, setSubmitPrompt] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [correctionRow, setCorrectionRow] = useState(null);
+  const [correctionValue, setCorrectionValue] = useState("");
+  const [correctionStatus, setCorrectionStatus] = useState("present");
+  const [correctionReason, setCorrectionReason] = useState("");
+  const [savingCorrection, setSavingCorrection] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const entryInputRefs = useRef({});
+  const [importFile, setImportFile] = useState(null);
+  const [preview, setPreview] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [committing, setCommitting] = useState(false);
+  const [downloading, setDownloading] = useState("");
+
+  const {
+    data: examData,
+    loading: examsLoading,
+    error: examsError,
+    refetch: refetchExams,
+  } = useApi(() => marksApi.teacherExaminations(), []);
+  const {
+    data: roster,
+    loading: rosterLoading,
+    error: rosterError,
+    refetch: refetchRoster,
+  } = useApi(
+    () => (sessionId ? marksApi.sessionRoster(sessionId) : Promise.resolve(null)),
+    [sessionId],
+    { clearOnChange: true, clearOnError: true }
+  );
+
+  const sessionRow = useMemo(
+    () => examinationRows(examData).find((row) => sameId(row.session_id, sessionId)) || null,
+    [examData, sessionId]
+  );
+  const examination = useMemo(
+    () => asArray(examData?.examinations).find(
+      (exam) => asArray(exam.sessions).some((row) => sameId(row.session_id, sessionId))
+    ) || null,
+    [examData, sessionId]
+  );
+  const gradeMode = String(roster?.result_format || sessionRow?.result_format || "").toLowerCase() === "grade";
+  const gradeScaleId = roster?.grade_scale_id ?? sessionRow?.grade_scale_id ?? null;
+  const { data: gradeLevels } = useApi(
+    () => (gradeMode && gradeScaleId != null
+      ? academicsApi.listGradeLevels(gradeScaleId)
+      : Promise.resolve([])),
+    [gradeMode, gradeScaleId]
+  );
+  const gradeOptions = useMemo(
+    () => asArray(gradeLevels).map((row) => row.label).filter((label) => label != null && label !== ""),
+    [gradeLevels]
+  );
+
+  const canEdit = Boolean(sessionRow && canEnterSession(sessionRow));
+  const workflow = sessionRow?.workflow_status || roster?.students?.[0]?.workflow_status || "";
+  const counters = useMemo(() => rosterCounters(roster), [roster]);
+  const allStudents = useMemo(() => asArray(roster?.students), [roster]);
+  const students = useMemo(() => {
+    const query = studentSearch.trim().toLocaleLowerCase();
+    return allStudents.filter((row) => {
+      if (statusFilter && String(row.assessment_status ?? "").toLowerCase() !== statusFilter) return false;
+      if (!query) return true;
+      return [row.name, row.admission_no]
+        .some((value) => String(value ?? "").toLocaleLowerCase().includes(query));
+    });
+  }, [allStudents, studentSearch, statusFilter]);
+  const assessmentStatuses = useMemo(() => {
+    const values = new Set(ASSESSMENT_STATUSES);
+    for (const row of allStudents) {
+      if (row.assessment_status) values.add(String(row.assessment_status));
+    }
+    return [...values];
+  }, [allStudents]);
+  const missingRows = useMemo(
+    () => allStudents.filter((row) => String(row.status ?? row.assessment_status ?? "").toLowerCase() === "missing"),
+    [allStudents]
+  );
+  const dirtyCount = Object.keys(dirtyIds).length;
+  const previewInvalid = Number(preview?.summary?.invalid) || 0;
+  const previewValid = Boolean(preview?.batch_id) && previewInvalid === 0;
+
+  useEffect(() => {
+    dirtyRef.current = {};
+    setDrafts({});
+    setDirtyIds({});
+    setPreview(null);
+    setImportFile(null);
+    setCorrectionRow(null);
+  }, [sessionId]);
+
+  useEffect(() => {
+    if (roster == null) return;
+    setDrafts((previous) => {
+      const next = {};
+      for (const row of asArray(roster.students)) {
+        const key = row.student_id;
+        const serverValue = gradeMode ? row.grade ?? "" : row.score ?? "";
+        next[key] = {
+          status: row.assessment_status || "present",
+          value: dirtyRef.current[key] ? previous[key]?.value ?? serverValue : serverValue,
+        };
+      }
+      return next;
+    });
+  }, [roster, gradeMode]);
+
+  function markDirty(studentId, patch) {
+    const key = dirtyRef.current[studentId] ? drafts[studentId] || {} : {};
+    dirtyRef.current[studentId] = true;
+    setDrafts((previous) => ({ ...previous, [studentId]: { ...key, ...previous[studentId], ...patch } }));
+    setDirtyIds({ ...dirtyRef.current });
+  }
+
+  function clearDirty(studentId) {
+    delete dirtyRef.current[studentId];
+    setDirtyIds({ ...dirtyRef.current });
+  }
+
+  function clearAllDirty() {
+    dirtyRef.current = {};
+    setDirtyIds({});
+  }
+
+  function rowEditable(row) {
+    return canEdit && String(row.workflow_status || "draft").toLowerCase() === "draft" && !row.is_withheld;
+  }
+
+  // Keyboard grid: Enter saves the active row and moves to the next editable
+  // score; arrows move between rows. Tab keeps its native cell-to-cell order.
+  function handleEntryKey(event, row) {
+    if (!["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
+    const editable = students.filter((candidate) => rowEditable(candidate));
+    const index = editable.findIndex((candidate) => candidate.student_id === row.student_id);
+    if (index < 0) return;
+    event.preventDefault();
+    if (event.key === "Enter") {
+      const next = editable[index + 1];
+      if (next) entryInputRefs.current[next.student_id]?.focus();
+      void saveRow(row, true);
+      return;
+    }
+    const delta = event.key === "ArrowDown" ? 1 : -1;
+    const nextIndex = Math.max(0, Math.min(editable.length - 1, index + delta));
+    entryInputRefs.current[editable[nextIndex].student_id]?.focus();
+  }
+
+  function validateEntry(row, draft) {
+    const status = String(draft?.status || "present").toLowerCase();
+    if (status !== "present") return { assessment_status: status };
+    const value = draft?.value ?? "";
+    if (gradeMode) {
+      const gradeLabel = String(value).trim();
+      if (!gradeLabel) return { error: "Enter a grade from this examination's scale" };
+      return { assessment_status: status, grade_label: gradeLabel };
+    }
+    const raw = String(value).trim();
+    if (raw === "") return { error: "Enter a score" };
+    const score = Number(raw);
+    if (!Number.isInteger(score) || score < 0) return { error: "Enter a whole score of 0 or more" };
+    const max = Number(row.max_marks ?? roster?.max_marks);
+    if (Number.isFinite(max) && score > max) return { error: `Score cannot exceed ${max}` };
+    return { assessment_status: status, score };
+  }
+
+  async function saveRow(row, quiet = false) {
+    if (!rowEditable(row)) return false;
+    const draft = drafts[row.student_id] || { status: "present", value: "" };
+    const validated = validateEntry(row, draft);
+    if (validated.error) {
+      if (!quiet) toast(validated.error);
+      return false;
+    }
+    setSavingIds((previous) => ({ ...previous, [row.student_id]: true }));
+    try {
+      if (row.mark_id != null) {
+        await marksApi.updateSessionMark(row.mark_id, validated);
+      } else {
+        await marksApi.createSessionMark({
+          session_id: idOf(sessionId),
+          student_id: idOf(row.student_id),
+          subject_id: idOf(row.subject_id ?? roster?.subject_id ?? sessionRow?.subject_id),
+          ...validated,
+        });
+      }
+      clearDirty(row.student_id);
+      if (!quiet) toast("Draft saved");
+      await refetchRoster();
+      return true;
+    } catch (error) {
+      if (!quiet) toast(apiErrorMessage(error));
+      return false;
+    } finally {
+      setSavingIds((previous) => {
+        const next = { ...previous };
+        delete next[row.student_id];
+        return next;
+      });
+    }
+  }
+
+  async function saveAllDrafts() {
+    if (!canEdit || !dirtyCount || savingAll) return;
+    setSavingAll(true);
+    try {
+      for (const row of allStudents) {
+        if (!dirtyRef.current[row.student_id]) continue;
+        const saved = await saveRow(row, true);
+        if (!saved) {
+          toast("Fix the highlighted draft before saving all rows");
+          return;
+        }
+      }
+      toast("All drafts saved");
+      refetchExams();
+    } finally {
+      setSavingAll(false);
+    }
+  }
+
+  async function submitSession() {
+    setSubmitting(true);
+    setSubmitPrompt(false);
+    try {
+      const submitted = await marksApi.submitSessionMarks(sessionId);
+      const missing = asArray(submitted?.missing_student_ids);
+      clearAllDirty();
+      toast(missing.length
+        ? `Submitted · missing: ${missing.join(", ")}`
+        : "Marks submitted for review");
+      await Promise.all([refetchRoster(), refetchExams()]);
+    } catch (error) {
+      toast(apiErrorMessage(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function requestSubmit() {
+    if (!canEdit || submitting || savingAll) return;
+    if (dirtyCount) {
+      for (const row of allStudents) {
+        if (!dirtyRef.current[row.student_id]) continue;
+        const saved = await saveRow(row, true);
+        if (!saved) {
+          toast("Save or correct every edited row before submitting");
+          return;
+        }
+      }
+      refetchExams();
+    }
+    if (missingRows.length || Number(roster?.summary?.missing) > 0) {
+      setSubmitPrompt(true);
+      return;
+    }
+    await submitSession();
+  }
+
+  function openCorrection(row) {
+    setCorrectionRow(row);
+    setCorrectionValue(gradeMode ? row.grade ?? "" : row.score ?? "");
+    setCorrectionStatus(row.assessment_status || "present");
+    setCorrectionReason("");
+  }
+
+  async function submitCorrection(event) {
+    event.preventDefault();
+    if (!correctionRow?.mark_id || savingCorrection) return;
+    if (correctionReason.trim().length < 3) {
+      toast("Give a reason of at least 3 characters");
+      return;
+    }
+    const validated = validateEntry(correctionRow, {
+      status: correctionStatus,
+      value: correctionValue,
+    });
+    if (validated.error) {
+      toast(validated.error);
+      return;
+    }
+    setSavingCorrection(true);
+    try {
+      await marksApi.createMarkCorrectionRequest({
+        mark_id: correctionRow.mark_id,
+        ...validated,
+        reason: correctionReason.trim(),
+      });
+      toast("Correction request sent for review");
+      setCorrectionRow(null);
+      setCorrectionReason("");
+    } catch (error) {
+      toast(apiErrorMessage(error));
+    } finally {
+      setSavingCorrection(false);
+    }
+  }
+
+  async function downloadTemplate() {
+    setDownloading("template");
+    try {
+      const text = await marksApi.importTemplate(sessionId);
+      downloadText(`marks-session-${sessionId}.csv`, typeof text === "string" ? text : "");
+      toast("Template downloaded");
+    } catch (error) {
+      toast(apiErrorMessage(error));
+    } finally {
+      setDownloading("");
+    }
+  }
+
+  async function exportMarks() {
+    setDownloading("export");
+    try {
+      const text = await marksApi.exportSessionMarks(sessionId);
+      downloadText(`marks-session-${sessionId}.csv`, typeof text === "string" ? text : "");
+      toast("Marks exported");
+    } catch (error) {
+      toast(apiErrorMessage(error));
+    } finally {
+      setDownloading("");
+    }
+  }
+
+  async function previewUpload(event) {
+    event.preventDefault();
+    if (!importFile || !canEdit || previewing) return;
+    setPreviewing(true);
+    try {
+      const result = await marksApi.previewImport(sessionId, importFile);
+      setPreview(result || null);
+      if (Number(result?.summary?.invalid) > 0) {
+        toast("Preview contains invalid rows. Fix the file and preview again.");
+      }
+    } catch (error) {
+      setPreview(null);
+      toast(apiErrorMessage(error));
+    } finally {
+      setPreviewing(false);
+    }
+  }
+
+  async function commitPreview() {
+    if (!previewValid || committing) return;
+    setCommitting(true);
+    try {
+      const result = await marksApi.commitImport(preview.batch_id);
+      toast(`Import applied${result?.applied != null ? ` · ${result.applied} rows` : ""}`);
+      setPreview(null);
+      setImportFile(null);
+      await Promise.all([refetchRoster(), refetchExams()]);
+    } catch (error) {
+      toast(apiErrorMessage(error));
+    } finally {
+      setCommitting(false);
+    }
+  }
+
+  function renderMetadata() {
+    const items = [
+      ["Examination", examination?.name],
+      ["Type", examination?.exam_type || sessionRow?.exam_type],
+      ["Academic Year", examination?.academic_year || sessionRow?.academic_year],
+      ["Academic Period", examination?.academic_period || sessionRow?.academic_period],
+      ["Class", sessionRow?.class_name || roster?.class_id],
+      ["Subject", sessionRow?.subject_name || roster?.subject_id],
+      ["Exam Date", sessionRow?.exam_date ? formatDate(sessionRow.exam_date) : null],
+      ["Result Format", roster?.result_format || sessionRow?.result_format],
+      ["Maximum Marks", roster?.max_marks ?? sessionRow?.max_marks],
+      ["Last Saved", roster?.last_saved ? formatDateTime(roster.last_saved) : null],
+    ];
+    return (
+      <section className={styles.panel} aria-label="Examination session details">
+        <div className={styles.metaGrid}>
+          {items.map(([label, value]) => (
+            <div key={label} className={styles.detailItem}>
+              <span className={styles.detailLabel}>{label}</span>
+              <span className={styles.detailValue}>{display(value)}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+  }
+
+  function renderCounters() {
+    return (
+      <section className={styles.kpiGridWide} aria-label="Marks entry summary">
+        {COUNTER_CARDS.map(([key, label]) => (
+          <article key={key} className={`${styles.kpiCard} ${styles.kpiAccent}`}>
+            <span className={styles.kpiLabel}>{label}</span>
+            <strong className={styles.kpiValue}>
+              {shownCount(counters[key], key === "average" || key === "highest" || key === "lowest" ? "%" : "")}
+            </strong>
+          </article>
+        ))}
+      </section>
+    );
+  }
+
+  function renderRoster() {
+    if (rosterLoading || examsLoading) return <Skeleton lines={8} label="Loading marks roster" />;
+    if (rosterError || examsError) {
+      return (
+        <div className={styles.errorBlock} role="alert">
+          <span>{rosterError || examsError}</span>
+          <button type="button" className="btn ghost sm" onClick={() => { refetchRoster(); refetchExams(); }}>
+            Retry
+          </button>
+        </div>
+      );
+    }
+    if (!students.length) {
+      return <Empty title="No students in this session" description="The roster returned by the server is empty." />;
+    }
+    return (
+      <>
+        <DataTable label="Marks entry roster" className={styles.tableScroll}>
+          <table className={`${styles.table} ${styles.denseTable} ${styles.stickyHead}`}>
+            <thead>
+              <tr>
+                <th>Student</th>
+                <th>Admission No.</th>
+                <th>Assessment</th>
+                <th className={styles.numeric}>{gradeMode ? "Grade" : "Score"}</th>
+                <th className={styles.numeric}>Maximum</th>
+                <th className={styles.numeric}>Percentage</th>
+                <th>Grade</th>
+                <th>Workflow</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              {students.map((row) => {
+                const editable = rowEditable(row);
+                const draft = drafts[row.student_id] || { status: "present", value: "" };
+                const isDirty = Boolean(dirtyIds[row.student_id]);
+                const isSaving = Boolean(savingIds[row.student_id]);
+                return (
+                  <tr key={row.student_id}>
+                    <td>
+                      <strong>{display(row.name || `Student #${row.student_id}`)}</strong>
+                      {row.is_withheld && <div className={styles.muted}>Withheld</div>}
+                    </td>
+                    <td>{display(row.admission_no)}</td>
+                    <td>
+                      {editable ? (
+                        <select
+                          className={styles.cellSelect}
+                          aria-label={`Assessment status for ${row.name}`}
+                          value={draft.status}
+                          onChange={(event) => markDirty(row.student_id, { status: event.target.value })}
+                        >
+                          {assessmentStatuses.map((status) => (
+                            <option key={status} value={status}>{assessmentLabel(status)}</option>
+                          ))}
+                        </select>
+                      ) : (
+                        assessmentLabel(row.assessment_status)
+                      )}
+                    </td>
+                    <td className={styles.numeric}>
+                      {editable && String(draft.status).toLowerCase() === "present" ? (
+                        gradeMode ? (
+                          <input
+                            className={styles.cellInput}
+                            aria-label={`Grade for ${row.name}`}
+                            list={gradeOptions.length ? "marks-grade-options" : undefined}
+                            value={draft.value}
+                            ref={(node) => { entryInputRefs.current[row.student_id] = node; }}
+                            onKeyDown={(event) => handleEntryKey(event, row)}
+                            onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
+                          />
+                        ) : (
+                          <input
+                            className={styles.cellInput}
+                            type="number"
+                            min="0"
+                            max={row.max_marks ?? roster?.max_marks ?? undefined}
+                            aria-label={`Score for ${row.name}`}
+                            value={draft.value}
+                            ref={(node) => { entryInputRefs.current[row.student_id] = node; }}
+                            onKeyDown={(event) => handleEntryKey(event, row)}
+                            onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
+                          />
+                        )
+                      ) : (
+                        display(gradeMode ? row.grade : row.score)
+                      )}
+                    </td>
+                    <td className={styles.numeric}>{display(row.max_marks ?? roster?.max_marks)}</td>
+                    <td className={styles.numeric}>{row.percentage == null ? "—" : `${row.percentage}%`}</td>
+                    <td>{display(row.grade)}</td>
+                    <td><Pill tone={workflowTone(row.workflow_status)}>{display(row.workflow_status)}</Pill></td>
+                    <td>
+                      {editable && (
+                        <button
+                          type="button"
+                          className="btn primary sm"
+                          disabled={isSaving || !isDirty}
+                          onClick={() => saveRow(row)}
+                        >
+                          {isSaving ? "Saving…" : "Save draft"}
+                        </button>
+                      )}
+                      {String(row.workflow_status).toLowerCase() === "published" && row.mark_id != null && (
+                        <button type="button" className="btn ghost sm" onClick={() => openCorrection(row)}>
+                          Request correction
+                        </button>
+                      )}
+                      {!editable && String(row.workflow_status).toLowerCase() !== "published" && (
+                        <span className={styles.muted}>Read-only</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {gradeOptions.length > 0 && (
+            <datalist id="marks-grade-options">
+              {gradeOptions.map((label) => <option key={label} value={label} />)}
+            </datalist>
+          )}
+        </DataTable>
+      </>
+    );
+  }
+
+  function renderImportPanel() {
+    if (!canEdit) return null;
+    return (
+      <section className={styles.panel} aria-label="Bulk marks import">
+        <div className={styles.panelHeader}>
+          <div>
+            <h2 className={styles.panelTitle}>Bulk import</h2>
+            <p className={styles.panelSubtitle}>Preview every row first; nothing is written until you commit.</p>
+          </div>
+          <div className={styles.toolbar}>
+            <button type="button" className="btn ghost sm" disabled={Boolean(downloading)} onClick={downloadTemplate}>
+              {downloading === "template" ? "Downloading…" : "Download template"}
+            </button>
+            <button type="button" className="btn ghost sm" disabled={Boolean(downloading)} onClick={exportMarks}>
+              {downloading === "export" ? "Exporting…" : "Export CSV"}
+            </button>
+          </div>
+        </div>
+        <form className={styles.importPanel} onSubmit={previewUpload}>
+          <div className={styles.field}>
+            <label htmlFor="marks-import-file">CSV file</label>
+            <input
+              id="marks-import-file"
+              className={styles.fileInput}
+              type="file"
+              accept=".csv,text/csv"
+              onChange={(event) => {
+                setImportFile(event.target.files?.[0] || null);
+                setPreview(null);
+              }}
+            />
+          </div>
+          <div className={styles.toolbar}>
+            <button type="submit" className="btn ghost sm" disabled={!importFile || previewing}>
+              {previewing ? "Checking…" : "Preview import"}
+            </button>
+            <button
+              type="button"
+              className="btn primary sm"
+              disabled={!previewValid || committing}
+              onClick={commitPreview}
+            >
+              {committing ? "Committing…" : "Commit valid rows"}
+            </button>
+          </div>
+        </form>
+        {preview && (
+          <div className={styles.drawerStack}>
+            <div className={styles.previewGrid}>
+              {Object.entries(preview.summary || {}).map(([label, value]) => (
+                <div key={label} className={styles.previewCell}>
+                  <span className={styles.detailLabel}>{label}</span>
+                  <strong className={styles.detailValue}>{shownCount(value)}</strong>
+                </div>
+              ))}
+            </div>
+            {!!asArray(preview.rows).length && (
+              <DataTable label="Import preview">
+                <table className={`${styles.table} ${styles.denseTable}`}>
+                  <thead>
+                    <tr>
+                      <th>Row</th>
+                      <th>Verdict</th>
+                      <th>Issues</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.rows.map((row) => (
+                      <tr key={row.row_no}>
+                        <td>{display(row.row_no)}</td>
+                        <td><Pill tone={row.verdict === "valid" ? "ok" : row.verdict === "warning" ? "warn" : "danger"}>{display(row.verdict)}</Pill></td>
+                        <td>{asArray(row.errors).join(", ") || "—"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </DataTable>
+            )}
+            {previewInvalid > 0 && (
+              <div className={styles.notice}>
+                This batch has invalid rows. Commit is disabled until the file is corrected and previewed again.
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+    );
+  }
+
+  if (!examsLoading && !rosterLoading && !sessionRow && !examsError) {
+    return (
+      <TeacherShell>
+        <PageHeader title="Marks Entry" subtitle="This session is not in your assigned scope." />
+        <Empty title="Session unavailable" description="Open Marks & Examinations to choose one of your sessions.">
+          <button type="button" className="btn primary" onClick={() => navigate("/teacher/academics/marks")}>
+            Back to Marks & Examinations
+          </button>
+        </Empty>
+      </TeacherShell>
+    );
+  }
+
+  return (
+    <TeacherShell>
+      <div className={styles.page}>
+        <PageHeader
+          title="Marks Entry"
+          subtitle={display(examination?.name || sessionRow?.examination_name)}
+          badge={<Pill tone={workflowTone(workflow)}>{display(workflow)}</Pill>}
+          action={
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => navigate("/teacher/academics/marks")}
+            >
+              Back to Marks & Examinations
+            </button>
+          }
+        />
+        {!canEdit && !examsLoading && !rosterLoading && (
+          <div className={styles.readOnlyBanner}>
+            This session is read-only. Published rows can be proposed for correction; a teacher never decides requests.
+          </div>
+        )}
+        {renderMetadata()}
+        {renderCounters()}
+
+        <section className={styles.panel} aria-label="Marks grid">
+          <div className={styles.panelHeader}>
+            <div>
+              <h2 className={styles.panelTitle}>Student marks</h2>
+              <p className={styles.panelSubtitle}>
+                {gradeMode
+                  ? "Grade labels are validated against this examination's configured scale."
+                  : `Scores use the session maximum of ${display(roster?.max_marks ?? sessionRow?.max_marks)}.`}
+              </p>
+            </div>
+            <div className={styles.toolbar}>
+              <button
+                type="button"
+                className="btn ghost"
+                disabled={!canEdit || !dirtyCount || savingAll}
+                onClick={saveAllDrafts}
+              >
+                {savingAll ? "Saving…" : `Save drafts${dirtyCount ? ` (${dirtyCount})` : ""}`}
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!canEdit || submitting || savingAll}
+                onClick={requestSubmit}
+              >
+                {submitting ? "Submitting…" : "Submit for review"}
+              </button>
+            </div>
+          </div>
+          <div className={styles.filterGrid} role="search" aria-label="Filter students">
+            <div className={styles.field}>
+              <label htmlFor="roster-search">Search student</label>
+              <input
+                id="roster-search"
+                className={styles.searchInput}
+                type="search"
+                value={studentSearch}
+                placeholder="Name or admission no."
+                onChange={(event) => setStudentSearch(event.target.value)}
+              />
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="roster-assessment">Assessment</label>
+              <select
+                id="roster-assessment"
+                className={styles.cellSelect}
+                value={statusFilter}
+                onChange={(event) => setStatusFilter(event.target.value)}
+              >
+                <option value="">All assessments</option>
+                {assessmentStatuses.map((status) => (
+                  <option key={status} value={status}>{assessmentLabel(status)}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {renderRoster()}
+        </section>
+
+        {renderImportPanel()}
+      </div>
+
+      <ConfirmDialog
+        open={submitPrompt}
+        title="Students are still missing marks"
+        message={
+          `${
+            missingRows.length
+              ? missingRows.map((row) => row.name || `Student #${row.student_id}`).join(", ")
+              : `${roster?.summary?.missing} students`
+          } have no recorded entry. Missing marks are not treated as zero — set Absent or Exempt if they did not sit the exam, or submit anyway to leave them missing.`
+        }
+        confirmLabel="Submit anyway"
+        destructive={false}
+        onCancel={() => setSubmitPrompt(false)}
+        onConfirm={submitSession}
+      />
+
+      {correctionRow && (
+        <SideDrawer
+          title="Request a mark correction"
+          subtitle={`${display(correctionRow.name)} · ${display(correctionRow.subject_name || sessionRow?.subject_name)}`}
+          onClose={() => setCorrectionRow(null)}
+        >
+          <form className={styles.drawerStack} onSubmit={submitCorrection}>
+            <div className={styles.notice}>
+              Your proposed value is recorded as a request. The mark stays unchanged until an authorized admin reviews it.
+            </div>
+            <div className={styles.detailGrid}>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>Current</span>
+                <span className={styles.detailValue}>
+                  {display(gradeMode ? correctionRow.grade : correctionRow.score)}
+                </span>
+              </div>
+              <div className={styles.detailItem}>
+                <span className={styles.detailLabel}>Maximum</span>
+                <span className={styles.detailValue}>{display(correctionRow.max_marks ?? roster?.max_marks)}</span>
+              </div>
+            </div>
+            <div className={styles.field}>
+              <label htmlFor="correction-status">Assessment status</label>
+              <select
+                id="correction-status"
+                value={correctionStatus}
+                onChange={(event) => setCorrectionStatus(event.target.value)}
+              >
+                {assessmentStatuses.map((status) => (
+                  <option key={status} value={status}>{assessmentLabel(status)}</option>
+                ))}
+              </select>
+            </div>
+            {String(correctionStatus).toLowerCase() === "present" && (
+              <div className={styles.field}>
+                <label htmlFor="correction-value">{gradeMode ? "Corrected grade" : "Corrected score"}</label>
+                <input
+                  id="correction-value"
+                  type={gradeMode ? "text" : "number"}
+                  list={gradeMode && gradeOptions.length ? "marks-grade-options" : undefined}
+                  value={correctionValue}
+                  onChange={(event) => setCorrectionValue(event.target.value)}
+                />
+              </div>
+            )}
+            <div className={styles.field}>
+              <label htmlFor="correction-reason">Reason</label>
+              <textarea
+                id="correction-reason"
+                rows={4}
+                value={correctionReason}
+                onChange={(event) => setCorrectionReason(event.target.value)}
+              />
+            </div>
+            <div className={styles.footerActions}>
+              <button type="button" className="btn ghost" onClick={() => setCorrectionRow(null)}>Cancel</button>
+              <button type="submit" className="btn primary" disabled={savingCorrection}>
+                {savingCorrection ? "Sending…" : "Send request"}
+              </button>
+            </div>
+          </form>
+        </SideDrawer>
+      )}
+    </TeacherShell>
+  );
+}

@@ -4,15 +4,26 @@ import path from "node:path";
 import test from "node:test";
 import {
   asArray,
+  assessmentLabel,
   attendanceClassOptions,
   attendancePercentage,
+  canEnterSession,
+  catalogOptions,
+  correctionAuditTrail,
+  correctionCounts,
+  distributionFromRows,
+  examinationRows,
+  filterExaminationRows,
   formatDate,
   hasTeachingAssignment,
   monthBounds,
   monthTitle,
   previousMonths,
+  rosterCounters,
   sameId,
+  sessionAction,
   todayIso,
+  uniqueOptions,
 } from "../src/utils/teacherPortal.js";
 
 const root = path.resolve(".");
@@ -388,6 +399,13 @@ test("published marks are changed only through teacher requests and admin approv
     /disabled=\{!editable \|\| markSaveInFlight\}/,
     /disabled=\{markSaveInFlight\}/,
   ]);
+  assertContains("src/pages/teacher/TeacherMarksWorkspace.jsx", [
+    /academicsApi\.listAcademicYears\(\)/,
+    /academicsApi\.listAcademicPeriods\(Number\(periodYearId\)\)/,
+    /termOptions\.map\(/,
+  ]);
+  assertOmits("src/pages/teacher/TeacherMarksWorkspace.jsx", [/"Term 1"/]);
+  assertOmits("src/pages/teacher/TeacherMarks.jsx", [/"Term 1"/]);
   // A Class Teacher can monitor another subject's marks but cannot write them.
   assertContains("src/pages/teacher/ClassWorkspace.jsx", [
     /marksApi\.classMarks\(classId\)/,
@@ -555,6 +573,220 @@ test("teacher portal helpers normalise legacy array responses and ids", () => {
   assert.equal(sameId(1, "1"), true);
   assert.equal(sameId(null, 1), false);
   assert.match(todayIso(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("marks session helpers expose only the workflow returned by the server", () => {
+  const rows = examinationRows({
+    examinations: [
+      {
+        exam_id: 7,
+        name: "Half Yearly",
+        exam_type: "Theory",
+        academic_year: "2026-27",
+        academic_period: "First Term",
+        status: "published",
+        sessions: [
+          {
+            session_id: 71,
+            class_id: 3,
+            subject_id: 5,
+            workflow_status: "draft",
+            can_enter: true,
+            entered: 0,
+          },
+          {
+            session_id: 72,
+            workflow_status: "published",
+            can_enter: false,
+          },
+        ],
+      },
+    ],
+    summary: { total_examinations: 1 },
+  });
+
+  assert.equal(rows.length, 2);
+  assert.deepEqual(
+    rows.map((row) => [
+      row.exam_id,
+      row.session_id,
+      row.exam_type,
+      row.academic_year,
+      row.academic_period,
+      row.workflow_status,
+    ]),
+    [
+      [7, 71, "Theory", "2026-27", "First Term", "draft"],
+      [7, 72, "Theory", "2026-27", "First Term", "published"],
+    ]
+  );
+  assert.equal(rows[0].max_marks, null);
+  assert.equal(rows[0].passing_marks, null);
+  assert.equal(canEnterSession(rows[0]), true);
+  assert.equal(canEnterSession(rows[1]), false);
+  assert.equal(sessionAction(rows[0]), "Enter Marks");
+  assert.equal(sessionAction({ ...rows[0], entered: 4 }), "Continue Draft");
+  assert.equal(sessionAction({ ...rows[0], workflow_status: "submitted" }), "Review Submission");
+  assert.equal(sessionAction(rows[1]), "View Results");
+});
+
+test("marks filters and options come from server rows and catalogs", () => {
+  const rows = [
+    {
+      exam_id: 1,
+      session_id: 11,
+      academic_year_id: 1,
+      academic_period_id: 2,
+      exam_type_id: 3,
+      class_id: 4,
+      subject_id: 5,
+      examination_name: "Algebra Basics",
+      exam_type: "Theory",
+      academic_year: "2026-27",
+      academic_period: "First Term",
+      class_name: "8A",
+      subject_name: "Maths",
+      workflow_status: "draft",
+    },
+    {
+      exam_id: 1,
+      session_id: 12,
+      academic_year_id: 1,
+      academic_period_id: 2,
+      exam_type_id: 3,
+      class_id: 4,
+      subject_id: 5,
+      examination_name: "Physics Final",
+      exam_type: "Practical",
+      academic_year: "2026-27",
+      academic_period: "First Term",
+      class_name: "8A",
+      subject_name: "Science",
+      workflow_status: "published",
+    },
+  ];
+
+  assert.deepEqual(
+    catalogOptions(
+      [
+        { year_id: 1, name: "2026-27" },
+        { year_id: 2, year_name: "2027-28" },
+        { year_id: 2, name: "duplicate" },
+      ],
+      "year_id",
+      ["name", "year_name"]
+    ),
+    [
+      { value: "1", label: "2026-27" },
+      { value: "2", label: "2027-28" },
+    ]
+  );
+  assert.deepEqual(
+    uniqueOptions(
+      rows,
+      (row) => row.workflow_status,
+      (row) => row.workflow_status
+    ),
+    [
+      { value: "draft", label: "draft" },
+      { value: "published", label: "published" },
+    ]
+  );
+  assert.deepEqual(
+    filterExaminationRows(
+      rows,
+      { year_id: 1, period_id: 2, type_id: 3, class_id: 4, subject_id: 5, status: "draft" },
+      "algebra"
+    ).map((row) => row.session_id),
+    [11]
+  );
+  assert.deepEqual(
+    filterExaminationRows(rows, { status: "published" }, "physics").map((row) => row.session_id),
+    [12]
+  );
+  assert.equal(filterExaminationRows(rows, {}, "missing").length, 0);
+});
+
+test("roster counters trust server summaries and explicit results only", () => {
+  const counters = rosterCounters({
+    max_marks: 50,
+    students: [
+      {
+        student_id: 1,
+        assessment_status: "present",
+        score: 45,
+        max_marks: 50,
+        percentage: 90,
+        grade: "A+",
+        result: "pass",
+      },
+      {
+        student_id: 2,
+        assessment_status: "present",
+        score: 22,
+        max_marks: 50,
+        percentage: 44,
+        grade: "C",
+        result_status: "failed",
+      },
+      { student_id: 3, assessment_status: "missing", score: 0 },
+      { student_id: 4, assessment_status: "absent", mark_id: 9, score: null },
+    ],
+  });
+
+  assert.deepEqual(counters, {
+    total: 4,
+    entered: 3,
+    missing: 1,
+    passed: 1,
+    failed: 1,
+    average: 67,
+    highest: 90,
+    lowest: 44,
+  });
+
+  assert.equal(
+    rosterCounters({ students: [{ student_id: 3, assessment_status: "missing", score: 0 }] }).entered,
+    0
+  );
+  const gradeOnly = rosterCounters({
+    students: [
+      { student_id: 1, score: 45, grade: "A+" },
+      { student_id: 2, score: 10, grade: "F" },
+    ],
+  });
+  assert.equal(gradeOnly.passed, null);
+  assert.equal(gradeOnly.failed, null);
+  assert.equal(gradeOnly.average, null);
+  assert.equal(
+    rosterCounters({ summary: { total: 30, entered: 20, missing: 10 }, students: [] }).total,
+    30
+  );
+});
+
+test("marks helpers label and distribute server values without inventing categories", () => {
+  assert.equal(assessmentLabel("absent"), "Absent");
+  assert.equal(assessmentLabel("weird_status"), "weird_status");
+  assert.equal(assessmentLabel(null), "—");
+  assert.deepEqual(
+    distributionFromRows([{ grade: "A" }, { grade: "A" }, { grade: "B" }, { grade: null }], "grade"),
+    [
+      { label: "A", count: 2, pct: 67 },
+      { label: "B", count: 1, pct: 33 },
+    ]
+  );
+  assert.deepEqual(distributionFromRows([], "grade"), []);
+  const request = { audit_trail: [{ action: "requested" }, { action: "reviewed" }] };
+  assert.deepEqual(correctionAuditTrail(request), request.audit_trail);
+  assert.deepEqual(
+    correctionCounts([
+      { status: "pending" },
+      { status: "approved" },
+      { status: "rejected" },
+      { status: "pending" },
+    ]),
+    { total: 4, pending: 2, approved: 1, rejected: 1 }
+  );
 });
 
 test("subject-role membership follows teaching assignments, not class-teacher flag", () => {
