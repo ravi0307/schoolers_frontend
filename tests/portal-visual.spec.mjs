@@ -32,6 +32,7 @@ const screens = [
   { role: "staff", path: "/staff/gallery" },
   { role: "staff", path: "/staff/report" },
   { role: "staff", path: "/staff/profile" },
+  { role: "admin", path: "/admin/attendance" },
   { role: "teacher", path: "/teacher/dashboard" },
   { role: "teacher", path: "/teacher/classes" },
   { role: "teacher", path: "/teacher/students" },

@@ -1058,6 +1058,7 @@ const ADMIN_NAV = [
   "/admin/support",
   "/admin/students",
   "/admin/classes",
+  "/admin/attendance",
   "/admin/subjects",
   "/admin/staff",
   "/admin/academic-calendar",

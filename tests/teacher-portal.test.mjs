@@ -2,7 +2,17 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { asArray, hasTeachingAssignment, sameId, todayIso } from "../src/utils/teacherPortal.js";
+import {
+  asArray,
+  attendanceClassOptions,
+  attendancePercentage,
+  hasTeachingAssignment,
+  monthBounds,
+  monthTitle,
+  previousMonths,
+  sameId,
+  todayIso,
+} from "../src/utils/teacherPortal.js";
 
 const root = path.resolve(".");
 
@@ -35,8 +45,10 @@ test("teacher responsibility identity comes from the JWT-scoped 'me' endpoint", 
     /classTeacherClassIds/,
     /function canMonitorClass\(classId\)/,
     /function canTeachSubject\(classId, subjectId\)/,
+    /function canMarkAttendance\(classId\)/,
+    /return canMonitorClass\(classId\)/,
     /function hasPermission\(permissionKey\)/,
-    /canMarkAttendance: canTeachSubject/,
+    /canMarkAttendance,/,
   ]);
   // A legacy [] response must be tolerated rather than crashing the portal.
   assertContains("src/context/TeacherContext.jsx", [
@@ -68,8 +80,11 @@ test("teacher write helpers never send actor or school identity in payloads", ()
   }
   assertContains("src/api/attendance.js", [
     /client\.post\("\/attendance\/sessions"/,
+    /subject_id: null/,
     /client\.post\(`\/attendance\/sessions\/\$\{sessionId\}\/submit`\)/,
     /client\.get\(`\/attendance\/classes\/\$\{classId\}\/sheet`/,
+    /client\.get\(`\/attendance\/classes\/\$\{classId\}\/range`/,
+    /client\.get\("\/attendance\/history",/,
     /client\.post\("\/attendance\/corrections"/,
   ]);
   assertContains("src/api/marks.js", [
@@ -159,26 +174,141 @@ test("teacher portal opens on the dashboard and shares one unread count", () => 
   assert.match(shellBody, /const \{ unreadCount \} = useTeacherNotifications\(\);/);
 });
 
-test("attendance writes are scoped, draft-only and saved before submit", () => {
+test("attendance writes belong to the Class Teacher and are draft-only", () => {
   const file = "src/pages/teacher/TeacherAttendanceWorkspace.jsx";
   const page = source(file);
   assertContains(file, [
-    /attendanceApi\.saveAttendanceSession/,
-    /attendanceApi\.submitAttendanceSession/,
-    /attendanceApi\.requestAttendanceCorrection/,
+    /canMarkAttendance\(classId\)/,
+    /const owns = canMarkAttendance\(classId\)/,
+    /const EDITABLE_WORKFLOWS = new Set\(\["draft", "unmarked"\]\)/,
+    /const LOCKED_WORKFLOWS = new Set\(\["submitted", "locked"\]\)/,
+    /const CORRECTION_STATUSES = \["Present", "Absent"\]/,
     /row\.marked_by/,
-    /workflow === "draft"/,
-    /canTeachSubject\(classId, subjectId\)/,
+    /const ownedByMe = ownerIds\.length === 0 \|\| ownerIds\.every/,
+    /const canEdit = owns && ownedByMe && EDITABLE_WORKFLOWS\.has\(workflow\)/,
     /clearOnChange: true, clearOnError: true/,
     /const sheetReady = !sheetLoading && !sheetError && sheet != null/,
     /const rosterReady = !studentsLoading && !studentsError && students != null/,
     /hasUnsavedStatuses/,
     /async function persistDraft\(\)/,
     /if \(hasUnsavedStatuses\) await persistDraft\(\);/,
-    /disabled=\{saving\}/,
+    /attendanceApi\.saveAttendanceSession/,
+    /attendanceApi\.submitAttendanceSession/,
+    /attendanceApi\.requestAttendanceCorrection/,
     /disabled=\{!canEdit \|\| saving\}/,
+    /disabled=\{!canEdit \|\| !sessionId \|\| saving\}/,
   ]);
-  assert.ok(page.includes("You can only edit your own draft sheets"));
+  assert.ok(page.includes("Only the Class Teacher can edit a draft sheet"));
+  assert.ok(page.includes("Only the Class Teacher can submit a draft sheet"));
+});
+
+test("subject teachers get a read-only attendance view with no write controls", () => {
+  const file = "src/pages/teacher/TeacherAttendanceWorkspace.jsx";
+  const page = source(file);
+  assert.ok(page.includes("Subject Teacher · read-only"));
+  assert.ok(page.includes(
+    "You can view attendance for this class. Only the Class Teacher can mark or edit attendance."
+  ));
+  assert.ok(page.includes('{!owns && <Pill tone="mute">Read-only</Pill>}'));
+  assert.ok(page.includes("{owns && ("));
+  assert.ok(page.includes("{correctionFor && owns && ("));
+  assertOmits(file, [
+    /canTeachSubject\(classId, subjectId\)/,
+    /subjectId: subjectId \?\? null/,
+  ]);
+  assertOmits("src/api/attendance.js", [/subjectId: subjectId \?\? null/]);
+});
+
+test("attendance workspace follows the mockup roll-up, trend and history layout", () => {
+  const file = "src/pages/teacher/TeacherAttendanceWorkspace.jsx";
+  assertContains(file, [
+    /classAttendanceRange\(classId, bounds\.dateFrom, bounds\.dateTo\)/,
+    /attendanceApi\.attendanceHistory\(\{/,
+    /monthBounds\(month\)/,
+    /previousMonths\(month, 6\)/,
+    /monthTitle\(month\)/,
+    /styles\.summaryGrid/,
+    /styles\.attendanceGrid/,
+    /styles\.attendanceAside/,
+    /styles\.donut/,
+    /styles\.chartLine/,
+    /aria-label="Search students"/,
+    /aria-label="Attendance status filter"/,
+  ]);
+  assertContains("src/pages/teacher/TeacherPortal.module.css", [
+    /\.attendanceNotice \{/,
+    /\.attendanceGrid \{/,
+    /\.attendanceAside \{/,
+    /\.donut \{/,
+    /\.chartLine \{/,
+    /\.historyList \{/,
+    /\.dailyRoster \{/,
+    /@media \(max-width: 48rem\)/,
+  ]);
+});
+
+test("attendance workspace shows loading, empty and error states", () => {
+  assertContains("src/pages/teacher/TeacherAttendanceWorkspace.jsx", [
+    /Loading your assigned classes/,
+    /No attendance classes assigned/,
+    /Loading attendance/,
+    /No attendance records yet/,
+    /ErrorBanner message=\{responsibilitiesError \|\| classesError\}/,
+    /ErrorBanner message=\{rangeError\}/,
+    /ErrorBanner message=\{studentsError \|\| sheetError\}/,
+    /ErrorBanner message=\{correctionsError\}/,
+    /ErrorBanner message=\{historyError\}/,
+  ]);
+});
+
+test("attendance helpers clamp the current month and split class roles", () => {
+  const currentMonth = todayIso().slice(0, 7);
+  assert.equal(monthBounds(currentMonth).dateFrom, `${currentMonth}-01`);
+  assert.equal(monthBounds(currentMonth).dateTo, todayIso());
+  assert.deepEqual(monthBounds("2026-09"), {
+    dateFrom: "2026-09-01",
+    dateTo: "2026-09-30",
+  });
+  assert.deepEqual(
+    previousMonths("2026-11", 3).map((entry) => entry.key),
+    ["2026-09", "2026-10", "2026-11"]
+  );
+  assert.equal(monthTitle("2026-11"), "November 2026");
+  assert.equal(attendancePercentage({ present: 3, marked_days: 4 }), 75);
+  assert.equal(attendancePercentage({ present: 0, marked_days: 0 }), 0);
+
+  const options = attendanceClassOptions({
+    load: [{ class_id: 1 }],
+    responsibilities: { subject_assignments: [{ class_id: 2 }, { class_id: 3 }] },
+    classTeacherClassIds: [2],
+  });
+  assert.deepEqual(options.map((option) => option.class_id), [1, 2, 3]);
+  assert.deepEqual(options.map((option) => option.owns), [false, true, false]);
+});
+
+test("admin attendance is registered, navigable and approval-only", () => {
+  assertContains("src/App.jsx", [
+    /import AdminAttendance from "\.\/pages\/admin\/AdminAttendance"/,
+    /<Route path="attendance" element=\{<AdminAttendance \/>\} \/>/,
+  ]);
+  const shell = source("src/components/layout/AdminShell.jsx");
+  assert.ok(shell.includes('to: "/admin/attendance"'));
+  assert.ok(shell.includes('label: "Attendance"'));
+  assert.match(shell, /CalendarCheck2/);
+
+  assertContains("src/pages/admin/AdminAttendance.jsx", [
+    /classAttendanceRange\(classId, bounds\.dateFrom, bounds\.dateTo\)/,
+    /attendanceApi\.attendanceCorrections\(/,
+    /attendanceApi\.decideAttendanceCorrection\(/,
+    /\["admin", "subadmin"\]\.includes\(user\?\.role\)/,
+    /canDecide && request\.status === "pending"/,
+    /No correction requests match this status/,
+  ]);
+  assertOmits("src/pages/admin/AdminAttendance.jsx", [
+    /saveAttendanceSession/,
+    /submitAttendanceSession/,
+    /requestAttendanceCorrection/,
+  ]);
 });
 
 test("published marks are changed only through teacher requests and admin approval", () => {

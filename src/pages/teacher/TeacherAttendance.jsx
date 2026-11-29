@@ -9,18 +9,28 @@ import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import { apiErrorMessage } from "../../api/client";
+import { sameId } from "../../utils/teacherPortal";
 
 const today = new Date().toISOString().slice(0, 10);
 
 export default function TeacherAttendance() {
-  const { classIds, selectedClassId, setSelectedClassId, loading: loadLoading } = useTeacherContext();
+  const {
+    classTeacherClassIds,
+    selectedClassId,
+    setSelectedClassId,
+    loading: loadLoading,
+  } = useTeacherContext();
   const toast = useToast();
   const [statuses, setStatuses] = useState({}); // student_id -> 'Present' | 'Absent'
   const [submitting, setSubmitting] = useState(false);
 
+  // The legacy quick-mark screen shares the new authority boundary: only the
+  // assigned Class Teacher may write, even if they also teach the class.
+  const canMarkClass = classTeacherClassIds.some((id) => sameId(id, selectedClassId));
+
   const { data: students, loading, error } = useApi(
-    () => (selectedClassId ? peopleApi.listStudents({ class_id: selectedClassId }) : Promise.resolve([])),
-    [selectedClassId]
+    () => (canMarkClass ? peopleApi.listStudents({ class_id: selectedClassId }) : Promise.resolve([])),
+    [selectedClassId, canMarkClass]
   );
 
   useEffect(() => {
@@ -32,6 +42,7 @@ export default function TeacherAttendance() {
   }, [students]);
 
   function toggle(studentId) {
+    if (!canMarkClass) return;
     setStatuses((prev) => ({
       ...prev,
       [studentId]: prev[studentId] === "Present" ? "Absent" : "Present",
@@ -39,6 +50,10 @@ export default function TeacherAttendance() {
   }
 
   async function submit() {
+    if (!canMarkClass) {
+      toast("Only the Class Teacher can mark this attendance");
+      return;
+    }
     setSubmitting(true);
     try {
       const entries = Object.entries(statuses).map(([student_id, status]) => ({
@@ -63,7 +78,16 @@ export default function TeacherAttendance() {
       <div className="scr-title">Mark Attendance</div>
       <div className="scr-sub">{today}</div>
 
-      {!loadLoading && <ClassPicker classIds={classIds} selectedClassId={selectedClassId} onSelect={setSelectedClassId} />}
+      {!loadLoading && (
+        <ClassPicker
+          classIds={classTeacherClassIds}
+          selectedClassId={selectedClassId}
+          onSelect={setSelectedClassId}
+        />
+      )}
+      {!loadLoading && !classTeacherClassIds.length && (
+        <Empty description="Only classes you coordinate can be marked here." />
+      )}
 
       {!loading && total > 0 && (
         <div className="grid3" style={{ marginBottom: 16 }}>
@@ -79,7 +103,12 @@ export default function TeacherAttendance() {
         <div className="card">
           {students && students.length ? (
             pager.pageItems.map((s) => (
-              <div key={s.student_id} className="listitem" onClick={() => toggle(s.student_id)} style={{ cursor: "pointer" }}>
+              <div
+                key={s.student_id}
+                className="listitem"
+                onClick={() => toggle(s.student_id)}
+                style={{ cursor: canMarkClass ? "pointer" : "not-allowed" }}
+              >
                 <div className="meta">
                   <b>{s.name}</b>
                 </div>
@@ -95,7 +124,7 @@ export default function TeacherAttendance() {
         </div>
       )}
 
-      {students && students.length > 0 && (
+      {canMarkClass && students && students.length > 0 && (
         <button className="btn primary block" onClick={submit} disabled={submitting} style={{ marginTop: 12 }}>
           {submitting ? "Submitting..." : "Submit Attendance"}
         </button>

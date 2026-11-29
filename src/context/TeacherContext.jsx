@@ -142,6 +142,12 @@ export function TeacherProvider({ children }) {
     return [...load, ...responsibilities.subject_assignments].some(matches);
   }
 
+  // Attendance ownership is narrower than teaching: only the assigned Class
+  // Teacher may write. Subject assignments grant a roster read, never a write.
+  function canMarkAttendance(classId) {
+    return canMonitorClass(classId);
+  }
+
   function hasPermission(permissionKey) {
     return responsibilities.permissions.includes(permissionKey);
   }
@@ -162,7 +168,7 @@ export function TeacherProvider({ children }) {
         canReadClassStudents,
         canBrowseStudents,
         canTeachSubject,
-        canMarkAttendance: canTeachSubject,
+        canMarkAttendance,
         hasPermission,
         loading,
         teachingLoadError,
