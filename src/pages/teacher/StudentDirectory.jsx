@@ -549,7 +549,7 @@ export default function StudentDirectory() {
                   start={start}
                   end={end}
                   pageSize={pageSize}
-                  pageSizeOptions={total > pageSize ? PAGE_SIZES : undefined}
+                  pageSizeOptions={PAGE_SIZES}
                   onPageSizeChange={(size) => setParams({ page_size: size, page: null })}
                   label="students"
                 />

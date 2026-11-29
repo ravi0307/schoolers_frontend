@@ -20,7 +20,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import { useApi } from "../../hooks/useApi";
 import * as reportsApi from "../../api/reports";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
-import { asArray } from "../../utils/teacherPortal";
+import { asArray, hasTeachingAssignment } from "../../utils/teacherPortal";
 import styles from "./TeacherPortal.module.css";
 
 function percentLabel(value) {
@@ -78,7 +78,7 @@ export default function TeacherClasses() {
     const needle = search.trim().toLowerCase();
     return classes.filter((item) => {
       if (role === "class" && !item.is_class_teacher) return false;
-      if (role === "subject" && item.is_class_teacher) return false;
+      if (role === "subject" && !hasTeachingAssignment(item)) return false;
       if (!needle) return true;
       const subjects = asArray(item.subjects)
         .map((subject) => subject.subject_name || "")
@@ -88,7 +88,7 @@ export default function TeacherClasses() {
   }, [classes, role, search]);
 
   const classTeacherCount = classes.filter((item) => item.is_class_teacher).length;
-  const subjectAssignmentCount = classes.length - classTeacherCount;
+  const subjectAssignmentCount = classes.filter(hasTeachingAssignment).length;
   const studentTotal = classes.reduce(
     (sum, item) => sum + (Number(item.student_count) || 0),
     0

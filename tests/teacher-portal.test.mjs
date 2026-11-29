@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { asArray, sameId, todayIso } from "../src/utils/teacherPortal.js";
+import { asArray, hasTeachingAssignment, sameId, todayIso } from "../src/utils/teacherPortal.js";
 
 const root = path.resolve(".");
 
@@ -372,6 +372,27 @@ test("teacher portal helpers normalise legacy array responses and ids", () => {
   assert.equal(sameId(1, "1"), true);
   assert.equal(sameId(null, 1), false);
   assert.match(todayIso(), /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test("subject-role membership follows teaching assignments, not class-teacher flag", () => {
+  assert.equal(hasTeachingAssignment({ subjects: [{ subject_id: 1 }] }), true);
+  assert.equal(
+    hasTeachingAssignment({
+      is_class_teacher: true,
+      subjects: [{ subject_id: 2 }],
+    }),
+    true,
+  );
+  assert.equal(hasTeachingAssignment({ is_class_teacher: true, subjects: [] }), false);
+  assert.equal(hasTeachingAssignment({ is_class_teacher: false, subjects: null }), false);
+
+  assertContains("src/pages/teacher/TeacherClasses.jsx", [
+    /role === "subject" && !hasTeachingAssignment\(item\)/,
+    /classes\.filter\(hasTeachingAssignment\)\.length/,
+  ]);
+  assertContains("src/pages/teacher/StudentDirectory.jsx", [
+    /pageSizeOptions=\{PAGE_SIZES\}/,
+  ]);
 });
 
 test("class and student screens use the JWT-scoped teacher APIs", () => {

@@ -932,6 +932,16 @@
   font-size: 0.72rem;
 }
 
+/* The shared `.btn:disabled` opacity drops arrow text below readable contrast
+   on the light pager; keep disabled controls quiet without fading the label. */
+.tablePanel :global(.pager .btn:disabled) {
+  opacity: 1;
+  border-color: #dbe7ef;
+  background: #f4f8fb;
+  color: #556a7c;
+  cursor: not-allowed;
+}
+
 .tablePanel :global(.pager .btn.is-active) {
   border-color: var(--tp-teal);
   background-color: var(--tp-teal);
