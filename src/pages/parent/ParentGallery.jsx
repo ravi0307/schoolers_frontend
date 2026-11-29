@@ -547,6 +547,7 @@ export default function ParentGallery() {
                   <span className={styles.sortLabel}>Sort:</span>
                   <Select
                     id="gallery-sort"
+                    className={styles.sortSelect}
                     value={filters.sort}
                     onChange={(event) => updateFilter("sort", event.target.value)}
                     aria-label="Sort by"

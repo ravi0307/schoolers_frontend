@@ -212,7 +212,7 @@
   white-space: nowrap;
 }
 
-.sortField > :last-child {
+.sortSelect {
   width: auto;
   min-width: 8rem;
   border: 0;

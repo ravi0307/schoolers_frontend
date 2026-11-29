@@ -204,7 +204,7 @@ export function MediaDetailsDrawer({
 export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
   const [reason, setReason] = useState(REPORT_REASONS[0].value);
   const [description, setDescription] = useState("");
-  const reportSource = media?.preview_url || media?.thumbnail_url;
+  const reportSource = media?.thumbnail_url || media?.preview_url;
 
   useEffect(() => {
     setReason(REPORT_REASONS[0].value);
