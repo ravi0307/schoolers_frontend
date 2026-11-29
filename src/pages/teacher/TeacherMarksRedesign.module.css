@@ -295,11 +295,11 @@
   font-size: var(--font-size-sm);
 }
 
-.field select:focus-visible,
-.searchInput:focus-visible,
-.cellInput:focus-visible,
-.cellSelect:focus-visible,
-button:focus-visible {
+.page .field textarea:focus-visible,
+.page .searchInput:focus-visible,
+.page .cellInput:focus-visible,
+.page .cellSelect:focus-visible,
+.page button:focus-visible {
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }

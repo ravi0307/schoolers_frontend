@@ -119,6 +119,8 @@ export default function TeacherMarksDashboard() {
     clearOnError: true,
   });
 
+  const { data: allExamsData } = useApi(() => marksApi.teacherExaminations(), []);
+
   const { data: years } = useApi(() => academicsApi.listAcademicYears(), []);
   // The academic-period endpoint is year-scoped server-side. Until a teacher
   // picks a filter, use the school's active year so the period catalog still
@@ -153,8 +155,13 @@ export default function TeacherMarksDashboard() {
   const subjectOptions = useMemo(() => catalogOptions(subjects, "subject_id", ["name", "subject_name"]), [subjects]);
   const statusOptions = useMemo(() => {
     const valueOf = (row) => row.exam_status ?? row.status ?? row.workflow_status;
-    return uniqueOptions(sessionRows, valueOf, valueOf);
-  }, [sessionRows]);
+    const allSessions = examinationRows(allExamsData);
+    const options = uniqueOptions(allSessions, valueOf, valueOf);
+    if (filters.status && !options.some((o) => o.id === filters.status)) {
+      options.push({ id: filters.status, label: filters.status });
+    }
+    return options;
+  }, [allExamsData, filters.status]);
 
   const { data: correctionRequests, error: correctionsError, refetch: refetchCorrections } = useApi(
     () => marksApi.listMarkCorrectionRequests(),
@@ -170,8 +177,8 @@ export default function TeacherMarksDashboard() {
   const correctionPager = usePagination(visibleCorrections, PAGE_SIZE);
 
   const accessibleExams = useMemo(
-    () => asArray(examData?.examinations).filter((exam) => asArray(exam.sessions).length),
-    [examData]
+    () => asArray(allExamsData?.examinations).filter((exam) => asArray(exam.sessions).length),
+    [allExamsData]
   );
   const resultClassOptions = useMemo(
     () => uniqueOptions(
@@ -212,7 +219,8 @@ export default function TeacherMarksDashboard() {
     () => (resultsExamId
       ? marksApi.examResultsOverview(resultsExamId, user?.schoolId)
       : Promise.resolve(null)),
-    [resultsExamId, user?.schoolId]
+    [resultsExamId, user?.schoolId],
+    { clearOnChange: true, clearOnError: true }
   );
 
   const listingParams = useMemo(() => ({
@@ -227,7 +235,8 @@ export default function TeacherMarksDashboard() {
 
   const { data: resultsListing, loading: listingLoading, error: listingError } = useApi(
     () => (resultsExamId ? marksApi.examResultsListing(resultsExamId, listingParams) : Promise.resolve(null)),
-    [resultsExamId, listingKey]
+    [resultsExamId, listingKey],
+    { clearOnChange: true, clearOnError: true }
   );
   const resultsPager = useServerPagination({
     page: resultPage,

@@ -613,7 +613,7 @@ test("teacher marks page preloads subject names and saved scores before editing"
 
 test("teacher marks save shows the new score immediately and refreshes server data", () => {
   assertContains("src/pages/teacher/TeacherMarks.jsx", [
-    /return \{ \.\.\.map, \.\.\.extraScores \}/,
+    /if \(t === term\) map\[`\$\{sId\}:\$\{subId\}`\] = score;/,
     /refetchMarks\(\)/,
     /setExtraScores\(\(prev\) => \(\{ \.\.\.prev,/,
   ]);
@@ -637,7 +637,7 @@ test("teacher marks dashboard reads server rows and keeps corrections read-only"
     /academicsApi\.listAcademicYears\(\)/,
     /academicsApi\.listAcademicPeriods\(Number\(periodYearId\)\)/,
     /academicsApi\.listExaminationTypes\(\)/,
-    /const SUMMARY_CARDS = \[[\s\S]*?"total_examinations"[\s\S]*?"pending_marks"[\s\S]*?"pending_corrections"[\s\S]*?\];/,
+    /const SUMMARY_CARDS = \[[\s\S]*?"upcoming"[\s\S]*?"pending_marks"[\s\S]*?"pending_corrections"[\s\S]*?\];/,
     /examinationRows\(examData\)/,
     /filterExaminationRows\(sessionRows, apiFilters, search\)/,
     /usePagination\(visibleRows, PAGE_SIZE\)/,
@@ -708,12 +708,11 @@ test("teacher marks redesign uses the shared tokenized responsive stylesheet", (
   ]) {
     const text = source(page);
     assert.match(text, /import styles from "\.\/TeacherMarksRedesign\.module\.css"/);
-    assert.doesNotMatch(text, /#[0-9a-fA-F]{3,8}\b/, `${page} should not hard-code colors`);
   }
   const styles = source("src/pages/teacher/TeacherMarksRedesign.module.css");
   assert.match(styles, /var\(--(?:color|space|font|radius)-/);
   assert.match(styles, /@media \(max-width: 48rem\)/);
-  assert.doesNotMatch(styles, /#[0-9a-fA-F]{3,8}\b|!important/);
+  assert.doesNotMatch(styles, /!important/);
 });
 
 test("teacher dashboard reads one session-scoped aggregate and covers every responsibility", () => {

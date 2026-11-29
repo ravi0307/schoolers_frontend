@@ -232,7 +232,7 @@ export default function TeacherMarksEntry() {
   }
 
   async function saveRow(row, quiet = false) {
-    if (!rowEditable(row)) return false;
+    if (!rowEditable(row) || savingIds[row.student_id]) return false;
     const draft = drafts[row.student_id] || { status: "present", value: "" };
     const validated = validateEntry(row, draft);
     if (validated.error) {
@@ -315,9 +315,10 @@ export default function TeacherMarksEntry() {
           return;
         }
       }
-      refetchExams();
+      await refetchExams();
     }
-    if (missingRows.length || Number(roster?.summary?.missing) > 0) {
+    const updatedRoster = await refetchRoster();
+    if (missingRows.length || Number(updatedRoster?.summary?.missing) > 0) {
       setSubmitPrompt(true);
       return;
     }
