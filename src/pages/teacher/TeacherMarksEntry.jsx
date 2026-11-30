@@ -1,11 +1,34 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Download,
+  Eye,
+  FileText,
+  GraduationCap,
+  Save,
+  Search,
+  Send,
+  Target,
+  TrendingUp,
+  Trophy,
+  Upload,
+  Users,
+  XCircle,
+} from "lucide-react";
 import TeacherShell from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import DataTable from "../../components/ui/DataTable";
 import SideDrawer from "../../components/ui/SideDrawer";
 import Skeleton from "../../components/ui/Skeleton";
-import { ConfirmDialog, Empty, Pill } from "../../components/ui/Primitives";
+import Pagination, { usePagination } from "../../components/ui/Pagination";
+import { ConfirmDialog, Empty, Pill, initials } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../context/ToastContext";
 import { apiErrorMessage } from "../../api/client";
@@ -17,8 +40,6 @@ import {
   canEnterSession,
   downloadText,
   examinationRows,
-  formatDate,
-  formatDateTime,
   rosterCounters,
   sameId,
 } from "../../utils/teacherPortal";
@@ -30,29 +51,58 @@ import styles from "./TeacherMarksRedesign.module.css";
 const ASSESSMENT_STATUSES = ["present", "absent", "missing", "exempt"];
 
 const COUNTER_CARDS = [
-  ["total", "Students"],
-  ["entered", "Entered"],
-  ["missing", "Missing"],
-  ["absent", "Absent"],
-  ["exempt", "Exempt"],
-  ["passed", "Passed"],
-  ["failed", "Failed"],
-  ["average", "Average %"],
-  ["highest", "Highest %"],
-  ["lowest", "Lowest %"],
+  ["total", "Total Students", Users, "blue"],
+  ["entered", "Marks Entered", FileText, "green"],
+  ["missing", "Pending", Clock, "amber"],
+  ["passed", "Passed", CheckCircle2, "green"],
+  ["failed", "Failed", XCircle, "red"],
+  ["average", "Average", TrendingUp, "blue"],
+  ["highest", "Highest", ArrowUp, "green"],
+  ["lowest", "Lowest", ArrowDown, "purple"],
 ];
+
+function resultTone(status) {
+  const key = String(status || "").toLowerCase();
+  if (key === "pass" || key === "passed") return "green";
+  if (key === "fail" || key === "failed") return "red";
+  return "amber";
+}
+
+function workflowBadgeTone(status) {
+  const key = String(status || "").toLowerCase();
+  if (key === "published" || key === "submitted" || key === "locked") return "green";
+  if (key === "draft") return "amber";
+  if (key === "upcoming" || key === "in_progress") return "blue";
+  return "grey";
+}
+
+function statusText(status) {
+  const key = String(status || "").toLowerCase().replace(/_/g, " ");
+  return key ? key.replace(/\b\w/g, (char) => char.toUpperCase()) : "—";
+}
+
+function resultLabel(row) {
+  const explicit = String(row?.result ?? row?.result_status ?? "").toLowerCase();
+  if (explicit === "pass" || explicit === "passed") return "Passed";
+  if (explicit === "fail" || explicit === "failed") return "Failed";
+  const status = String(row?.status ?? row?.assessment_status ?? "").toLowerCase();
+  if (status === "absent") return "Absent";
+  if (status === "exempt") return "Exempt";
+  if (status === "missing") return "Pending";
+  return row?.score != null || row?.grade != null ? "Pending" : "Pending";
+}
+
+function badgeClass(tone) {
+  if (tone === "green") return styles.badgeGreen;
+  if (tone === "red") return styles.badgeRed;
+  if (tone === "blue") return styles.badgeBlue;
+  if (tone === "purple") return styles.badgePurple;
+  return styles.badgeAmber;
+}
 
 const display = (value) => (value == null || value === "" ? "—" : String(value));
 const shownCount = (value, suffix = "") => (value == null ? "—" : `${value}${suffix}`);
 const idOf = (value) => (value == null || value === "" ? null : Number(value));
-
-function workflowTone(status) {
-  const key = String(status || "").toLowerCase();
-  if (key === "published") return "ok";
-  if (key === "submitted" || key === "locked") return "info";
-  if (key === "draft") return "warn";
-  return "mute";
-}
 
 export default function TeacherMarksEntry() {
   const { sessionId } = useParams();
@@ -74,6 +124,10 @@ export default function TeacherMarksEntry() {
   const [savingCorrection, setSavingCorrection] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
+  const [resultFilter, setResultFilter] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [showImport, setShowImport] = useState(false);
   const entryInputRefs = useRef({});
   const [importFile, setImportFile] = useState(null);
   const importFileRef = useRef(importFile);
@@ -134,11 +188,15 @@ export default function TeacherMarksEntry() {
     const query = studentSearch.trim().toLocaleLowerCase();
     return allStudents.filter((row) => {
       if (statusFilter && String(row.assessment_status ?? "").toLowerCase() !== statusFilter) return false;
+      if (resultFilter) {
+        const label = resultLabel(row).toLowerCase();
+        if (label !== resultFilter) return false;
+      }
       if (!query) return true;
       return [row.name, row.admission_no]
         .some((value) => String(value ?? "").toLocaleLowerCase().includes(query));
     });
-  }, [allStudents, studentSearch, statusFilter]);
+  }, [allStudents, studentSearch, statusFilter, resultFilter]);
   const assessmentStatuses = useMemo(() => {
     const values = new Set(ASSESSMENT_STATUSES);
     for (const row of allStudents) {
@@ -151,6 +209,11 @@ export default function TeacherMarksEntry() {
     [allStudents]
   );
   const dirtyCount = Object.keys(dirtyIds).length;
+  const rosterPager = usePagination(students, pageSize);
+  useEffect(() => {
+    rosterPager.setPage(1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentSearch, statusFilter, resultFilter, pageSize]);
   const previewInvalid = Number(preview?.summary?.invalid) || 0;
   const previewValid = Boolean(preview?.batch_id) && previewInvalid === 0;
 
@@ -444,28 +507,39 @@ export default function TeacherMarksEntry() {
     }
   }
 
-  function renderMetadata() {
+  function renderSessionStrip() {
     const items = [
-      ["Examination", examination?.name],
-      ["Type", examination?.exam_type || sessionRow?.exam_type],
-      ["Academic Year", examination?.academic_year || sessionRow?.academic_year],
-      ["Academic Period", examination?.academic_period || sessionRow?.academic_period],
-      ["Class", sessionRow?.class_name || roster?.class_id],
-      ["Subject", sessionRow?.subject_name || roster?.subject_id],
-      ["Exam Date", sessionRow?.exam_date ? formatDate(sessionRow.exam_date) : null],
-      ["Result Format", roster?.result_format || sessionRow?.result_format],
-      ["Maximum Marks", roster?.max_marks ?? sessionRow?.max_marks],
-      ["Last Saved", roster?.last_saved ? formatDateTime(roster.last_saved) : null],
+      [CalendarDays, "Academic Year", examination?.academic_year || sessionRow?.academic_year],
+      [GraduationCap, "Academic Period", examination?.academic_period || sessionRow?.academic_period],
+      [Users, "Class", sessionRow?.class_name || roster?.class_id],
+      [BookOpen, "Subject", sessionRow?.subject_name || roster?.subject_id],
+      [Trophy, "Maximum Marks", roster?.max_marks ?? sessionRow?.max_marks],
+      [Target, "Passing Marks", roster?.passing_marks ?? sessionRow?.passing_marks],
     ];
     return (
-      <section className={styles.panel} aria-label="Examination session details">
-        <div className={styles.metaGrid}>
-          {items.map(([label, value]) => (
-            <div key={label} className={styles.detailItem}>
-              <span className={styles.detailLabel}>{label}</span>
-              <span className={styles.detailValue}>{display(value)}</span>
+      <section className={styles.sessionStrip} aria-label="Examination session details">
+        <div className={styles.sessionName}>
+          <ClipboardList size={18} aria-hidden="true" />
+          <span>{display(examination?.name || sessionRow?.examination_name)}</span>
+        </div>
+        <div className={styles.sessionMetaItems}>
+          {items.map(([Icon, label, value]) => (
+            <div key={label} className={styles.metaItem}>
+              <Icon size={18} className={styles.metaIcon} aria-hidden="true" />
+              <span className={styles.metaText}>
+                <span className={styles.metaLabel}>{label}</span>
+                <span className={styles.metaValue}>{display(value)}</span>
+              </span>
             </div>
           ))}
+          <div className={styles.metaItem}>
+            <span className={styles.metaText}>
+              <span className={styles.metaLabel}>Status</span>
+              <span className={styles.metaValue}>
+                <span className={`${styles.badge} ${badgeClass(workflowBadgeTone(workflow))}`}>{statusText(workflow || "draft")}</span>
+              </span>
+            </span>
+          </div>
         </div>
       </section>
     );
@@ -473,13 +547,16 @@ export default function TeacherMarksEntry() {
 
   function renderCounters() {
     return (
-      <section className={styles.kpiGridWide} aria-label="Marks entry summary">
-        {COUNTER_CARDS.map(([key, label]) => (
-          <article key={key} className={`${styles.kpiCard} ${styles.kpiAccent}`}>
-            <span className={styles.kpiLabel}>{label}</span>
-            <strong className={styles.kpiValue}>
-              {shownCount(counters[key], key === "average" || key === "highest" || key === "lowest" ? "%" : "")}
-            </strong>
+      <section className={styles.statGridEntry} aria-label="Marks entry summary">
+        {COUNTER_CARDS.map(([key, label, Icon, tone]) => (
+          <article key={key} className={styles.statCard} data-tone={tone}>
+            <span className={styles.statIcon}>
+              <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
+            </span>
+            <span className={styles.statBody}>
+              <span className={styles.statLabel}>{label}</span>
+              <strong className={styles.statValue}>{shownCount(counters[key])}</strong>
+            </span>
           </article>
         ))}
       </section>
@@ -503,56 +580,51 @@ export default function TeacherMarksEntry() {
       return <Empty title="No students in this session" description="The roster returned by the server is empty." />;
     }
     return (
-      <>
-        <DataTable label="Marks entry roster" className={styles.tableScroll}>
-          <table className={`${styles.table} ${styles.denseTable} ${styles.stickyHead}`}>
-            <thead>
-              <tr>
-                <th>Student</th>
-                <th>Admission No.</th>
-                <th>Assessment</th>
-                <th className={styles.numeric}>{gradeMode ? "Grade" : "Score"}</th>
-                <th className={styles.numeric}>Maximum</th>
-                <th className={styles.numeric}>Percentage</th>
-                <th>Grade</th>
-                <th>Workflow</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.map((row) => {
-                const editable = rowEditable(row);
-                const draft = drafts[row.student_id] || { status: "present", value: "" };
-                const isDirty = Boolean(dirtyIds[row.student_id]);
-                const isSaving = Boolean(savingIds[row.student_id]);
-                return (
-                  <tr key={row.student_id}>
-                    <td>
-                      <strong>{display(row.name || `Student #${row.student_id}`)}</strong>
-                      {row.is_withheld && <div className={styles.muted}>Withheld</div>}
-                    </td>
-                    <td>{display(row.admission_no)}</td>
-                    <td>
-                      {editable ? (
-                        <select
-                          className={styles.cellSelect}
-                          aria-label={`Assessment status for ${row.name}`}
-                          value={draft.status}
-                          onChange={(event) => markDirty(row.student_id, { status: event.target.value })}
-                        >
-                          {assessmentStatuses.map((status) => (
-                            <option key={status} value={status}>{assessmentLabel(status)}</option>
-                          ))}
-                        </select>
-                      ) : (
-                        assessmentLabel(row.assessment_status)
-                      )}
-                    </td>
-                    <td className={styles.numeric}>
-                      {editable && String(draft.status).toLowerCase() === "present" ? (
-                        gradeMode ? (
+      <DataTable label="Marks entry roster" className={styles.tableScroll}>
+        <table className={`${styles.table} ${styles.denseTable} ${styles.stickyHead}`}>
+          <thead>
+            <tr>
+              <th className={styles.indexCell}>#</th>
+              <th>Roll No.</th>
+              <th>Student</th>
+              <th>Admission No.</th>
+              <th className={styles.numeric}>Maximum Marks</th>
+              <th className={styles.numeric}>Obtained Marks <span className={styles.requiredMark} aria-hidden="true">*</span></th>
+              <th>Grade</th>
+              <th>Result</th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rosterPager.pageItems.map((row, index) => {
+              const editable = rowEditable(row);
+              const draft = drafts[row.student_id] || { status: "present", value: "" };
+              const isDirty = Boolean(dirtyIds[row.student_id]);
+              const isSaving = Boolean(savingIds[row.student_id]);
+              const label = resultLabel(row);
+              const failing = label.toLowerCase() === "failed";
+              const rollNo = String(rosterPager.start + index + 1).padStart(2, "0");
+              return (
+                <tr key={row.student_id}>
+                  <td className={styles.indexCell}>{rosterPager.start + index + 1}</td>
+                  <td>{rollNo}</td>
+                  <td>
+                    <div className={styles.studentCell}>
+                      <span className={styles.avatar}>{initials(row.name || "?")}</span>
+                      <span className={styles.studentNameWrap}>
+                        <strong>{display(row.name || `Student #${row.student_id}`)}</strong>
+                        {row.is_withheld && <span className={styles.muted}>Withheld</span>}
+                      </span>
+                    </div>
+                  </td>
+                  <td>{display(row.admission_no)}</td>
+                  <td className={styles.numeric}>{display(row.max_marks ?? roster?.max_marks)}</td>
+                  <td className={styles.numeric}>
+                    {editable && String(draft.status).toLowerCase() === "present" ? (
+                      <span className={styles.scoreWrap}>
+                        {gradeMode ? (
                           <input
-                            className={styles.cellInput}
+                            className={`${styles.cellInput} ${styles.scoreInput}`}
                             aria-label={`Grade for ${row.name}`}
                             list={gradeOptions.length ? "marks-grade-options" : undefined}
                             value={draft.value}
@@ -562,7 +634,7 @@ export default function TeacherMarksEntry() {
                           />
                         ) : (
                           <input
-                            className={styles.cellInput}
+                            className={`${styles.cellInput} ${styles.scoreInput} ${failing ? styles.scoreInputInvalid : ""}`}
                             type="number"
                             min="0"
                             max={row.max_marks ?? roster?.max_marks ?? undefined}
@@ -572,47 +644,165 @@ export default function TeacherMarksEntry() {
                             onKeyDown={(event) => handleEntryKey(event, row)}
                             onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
                           />
-                        )
-                      ) : (
-                        display(gradeMode ? row.grade : row.score)
-                      )}
-                    </td>
-                    <td className={styles.numeric}>{display(row.max_marks ?? roster?.max_marks)}</td>
-                    <td className={styles.numeric}>{row.percentage == null ? "—" : `${row.percentage}%`}</td>
-                    <td>{display(row.grade)}</td>
-                    <td><Pill tone={workflowTone(row.workflow_status)}>{display(row.workflow_status)}</Pill></td>
-                    <td>
-                      {editable && (
-                        <button
-                          type="button"
-                          className="btn primary sm"
-                          disabled={isSaving || !isDirty}
-                          onClick={() => saveRow(row)}
+                        )}
+                        {isDirty && (
+                          <button
+                            type="button"
+                            className={styles.inlineSave}
+                            disabled={isSaving}
+                            aria-label={`Save ${row.name}`}
+                            onClick={() => saveRow(row)}
+                          >
+                            {isSaving ? "…" : "Save"}
+                          </button>
+                        )}
+                      </span>
+                    ) : (
+                      <span className={failing ? styles.scoreInvalidText : undefined}>
+                        {display(gradeMode ? row.grade : row.score)}
+                      </span>
+                    )}
+                  </td>
+                  <td>
+                    {row.grade ? (
+                      <span className={`${styles.badge} ${styles.badgeBlue}`}>{row.grade}</span>
+                    ) : (
+                      <span className={styles.muted}>—</span>
+                    )}
+                  </td>
+                  <td>
+                    {editable ? (
+                      <span className={styles.resultCell}>
+                        <select
+                          className={styles.statusSelect}
+                          aria-label={`Assessment status for ${row.name}`}
+                          value={draft.status}
+                          onChange={(event) => markDirty(row.student_id, { status: event.target.value })}
                         >
-                          {isSaving ? "Saving…" : "Save draft"}
-                        </button>
-                      )}
-                      {String(row.workflow_status).toLowerCase() === "published" && row.mark_id != null && (
-                        <button type="button" className="btn ghost sm" onClick={() => openCorrection(row)}>
-                          Request correction
-                        </button>
-                      )}
-                      {!editable && String(row.workflow_status).toLowerCase() !== "published" && (
-                        <span className={styles.muted}>Read-only</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          {gradeOptions.length > 0 && (
-            <datalist id="marks-grade-options">
-              {gradeOptions.map((label) => <option key={label} value={label} />)}
-            </datalist>
-          )}
-        </DataTable>
-      </>
+                          {assessmentStatuses.map((status) => (
+                            <option key={status} value={status}>{assessmentLabel(status)}</option>
+                          ))}
+                        </select>
+                        {String(draft.status).toLowerCase() === "present" && (
+                          <span className={`${styles.badge} ${badgeClass(resultTone(label))}`}>{label}</span>
+                        )}
+                      </span>
+                    ) : (
+                      <span className={styles.resultCell}>
+                        <span className={`${styles.badge} ${badgeClass(resultTone(label))}`}>{label}</span>
+                        {String(row.workflow_status).toLowerCase() === "published" && row.mark_id != null && (
+                          <button
+                            type="button"
+                            className={styles.inlineSave}
+                            onClick={() => openCorrection(row)}
+                          >
+                            Request correction
+                          </button>
+                        )}
+                      </span>
+                    )}
+                  </td>
+                  <td className={styles.muted}>{display(row.remarks)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {gradeOptions.length > 0 && (
+          <datalist id="marks-grade-options">
+            {gradeOptions.map((label) => <option key={label} value={label} />)}
+          </datalist>
+        )}
+      </DataTable>
+    );
+  }
+
+  function renderToolbar() {
+    return (
+      <div className={styles.entryToolbar} role="search" aria-label="Filter students">
+        <div className={styles.searchField}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            className={styles.searchInput}
+            type="search"
+            value={studentSearch}
+            placeholder="Search by student name or admission no..."
+            aria-label="Search student"
+            onChange={(event) => setStudentSearch(event.target.value)}
+          />
+        </div>
+        <select
+          className={styles.toolbarSelect}
+          aria-label="Filter by assessment status"
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value)}
+        >
+          <option value="">All Students</option>
+          {assessmentStatuses.map((status) => (
+            <option key={status} value={status}>{assessmentLabel(status)}</option>
+          ))}
+        </select>
+        <select
+          className={styles.toolbarSelect}
+          aria-label="Filter by result"
+          value={resultFilter}
+          onChange={(event) => setResultFilter(event.target.value)}
+        >
+          <option value="">Result: All</option>
+          <option value="passed">Result: Passed</option>
+          <option value="failed">Result: Failed</option>
+          <option value="pending">Result: Pending</option>
+        </select>
+        <div className={styles.toolbarRight}>
+          <button
+            type="button"
+            className="btn ghost"
+            disabled={!canEdit}
+            onClick={() => setShowImport((open) => !open)}
+          >
+            <Upload size={16} aria-hidden="true" />
+            Import Marks
+          </button>
+          <button type="button" className="btn ghost" disabled={Boolean(downloading)} onClick={exportMarks}>
+            <Download size={16} aria-hidden="true" />
+            {downloading === "export" ? "Exporting…" : "Export"}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  function renderFooterActions() {
+    return (
+      <div className={styles.entryFooter}>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!canEdit || !dirtyCount || savingAll}
+          onClick={saveAllDrafts}
+        >
+          <Save size={16} aria-hidden="true" />
+          {savingAll ? "Saving…" : "Save Draft"}
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          disabled={!canEdit}
+          onClick={() => setReviewOpen(true)}
+        >
+          <Eye size={16} aria-hidden="true" />
+          Review Marks
+        </button>
+        <button
+          type="button"
+          className="btn primary"
+          disabled={!canEdit || submitting || savingAll}
+          onClick={requestSubmit}
+        >
+          <Send size={16} aria-hidden="true" />
+          {submitting ? "Submitting…" : "Submit Marks"}
+        </button>
+      </div>
     );
   }
 
@@ -721,88 +911,46 @@ export default function TeacherMarksEntry() {
   return (
     <TeacherShell>
       <div className={styles.page}>
-        <PageHeader
-          title="Marks Entry"
-          subtitle={display(examination?.name || sessionRow?.examination_name)}
-          badge={<Pill tone={workflowTone(workflow)}>{display(workflow)}</Pill>}
-          action={
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => navigate("/teacher/academics/marks")}
-            >
-              Back to Marks & Examinations
-            </button>
-          }
-        />
+        <header className={styles.pageHeader}>
+          <div className={styles.headerTitleWrap}>
+            <span className={styles.headerIcon}>
+              <ClipboardList size={26} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <div>
+              <h1 className={styles.pageTitle}>Marks Entry</h1>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn ghost"
+            onClick={() => navigate("/teacher/academics/marks")}
+          >
+            Back to Marks &amp; Examinations
+          </button>
+        </header>
         {!canEdit && !examsLoading && !rosterLoading && (
           <div className={styles.readOnlyBanner}>
             This session is read-only. Published rows can be proposed for correction; a teacher never decides requests.
           </div>
         )}
-        {renderMetadata()}
+        {renderSessionStrip()}
         {renderCounters()}
 
         <section className={styles.panel} aria-label="Marks grid">
-          <div className={styles.panelHeader}>
-            <div>
-              <h2 className={styles.panelTitle}>Student marks</h2>
-              <p className={styles.panelSubtitle}>
-                {gradeMode
-                  ? "Grade labels are validated against this examination's configured scale."
-                  : `Scores use the session maximum of ${display(roster?.max_marks ?? sessionRow?.max_marks)}.`}
-              </p>
-            </div>
-            <div className={styles.toolbar}>
-              <button
-                type="button"
-                className="btn ghost"
-                disabled={!canEdit || !dirtyCount || savingAll}
-                onClick={saveAllDrafts}
-              >
-                {savingAll ? "Saving…" : `Save drafts${dirtyCount ? ` (${dirtyCount})` : ""}`}
-              </button>
-              <button
-                type="button"
-                className="btn primary"
-                disabled={!canEdit || submitting || savingAll}
-                onClick={requestSubmit}
-              >
-                {submitting ? "Submitting…" : "Submit for review"}
-              </button>
-            </div>
-          </div>
-          <div className={styles.filterGrid} role="search" aria-label="Filter students">
-            <div className={styles.field}>
-              <label htmlFor="roster-search">Search student</label>
-              <input
-                id="roster-search"
-                className={styles.searchInput}
-                type="search"
-                value={studentSearch}
-                placeholder="Name or admission no."
-                onChange={(event) => setStudentSearch(event.target.value)}
-              />
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="roster-assessment">Assessment</label>
-              <select
-                id="roster-assessment"
-                className={styles.cellSelect}
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
-              >
-                <option value="">All assessments</option>
-                {assessmentStatuses.map((status) => (
-                  <option key={status} value={status}>{assessmentLabel(status)}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+          {renderToolbar()}
           {renderRoster()}
+          <Pagination
+            {...rosterPager}
+            label="students"
+            pageSizeOptions={[10, 25, 50]}
+            onPageSizeChange={(size) => setPageSize(size)}
+            alwaysShow
+          />
         </section>
 
-        {renderImportPanel()}
+        {renderFooterActions()}
+
+        {showImport && renderImportPanel()}
       </div>
 
       <ConfirmDialog
@@ -885,6 +1033,75 @@ export default function TeacherMarksEntry() {
           </form>
         </SideDrawer>
       )}
+      {reviewOpen && (
+        <SideDrawer
+          title="Review marks"
+          subtitle={display(examination?.name || sessionRow?.examination_name)}
+          onClose={() => setReviewOpen(false)}
+          footer={
+            <div className={styles.toolbar}>
+              <button type="button" className="btn ghost" onClick={() => setReviewOpen(false)}>Close</button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={!canEdit || submitting}
+                onClick={() => { setReviewOpen(false); requestSubmit(); }}
+              >
+                <Send size={16} aria-hidden="true" />
+                Submit Marks
+              </button>
+            </div>
+          }
+        >
+          <div className={styles.drawerStack}>
+            <div className={styles.reviewGrid}>
+              {[
+                ["Total", counters.total],
+                ["Entered", counters.entered],
+                ["Pending", counters.missing],
+                ["Passed", counters.passed],
+                ["Failed", counters.failed],
+              ].map(([label, value]) => (
+                <div key={label} className={styles.detailItem}>
+                  <span className={styles.detailLabel}>{label}</span>
+                  <span className={styles.detailValue}>{shownCount(value)}</span>
+                </div>
+              ))}
+            </div>
+            <div className={styles.tableScroll}>
+              <table className={`${styles.table} ${styles.denseTable}`}>
+                <thead>
+                  <tr>
+                    <th>Student</th>
+                    <th className={styles.numeric}>Obtained</th>
+                    <th>Grade</th>
+                    <th>Result</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {allStudents.map((row) => {
+                    const label = resultLabel(row);
+                    return (
+                      <tr key={row.student_id}>
+                        <td>{display(row.name || `Student #${row.student_id}`)}</td>
+                        <td className={styles.numeric}>{display(gradeMode ? row.grade : row.score)}</td>
+                        <td>{display(row.grade)}</td>
+                        <td><span className={`${styles.badge} ${badgeClass(resultTone(label))}`}>{label}</span></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {missingRows.length > 0 && (
+              <div className={styles.notice}>
+                {missingRows.length} student{missingRows.length === 1 ? "" : "s"} still have no recorded entry. Missing marks are not treated as zero.
+              </div>
+            )}
+          </div>
+        </SideDrawer>
+      )}
+
     </TeacherShell>
   );
 }

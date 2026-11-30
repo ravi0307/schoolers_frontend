@@ -1,14 +1,34 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Calendar, Edit, FileText, Send, ShieldCheck, RefreshCw } from "lucide-react";
+import {
+  BarChart3,
+  Calendar,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Eye,
+  FileText,
+  GraduationCap,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+  Send,
+  ShieldCheck,
+  TrendingUp,
+  Trophy,
+  Users,
+  XCircle,
+} from "lucide-react";
 import TeacherShell from "../../components/layout/TeacherShell";
-import PageHeader from "../../components/ui/PageHeader";
 import Tabs from "../../components/ui/Tabs";
 import DataTable from "../../components/ui/DataTable";
 import Pagination, { PAGE_SIZE, usePagination, useServerPagination } from "../../components/ui/Pagination";
 import SideDrawer from "../../components/ui/SideDrawer";
 import Skeleton from "../../components/ui/Skeleton";
-import { Empty, ErrorBanner, Pill } from "../../components/ui/Primitives";
+import { Empty, ErrorBanner, initials } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { useTeacherContext } from "../../context/TeacherContext";
@@ -33,50 +53,57 @@ import {
 import styles from "./TeacherMarksRedesign.module.css";
 
 const TABS = [
-  { id: "overview", label: "Overview" },
-  { id: "examinations", label: "Examinations" },
-  { id: "corrections", label: "Corrections" },
-  { id: "results", label: "Results & Analytics" },
+  { id: "overview", label: "Overview", icon: ClipboardList },
+  { id: "examinations", label: "Examinations", icon: FileText },
+  { id: "corrections", label: "Corrections", icon: RefreshCw },
+  { id: "results", label: "Results & Analytics", icon: BarChart3 },
 ];
 
 const EMPTY_FILTERS = { year: "", period: "", type: "", class: "", subject: "", status: "" };
-const KPI_ICONS = {
-  upcoming: Calendar,
-  pending_marks: Edit,
-  drafts: FileText,
-  submitted: Send,
-  published: ShieldCheck,
-  pending_corrections: RefreshCw,
-};
-
 const SUMMARY_CARDS = [
-  { key: "upcoming", label: "Upcoming Exams", tone: "info" },
-  { key: "pending_marks", label: "Pending Marks", tone: "warn" },
-  { key: "drafts", label: "Draft", tone: "info" },
-  { key: "submitted", label: "Submitted", tone: "success" },
-  { key: "published", label: "Published", tone: "success" },
-  { key: "pending_corrections", label: "Correction Requests", tone: "danger" },
+  { key: "upcoming", label: "Upcoming Exams", tone: "blue", icon: CalendarDays },
+  { key: "pending_marks", label: "Pending Marks", tone: "amber", icon: Pencil },
+  { key: "drafts", label: "Draft", tone: "purple", icon: FileText },
+  { key: "submitted", label: "Submitted", tone: "green", icon: Send },
+  { key: "published", label: "Published", tone: "teal", icon: ShieldCheck },
+  { key: "pending_corrections", label: "Correction Requests", tone: "red", icon: RotateCcw },
 ];
 
 const display = (value, fallback = "—") => (value == null || value === "" ? fallback : String(value));
 const count = (value) => (value == null ? "—" : Number(value).toLocaleString());
 const percent = (value) => (value == null ? "—" : `${Number(value).toFixed(1)}%`);
 
-function workflowTone(status) {
-  const key = String(status || "").toLowerCase();
-  if (key === "published") return "ok";
-  if (key === "submitted" || key === "locked") return "info";
-  if (key === "draft") return "warn";
-  return "mute";
+function statusBadgeTone(status) {
+  const key = String(status || "").toLowerCase().replace(/\s+/g, "_");
+  if (key === "published" || key === "submitted") return "green";
+  if (key === "draft") return "purple";
+  if (key === "pending_marks" || key === "pending") return "amber";
+  if (key === "upcoming" || key === "in_progress") return "blue";
+  if (key === "correction_request") return "red";
+  return "grey";
 }
 
-function statusPillTone(status) {
-  const key = String(status || "").toLowerCase();
-  if (key === "published" || key === "submitted") return "ok";
-  if (key === "draft") return "warn";
-  if (key === "upcoming") return "info";
-  if (key === "correction request" || key === "correction_request") return "danger";
-  return "mute";
+function statusLabel(status) {
+  const key = String(status || "").toLowerCase().replace(/_/g, " ");
+  if (!key) return "—";
+  return key.replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
+function badgeClass(tone) {
+  if (tone === "green") return styles.badgeGreen;
+  if (tone === "red") return styles.badgeRed;
+  if (tone === "blue") return styles.badgeBlue;
+  if (tone === "purple") return styles.badgePurple;
+  if (tone === "amber") return styles.badgeAmber;
+  return styles.badgeGrey;
+}
+
+function markChange(request) {
+  const prev = Number(request?.previous_score ?? request?.old_score);
+  const next = Number(request?.requested_score);
+  if (!Number.isFinite(prev) || !Number.isFinite(next)) return "—";
+  const delta = next - prev;
+  return `${delta > 0 ? "+" : ""}${delta}`;
 }
 
 export default function TeacherMarksDashboard() {
@@ -153,15 +180,6 @@ export default function TeacherMarksDashboard() {
   const typeOptions = useMemo(() => catalogOptions(examTypes, "type_id", ["name"]), [examTypes]);
   const classOptions = useMemo(() => catalogOptions(classes, "class_id", ["name", "class_name"]), [classes]);
   const subjectOptions = useMemo(() => catalogOptions(subjects, "subject_id", ["name", "subject_name"]), [subjects]);
-  const statusOptions = useMemo(() => {
-    const valueOf = (row) => row.exam_status ?? row.status ?? row.workflow_status;
-    const allSessions = examinationRows(allExamsData);
-    const options = uniqueOptions(allSessions, valueOf, valueOf);
-    if (filters.status && !options.some((o) => o.id === filters.status)) {
-      options.push({ id: filters.status, label: filters.status });
-    }
-    return options;
-  }, [allExamsData, filters.status]);
 
   const { data: correctionRequests, error: correctionsError, refetch: refetchCorrections } = useApi(
     () => marksApi.listMarkCorrectionRequests(),
@@ -277,18 +295,26 @@ export default function TeacherMarksDashboard() {
     navigate(`/teacher/academics/marks/entry/${row.session_id}`);
   }
 
+  function actionIcon(action) {
+    if (action === "View Results") return BarChart3;
+    if (action === "Review Submission") return Eye;
+    return Pencil;
+  }
+
   function renderAction(row, compact = false) {
     const action = sessionAction(row);
+    const Icon = actionIcon(action);
     return (
       <div className={styles.toolbar}>
         <button
           type="button"
-          className="btn primary sm"
+          className={styles.rowAction}
           onClick={() => {
             if (compact) setDetailExam(null);
             openSession(row);
           }}
         >
+          <Icon size={14} className={styles.rowActionIcon} aria-hidden="true" />
           {action}
         </button>
         {Number(row.pending_corrections) > 0 && (
@@ -310,7 +336,7 @@ export default function TeacherMarksDashboard() {
   function renderFilters() {
     return (
       <section className={styles.panel} aria-label="Examination filters">
-        <div className={styles.filterGrid}>
+        <div className={styles.filterBar}>
           <div className={styles.field}>
             <label htmlFor="marks-year">Academic Year</label>
             <select
@@ -366,37 +392,29 @@ export default function TeacherMarksDashboard() {
               {subjectOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
           </div>
-          <div className={styles.field}>
-            <label htmlFor="marks-status">Examination Status</label>
-            <select
-              id="marks-status"
-              value={filters.status}
-              onChange={(event) => setFilters((prev) => ({ ...prev, status: event.target.value }))}
+          <div className={styles.filterActions}>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => { setFilters(EMPTY_FILTERS); setSearch(""); }}
             >
-              <option value="">All Statuses</option>
-              {statusOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
+              <RotateCcw size={16} aria-hidden="true" />
+              Reset
+            </button>
           </div>
         </div>
         <div className={styles.searchRow}>
-          <div className={styles.field}>
-            <label htmlFor="marks-search">Search</label>
+          <div className={styles.searchField}>
+            <Search size={16} aria-hidden="true" />
             <input
-              id="marks-search"
               className={styles.searchInput}
               type="search"
               value={search}
-              placeholder="Search by examination, class or subject"
+              placeholder="Search by examination, class or subject..."
+              aria-label="Search examinations"
               onChange={(event) => setSearch(event.target.value)}
             />
           </div>
-          <button
-            type="button"
-            className="btn ghost"
-            onClick={() => { setFilters(EMPTY_FILTERS); setSearch(""); }}
-          >
-            Reset filters
-          </button>
         </div>
       </section>
     );
@@ -423,6 +441,7 @@ export default function TeacherMarksDashboard() {
           <table className={`${styles.table}${compact ? ` ${styles.denseTable}` : ""}`}>
             <thead>
               <tr>
+                <th className={styles.indexCell}>#</th>
                 <th>Examination</th>
                 <th>Academic Period</th>
                 <th>Class</th>
@@ -433,63 +452,72 @@ export default function TeacherMarksDashboard() {
               </tr>
             </thead>
             <tbody>
-              {pagerValue.pageItems.map((row) => (
-                <tr key={row.session_id}>
-                  <td>
-                    <strong>{display(row.examination_name)}</strong>
-                    {row.exam_type && <div className={styles.muted}>{row.exam_type}</div>}
-                    {row.academic_year && <div className={styles.muted}>{row.academic_year}</div>}
-                  </td>
-                  <td>{display(row.academic_period)}</td>
-                  <td>{display(row.class_name)}</td>
-                  <td>{display(row.subject_name)}</td>
-                  <td className={styles.nowrap}>{row.exam_date ? formatDate(row.exam_date) : "—"}</td>
-                  <td>
-                    <Pill tone={statusPillTone(row.workflow_status)}>
-                      {display(row.workflow_status)}
-                    </Pill>
-                  </td>
-                  <td>
-                    {compact ? (
-                      <button type="button" className="btn primary sm" onClick={() => openSession(row)}>
-                        {sessionAction(row)}
-                      </button>
-                    ) : (
-                      <div className={styles.toolbar}>
+              {pagerValue.pageItems.map((row, index) => {
+                const action = sessionAction(row);
+                const Icon = actionIcon(action);
+                return (
+                  <tr key={row.session_id}>
+                    <td className={styles.indexCell}>{pagerValue.start + index + 1}</td>
+                    <td>
+                      <strong>{display(row.examination_name)}</strong>
+                    </td>
+                    <td>{display(row.academic_period)}</td>
+                    <td>{display(row.class_name)}</td>
+                    <td>{display(row.subject_name)}</td>
+                    <td className={styles.nowrap}>
+                      {row.exam_date ? (
+                        <span className={styles.dateCell}>
+                          <Calendar size={14} aria-hidden="true" />
+                          {formatDate(row.exam_date)}
+                        </span>
+                      ) : "—"}
+                    </td>
+                    <td>
+                      <span className={`${styles.badge} ${badgeClass(statusBadgeTone(row.workflow_status))}`}>
+                        {statusLabel(row.workflow_status)}
+                      </span>
+                    </td>
+                    <td>
+                      {compact ? (
                         <button
                           type="button"
-                          className="btn primary sm"
-                          onClick={() => {
-                            setDetailExam(null);
-                            openSession(row);
-                          }}
+                          className={styles.rowAction}
+                          onClick={() => openSession(row)}
                         >
-                          {sessionAction(row)}
+                          <Icon size={14} className={styles.rowActionIcon} aria-hidden="true" />
+                          {action}
                         </button>
-                        {Number(row.pending_corrections) > 0 && (
+                      ) : (
+                        <div className={styles.toolbar}>
                           <button
                             type="button"
-                            className="btn ghost sm"
+                            className={styles.rowAction}
                             onClick={() => {
                               setDetailExam(null);
-                              setActiveTab("corrections");
+                              openSession(row);
                             }}
                           >
-                            View Corrections
+                            <Icon size={14} className={styles.rowActionIcon} aria-hidden="true" />
+                            {action}
                           </button>
-                        )}
-                        <button type="button" className="btn ghost sm" aria-label="More actions" onClick={() => setDetailExam(row)}>
-                          ⋮
-                        </button>
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
+                          <button
+                            type="button"
+                            className={styles.moreButton}
+                            aria-label="More actions"
+                            onClick={() => setDetailExam(row)}
+                          >
+                            ⋯
+                          </button>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </DataTable>
-        <Pagination {...pagerValue} label="sessions" />
+        <Pagination {...pagerValue} label="examinations" />
       </>
     );
   }
@@ -497,33 +525,21 @@ export default function TeacherMarksDashboard() {
   function renderOverview() {
     return (
       <div className={styles.tabPanel}>
-        <section className={styles.kpiGridWide} aria-label="Examination summary">
-          {SUMMARY_CARDS.map(({ key, label, tone }) => {
-            const Icon = KPI_ICONS[key] || Calendar;
-            return (
-              <article key={key} className={`${styles.kpiCard} ${styles.kpiAccent}`}>
-                <span className={styles.kpiChip}>
-                  <Icon size={18} strokeWidth={2} />
-                </span>
-                <span className={styles.kpiLabel}>{label}</span>
-                <strong className={styles.kpiValue} data-tone={tone}>
-                  {count(summary?.[key])}
-                </strong>
-              </article>
-            );
-          })}
+        <section className={styles.statGrid} aria-label="Examination summary">
+          {SUMMARY_CARDS.map(({ key, label, tone, icon: Icon }) => (
+            <article key={key} className={styles.statCard} data-tone={tone}>
+              <span className={styles.statIcon}>
+                <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
+              </span>
+              <span className={styles.statBody}>
+                <span className={styles.statLabel}>{label}</span>
+                <strong className={styles.statValue}>{count(summary?.[key])}</strong>
+              </span>
+            </article>
+          ))}
         </section>
         {renderFilters()}
         <section className={styles.panel}>
-          <div className={styles.panelHeader}>
-            <div>
-              <h2 className={styles.panelTitle}>Examinations</h2>
-              <p className={styles.panelSubtitle}>Open a session to enter marks or review its workflow.</p>
-            </div>
-            <button type="button" className="btn ghost sm" onClick={() => setActiveTab("examinations")}>
-              View all examinations
-            </button>
-          </div>
           {renderRowsTable(visibleRows, pager)}
         </section>
       </div>
@@ -548,25 +564,31 @@ export default function TeacherMarksDashboard() {
   }
 
   function renderCorrections() {
+    const cards = [
+      { key: "total", label: "Total Requests", tone: "blue", icon: ClipboardList },
+      { key: "approved", label: "Approved", tone: "green", icon: CheckCircle2 },
+      { key: "rejected", label: "Rejected", tone: "red", icon: XCircle },
+      { key: "pending", label: "Pending", tone: "amber", icon: RefreshCw },
+    ];
     return (
       <div className={styles.tabPanel}>
-        <section className={styles.kpiGrid} aria-label="Correction request summary">
-          {[
-            ["total", "Total Requests"],
-            ["pending", "Pending"],
-            ["approved", "Approved"],
-            ["rejected", "Rejected"],
-          ].map(([key, label]) => (
-            <article key={key} className={`${styles.kpiCard} ${styles.kpiAccent}`}>
-              <span className={styles.kpiLabel}>{label}</span>
-              <strong className={styles.kpiValue}>{count(correctionCountsValue[key])}</strong>
+        <section className={styles.statGrid} aria-label="Correction request summary">
+          {cards.map(({ key, label, tone, icon: Icon }) => (
+            <article key={key} className={styles.statCard} data-tone={tone}>
+              <span className={styles.statIcon}>
+                <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
+              </span>
+              <span className={styles.statBody}>
+                <span className={styles.statLabel}>{label}</span>
+                <strong className={styles.statValue}>{count(correctionCountsValue[key])}</strong>
+              </span>
             </article>
           ))}
         </section>
         <section className={styles.panel}>
           <div className={styles.panelHeader}>
             <div>
-              <h2 className={styles.panelTitle}>My correction requests</h2>
+              <h2 className={styles.panelTitle}>Correction Requests</h2>
               <p className={styles.panelSubtitle}>Teachers propose changes; an authorized admin decides them.</p>
             </div>
             <div className={styles.field}>
@@ -593,31 +615,54 @@ export default function TeacherMarksDashboard() {
                 <table className={styles.table}>
                   <thead>
                     <tr>
+                      <th className={styles.indexCell}>#</th>
                       <th>Student</th>
                       <th>Examination</th>
                       <th>Subject</th>
-                      <th>Previous</th>
-                      <th>Requested</th>
+                      <th className={styles.numeric}>Previous Marks</th>
+                      <th className={styles.numeric}>Requested Marks</th>
                       <th>Reason</th>
-                      <th>Date</th>
+                      <th>Request Date</th>
                       <th>Status</th>
                       <th>Action</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {correctionPager.pageItems.map((request) => (
+                    {correctionPager.pageItems.map((request, index) => (
                       <tr key={request.request_id}>
-                        <td>{display(request.student_name || `Student #${request.student_id}`)}</td>
+                        <td className={styles.indexCell}>{correctionPager.start + index + 1}</td>
+                        <td>
+                          <div className={styles.studentCell}>
+                            <span className={styles.avatar}>
+                              {initials(request.student_name || "?")}
+                            </span>
+                            <span className={styles.studentNameWrap}>
+                              <strong>{display(request.student_name || (request.student_id != null ? `Student #${request.student_id}` : `Mark #${request.mark_id}`))}</strong>
+                              {request.admission_no && <span className={styles.muted}>{request.admission_no}</span>}
+                            </span>
+                          </div>
+                        </td>
                         <td>{display(request.exam_name || request.examination_name)}</td>
                         <td>{display(request.subject_name)}</td>
-                        <td>{display(request.previous_score ?? request.old_score)}</td>
-                        <td>{display(request.requested_score ?? request.requested_grade_label)}</td>
-                        <td>{display(request.reason)}</td>
-                        <td className={styles.nowrap}>{request.created_at ? formatDateTime(request.created_at) : "—"}</td>
-                        <td><Pill tone={request.status === "approved" ? "ok" : request.status === "rejected" ? "danger" : "warn"}>{display(request.status)}</Pill></td>
+                        <td className={styles.numeric}>{display(request.previous_score ?? request.old_score)}</td>
+                        <td className={styles.numeric}>{display(request.requested_score ?? request.requested_grade_label)}</td>
+                        <td className={styles.reasonCell}>{display(request.reason)}</td>
+                        <td className={styles.nowrap}>{request.created_at ? formatDate(request.created_at) : "—"}</td>
                         <td>
-                          <button type="button" className="btn ghost sm" onClick={() => setDetailRequest(request)}>
-                            View Details
+                          <span className={`${styles.badge} ${badgeClass(
+                            request.status === "approved" ? "green" : request.status === "rejected" ? "red" : "amber"
+                          )}`}>
+                            {statusLabel(request.status)}
+                          </span>
+                        </td>
+                        <td>
+                          <button
+                            type="button"
+                            className={styles.moreButton}
+                            aria-label="View correction request"
+                            onClick={() => setDetailRequest(request)}
+                          >
+                            <Eye size={16} aria-hidden="true" />
                           </button>
                         </td>
                       </tr>
@@ -676,13 +721,7 @@ export default function TeacherMarksDashboard() {
                 value={resultsExamId}
                 onChange={(event) => setResultsExamId(event.target.value)}
               >
-                {allExamsLoading && <Skeleton lines={3} label="Loading examinations" />}
-  {allExamsError && !allExamsLoading && (
-    <div className={styles.errorBlock} role="alert">
-      <span>{allExamsError}</span>
-      <button type="button" className="btn ghost sm" onClick={refetchAllExams}>Retry</button>
-    </div>
-  )}
+                <option value="">Select examination</option>
                 {accessibleExams.map((exam) => (
                   <option key={exam.exam_id} value={exam.exam_id}>{display(exam.name)}</option>
                 ))}
@@ -726,23 +765,37 @@ export default function TeacherMarksDashboard() {
           </div>
         </section>
 
-        {!selectedResultsExam && <Empty title="No accessible examination" description="Select an examination to see its results." />}
+        {allExamsLoading && <Skeleton lines={3} label="Loading examinations" />}
+        {allExamsError && !allExamsLoading && (
+          <div className={styles.errorBlock} role="alert">
+            <span>{allExamsError}</span>
+            <button type="button" className="btn ghost sm" onClick={refetchAllExams}>Retry</button>
+          </div>
+        )}
+        {!allExamsLoading && !allExamsError && !selectedResultsExam && (
+          <Empty title="No accessible examination" description="Select an examination to see its results." />
+        )}
         {selectedResultsExam && (
           <>
             <ErrorBanner message={overviewError || listingError} />
-            <section className={styles.kpiGrid} aria-label="Result summary">
+            <section className={styles.statGrid} aria-label="Result summary">
               {[
-                ["total_students", "Total Students", null],
-                ["results_published", "Results Published", null],
-                ["incomplete_results", "Incomplete Results", null],
-                ["class_average", "Class Average", percent],
-                ["highest_score", "Highest Score", percent],
-              ].map(([key, label, formatter]) => (
-                <article key={key} className={`${styles.kpiCard} ${styles.kpiAccent}`}>
-                  <span className={styles.kpiLabel}>{label}</span>
-                  <strong className={styles.kpiValue}>
-                    {resultsOverview?.[key] == null ? "—" : formatter ? formatter(resultsOverview[key]) : count(resultsOverview[key])}
-                  </strong>
+                ["total_students", "Total Students", Users, "blue", null],
+                ["results_published", "Results Published", CheckCircle2, "green", null],
+                ["incomplete_results", "Incomplete Results", Clock, "amber", null],
+                ["class_average", "Class Average", TrendingUp, "blue", percent],
+                ["highest_score", "Highest Score", Trophy, "teal", percent],
+              ].map(([key, label, Icon, tone, formatter]) => (
+                <article key={key} className={styles.statCard} data-tone={tone}>
+                  <span className={styles.statIcon}>
+                    <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
+                  </span>
+                  <span className={styles.statBody}>
+                    <span className={styles.statLabel}>{label}</span>
+                    <strong className={styles.statValue}>
+                      {resultsOverview?.[key] == null ? "—" : formatter ? formatter(resultsOverview[key]) : count(resultsOverview[key])}
+                    </strong>
+                  </span>
                 </article>
               ))}
             </section>
@@ -830,14 +883,38 @@ export default function TeacherMarksDashboard() {
     return renderOverview();
   }
 
+  function startEntry() {
+    const target = visibleRows.find((row) => {
+      const action = sessionAction(row);
+      return action === "Enter Marks" || action === "Continue Draft";
+    });
+    if (target) {
+      openSession(target);
+      return;
+    }
+    setActiveTab("examinations");
+  }
+
   return (
     <TeacherShell>
       <div className={styles.page}>
-        <PageHeader
-          title="Marks & Examinations"
-          subtitle="Manage examinations, enter marks, review requests and published results."
-          badge={teacherLoading ? "Loading assignments" : undefined}
-        />
+        <header className={styles.pageHeader}>
+          <div className={styles.headerTitleWrap}>
+            <span className={styles.headerIcon}>
+              <GraduationCap size={26} strokeWidth={2} aria-hidden="true" />
+            </span>
+            <div>
+              <h1 className={styles.pageTitle}>Marks &amp; Examinations</h1>
+              <p className={styles.pageSubtitle}>
+                Manage examinations, enter marks, review requests and published results.
+              </p>
+            </div>
+          </div>
+          <button type="button" className="btn primary" onClick={startEntry} disabled={teacherLoading}>
+            <Plus size={16} aria-hidden="true" />
+            Enter Marks
+          </button>
+        </header>
         <ErrorBanner message={teachingLoadError || responsibilitiesError} />
         <Tabs tabs={TABS} value={activeTab} onChange={setActiveTab} renderPanel={renderPanel} className={styles.tabs} />
       </div>
@@ -883,7 +960,11 @@ export default function TeacherMarksDashboard() {
                         <td>{row.exam_date ? formatDate(row.exam_date) : "—"}</td>
                         <td className={styles.numeric}>{display(row.max_marks)}</td>
                         <td>{display(row.entered)} / {display(row.missing)}</td>
-                        <td><Pill tone={workflowTone(row.workflow_status)}>{display(row.workflow_status)}</Pill></td>
+                        <td>
+                          <span className={`${styles.badge} ${badgeClass(statusBadgeTone(row.workflow_status))}`}>
+                            {statusLabel(row.workflow_status)}
+                          </span>
+                        </td>
                         <td>{renderAction(row)}</td>
                       </tr>
                     ))}
@@ -897,32 +978,87 @@ export default function TeacherMarksDashboard() {
 
       {detailRequest && (
         <SideDrawer
-          title="Correction request details"
+          title="Correction Request Details"
           subtitle={`Request #${detailRequest.request_id}`}
           onClose={() => setDetailRequest(null)}
         >
           <div className={styles.drawerStack}>
-            <div className={styles.detailGrid}>
+            <div className={styles.requestStudent}>
+              <span className={styles.requestAvatar}>
+                {initials(detailRequest.student_name || "?")}
+              </span>
+              <div className={styles.studentNameWrap}>
+                <strong className={styles.requestStudentName}>
+                  {display(detailRequest.student_name || (detailRequest.student_id != null ? `Student #${detailRequest.student_id}` : `Mark #${detailRequest.mark_id}`))}
+                </strong>
+                <span className={styles.muted}>
+                  Admission No.: {display(detailRequest.admission_no)}
+                </span>
+                <span className={styles.muted}>
+                  Class: {display(detailRequest.class_name)}
+                  {detailRequest.section ? ` | Section: ${detailRequest.section}` : ""}
+                </span>
+              </div>
+              <span className={`${styles.badge} ${badgeClass(
+                detailRequest.status === "approved" ? "green" : detailRequest.status === "rejected" ? "red" : "amber"
+              )}`}>
+                {statusLabel(detailRequest.status)}
+              </span>
+            </div>
+
+            <div className={styles.requestMeta}>
               {[
-                ["Student", display(detailRequest.student_name || `Student #${detailRequest.student_id}`)],
-                ["Examination", display(detailRequest.exam_name || detailRequest.examination_name)],
-                ["Subject", display(detailRequest.subject_name)],
-                ["Exam Date", detailRequest.exam_date ? formatDate(detailRequest.exam_date) : "—"],
-                ["Previous Marks", display(detailRequest.previous_score ?? detailRequest.old_score)],
-                ["Requested Marks", display(detailRequest.requested_score ?? detailRequest.requested_grade_label)],
-                ["Requested Date", detailRequest.created_at ? formatDateTime(detailRequest.created_at) : "—"],
-                ["Status", display(detailRequest.status)],
-              ].map(([label, value]) => (
-                <div key={label} className={styles.detailItem}>
-                  <span className={styles.detailLabel}>{label}</span>
-                  <span className={styles.detailValue}>{value}</span>
+                [CalendarDays, "Examination", detailRequest.exam_name || detailRequest.examination_name],
+                [FileText, "Subject", detailRequest.subject_name],
+                [Calendar, "Exam Date", detailRequest.exam_date ? formatDate(detailRequest.exam_date) : "—"],
+              ].map(([Icon, label, value]) => (
+                <div key={label} className={styles.requestMetaItem}>
+                  <Icon size={18} className={styles.metaIcon} aria-hidden="true" />
+                  <span className={styles.metaText}>
+                    <span className={styles.metaLabel}>{label}</span>
+                    <span className={styles.metaValue}>{display(value)}</span>
+                  </span>
                 </div>
               ))}
             </div>
-            <section>
-              <h3 className={styles.sectionTitle}>Reason</h3>
-              <p>{display(detailRequest.reason)}</p>
+
+            <section className={styles.requestSection}>
+              <h3 className={styles.sectionTitle}>Marks Information</h3>
+              <div className={styles.marksCompare}>
+                <div className={styles.marksBox}>
+                  <span className={styles.metaLabel}>Previous Marks</span>
+                  <strong>{display(detailRequest.previous_score ?? detailRequest.old_score)}</strong>
+                </div>
+                <span className={styles.marksArrow} aria-hidden="true">→</span>
+                <div className={`${styles.marksBox} ${styles.marksBoxNew}`}>
+                  <span className={styles.metaLabel}>Requested Marks</span>
+                  <strong>{display(detailRequest.requested_score ?? detailRequest.requested_grade_label)}</strong>
+                </div>
+                <div className={`${styles.marksBox} ${styles.marksBoxDelta}`}>
+                  <span className={styles.metaLabel}>Change</span>
+                  <strong>{markChange(detailRequest)}</strong>
+                </div>
+              </div>
             </section>
+
+            <section className={styles.requestSection}>
+              <h3 className={styles.sectionTitle}>Request Information</h3>
+              <div className={styles.requestInfoList}>
+                <div className={styles.requestInfoRow}>
+                  <span className={styles.metaLabel}>Reason</span>
+                  <span>{display(detailRequest.reason)}</span>
+                </div>
+                <div className={styles.requestInfoRow}>
+                  <span className={styles.metaLabel}>Request Date</span>
+                  <span>{detailRequest.created_at ? formatDateTime(detailRequest.created_at) : "—"}</span>
+                </div>
+                <div className={styles.requestInfoRow}>
+                  <span className={styles.metaLabel}>Requested By</span>
+                  <span>{display(detailRequest.requested_by_name || detailRequest.actor_name || "—")}</span>
+                </div>
+              </div>
+            </section>
+
             {!!correctionAuditTrail(detailRequest).length && (
               <section>
                 <h3 className={styles.sectionTitle}>Audit trail</h3>
@@ -943,7 +1079,7 @@ export default function TeacherMarksDashboard() {
             <div className={styles.notice}>
               Correction decisions are admin-only. This view is read-only for teachers.
             </div>
-            <button type="button" className="btn ghost" onClick={() => refetchCorrections()}>Refresh requests</button>
+            <button type="button" className="btn ghost" onClick={() => refetchCorrections()}>View full history</button>
           </div>
         </SideDrawer>
       )}
