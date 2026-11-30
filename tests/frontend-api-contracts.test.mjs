@@ -809,7 +809,9 @@ test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", (
 test("pagination caps every list at 25 records per page", () => {
   assertContains("src/components/ui/Pagination.jsx", [
     /export const PAGE_SIZE = 25/,
-    /export function usePagination\(items, pageSize = PAGE_SIZE\)/,
+    // The optional reset key lets callers with briefly-clearing data keep the
+    // current page; the two-argument contract remains unchanged.
+    /export function usePagination\(items, pageSize = PAGE_SIZE(?:, resetKey)?\)/,
     /list\.slice\(start, start \+ pageSize\)/,
     /Showing \{start \+ 1\}–\{end\} of \{total\}/,
     /pageCount <= 1/,

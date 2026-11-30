@@ -99,8 +99,14 @@ function badgeClass(tone) {
 }
 
 function markChange(request) {
-  const prev = Number(request?.previous_score ?? request?.old_score);
-  const next = Number(request?.requested_score);
+  // A grade-only correction has no requested score. Number(null) is 0, which
+  // would report a bogus score change that disagrees with the "A" shown in the
+  // Requested Marks column, so treat an absent score as absent here too.
+  const previous = request?.previous_score ?? request?.old_score;
+  const requested = request?.requested_score;
+  if (previous == null || requested == null) return "—";
+  const prev = Number(previous);
+  const next = Number(requested);
   if (!Number.isFinite(prev) || !Number.isFinite(next)) return "—";
   const delta = next - prev;
   return `${delta > 0 ? "+" : ""}${delta}`;
@@ -504,7 +510,7 @@ export default function TeacherMarksDashboard() {
                             type="button"
                             className={styles.moreButton}
                             aria-label="More actions"
-                            onClick={() => setDetailExam(row)}
+                            onClick={() => openExamDetails(row)}
                           >
                             ⋯
                           </button>
@@ -520,6 +526,27 @@ export default function TeacherMarksDashboard() {
         <Pagination {...pagerValue} label="examinations" />
       </>
     );
+  }
+
+  // A table row is a flattened session, not an examination. The details drawer
+  // needs the parent examination (title, sessions) plus the clicked session.
+  function openExamDetails(row) {
+    const exam = asArray(examData?.examinations ?? examData).find((item) =>
+      sameId(item?.exam_id ?? item?.id, row?.exam_id)
+    );
+    setDetailExam({ ...(exam || {}), selectedSessionId: row?.session_id });
+  }
+
+  // Refreshing the queue must also update the open request, otherwise the
+  // drawer keeps rendering the stale object it captured when it was opened.
+  async function refreshCorrectionHistory() {
+    try {
+      const refreshed = await refetchCorrections();
+      const updated = asArray(refreshed).find((item) => sameId(item?.request_id, detailRequest?.request_id));
+      if (updated) setDetailRequest(updated);
+    } catch {
+      // The list's ErrorBanner already surfaces the failure.
+    }
   }
 
   function renderOverview() {
@@ -921,15 +948,15 @@ export default function TeacherMarksDashboard() {
 
       {detailExam && (
         <SideDrawer
-          title={display(detailExam.name)}
-          subtitle={display(detailExam.academic_period)}
+          title={display(detailExam.name || detailExam.exam_name || detailExam.examination_name)}
+          subtitle={display(detailExam.academic_period || detailExam.period_name)}
           onClose={() => setDetailExam(null)}
         >
           <div className={styles.drawerStack}>
             <div className={styles.detailGrid}>
               {[
-                ["Academic Year", display(detailExam.academic_year)],
-                ["Examination Type", display(detailExam.exam_type)],
+                ["Academic Year", display(detailExam.academic_year || detailExam.year_name)],
+                ["Examination Type", display(detailExam.exam_type || detailExam.type_name)],
                 ["Result Format", display(detailExam.result_format)],
                 ["Pending Corrections", count(detailExam.pending_corrections)],
               ].map(([label, value]) => (
@@ -955,7 +982,10 @@ export default function TeacherMarksDashboard() {
                   </thead>
                   <tbody>
                     {asArray(detailExam.sessions).map((row) => (
-                      <tr key={row.session_id}>
+                      <tr
+                        key={row.session_id}
+                        className={sameId(row.session_id, detailExam.selectedSessionId) ? styles.selectedRow : undefined}
+                      >
                         <td>{display(row.class_name)} / {display(row.subject_name)}</td>
                         <td>{row.exam_date ? formatDate(row.exam_date) : "—"}</td>
                         <td className={styles.numeric}>{display(row.max_marks)}</td>
@@ -1079,7 +1109,7 @@ export default function TeacherMarksDashboard() {
             <div className={styles.notice}>
               Correction decisions are admin-only. This view is read-only for teachers.
             </div>
-            <button type="button" className="btn ghost" onClick={() => refetchCorrections()}>View full history</button>
+            <button type="button" className="btn ghost" onClick={refreshCorrectionHistory}>View full history</button>
           </div>
         </SideDrawer>
       )}

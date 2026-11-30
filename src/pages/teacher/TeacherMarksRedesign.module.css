@@ -866,7 +866,7 @@
 }
 
 .badgeGreen { background: #e4f6e9; color: #1e7a45; }
-.badgeAmber { background: #fdf0d0; color: #9a6a12; }
+.badgeAmber { background: #fdf0d0; color: #8a5a00; }
 .badgePurple { background: #efe9fb; color: #5b3fb0; }
 .badgeBlue { background: #e8f2fa; color: #1c5573; }
 .badgeRed { background: #fde6e6; color: #b3352f; }
@@ -1297,3 +1297,6 @@
 }
 
 .requiredMark { color: #d64545; font-weight: var(--font-weight-bold); }
+
+/* Highlight the session that opened the examination details drawer. */
+.selectedRow { background: var(--color-info-light); }

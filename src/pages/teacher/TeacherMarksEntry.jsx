@@ -127,8 +127,10 @@ export default function TeacherMarksEntry() {
   const [resultFilter, setResultFilter] = useState("");
   const [pageSize, setPageSize] = useState(10);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const entryInputRefs = useRef({});
+  const pendingFocusRef = useRef(null);
   const [importFile, setImportFile] = useState(null);
   const importFileRef = useRef(importFile);
   const [preview, setPreview] = useState(null);
@@ -209,11 +211,24 @@ export default function TeacherMarksEntry() {
     [allStudents]
   );
   const dirtyCount = Object.keys(dirtyIds).length;
-  const rosterPager = usePagination(students, pageSize);
+  // The roster briefly clears while a save refetches it. Use a stable key so
+  // that flicker cannot reset pagination and cancel a cross-page keyboard move.
+  const rosterResetKey = `${sessionId}|${studentSearch}|${statusFilter}|${resultFilter}`;
+  const rosterPager = usePagination(students, pageSize, rosterResetKey);
   useEffect(() => {
-    rosterPager.setPage(1);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [studentSearch, statusFilter, resultFilter, pageSize]);
+    pendingFocusRef.current = null;
+  }, [sessionId, studentSearch, statusFilter, resultFilter, pageSize]);
+
+  // A keyboard move onto a row on another page must wait for that input to
+  // mount before it can take focus.
+  useEffect(() => {
+    const targetId = pendingFocusRef.current;
+    if (targetId == null) return;
+    const input = entryInputRefs.current[targetId];
+    if (!input) return;
+    input.focus();
+    pendingFocusRef.current = null;
+  }, [rosterPager.page, students]);
   const previewInvalid = Number(preview?.summary?.invalid) || 0;
   const previewValid = Boolean(preview?.batch_id) && previewInvalid === 0;
 
@@ -266,21 +281,35 @@ export default function TeacherMarksEntry() {
 
   // Keyboard grid: Enter saves the active row and moves to the next editable
   // score; arrows move between rows. Tab keeps its native cell-to-cell order.
-  function handleEntryKey(event, row) {
+  function focusEntry(target) {
+    if (!target) return;
+    // Pagination is over all filtered students, not just the editable ones.
+    const studentIndex = students.findIndex((candidate) => candidate.student_id === target.student_id);
+    const targetPage = Math.floor(Math.max(0, studentIndex) / pageSize) + 1;
+    if (targetPage !== rosterPager.page) {
+      pendingFocusRef.current = target.student_id;
+      rosterPager.setPage(targetPage);
+      return;
+    }
+    entryInputRefs.current[target.student_id]?.focus();
+  }
+
+  async function handleEntryKey(event, row) {
     if (!["Enter", "ArrowDown", "ArrowUp"].includes(event.key)) return;
     const editable = students.filter((candidate) => rowEditable(candidate));
     const index = editable.findIndex((candidate) => candidate.student_id === row.student_id);
     if (index < 0) return;
     event.preventDefault();
     if (event.key === "Enter") {
-      const next = editable[index + 1];
-      if (next) entryInputRefs.current[next.student_id]?.focus();
-      void saveRow(row, true);
+      // Save first: the roster refetch remounts the inputs, so moving focus
+      // before the save settles would leave focus on a detached element.
+      await saveRow(row, true);
+      focusEntry(editable[index + 1]);
       return;
     }
     const delta = event.key === "ArrowDown" ? 1 : -1;
     const nextIndex = Math.max(0, Math.min(editable.length - 1, index + delta));
-    entryInputRefs.current[editable[nextIndex].student_id]?.focus();
+    if (nextIndex !== index) focusEntry(editable[nextIndex]);
   }
 
   function validateEntry(row, draft) {
@@ -397,6 +426,32 @@ export default function TeacherMarksEntry() {
       return;
     }
     await submitSession();
+  }
+
+  // Review must describe exactly what Submit would send. Commit any pending
+  // drafts and refresh the roster first; never open the drawer on a failed save.
+  async function openReview() {
+    if (!canEdit || reviewing || savingAll || submitting) return;
+    setReviewing(true);
+    try {
+      if (dirtyCount) {
+        for (const row of allStudents) {
+          if (!dirtyRef.current[row.student_id]) continue;
+          const saved = await saveRow(row, true);
+          if (!saved) {
+            toast("Save or correct every edited row before reviewing");
+            return;
+          }
+        }
+        await refetchExams();
+      }
+      await refetchRoster();
+      setReviewOpen(true);
+    } catch (error) {
+      toast(apiErrorMessage(error));
+    } finally {
+      setReviewing(false);
+    }
   }
 
   function openCorrection(row) {
@@ -603,7 +658,22 @@ export default function TeacherMarksEntry() {
               const isSaving = Boolean(savingIds[row.student_id]);
               const label = resultLabel(row);
               const failing = label.toLowerCase() === "failed";
-              const rollNo = String(rosterPager.start + index + 1).padStart(2, "0");
+              // A status-only edit is dirty too, so the inline save button must
+              // not live inside the present-only score-input branch.
+              const saveButton = editable && isDirty ? (
+                <button
+                  type="button"
+                  className={styles.inlineSave}
+                  disabled={isSaving}
+                  aria-label={`Save ${row.name}`}
+                  onClick={() => saveRow(row)}
+                >
+                  {isSaving ? "…" : "Save"}
+                </button>
+              ) : null;
+              // The roster has no roll-number field. Never derive one from the
+              // filtered page position — a searched student would change roll no.
+              const rollNo = display(row.roll_no ?? row.roll_number ?? row.roll ?? row.rollNumber);
               return (
                 <tr key={row.student_id}>
                   <td className={styles.indexCell}>{rosterPager.start + index + 1}</td>
@@ -645,21 +715,14 @@ export default function TeacherMarksEntry() {
                             onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
                           />
                         )}
-                        {isDirty && (
-                          <button
-                            type="button"
-                            className={styles.inlineSave}
-                            disabled={isSaving}
-                            aria-label={`Save ${row.name}`}
-                            onClick={() => saveRow(row)}
-                          >
-                            {isSaving ? "…" : "Save"}
-                          </button>
-                        )}
+                        {saveButton}
                       </span>
                     ) : (
-                      <span className={failing ? styles.scoreInvalidText : undefined}>
-                        {display(gradeMode ? row.grade : row.score)}
+                      <span className={styles.scoreWrap}>
+                        <span className={failing ? styles.scoreInvalidText : undefined}>
+                          {display(gradeMode ? row.grade : row.score)}
+                        </span>
+                        {saveButton}
                       </span>
                     )}
                   </td>
@@ -787,16 +850,16 @@ export default function TeacherMarksEntry() {
         <button
           type="button"
           className="btn ghost"
-          disabled={!canEdit}
-          onClick={() => setReviewOpen(true)}
+          disabled={!canEdit || reviewing || savingAll || submitting}
+          onClick={openReview}
         >
           <Eye size={16} aria-hidden="true" />
-          Review Marks
+          {reviewing ? "Reviewing…" : "Review Marks"}
         </button>
         <button
           type="button"
           className="btn primary"
-          disabled={!canEdit || submitting || savingAll}
+          disabled={!canEdit || submitting || savingAll || reviewing}
           onClick={requestSubmit}
         >
           <Send size={16} aria-hidden="true" />
