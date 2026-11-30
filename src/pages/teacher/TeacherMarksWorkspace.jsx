@@ -65,16 +65,16 @@ export default function TeacherMarksWorkspace() {
   const subjectId = selected?.subject_id ?? null;
   const owns = Boolean(subjectId && canTeachSubject(classId, subjectId));
 
-  const { data: classes } = useApi(() => academicsApi.listClasses(), []);
-  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
-  const { data: years } = useApi(() => academicsApi.listAcademicYears(), []);
+  const { data: classes, error: classesError, refetch: refetchClasses } = useApi(() => academicsApi.listClasses(), []);
+  const { data: subjects, error: subjectsError, refetch: refetchSubjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: years, error: yearsError, refetch: refetchYears } = useApi(() => academicsApi.listAcademicYears(), []);
   // Periods are year-scoped on the server; default to the school's active
   // year so the legacy term picker still reflects configured periods.
   const periodYearId = useMemo(() => {
     const yearRows = asArray(years);
     return (yearRows.find((year) => year.is_active !== false) || yearRows[0])?.year_id ?? null;
   }, [years]);
-  const { data: periods } = useApi(
+  const { data: periods, error: periodsError, refetch: refetchPeriods } = useApi(
     () => (periodYearId != null
       ? academicsApi.listAcademicPeriods(Number(periodYearId))
       : Promise.resolve([])),
@@ -215,6 +215,14 @@ export default function TeacherMarksWorkspace() {
     }
   }
 
+  const catalogError = apiErrorMessage(classesError || subjectsError || yearsError || periodsError);
+  async function refetchCatalog() {
+    if (classesError) refetchClasses();
+    if (subjectsError) refetchSubjects();
+    if (yearsError) refetchYears();
+    if (periodsError) refetchPeriods();
+  }
+
   const pager = usePagination(visibleMarks);
 
   return (
@@ -224,7 +232,12 @@ export default function TeacherMarksWorkspace() {
         subtitle="Enter marks you own and request approval before published marks change."
         badge={owns ? "Subject Teacher" : "Read-only"}
       />
-      <ErrorBanner message={studentsError || marksError || requestsError} />
+      <ErrorBanner message={catalogError || studentsError || marksError || requestsError} />
+      {catalogError && (
+        <div style={{ marginBottom: 12 }}>
+          <button type="button" className="btn ghost sm" onClick={refetchCatalog}>Retry loading periods/subjects</button>
+        </div>
+      )}
 
       <section className="card white" style={{ marginBottom: 16 }}>
         <div className="grid3">
