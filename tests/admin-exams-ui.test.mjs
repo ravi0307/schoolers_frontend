@@ -117,7 +117,10 @@ test("promotion page covers preview, commit, batches, offerings, enrollment", ()
 
 test("teacher marks keeps legacy grid and adds session mode", () => {
   const src = read("src/pages/teacher/TeacherMarks.jsx");
-  assert.match(src, /upsertMark\(studentId, subjectId, "Term 1", score\)/);
+  assert.match(src, /upsertMark\(studentId, subjectId, term, score\)/);
+  assert.match(src, /academicsApi\.listAcademicYears\(\)/);
+  assert.match(src, /academicsApi\.listAcademicPeriods\(Number\(periodYearId\)\)/);
+  assert.doesNotMatch(src, /"Term 1"/);
   assert.match(src, /createSessionMark/);
   assert.match(src, /submitSessionMarks/);
 });

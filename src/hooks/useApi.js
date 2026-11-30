@@ -36,15 +36,18 @@ export function useApi(fetcher, deps = [], options = {}) {
     // Views that page or scope their results must not present an older
     // response as if it belonged to the current query while this request runs.
     if (clearOnChange) setData(null);
-    Promise.resolve()
+    return Promise.resolve()
       .then(() => latestFetcher.current())
       .then((result) => {
         if (id === requestId.current) setData(result);
+        return result;
       })
       .catch((err) => {
-        if (id !== requestId.current) return;
+        if (id !== requestId.current) throw err;
         if (clearOnError) setData(null);
-        setError(apiErrorMessage(err));
+        const msg = apiErrorMessage(err);
+        setError(msg);
+        throw err;
       })
       .finally(() => {
         if (id === requestId.current) setLoading(false);
@@ -53,7 +56,7 @@ export function useApi(fetcher, deps = [], options = {}) {
   }, [...deps, clearOnChange, clearOnError]);
 
   useEffect(() => {
-    run();
+    run().catch(() => {});
     return () => {
       // Invalidate the in-flight request so its response is discarded.
       requestId.current += 1;

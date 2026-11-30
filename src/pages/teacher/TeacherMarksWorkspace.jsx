@@ -21,7 +21,9 @@ import {
 export default function TeacherMarksWorkspace() {
   const { load, responsibilities, canTeachSubject } = useTeacherContext();
   const toast = useToast();
-  const [term, setTerm] = useState("Term 1");
+  // Legacy term marks are scoped by a configured academic period. The first
+  // available period is only a default selection, never a fabricated term.
+  const [term, setTerm] = useState("");
   const [selectedKey, setSelectedKey] = useState("");
   const [scoreDrafts, setScoreDrafts] = useState({});
   const [savingMarkId, setSavingMarkId] = useState(null);
@@ -63,15 +65,37 @@ export default function TeacherMarksWorkspace() {
   const subjectId = selected?.subject_id ?? null;
   const owns = Boolean(subjectId && canTeachSubject(classId, subjectId));
 
-  const { data: classes } = useApi(() => academicsApi.listClasses(), []);
-  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: classes, error: classesError, refetch: refetchClasses } = useApi(() => academicsApi.listClasses(), []);
+  const { data: subjects, error: subjectsError, refetch: refetchSubjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: years, error: yearsError, refetch: refetchYears } = useApi(() => academicsApi.listAcademicYears(), []);
+  // Periods are year-scoped on the server; default to the school's active
+  // year so the legacy term picker still reflects configured periods.
+  const periodYearId = useMemo(() => {
+    const yearRows = asArray(years);
+    return (yearRows.find((year) => year.is_active !== false) || yearRows[0])?.year_id ?? null;
+  }, [years]);
+  const { data: periods, error: periodsError, refetch: refetchPeriods } = useApi(
+    () => (periodYearId != null
+      ? academicsApi.listAcademicPeriods(Number(periodYearId))
+      : Promise.resolve([])),
+    [periodYearId]
+  );
+  const termOptions = useMemo(
+    () => (Array.isArray(periods) ? periods : []).map((period) => period.name).filter(Boolean),
+    [periods]
+  );
+
+  useEffect(() => {
+    if (term || !termOptions.length) return;
+    setTerm(termOptions[0]);
+  }, [term, termOptions]);
   const { data: students, loading: studentsLoading, error: studentsError } = useApi(
     () => (classId ? peopleApi.listStudents({ class_id: classId }) : Promise.resolve([])),
     [classId],
     { clearOnChange: true, clearOnError: true }
   );
   const { data: marks, loading: marksLoading, error: marksError, refetch: refetchMarks } = useApi(
-    () => (classId ? marksApi.classMarks(classId, term) : Promise.resolve([])),
+    () => (classId && term ? marksApi.classMarks(classId, term) : Promise.resolve([])),
     [classId, term],
     { clearOnChange: true, clearOnError: true }
   );
@@ -191,6 +215,14 @@ export default function TeacherMarksWorkspace() {
     }
   }
 
+  const catalogError = apiErrorMessage(classesError || subjectsError || yearsError || periodsError);
+  async function refetchCatalog() {
+    if (classesError) refetchClasses();
+    if (subjectsError) refetchSubjects();
+    if (yearsError) refetchYears();
+    if (periodsError) refetchPeriods();
+  }
+
   const pager = usePagination(visibleMarks);
 
   return (
@@ -200,7 +232,12 @@ export default function TeacherMarksWorkspace() {
         subtitle="Enter marks you own and request approval before published marks change."
         badge={owns ? "Subject Teacher" : "Read-only"}
       />
-      <ErrorBanner message={studentsError || marksError || requestsError} />
+      <ErrorBanner message={catalogError || studentsError || marksError || requestsError} />
+      {catalogError && (
+        <div style={{ marginBottom: 12 }}>
+          <button type="button" className="btn ghost sm" onClick={refetchCatalog}>Retry loading periods/subjects</button>
+        </div>
+      )}
 
       <section className="card white" style={{ marginBottom: 16 }}>
         <div className="grid3">
@@ -221,12 +258,14 @@ export default function TeacherMarksWorkspace() {
           </div>
           <div className="field">
             <label htmlFor="marks-term">Term</label>
-            <input
+            <select
               id="marks-term"
               value={term}
               onChange={(event) => setTerm(event.target.value)}
-              placeholder="Term 1"
-            />
+            >
+              <option value="">Select period</option>
+              {termOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
           </div>
           <div style={{ display: "flex", alignItems: "end" }}>
             {owns ? (

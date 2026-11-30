@@ -597,24 +597,122 @@ test("marks API loads class marks and upserts scores", () => {
 test("teacher marks page preloads subject names and saved scores before editing", () => {
   assertContains("src/pages/teacher/TeacherMarks.jsx", [
     /academicsApi\.listSubjects\(\)/,
-    /marksApi\.classMarks\(selectedClassId, "Term 1"\)/,
+    /marksApi\.classMarks\(selectedClassId, term\)/,
+    /academicsApi\.listAcademicPeriods\(Number\(periodYearId\)\)/,
     /subjectName\[subId\]/,
     /`\$\{m\.student_id\}:\$\{m\.subject_id\}`/,
     /current != null \? current : "—"/,
     /setScoreInput\(current != null \? String\(current\) : ""\)/,
-    /marksApi\.upsertMark\(studentId, subjectId, "Term 1", score\)/,
+    /marksApi\.upsertMark\(studentId, subjectId, term, score\)/,
   ]);
   const page = source("src/pages/teacher/TeacherMarks.jsx");
+  assert.doesNotMatch(page, /"Term 1"/);
   assert.doesNotMatch(page, /Subj #\{subId\}\s*<\/th>/);
   assert.match(page, /subjectName\[id\] \|\| `Subj #\$\{id\}`/);
 });
 
 test("teacher marks save shows the new score immediately and refreshes server data", () => {
   assertContains("src/pages/teacher/TeacherMarks.jsx", [
-    /return \{ \.\.\.map, \.\.\.extraScores \}/,
+    /if \(t === term\) map\[`\$\{sId\}:\$\{subId\}`\] = score;/,
     /refetchMarks\(\)/,
     /setExtraScores\(\(prev\) => \(\{ \.\.\.prev,/,
   ]);
+});
+
+test("teacher marks redesign replaces visible marks routes but keeps legacy aliases", () => {
+  assertContains("src/App.jsx", [
+    /import TeacherMarksDashboard from "\.\/pages\/teacher\/TeacherMarksDashboard"/,
+    /import TeacherMarksEntry from "\.\/pages\/teacher\/TeacherMarksEntry"/,
+    /<Route path="academics\/marks" element=\{<TeacherMarksDashboard \/>\} \/>/,
+    /<Route path="academics\/marks\/entry\/:sessionId" element=\{<TeacherMarksEntry \/>\} \/>/,
+    /<Route path="marks" element=\{<TeacherMarksDashboard \/>\} \/>/,
+    /<Route path="legacy\/marks" element=\{<TeacherMarks \/>\} \/>/,
+    /<Route path="legacy\/marks-workspace" element=\{<TeacherMarksWorkspace \/>\} \/>/,
+  ]);
+});
+
+test("teacher marks dashboard reads server rows and keeps corrections read-only", () => {
+  assertContains("src/pages/teacher/TeacherMarksDashboard.jsx", [
+    /marksApi\.teacherExaminations\(apiFilters\)/,
+    /academicsApi\.listAcademicYears\(\)/,
+    /academicsApi\.listAcademicPeriods\(Number\(periodYearId\)\)/,
+    /academicsApi\.listExaminationTypes\(\)/,
+    /const SUMMARY_CARDS = \[[\s\S]*?"upcoming"[\s\S]*?"pending_marks"[\s\S]*?"pending_corrections"[\s\S]*?\];/,
+    /examinationRows\(examData\)/,
+    /filterExaminationRows\(sessionRows, apiFilters, search\)/,
+    /usePagination\(visibleRows, PAGE_SIZE\)/,
+    /marksApi\.listMarkCorrectionRequests\(\)/,
+    /Correction decisions are admin-only\. This view is read-only for teachers\./,
+    /marksApi\.examResultsOverview\(resultsExamId, user\?\.schoolId\)/,
+    /marksApi\.examResultsListing\(resultsExamId, listingParams\)/,
+    /distributionFromRows\(items, "grade"\)/,
+    /downloadResultBlob\(/,
+  ]);
+  const dashboard = source("src/pages/teacher/TeacherMarksDashboard.jsx");
+  for (const forbidden of [
+    /decideMarkCorrectionRequest/,
+    /approveMarkCorrectionRequest/,
+    /rejectMarkCorrectionRequest/,
+    /\bApprove\b/,
+    /\bReject\b/,
+    /attachment/i,
+    /Term 1/,
+    /score >= 90/,
+    /gradeFor/,
+  ]) {
+    assert.doesNotMatch(dashboard, forbidden, `dashboard must not contain ${forbidden}`);
+  }
+});
+
+test("teacher marks entry gates submission, corrections, and import commits", () => {
+  assertContains("src/pages/teacher/TeacherMarksEntry.jsx", [
+    /marksApi\.sessionRoster\(sessionId\)/,
+    /examinationRows\(examData\)\.find/,
+    /academicsApi\.listGradeLevels\(gradeScaleId\)/,
+    /rosterCounters\(roster\)/,
+    /const COUNTER_CARDS = \[[\s\S]*?"passed"[\s\S]*?"failed"[\s\S]*?"average"[\s\S]*?\];/,
+    /validateEntry\(row, draft\)/,
+    /marksApi\.createSessionMark\(\{/,
+    /marksApi\.updateSessionMark\(row\.mark_id, validated\)/,
+    /setSubmitPrompt\(true\)/,
+    /Students are still missing marks/,
+    /marksApi\.submitSessionMarks\(sessionId\)/,
+    /marksApi\.createMarkCorrectionRequest\(\{/,
+    /Your proposed value is recorded as a request\. The mark stays unchanged/,
+    /a teacher never decides requests/,
+    /marksApi\.importTemplate\(sessionId\)/,
+    /marksApi\.previewImport\(currentSessionId, currentFile\)/,
+    /const previewValid = Boolean\(preview\?\.batch_id\) && previewInvalid === 0/,
+    /disabled=\{!previewValid \|\| committing\}/,
+    /marksApi\.commitImport\(preview\.batch_id\)/,
+  ]);
+  const entry = source("src/pages/teacher/TeacherMarksEntry.jsx");
+  for (const forbidden of [
+    /decideMarkCorrectionRequest/,
+    /withholdMarks/,
+    /\bApprove\b/,
+    /\bReject\b/,
+    /attachment/i,
+    /Term 1/,
+    /score >= 90/,
+    /gradeFor/,
+  ]) {
+    assert.doesNotMatch(entry, forbidden, `marks entry must not contain ${forbidden}`);
+  }
+});
+
+test("teacher marks redesign uses the shared tokenized responsive stylesheet", () => {
+  for (const page of [
+    "src/pages/teacher/TeacherMarksDashboard.jsx",
+    "src/pages/teacher/TeacherMarksEntry.jsx",
+  ]) {
+    const text = source(page);
+    assert.match(text, /import styles from "\.\/TeacherMarksRedesign\.module\.css"/);
+  }
+  const styles = source("src/pages/teacher/TeacherMarksRedesign.module.css");
+  assert.match(styles, /var\(--(?:color|space|font|radius)-/);
+  assert.match(styles, /@media \(max-width: 48rem\)/);
+  assert.doesNotMatch(styles, /!important/);
 });
 
 test("teacher dashboard reads one session-scoped aggregate and covers every responsibility", () => {

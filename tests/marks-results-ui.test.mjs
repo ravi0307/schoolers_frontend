@@ -17,6 +17,31 @@ test("marks API exposes published-only aggregated reads", () => {
   assert.match(api, /client\.put\(`\/marks\/\$\{studentId\}\/\$\{subjectId\}`/);
 });
 
+test("legacy examination result calls keep the view separate from school scope", () => {
+  const teacherMarks = fs.readFileSync("src/pages/teacher/TeacherMarks.jsx", "utf8");
+  assert.match(api, /export const examinationResults = \(examId, view = "published", schoolId\) =>/);
+  assert.match(api, /params: \{ school_id: schoolId, view \}/);
+  assert.match(teacherMarks, /examinationResults\(examId, "entry", user\?\.schoolId\)/);
+  assert.doesNotMatch(teacherMarks, /examinationResults\(examId, user\?\.schoolId\)/);
+});
+
+test("teacher examinations API forwards only documented filters", () => {
+  const start = api.indexOf("const TEACHER_EXAMINATION_FILTERS");
+  const end = api.indexOf("// Exam Results Dashboard", start);
+  assert.ok(start >= 0 && end > start, "teacherExaminations is missing");
+  const teacherApi = api.slice(start, end);
+  assert.match(
+    teacherApi,
+    /TEACHER_EXAMINATION_FILTERS = \[[\s\S]*?"year_id"[\s\S]*?"period_id"[\s\S]*?"type_id"[\s\S]*?"class_id"[\s\S]*?"subject_id"[\s\S]*?"status"[\s\S]*?\]/
+  );
+  assert.match(teacherApi, /filters\?\.\[key\]/);
+  assert.match(teacherApi, /value != null && value !== ""/);
+  assert.match(teacherApi, /client\.get\("\/marks\/teacher\/examinations", \{ params \}\)/);
+  for (const forbidden of ["school_id", "teacher_id", "view", "term"]) {
+    assert.ok(!teacherApi.includes(forbidden), `teacherExaminations must not send ${forbidden}`);
+  }
+});
+
 test("parent marks page adds an aggregate summary without touching the list", () => {
   assert.match(page, /marksApi\.studentResults\(selectedChild\.student_id/);
   assert.match(page, /aggregate/);
