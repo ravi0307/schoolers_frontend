@@ -487,7 +487,8 @@ export default function TeacherMarksEntry() {
   }
 
   function renderRoster() {
-    if (rosterLoading || examsLoading) return <Skeleton lines={8} label="Loading marks roster" />;
+    // Only show skeleton on initial load, not during background refresh after a save.
+    if ((rosterLoading || examsLoading) && roster == null) return <Skeleton lines={8} label="Loading marks roster" />;
     if (rosterError || examsError) {
       return (
         <div className={styles.errorBlock} role="alert">

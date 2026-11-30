@@ -56,7 +56,7 @@ export function useApi(fetcher, deps = [], options = {}) {
   }, [...deps, clearOnChange, clearOnError]);
 
   useEffect(() => {
-    run();
+    run().catch(() => {});
     return () => {
       // Invalidate the in-flight request so its response is discarded.
       requestId.current += 1;

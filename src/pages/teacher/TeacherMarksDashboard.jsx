@@ -119,7 +119,7 @@ export default function TeacherMarksDashboard() {
     clearOnError: true,
   });
 
-  const { data: allExamsData } = useApi(() => marksApi.teacherExaminations(), []);
+  const { data: allExamsData, loading: allExamsLoading, error: allExamsError, refetch: refetchAllExams } = useApi(() => marksApi.teacherExaminations(), []);
 
   const { data: years } = useApi(() => academicsApi.listAcademicYears(), []);
   // The academic-period endpoint is year-scoped server-side. Until a teacher
@@ -478,7 +478,7 @@ export default function TeacherMarksDashboard() {
                             View Corrections
                           </button>
                         )}
-                        <button type="button" className="btn ghost sm" aria-label="More actions">
+                        <button type="button" className="btn ghost sm" aria-label="More actions" onClick={() => setDetailExam(row)}>
                           ⋮
                         </button>
                       </div>
@@ -676,7 +676,13 @@ export default function TeacherMarksDashboard() {
                 value={resultsExamId}
                 onChange={(event) => setResultsExamId(event.target.value)}
               >
-                <option value="">Select examination</option>
+                {allExamsLoading && <Skeleton lines={3} label="Loading examinations" />}
+  {allExamsError && !allExamsLoading && (
+    <div className={styles.errorBlock} role="alert">
+      <span>{allExamsError}</span>
+      <button type="button" className="btn ghost sm" onClick={refetchAllExams}>Retry</button>
+    </div>
+  )}
                 {accessibleExams.map((exam) => (
                   <option key={exam.exam_id} value={exam.exam_id}>{display(exam.name)}</option>
                 ))}
