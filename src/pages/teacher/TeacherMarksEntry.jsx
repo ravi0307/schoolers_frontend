@@ -169,9 +169,10 @@ export default function TeacherMarksEntry() {
       for (const row of asArray(roster.students)) {
         const key = row.student_id;
         const serverValue = gradeMode ? row.grade ?? "" : row.score ?? "";
+        const isDirty = dirtyRef.current[key];
         next[key] = {
-          status: row.assessment_status || "present",
-          value: dirtyRef.current[key] ? previous[key]?.value ?? serverValue : serverValue,
+          status: isDirty ? (previous[key]?.status ?? row.assessment_status ?? "present") : (row.assessment_status || "present"),
+          value: isDirty ? (previous[key]?.value ?? serverValue) : serverValue,
         };
       }
       return next;
@@ -323,7 +324,8 @@ export default function TeacherMarksEntry() {
       await refetchExams();
     }
     const updatedRoster = await refetchRoster();
-    if (missingRows.length || Number(updatedRoster?.summary?.missing) > 0) {
+    const updatedMissing = (updatedRoster?.students || []).filter((row) => String(row.status ?? row.assessment_status ?? "").toLowerCase() === "missing");
+    if (updatedMissing.length || Number(updatedRoster?.summary?.missing) > 0) {
       setSubmitPrompt(true);
       return;
     }
@@ -418,10 +420,7 @@ export default function TeacherMarksEntry() {
       setPreview(null);
       toast(apiErrorMessage(error));
     } finally {
-      // Only clear loading if the file/session still match.
-      if (importFileRef.current === currentFile && sessionId === currentSessionId) {
-        setPreviewing(false);
-      }
+      setPreviewing(false);
     }
   }
 
