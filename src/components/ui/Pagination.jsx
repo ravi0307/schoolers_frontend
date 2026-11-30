@@ -43,18 +43,23 @@ export function useServerPagination({
   };
 }
 
-export function usePagination(items, pageSize = PAGE_SIZE) {
+export function usePagination(items, pageSize = PAGE_SIZE, resetKey) {
   const list = items || EMPTY_LIST;
   const [page, setPage] = useState(1);
   const pageCount = Math.max(1, Math.ceil(list.length / pageSize));
+  // Callers whose data briefly clears during a refetch should pass a stable
+  // reset key; otherwise a 5 -> 0 -> 5 flicker silently jumps back to page 1.
+  const pageResetKey = resetKey === undefined ? list.length : resetKey;
 
   useEffect(() => {
     setPage(1);
-  }, [list.length, pageSize]);
+  }, [pageResetKey, pageSize]);
 
   useEffect(() => {
-    if (page > pageCount) setPage(pageCount);
-  }, [page, pageCount]);
+    // Do not clamp while the list is briefly empty (e.g. a refetch with
+    // clearOnChange); the reset key above owns genuine resets.
+    if (list.length > 0 && page > pageCount) setPage(pageCount);
+  }, [list.length, page, pageCount]);
 
   const start = (page - 1) * pageSize;
   const pageItems = useMemo(

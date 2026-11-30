@@ -683,7 +683,8 @@ test("teacher marks entry gates submission, corrections, and import commits", ()
     /marksApi\.importTemplate\(sessionId\)/,
     /marksApi\.previewImport\(currentSessionId, currentFile\)/,
     /const previewValid = Boolean\(preview\?\.batch_id\) && previewInvalid === 0/,
-    /disabled=\{!previewValid \|\| committing\}/,
+    // The extra guard disables import commits while Review Marks is saving drafts.
+    /disabled=\{!previewValid \|\| committing(?: \|\| reviewing)?\}/,
     /marksApi\.commitImport\(preview\.batch_id\)/,
   ]);
   const entry = source("src/pages/teacher/TeacherMarksEntry.jsx");
@@ -809,7 +810,9 @@ test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", (
 test("pagination caps every list at 25 records per page", () => {
   assertContains("src/components/ui/Pagination.jsx", [
     /export const PAGE_SIZE = 25/,
-    /export function usePagination\(items, pageSize = PAGE_SIZE\)/,
+    // The optional reset key lets callers with briefly-clearing data keep the
+    // current page; the two-argument contract remains unchanged.
+    /export function usePagination\(items, pageSize = PAGE_SIZE(?:, resetKey)?\)/,
     /list\.slice\(start, start \+ pageSize\)/,
     /Showing \{start \+ 1\}–\{end\} of \{total\}/,
     /pageCount <= 1/,

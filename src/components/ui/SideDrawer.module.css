@@ -25,6 +25,7 @@
   border-radius: var(--radius-lg) 0 0 var(--radius-lg);
   background: var(--color-surface-raised);
   box-shadow: var(--shadow-lg);
+  color: var(--color-text);
 }
 
 .top {
