@@ -651,6 +651,8 @@ export default function TeacherMarksEntry() {
             </tr>
           </thead>
           <tbody>
+            {/* Review saves drafts asynchronously, so lock draft inputs while it
+                runs; otherwise a newer edit can be overwritten by an older save. */}
             {rosterPager.pageItems.map((row, index) => {
               const editable = rowEditable(row);
               const draft = drafts[row.student_id] || { status: "present", value: "" };
@@ -664,7 +666,7 @@ export default function TeacherMarksEntry() {
                 <button
                   type="button"
                   className={styles.inlineSave}
-                  disabled={isSaving}
+                  disabled={isSaving || reviewing}
                   aria-label={`Save ${row.name}`}
                   onClick={() => saveRow(row)}
                 >
@@ -698,6 +700,7 @@ export default function TeacherMarksEntry() {
                             aria-label={`Grade for ${row.name}`}
                             list={gradeOptions.length ? "marks-grade-options" : undefined}
                             value={draft.value}
+                            disabled={reviewing}
                             ref={(node) => { entryInputRefs.current[row.student_id] = node; }}
                             onKeyDown={(event) => handleEntryKey(event, row)}
                             onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
@@ -710,6 +713,7 @@ export default function TeacherMarksEntry() {
                             max={row.max_marks ?? roster?.max_marks ?? undefined}
                             aria-label={`Score for ${row.name}`}
                             value={draft.value}
+                            disabled={reviewing}
                             ref={(node) => { entryInputRefs.current[row.student_id] = node; }}
                             onKeyDown={(event) => handleEntryKey(event, row)}
                             onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
@@ -740,6 +744,7 @@ export default function TeacherMarksEntry() {
                           className={styles.statusSelect}
                           aria-label={`Assessment status for ${row.name}`}
                           value={draft.status}
+                          disabled={reviewing}
                           onChange={(event) => markDirty(row.student_id, { status: event.target.value })}
                         >
                           {assessmentStatuses.map((status) => (
@@ -757,6 +762,7 @@ export default function TeacherMarksEntry() {
                           <button
                             type="button"
                             className={styles.inlineSave}
+                            disabled={reviewing}
                             onClick={() => openCorrection(row)}
                           >
                             Request correction
@@ -820,7 +826,7 @@ export default function TeacherMarksEntry() {
           <button
             type="button"
             className="btn ghost"
-            disabled={!canEdit}
+            disabled={!canEdit || reviewing}
             onClick={() => setShowImport((open) => !open)}
           >
             <Upload size={16} aria-hidden="true" />
@@ -841,7 +847,7 @@ export default function TeacherMarksEntry() {
         <button
           type="button"
           className="btn ghost"
-          disabled={!canEdit || !dirtyCount || savingAll}
+          disabled={!canEdit || !dirtyCount || savingAll || reviewing}
           onClick={saveAllDrafts}
         >
           <Save size={16} aria-hidden="true" />
@@ -895,6 +901,7 @@ export default function TeacherMarksEntry() {
               className={styles.fileInput}
               type="file"
               accept=".csv,text/csv"
+              disabled={reviewing}
               onChange={(event) => {
                 setImportFile(event.target.files?.[0] || null);
                 setPreview(null);
@@ -902,13 +909,13 @@ export default function TeacherMarksEntry() {
             />
           </div>
           <div className={styles.toolbar}>
-            <button type="submit" className="btn ghost sm" disabled={!importFile || previewing}>
+            <button type="submit" className="btn ghost sm" disabled={!importFile || previewing || reviewing}>
               {previewing ? "Checking…" : "Preview import"}
             </button>
             <button
               type="button"
               className="btn primary sm"
-              disabled={!previewValid || committing}
+              disabled={!previewValid || committing || reviewing}
               onClick={commitPreview}
             >
               {committing ? "Committing…" : "Commit valid rows"}

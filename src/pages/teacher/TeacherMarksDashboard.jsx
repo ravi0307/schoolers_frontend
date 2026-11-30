@@ -534,16 +534,30 @@ export default function TeacherMarksDashboard() {
     const exam = asArray(examData?.examinations ?? examData).find((item) =>
       sameId(item?.exam_id ?? item?.id, row?.exam_id)
     );
-    setDetailExam({ ...(exam || {}), selectedSessionId: row?.session_id });
+    // examinationRows treats the parent id as authoritative for every session.
+    // The drawer's View Results action needs that id on each session row too.
+    const examId = exam?.exam_id ?? exam?.id ?? row?.exam_id ?? null;
+    setDetailExam({
+      ...(exam || {}),
+      exam_id: examId,
+      sessions: asArray(exam?.sessions).map((session) => ({ ...session, exam_id: examId })),
+      selectedSessionId: row?.session_id,
+    });
   }
 
   // Refreshing the queue must also update the open request, otherwise the
   // drawer keeps rendering the stale object it captured when it was opened.
   async function refreshCorrectionHistory() {
+    // Capture the id at click time so a late response cannot reopen a closed
+    // drawer or overwrite a different request the teacher opened meanwhile.
+    const requestedId = detailRequest?.request_id;
     try {
       const refreshed = await refetchCorrections();
-      const updated = asArray(refreshed).find((item) => sameId(item?.request_id, detailRequest?.request_id));
-      if (updated) setDetailRequest(updated);
+      const updated = asArray(refreshed).find((item) => sameId(item?.request_id, requestedId));
+      if (!updated) return;
+      setDetailRequest((current) => (
+        current != null && sameId(current.request_id, requestedId) ? updated : current
+      ));
     } catch {
       // The list's ErrorBanner already surfaces the failure.
     }
