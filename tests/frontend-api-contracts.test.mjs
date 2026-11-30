@@ -752,17 +752,37 @@ test("teacher dashboard reads one session-scoped aggregate and covers every resp
   }
 });
 
-test("teacher timetable shows subject names and times from the weekly grid", () => {
+test("teacher timetable reads only the signed-in teacher's authorized schedules", () => {
+  assertContains("src/api/timetable.js", [
+    /export const teacherWeek = \(weekStart\) =>/,
+    /client\.get\("\/timetable\/teacher\/me\/week", \{ params: weekStart \? \{ week_start: weekStart \} : \{\} \}\)/,
+    /export const teacherDay = \(day\) =>/,
+    /client\.get\("\/timetable\/teacher\/me\/day", \{ params: \{ day \} \}\)/,
+    /export const classTimetableWeek = \(classId, weekStart\) =>/,
+    /export const classTimetableDay = \(classId, day\) =>/,
+  ]);
   assertContains("src/pages/teacher/TeacherTimetable.jsx", [
-    /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/,
+    /timetableApi\.teacherWeek\(weekStart\)/,
+    /timetableApi\.teacherDay\(day\)/,
+    /timetableApi\.classTimetableWeek\(authorizedClassId, weekStart\)/,
     /academicsApi\.listSubjects\(\)/,
     /academicsApi\.listPeriods\(\)/,
-    /getEntryTime\(entry, periodById\)/,
-    /subjectNames\.get\(String\(entry\.subject_id\)\)/,
+    /peopleApi\.listTeachers\(\)/,
+    /subject_name \|\| subjectNameById/,
+    /teacher_name \|\| teacherNameById/,
     /column\.entries\.map/,
   ]);
   const page = source("src/pages/teacher/TeacherTimetable.jsx");
+  assert.doesNotMatch(page, /TeacherShell/);
   assert.doesNotMatch(page, /Subj #\{e\.subject_id\}/);
+  // A response must belong to the selection that requested it; failures must
+  // never leave a previous week/day/class visible under new controls.
+  assert.equal((page.match(/clearOnChange: true, clearOnError: true/g) || []).length, 3);
+  assert.match(page, /RequestError message=\{weekError\} onRetry=\{refetchWeek\}/);
+  assert.match(page, /RequestError message=\{dayError\} onRetry=\{refetchDay\}/);
+  assert.match(page, /RequestError message=\{classError\} onRetry=\{refetchClass\}/);
+  assert.match(page, /!classEntries\.length/);
+  assert.doesNotMatch(page, /!classPeriodRows\.length/);
 });
 
 test("teacher timetable is read-only while admin keeps write controls", () => {
@@ -777,13 +797,66 @@ test("teacher timetable is read-only while admin keeps write controls", () => {
   ]) {
     assert.ok(!teacher.includes(forbidden), `teacher timetable must not contain ${forbidden}`);
   }
-  assert.match(teacher, /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/);
+  assert.match(teacher, /timetableApi\.teacherWeek\(weekStart\)/);
+  assert.match(teacher, /timetableApi\.teacherDay\(day\)/);
   assertContains("src/pages/admin/AdminTimetable.jsx", [
     /timetableApi\.createWeekPeriod/,
     /timetableApi\.updateEntry/,
     /timetableApi\.deleteEntry/,
     /openCell\(/,
   ]);
+});
+
+test("teacher timetable has four tabs, a shared drawer and no derived completion", () => {
+  assertContains("src/pages/teacher/TeacherTimetable.jsx", [
+    /import Tabs from "\.\.\/\.\.\/components\/ui\/Tabs"/,
+    /import SideDrawer from "\.\.\/\.\.\/components\/ui\/SideDrawer"/,
+    /label: "My Timetable"/,
+    /label: "Daily Schedule"/,
+    /label: "Class Timetable"/,
+    /label: "Workload"/,
+    /aria-label="View"/,
+    /aria-label="Subject filter"/,
+    /aria-label="Search timetable"/,
+    /<SideDrawer/,
+    /teacherEntryStatus\(entry, now\)/,
+    /unfilteredEntryAt/,
+    /Filtered out/,
+    /entryTiming/,
+    /countStatus\("Free"\)/,
+    /role="tabpanel"/,
+    /aria-labelledby="tab-/,
+    /buildTimetablePdfModel\(/,
+    /await downloadTimetablePdf\(model\)/,
+    /disabled=\{exporting \|\| weekLoading \|\| Boolean\(weekError\)\}/,
+    /window\.print\(\)/,
+  ]);
+  const page = source("src/pages/teacher/TeacherTimetable.jsx");
+  assert.doesNotMatch(page, /Completed/);
+  assert.match(page, /Earlier/);
+  assert.match(page, /Upcoming/);
+  assert.match(page, />Free</);
+  assert.match(page, /Breaks not configured/);
+});
+
+test("teacher timetable uses a tokenized responsive stylesheet with print rules", () => {
+  assertContains("src/pages/teacher/TeacherTimetable.jsx", [
+    /import styles from "\.\/TeacherTimetable\.module\.css"/,
+    /import \{ useAuth \} from "\.\.\/\.\.\/context\/AuthContext"/,
+    /academicsApi\.listAcademicYears\(\)/,
+    /className=\{`\$\{styles\.page\} printArea`\}/,
+    /\{schoolLabel\} · \{teacherLabel\}/,
+    /academicYearLabel \? `\$\{academicYearLabel\} · ` : ""/,
+  ]);
+  const css = source("src/pages/teacher/TeacherTimetable.module.css");
+  assert.match(css, /var\(--font-sans\)/);
+  assert.match(css, /var\(--color-accent\)/);
+  assert.match(css, /@media \(max-width: 48rem\)/);
+  assert.match(css, /grid-template-areas:/);
+  assert.doesNotMatch(css, /\.timelineTime,\s*\.timelineMarker\s*\{\s*display: none/);
+  assert.match(css, /@media print/);
+  assert.match(css, /:global\(\.noPrint\)\s*\{[^}]*display: none/);
+  assert.match(css, /:global\(\.printArea\)[\s\S]*?visibility: visible/);
 });
 
 test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", () => {

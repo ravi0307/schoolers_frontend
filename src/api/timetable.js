@@ -2,6 +2,17 @@ import client from "./client";
 
 export const classTimetable = (classId) => client.get(`/timetable/class/${classId}`).then((r) => r.data);
 /**
+ * The signed-in teacher's own slots for one calendar week.
+ * The staff id comes from the token; no class or teacher id is accepted here.
+ */
+export const teacherWeek = (weekStart) =>
+  client.get("/timetable/teacher/me/week", { params: weekStart ? { week_start: weekStart } : {} }).then((r) => r.data);
+/**
+ * The signed-in teacher's effective schedule for one calendar date.
+ * The server omits entries paused by a holiday unless they are overrides.
+ */
+export const teacherDay = (day) => client.get("/timetable/teacher/me/day", { params: { day } }).then((r) => r.data);
+/**
  * The class timetable for one calendar week, with holiday flags resolved.
  * Omit `weekStart` to let the server pick the current week.
  */

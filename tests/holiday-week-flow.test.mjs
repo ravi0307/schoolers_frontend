@@ -16,6 +16,16 @@ import {
   startOfWeekIso,
   toIsoDate,
 } from "../src/utils/timetableFlow.js";
+import {
+  addDaysIso,
+  buildTeacherPeriodRows,
+  computeTeacherWorkload,
+  entryDurationMinutes,
+  formatDuration,
+  isTeacherEntryLive,
+  matchesTeacherFilters,
+  teacherEntryStatus,
+} from "../src/utils/teacherTimetable.js";
 
 const root = path.resolve(".");
 
@@ -291,7 +301,7 @@ test("both timetables default to the current week and navigate weeks", () => {
   ]);
   assertContains("src/pages/teacher/TeacherTimetable.jsx", [
     /useState\(\(\) => startOfWeekIso\(\)\)/,
-    /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/,
+    /timetableApi\.teacherWeek\(weekStart\)/,
     /mergeWeekColumns\(buildWeekColumns\(weekStart\), week\)/,
     /<WeekSelector weekStart=\{weekStart\} onChange=\{setWeekStart\}/,
   ]);
@@ -492,4 +502,203 @@ test("the title row keeps the teacher selector's standalone margins", () => {
   assert.match(css, /\.scr-title-row \.week-selector \{ margin: 0; \}/);
   assert.match(css, /\.week-selector \{[\s\S]*?margin: 10px 0 14px;/);
   assert.match(css, /\.scr-title-row \{[\s\S]*?align-items: flex-end/);
+});
+
+/*
+ * Teacher-only timetable helpers.
+ *
+ * The redesigned page must not invent "live" or "completed" states from broken
+ * times or elapsed clocks: the API exposes no attendance state at all.
+ */
+
+test("live status needs a real assigned entry inside its real local interval", () => {
+  const now = new Date(2026, 9, 2, 9, 15, 0); // Fri 2 Oct 2026, 09:15 local.
+  const date = "2026-10-02";
+  const base = {
+    subject_id: 7,
+    date,
+    period_start_time: "09:00",
+    period_end_time: "09:45",
+    is_active_on_date: true,
+  };
+
+  assert.equal(isTeacherEntryLive(base, now), true, "an active assigned lesson is live inside its interval");
+  assert.equal(isTeacherEntryLive({ ...base, subject_id: null }, now), false, "an unassigned slot is never live");
+  assert.equal(isTeacherEntryLive({ ...base, is_active_on_date: false }, now), false, "an inactive override is never live");
+  assert.equal(isTeacherEntryLive({ ...base, date: "2026-10-01" }, now), false, "another day is never live");
+  assert.equal(isTeacherEntryLive({ ...base, period_start_time: "09:16" }, now), false, "a future start is not live");
+  assert.equal(isTeacherEntryLive({ ...base, period_end_time: "09:14" }, now), false, "an elapsed end is not live");
+  assert.equal(isTeacherEntryLive({ ...base, period_start_time: "", period_end_time: "" }, now), false, "missing times cannot be live");
+
+  const earlier = new Date(2026, 9, 2, 10, 0, 0);
+  assert.equal(teacherEntryStatus(base, earlier), "Earlier");
+  assert.notEqual(teacherEntryStatus(base, earlier), "Completed", "the API never reports completion");
+  assert.equal(
+    teacherEntryStatus({ ...base, period_start_time: "10:00", period_end_time: "10:45" }, now),
+    "Upcoming",
+  );
+  assert.equal(teacherEntryStatus({ ...base, date: "2026-10-01" }, now), "Earlier");
+  assert.equal(teacherEntryStatus({ ...base, date: "2026-10-03" }, now), "Upcoming");
+  assert.equal(teacherEntryStatus({ ...base, subject_id: null }, now), "Free");
+  assert.equal(teacherEntryStatus({ ...base, is_active_on_date: false }, now), "Holiday");
+  assert.equal(teacherEntryStatus(null, now), "Free");
+});
+
+test("day shifts stay in the local calendar and never invent a date", () => {
+  assert.equal(addDaysIso("2026-10-02", 1), "2026-10-03");
+  assert.equal(addDaysIso("2026-10-31", 1), "2026-11-01");
+  assert.equal(addDaysIso("2026-12-31", 1), "2027-01-01");
+  assert.equal(addDaysIso("2026-01-01", -1), "2025-12-31");
+  assert.equal(addDaysIso("", 1), "");
+});
+
+test("durations come only from real start/end times", () => {
+  const entry = { period_start_time: "09:00", period_end_time: "10:30" };
+  assert.equal(entryDurationMinutes(entry), 90);
+  assert.equal(entryDurationMinutes({ period_start_time: "09:00" }), 0);
+  assert.equal(entryDurationMinutes({ period_start_time: "10:00", period_end_time: "09:00" }), 0);
+  assert.equal(formatDuration(90), "1 h 30 min");
+  assert.equal(formatDuration(120), "2 h");
+  assert.equal(formatDuration(45), "45 min");
+  assert.equal(formatDuration(0), "0 min");
+});
+
+test("period rows use the catalog and keep orphaned entry slots visible", () => {
+  const rows = buildTeacherPeriodRows(
+    [
+      { period_id: 2, period_no: 2, period_time: "08:50 - 09:35" },
+      { period_id: 1, period_no: 1, period_time: "08:00 - 08:45" },
+    ],
+    [{ period_id: 3, period_no: 3, period_start_time: "09:45:00", period_end_time: "10:30:00" }],
+  );
+  assert.deepEqual(rows, [
+    { period_id: 1, period_no: 1, period_time: "08:00 - 08:45" },
+    { period_id: 2, period_no: 2, period_time: "08:50 - 09:35" },
+    { period_id: 3, period_no: 3, period_time: "09:45 - 10:30" },
+  ]);
+});
+
+test("subject and text filters search only the loaded authorized entries", () => {
+  const entry = {
+    subject_id: 7,
+    subject_name: "Mathematics",
+    class_name: "10A",
+    teacher_name: "Ravi",
+    period_no: 2,
+    period_start_time: "09:00",
+    period_end_time: "09:45",
+  };
+  assert.equal(matchesTeacherFilters(entry, { subjectId: "7", query: "math" }), true);
+  assert.equal(matchesTeacherFilters(entry, { query: "10a" }), true);
+  assert.equal(matchesTeacherFilters(entry, { query: "p2" }), true);
+  assert.equal(matchesTeacherFilters(entry, { query: "09:00" }), true);
+  assert.equal(matchesTeacherFilters(entry, { subjectId: "8" }), false);
+  assert.equal(matchesTeacherFilters(entry, { query: "science" }), false);
+  assert.equal(matchesTeacherFilters(null, {}), false);
+});
+
+test("workload counts, hours, classes, subjects and free periods from the week data", () => {
+  const week = {
+    days: [
+      {
+        day_of_week: "Mon",
+        date: "2026-09-28",
+        is_school_day: true,
+        entries: [
+          { period_id: 1, subject_id: 7, class_id: 1, period_start_time: "09:00", period_end_time: "09:45" },
+          { period_id: 2, subject_id: 8, class_id: 2, period_start_time: "10:00", period_end_time: "10:45" },
+          { period_id: 3, subject_id: null },
+        ],
+      },
+      {
+        day_of_week: "Tue",
+        date: "2026-09-29",
+        is_school_day: true,
+        entries: [
+          { period_id: 1, subject_id: 7, class_id: 1, period_start_time: "09:00", period_end_time: "09:30" },
+        ],
+      },
+      {
+        day_of_week: "Wed",
+        date: "2026-09-30",
+        is_holiday: true,
+        is_school_day: false,
+        entries: [],
+      },
+    ],
+  };
+  const result = computeTeacherWorkload(week);
+
+  assert.equal(result.teachingPeriods, 3);
+  assert.equal(result.minutes, 120);
+  assert.equal(result.hoursLabel, "2 h");
+  assert.equal(result.classes, 2);
+  assert.equal(result.subjects, 2);
+  assert.equal(result.periodRows, 3);
+  assert.equal(result.teachingDays, 2);
+  assert.equal(result.freePeriods, 3, "3 period rows x 2 teaching days - 3 assigned lessons");
+  assert.deepEqual(result.daily, [
+    { day: "Mon", date: "2026-09-28", isHoliday: false, periods: 2 },
+    { day: "Tue", date: "2026-09-29", isHoliday: false, periods: 1 },
+    { day: "Wed", date: "2026-09-30", isHoliday: true, periods: 0 },
+  ]);
+
+  const withCatalog = computeTeacherWorkload(week, [
+    { period_id: 1 }, { period_id: 2 }, { period_id: 3 }, { period_id: 4 },
+  ]);
+  assert.equal(
+    withCatalog.freePeriods,
+    5,
+    "free periods use the configured catalog (4 slots x 2 teaching days - 3 lessons)",
+  );
+
+  const overrideWeek = {
+    days: [
+      {
+        day_of_week: "Thu",
+        date: "2026-10-01",
+        is_holiday: true,
+        is_school_day: false,
+        entries: [
+          {
+            period_id: 1,
+            subject_id: 7,
+            class_id: 1,
+            is_holiday_override: true,
+            is_active_on_date: true,
+            period_start_time: "09:00",
+            period_end_time: "09:45",
+          },
+        ],
+      },
+    ],
+  };
+  assert.equal(computeTeacherWorkload(overrideWeek).teachingDays, 1, "an active holiday override is a teaching day");
+  assert.equal(
+    computeTeacherWorkload({
+      days: [{ ...overrideWeek.days[0], entries: [{ ...overrideWeek.days[0].entries[0], is_active_on_date: false }] }],
+    }).teachingDays,
+    0,
+    "an inactive holiday override is not a teaching day",
+  );
+
+  const sixPeriods = [1, 2, 3, 4, 5, 6].map((period_id) => ({ period_id }));
+  assert.equal(
+    computeTeacherWorkload(overrideWeek, sixPeriods).freePeriods,
+    0,
+    "a holiday opens only the override slot, not all six catalog periods",
+  );
+  const oneLessonWeek = {
+    days: [{
+      day_of_week: "Mon",
+      date: "2026-10-05",
+      is_school_day: true,
+      entries: [{ period_id: 1, subject_id: 7, class_id: 1 }],
+    }],
+  };
+  assert.equal(
+    computeTeacherWorkload(oneLessonWeek, sixPeriods).freePeriods,
+    5,
+    "a normal six-period day with one lesson still has five free periods",
+  );
 });

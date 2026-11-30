@@ -1,0 +1,925 @@
+/* Teacher timetable — light Blue Horizon workspace inside the dark teacher shell. */
+
+.page {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--border-width-thin) solid var(--color-primary-light);
+  border-radius: var(--radius-xl);
+  background:
+    radial-gradient(circle at 0 0, var(--color-info-light), transparent 42%),
+    linear-gradient(135deg, var(--color-surface-raised), var(--color-surface));
+  box-shadow: var(--shadow-sm);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+.page :global(.scr-title),
+.page :global(.scr-sub) {
+  color: var(--color-primary-dark);
+}
+
+.page :global(button:focus-visible),
+.page :global(input:focus-visible),
+.page :global(select:focus-visible),
+.page :global([role="tab"]:focus-visible) {
+  outline: calc(var(--border-width-thin) * 2) solid var(--color-focus);
+  outline-offset: calc(var(--border-width-thin) * 2);
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.viewField,
+.filterField {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.toolButton,
+.todayButton,
+.dayArrow {
+  display: inline-flex;
+  min-height: var(--control-height);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: var(--border-width-thin) solid var(--color-primary-light);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  color: var(--color-primary-dark);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.toolButton:hover:not(:disabled),
+.todayButton:hover,
+.dayArrow:hover {
+  border-color: var(--color-info-dark);
+  background: var(--color-info-light);
+}
+
+.toolButton:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.tabBar {
+  min-width: 0;
+}
+
+.tabs :global([role="tablist"]) {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  overflow-x: auto;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  box-shadow: var(--shadow-sm);
+  scrollbar-width: thin;
+}
+
+.tabs :global([role="tab"]) {
+  flex: 0 0 auto;
+  margin-bottom: 0;
+  padding: var(--space-2) var(--space-4);
+  border: var(--border-width-thin) solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.tabs :global([role="tab"][aria-selected="true"]) {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-text-on-dark);
+  box-shadow: var(--shadow-sm);
+}
+
+.tabs :global([role="tab"]:hover:not([aria-selected="true"])) {
+  background: var(--color-info-light);
+  color: var(--color-primary-dark);
+}
+
+.printHeader,
+:global(.noScreen) {
+  display: none;
+}
+
+.panel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-sm);
+}
+
+.sectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.sectionHead h2 {
+  margin: 0;
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-bold);
+}
+
+.sectionHead p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.currentWeekChip,
+.holidayPill {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  white-space: nowrap;
+}
+
+.weekToolbar {
+  display: flex;
+  justify-content: flex-start;
+  margin-bottom: var(--space-3);
+  padding: var(--space-2);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.filterRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.searchField {
+  display: inline-flex;
+  min-width: min(22rem, 100%);
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  color: var(--color-text-muted);
+}
+
+.searchField input {
+  width: 100%;
+  min-height: var(--control-height);
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font-family: inherit;
+  font-size: var(--font-size-sm);
+}
+
+.filterField [data-select-trigger] {
+  min-width: 9rem;
+}
+
+.tableWrap {
+  min-width: 0;
+  overflow-x: auto;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.grid {
+  width: 100%;
+  min-width: 48rem;
+  border-collapse: separate;
+  border-spacing: 0;
+  table-layout: fixed;
+}
+
+.grid :global(.timetable-week-head) th {
+  padding: var(--space-2);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  text-align: center;
+  vertical-align: middle;
+}
+
+.grid :global(.timetable-week-head) th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 7rem;
+  min-width: 7rem;
+  border-right: var(--border-width-thin) solid var(--color-border);
+  background: var(--color-info-light);
+  color: var(--color-primary-dark);
+  text-align: left;
+}
+
+.grid :global(.timetable-week-range) {
+  display: block;
+  margin-top: var(--border-width-thin);
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-regular);
+}
+
+.grid :global(.timetable-day-name) {
+  display: block;
+  font-weight: var(--font-weight-bold);
+}
+
+.grid :global(.timetable-day-date) {
+  display: block;
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+}
+
+.grid th[data-today="true"] {
+  background: var(--cal-active-surface);
+  color: var(--cal-teal);
+}
+
+.grid :global(.timetable-day-flag) {
+  display: block;
+  margin-top: var(--border-width-thin);
+  color: var(--color-error-dark);
+  font-size: 0.5625rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.grid :global(.timetable-day-holiday) {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+.periodCell {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 7rem;
+  min-width: 7rem;
+  padding: var(--space-2);
+  border-right: var(--border-width-thin) solid var(--color-border);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  background: var(--color-info-light);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.periodNo {
+  display: block;
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.periodTime {
+  display: block;
+  margin-top: var(--border-width-thin);
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dayCell,
+.classGrid td {
+  padding: var(--space-2);
+  border-right: var(--border-width-thin) solid var(--color-border);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  background: var(--color-neutral-0);
+  text-align: center;
+  vertical-align: top;
+}
+
+.dayCell[data-today="true"],
+.classGrid td[data-today="true"] {
+  background: var(--cal-selected-surface);
+}
+
+.dayCell[data-holiday="true"] {
+  background: var(--color-error-light);
+}
+
+.entryCard {
+  --tt-bg: var(--color-neutral-100);
+  --tt-ink: var(--color-text);
+  --tt-edge: var(--color-border);
+
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: var(--border-width-thin);
+  padding: var(--space-2);
+  border: var(--border-width-thin) solid var(--tt-edge);
+  border-radius: var(--radius-md);
+  background: var(--tt-bg);
+  color: var(--tt-ink);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.entryCard:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.entryCardCompact {
+  margin-top: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+}
+
+.entryCard[data-status="live"] {
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 calc(var(--border-width-thin) * 2) var(--color-accent);
+}
+
+.entryTop {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.entrySubject {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.entryMeta {
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: 0.625rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.liveDot {
+  width: 0.4rem;
+  height: 0.4rem;
+  flex: none;
+  margin-inline-start: auto;
+  border-radius: var(--radius-full);
+  background: var(--color-focus);
+}
+
+.currentTag {
+  align-self: flex-start;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-full);
+  background: var(--color-focus);
+  color: var(--color-text-on-dark);
+  font-size: 0.5625rem;
+  font-weight: var(--font-weight-bold);
+}
+
+.freeSlot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  color: var(--color-text-subtle);
+  font-size: var(--font-size-xs);
+}
+
+.filteredSlot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.25rem;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-style: italic;
+}
+
+.entryTiming {
+  overflow: hidden;
+  color: var(--color-primary-dark);
+  font-size: 0.5625rem;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.requestError {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.retryButton {
+  padding: var(--space-1) var(--space-3);
+  border: var(--border-width-thin) solid var(--color-primary-light);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: var(--color-primary-dark);
+  font-family: inherit;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  cursor: pointer;
+}
+
+.holidayNote {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--color-error-dark);
+  font-size: 0.5625rem;
+  font-weight: var(--font-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.tone0 { --tt-bg: var(--color-neutral-100); --tt-ink: var(--color-text-muted); --tt-edge: var(--color-border); }
+.tone1 { --tt-bg: var(--cal-tile-blue); --tt-ink: var(--cal-event-text); --tt-edge: var(--color-info-light); }
+.tone2 { --tt-bg: var(--cal-result-surface); --tt-ink: var(--cal-result-text); --tt-edge: var(--color-success-light); }
+.tone3 { --tt-bg: var(--cal-revision-surface); --tt-ink: var(--cal-revision-text); --tt-edge: var(--color-warning-surface); }
+.tone4 { --tt-bg: var(--color-error-light); --tt-ink: var(--color-error-dark); --tt-edge: var(--color-danger-border); }
+.tone5 { --tt-bg: var(--cal-tile-purple); --tt-ink: var(--cal-exam-text); --tt-edge: var(--cal-exam-surface); }
+.tone6 { --tt-bg: var(--cal-selected-surface); --tt-ink: var(--cal-teal); --tt-edge: var(--cal-active-border); }
+.tone7 { --tt-bg: var(--cal-tile-green); --tt-ink: var(--cal-result-text); --tt-edge: var(--color-success-light); }
+.tone8 { --tt-bg: var(--cal-tile-indigo); --tt-ink: var(--cal-exam-text); --tt-edge: var(--cal-tile-indigo); }
+.tone9 { --tt-bg: var(--cal-event-surface); --tt-ink: var(--cal-event-text); --tt-edge: var(--cal-tile-blue); }
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.statusChip,
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-100);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.statusChip[data-state="live"],
+.statusPill[data-status="live"] {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+}
+
+.statusChip[data-state="upcoming"],
+.statusPill[data-status="upcoming"] {
+  background: var(--color-surface-raised);
+  color: var(--color-text-muted);
+}
+
+.statusChip[data-state="earlier"],
+.statusPill[data-status="earlier"] {
+  background: var(--color-neutral-100);
+  color: var(--color-text-muted);
+}
+
+.statusChip[data-state="free"],
+.statusPill[data-status="free"] {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.statusChip[data-state="holiday"],
+.statusPill[data-status="holiday"] {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+.dayHeading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.dayHeading h3 {
+  margin: 0;
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-card-title);
+}
+
+.dayHeading p {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.holidayPill {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+.eventList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.eventChip {
+  padding: var(--space-1) var(--space-2);
+  border: var(--border-width-thin) solid var(--color-primary-light);
+  border-radius: var(--radius-sm);
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+  font-size: var(--font-size-xs);
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timelineRow {
+  display: grid;
+  grid-template-columns: 8rem 1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.timelineRow[data-status="live"] {
+  border-color: var(--color-focus);
+  background: var(--color-info-light);
+}
+
+.timelineTime {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.timelineMarker {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: var(--radius-full);
+  background: var(--color-border);
+}
+
+.timelineRow[data-status="live"] .timelineMarker {
+  background: var(--color-focus);
+}
+
+.timelineBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.timelinePeriod {
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+}
+
+.timelineFree {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.workloadGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: var(--space-4);
+}
+
+.statsPanel,
+.chartPanel {
+  min-width: 0;
+  padding: var(--space-4);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+}
+
+.statGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.statCard {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border: var(--border-width-thin) solid var(--color-primary-light);
+  border-radius: var(--radius-md);
+  background: var(--color-info-light);
+}
+
+.statCard span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+.statCard strong {
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-xl);
+  font-variant-numeric: tabular-nums;
+}
+
+.breakNote {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-style: italic;
+}
+
+.barChart {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.chartAxis {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.chartBar {
+  fill: var(--color-primary);
+}
+
+.chartBar[data-holiday="true"] {
+  fill: var(--color-danger);
+}
+
+.chartValue,
+.chartLabel {
+  fill: var(--color-text-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  text-anchor: middle;
+}
+
+.chartValue {
+  fill: var(--color-primary-dark);
+  font-weight: var(--font-weight-bold);
+}
+
+.drawerBody {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.drawerStatus {
+  align-self: flex-start;
+}
+
+.drawerGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.drawerGrid div {
+  min-width: 0;
+  padding: var(--space-2);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+}
+
+.drawerGrid dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.drawerGrid dd {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.drawerEvents h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-card-title);
+}
+
+.drawerEvents ul {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.drawerNote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width-thin) solid var(--color-primary-light);
+  border-radius: var(--radius-md);
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+  font-size: var(--font-size-sm);
+}
+
+.dayNav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.dayArrow {
+  width: var(--control-height);
+  padding: 0;
+}
+
+.dayPicker [data-date-picker-root] {
+  min-width: 12rem;
+}
+
+@media (max-width: 68rem) {
+  .workloadGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 48rem) {
+  .page {
+    padding: var(--space-3);
+  }
+
+  .headerActions,
+  .dayNav {
+    width: 100%;
+  }
+
+  .searchField,
+  .filterField {
+    width: 100%;
+  }
+
+  .timelineRow {
+    grid-template-areas:
+      "body status"
+      "time status";
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    column-gap: var(--space-2);
+    row-gap: var(--space-1);
+  }
+
+  .timelineBody {
+    grid-area: body;
+  }
+
+  .timelineTime {
+    grid-area: time;
+  }
+
+  .statusPill {
+    grid-area: status;
+    align-self: center;
+  }
+
+  .timelineMarker {
+    display: none;
+  }
+
+  .drawerGrid,
+  .statGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Print mirrors the admin pattern: the shell is hidden and only this page's
+   print area stays visible, with every button and tab strip removed. */
+@media print {
+  :global(.noPrint) {
+    display: none !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  :global(.printArea),
+  :global(.printArea) * {
+    visibility: visible !important;
+  }
+
+  :global(.printArea) {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    padding: 0;
+  }
+
+  :global(.noScreen) {
+    display: block !important;
+  }
+
+  .printHeader {
+    display: flex !important;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--space-3);
+    margin-bottom: var(--space-3);
+    padding-bottom: var(--space-2);
+    border-bottom: calc(var(--border-width-thin) * 2) solid var(--color-text);
+    color: var(--color-text);
+  }
+
+  .page {
+    border: 0;
+    background: var(--color-neutral-0);
+    box-shadow: none;
+  }
+
+  .panel {
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .tableWrap {
+    overflow: visible;
+    border: 0;
+  }
+
+  .grid {
+    min-width: 0;
+  }
+
+  .grid :global(.timetable-week-head) th,
+  .periodCell {
+    position: static;
+  }
+
+  .entryCard,
+  .statusChip,
+  .statusPill,
+  .chartBar {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
