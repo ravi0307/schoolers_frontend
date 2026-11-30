@@ -775,6 +775,14 @@ test("teacher timetable reads only the signed-in teacher's authorized schedules"
   const page = source("src/pages/teacher/TeacherTimetable.jsx");
   assert.doesNotMatch(page, /TeacherShell/);
   assert.doesNotMatch(page, /Subj #\{e\.subject_id\}/);
+  // A response must belong to the selection that requested it; failures must
+  // never leave a previous week/day/class visible under new controls.
+  assert.equal((page.match(/clearOnChange: true, clearOnError: true/g) || []).length, 3);
+  assert.match(page, /RequestError message=\{weekError\} onRetry=\{refetchWeek\}/);
+  assert.match(page, /RequestError message=\{dayError\} onRetry=\{refetchDay\}/);
+  assert.match(page, /RequestError message=\{classError\} onRetry=\{refetchClass\}/);
+  assert.match(page, /!classEntries\.length/);
+  assert.doesNotMatch(page, /!classPeriodRows\.length/);
 });
 
 test("teacher timetable is read-only while admin keeps write controls", () => {
@@ -812,8 +820,15 @@ test("teacher timetable has four tabs, a shared drawer and no derived completion
     /aria-label="Search timetable"/,
     /<SideDrawer/,
     /teacherEntryStatus\(entry, now\)/,
+    /unfilteredEntryAt/,
+    /Filtered out/,
+    /entryTiming/,
+    /countStatus\("Free"\)/,
+    /role="tabpanel"/,
+    /aria-labelledby="tab-/,
     /buildTimetablePdfModel\(/,
-    /downloadTimetablePdf\(model\)/,
+    /await downloadTimetablePdf\(model\)/,
+    /disabled=\{exporting \|\| weekLoading \|\| Boolean\(weekError\)\}/,
     /window\.print\(\)/,
   ]);
   const page = source("src/pages/teacher/TeacherTimetable.jsx");
@@ -837,6 +852,8 @@ test("teacher timetable uses a tokenized responsive stylesheet with print rules"
   assert.match(css, /var\(--font-sans\)/);
   assert.match(css, /var\(--color-accent\)/);
   assert.match(css, /@media \(max-width: 48rem\)/);
+  assert.match(css, /grid-template-areas:/);
+  assert.doesNotMatch(css, /\.timelineTime,\s*\.timelineMarker\s*\{\s*display: none/);
   assert.match(css, /@media print/);
   assert.match(css, /:global\(\.noPrint\)\s*\{[^}]*display: none/);
   assert.match(css, /:global\(\.printArea\)[\s\S]*?visibility: visible/);

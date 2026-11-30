@@ -171,29 +171,59 @@ export function matchesTeacherFilters(entry, filters = {}) {
 export function computeTeacherWorkload(week, periods = []) {
   const days = Array.isArray(week?.days) ? week.days : [];
   const entries = days.flatMap((day) => (Array.isArray(day?.entries) ? day.entries : []));
-  const activeLessons = entries.filter(
-    (entry) => entry?.subject_id != null && entry?.is_active_on_date !== false,
-  );
-  // Free periods are measured against the configured period catalog, not only
-  // against slots the teacher happens to occupy. Entries are kept as a fallback
-  // so an orphaned period still appears if the catalog has not been loaded.
-  const periodIds = new Set(
+  const activeLessonsFor = (items) =>
+    (Array.isArray(items) ? items : []).filter(
+      (entry) => entry?.subject_id != null && entry?.is_active_on_date !== false,
+    );
+  const activeLessons = activeLessonsFor(entries);
+
+  // Normal-day capacity comes from the real period catalog. Entries remain a
+  // fallback so an orphaned slot is still visible when the catalog is absent.
+  const configuredPeriodIds = new Set(
     (Array.isArray(periods) ? periods : [])
       .map((period) => period?.period_id)
       .filter((id) => id != null),
   );
+  const allPeriodIds = new Set(configuredPeriodIds);
   for (const entry of entries) {
-    if (entry?.period_id != null) periodIds.add(entry.period_id);
+    if (entry?.period_id != null) allPeriodIds.add(entry.period_id);
   }
+  const baselinePeriodIds = configuredPeriodIds.size ? configuredPeriodIds : allPeriodIds;
+  const isClosedDay = (day) => day?.is_holiday === true || day?.is_school_day === false;
+
+  // Capacity is per day: a holiday opens only its explicit override slots, so
+  // the other catalog periods cannot become free periods on that date.
+  let freePeriods = 0;
+  const daily = days.map((day) => {
+    const dayEntries = Array.isArray(day?.entries) ? day.entries : [];
+    const activeOnDay = activeLessonsFor(dayEntries);
+    let capacity = 0;
+    if (isClosedDay(day)) {
+      capacity = new Set(
+        dayEntries
+          .filter((entry) => entry?.is_holiday_override && entry?.is_active_on_date !== false)
+          .map((entry) => (entry.period_id != null ? entry.period_id : entry.entry_id))
+          .filter((id) => id != null),
+      ).size;
+    } else {
+      capacity = new Set([
+        ...baselinePeriodIds,
+        ...dayEntries.map((entry) => entry?.period_id).filter((id) => id != null),
+      ]).size;
+    }
+    freePeriods += Math.max(0, capacity - activeOnDay.length);
+    return {
+      day: day?.day_of_week || "",
+      date: day?.date || "",
+      isHoliday: Boolean(day?.is_holiday),
+      periods: activeOnDay.length,
+    };
+  });
+
   const teachingDays = days.filter(
     (day) =>
-      day?.is_school_day !== false ||
-      (day?.entries || []).some(
-        (entry) =>
-          entry?.is_holiday_override &&
-          entry?.subject_id != null &&
-          entry?.is_active_on_date !== false,
-      ),
+      !isClosedDay(day) ||
+      activeLessonsFor(day?.entries).some((entry) => entry?.is_holiday_override),
   ).length;
   const minutes = activeLessons.reduce(
     (total, entry) => total + entryDurationMinutes(entry),
@@ -206,16 +236,9 @@ export function computeTeacherWorkload(week, periods = []) {
     hoursLabel: formatDuration(minutes),
     classes: new Set(activeLessons.map((entry) => entry.class_id).filter((id) => id != null)).size,
     subjects: new Set(activeLessons.map((entry) => entry.subject_id).filter((id) => id != null)).size,
-    periodRows: periodIds.size,
+    periodRows: allPeriodIds.size,
     teachingDays,
-    freePeriods: Math.max(0, periodIds.size * teachingDays - activeLessons.length),
-    daily: days.map((day) => ({
-      day: day?.day_of_week || "",
-      date: day?.date || "",
-      isHoliday: Boolean(day?.is_holiday),
-      periods: (day?.entries || []).filter(
-        (entry) => entry?.subject_id != null && entry?.is_active_on_date !== false,
-      ).length,
-    })),
+    freePeriods,
+    daily,
   };
 }

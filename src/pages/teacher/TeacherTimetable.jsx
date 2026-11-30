@@ -22,6 +22,7 @@ import WeekSelector from "../../components/ui/WeekSelector";
 import LoadingState from "../../components/ui/LoadingState";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner } from "../../components/ui/Primitives";
+import { apiErrorMessage } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { useTeacherContext } from "../../context/TeacherContext";
 import { useApi } from "../../hooks/useApi";
@@ -95,7 +96,30 @@ function statusState(status) {
   return "scheduled";
 }
 
-function EntryCard({ entry, subject, teacher, status, compact = false, onClick }) {
+function entryClock(entry) {
+  const start = toTimeInput(entry?.period_start_time);
+  const end = toTimeInput(entry?.period_end_time);
+  return start && end ? `${displayTime(start)} – ${displayTime(end)}` : "";
+}
+
+function RequestError({ message, onRetry }) {
+  return (
+    <div className={styles.requestError}>
+      <ErrorBanner message={message} />
+      <button type="button" className={styles.retryButton} onClick={onRetry}>
+        Retry
+      </button>
+    </div>
+  );
+}
+
+function EntryCard({ entry, subject, teacher, status, compact = false, periodNo, onClick }) {
+  const clock = entryClock(entry);
+  const resolvedPeriodNo = periodNo ?? entry.period_no;
+  const compactTiming = [
+    resolvedPeriodNo != null ? `P${resolvedPeriodNo}` : "P–",
+    clock || "Time not configured",
+  ].join(" · ");
   return (
     <button
       type="button"
@@ -109,6 +133,7 @@ function EntryCard({ entry, subject, teacher, status, compact = false, onClick }
         <span className={styles.entrySubject}>{subject}</span>
         {status === "Current" && <span className={styles.liveDot} aria-hidden="true" />}
       </span>
+      {compact && <span className={styles.entryTiming}>{compactTiming}</span>}
       <span className={styles.entryMeta}>{teacher}</span>
       {!compact && entry.class_name && <span className={styles.entryMeta}>{entry.class_name}</span>}
       {status === "Current" && <span className={styles.currentTag}>Current</span>}
@@ -127,6 +152,7 @@ function TeacherWeekGrid({
   today,
   now,
   entryAt,
+  unfilteredEntryAt,
   subjectName,
   teacherName,
   onOpen,
@@ -151,6 +177,7 @@ function TeacherWeekGrid({
               </th>
               {columns.map((column) => {
                 const entry = entryAt(row.period_id, column.day);
+                const assignedEntry = entry || unfilteredEntryAt(row.period_id, column.day);
                 const status = teacherEntryStatus(entry, now);
                 return (
                   <td
@@ -167,6 +194,13 @@ function TeacherWeekGrid({
                         status={status}
                         onClick={() => onOpen(entry)}
                       />
+                    ) : assignedEntry ? (
+                      <span
+                        className={styles.filteredSlot}
+                        aria-label={assignedEntry.is_active_on_date === false ? "Holiday" : "Lesson hidden by filters"}
+                      >
+                        {assignedEntry.is_active_on_date === false ? "Holiday" : "Filtered out"}
+                      </span>
                     ) : (
                       <span className={styles.freeSlot}>Free</span>
                     )}
@@ -196,6 +230,7 @@ function ClassTimetableGrid({
   today,
   subjectName,
   teacherName,
+  periodNumber,
   onOpen,
 }) {
   return (
@@ -220,6 +255,7 @@ function ClassTimetableGrid({
                     teacher={teacherName(entry)}
                     status={teacherEntryStatus(entry)}
                     compact
+                    periodNo={periodNumber(entry)}
                     onClick={() => onOpen(entry)}
                   />
                 ))}
@@ -262,12 +298,18 @@ function StatusChips({ counts }) {
 function DailyTimeline({ dayData, rows, today, now, entryAt, subjectName, teacherName, onOpen }) {
   const entries = Array.isArray(dayData?.entries) ? dayData.entries : [];
   const assigned = entries.filter((entry) => entry?.subject_id != null);
+  const timelineRows = rows.map((row) => {
+    const entry = entryAt(row.period_id);
+    const status = dayData?.is_holiday && !entry ? "Holiday" : teacherEntryStatus(entry, now);
+    return { row, entry, status };
+  });
+  const countStatus = (status) => timelineRows.filter((item) => item.status === status).length;
   const counts = {
     scheduled: assigned.length,
-    current: assigned.filter((entry) => teacherEntryStatus(entry, now) === "Current").length,
-    upcoming: assigned.filter((entry) => teacherEntryStatus(entry, now) === "Upcoming").length,
-    earlier: assigned.filter((entry) => teacherEntryStatus(entry, now) === "Earlier").length,
-    free: Math.max(0, rows.length - assigned.length),
+    current: countStatus("Current"),
+    upcoming: countStatus("Upcoming"),
+    earlier: countStatus("Earlier"),
+    free: countStatus("Free"),
   };
   const dayLabel = DAY_NAMES[dayData?.day_of_week] || dayData?.day_of_week || "";
 
@@ -296,9 +338,7 @@ function DailyTimeline({ dayData, rows, today, now, entryAt, subjectName, teache
         <EmptyState>No periods are configured for this day.</EmptyState>
       ) : (
         <ol className={styles.timeline}>
-          {rows.map((row) => {
-            const entry = entryAt(row.period_id);
-            const status = dayData?.is_holiday && !entry ? "Holiday" : teacherEntryStatus(entry, now);
+          {timelineRows.map(({ row, entry, status }) => {
             return (
               <li key={row.period_id} className={styles.timelineRow} data-status={statusState(status)}>
                 <span className={styles.timelineTime}>{periodClock(row)}</span>
@@ -518,6 +558,7 @@ export default function TeacherTimetable() {
   const [query, setQuery] = useState("");
   const [drawer, setDrawer] = useState(null);
   const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState(null);
 
   const today = toIsoDate(now);
   const isCurrentWeek = weekStart === startOfWeekIso();
@@ -530,18 +571,28 @@ export default function TeacherTimetable() {
     return () => window.clearInterval(timer);
   }, []);
 
+  // Each response belongs to the selection that requested it. useApi drops
+  // superseded responses; clearing on change/error also prevents an older
+  // schedule from being rendered under a new week, day or class.
   const {
     data: week,
     loading: weekLoading,
     error: weekError,
-  } = useApi(() => timetableApi.teacherWeek(weekStart), [weekStart]);
+    refetch: refetchWeek,
+  } = useApi(
+    () => timetableApi.teacherWeek(weekStart),
+    [weekStart],
+    { clearOnChange: true, clearOnError: true },
+  );
   const {
     data: dayData,
     loading: dayLoading,
     error: dayError,
+    refetch: refetchDay,
   } = useApi(
     () => (tab === "daily" ? timetableApi.teacherDay(day) : Promise.resolve(null)),
     [tab, day],
+    { clearOnChange: true, clearOnError: true },
   );
   const authorizedClassId = useMemo(
     () => (classIds.some((id) => String(id) === String(selectedClassId)) ? selectedClassId : null),
@@ -551,12 +602,14 @@ export default function TeacherTimetable() {
     data: classWeek,
     loading: classLoading,
     error: classError,
+    refetch: refetchClass,
   } = useApi(
     () =>
       tab === "class" && authorizedClassId != null
         ? timetableApi.classTimetableWeek(authorizedClassId, weekStart)
         : Promise.resolve(null),
     [tab, authorizedClassId, weekStart],
+    { clearOnChange: true, clearOnError: true },
   );
   const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
   const { data: periods } = useApi(() => academicsApi.listPeriods(), []);
@@ -576,6 +629,17 @@ export default function TeacherTimetable() {
   const teacherById = useMemo(
     () => new Map((teachers || []).map((item) => [String(item.teacher_id), item.name])),
     [teachers],
+  );
+  // The class feed supplies period_id but not always period_no; resolve the
+  // number from the same catalog used for the grid row headers.
+  const periodById = useMemo(
+    () => new Map((periods || []).map((item) => [String(item.period_id), item])),
+    [periods],
+  );
+  const periodNumberFor = useCallback(
+    (entry) =>
+      entry?.period_no ?? periodById.get(String(entry?.period_id))?.period_no ?? null,
+    [periodById],
   );
   const subjectNameById = useCallback(
     (id) => {
@@ -684,16 +748,14 @@ export default function TeacherTimetable() {
     () => mergeWeekColumns(buildWeekColumns(weekStart), classWeek),
     [weekStart, classWeek],
   );
-  const classPeriodRows = useMemo(
-    () => buildTeacherPeriodRows(periods, classEntries),
-    [periods, classEntries],
-  );
   function openEntry(entry, context = {}) {
     setDrawer({ entry, context });
   }
 
-  function exportPdf() {
+  async function exportPdf() {
+    if (exporting || weekLoading || weekError || !week) return;
     setExporting(true);
+    setExportError(null);
     try {
       const model = buildTimetablePdfModel({
         className: `My Timetable - ${teacherLabel} - ${schoolLabel}`,
@@ -705,7 +767,9 @@ export default function TeacherTimetable() {
         subjectName: subjectNameById,
         teacherName: teacherNameById,
       });
-      downloadTimetablePdf(model);
+      await downloadTimetablePdf(model);
+    } catch (err) {
+      setExportError(`PDF export failed: ${apiErrorMessage(err)}`);
     } finally {
       setExporting(false);
     }
@@ -761,7 +825,7 @@ export default function TeacherTimetable() {
               type="button"
               className={styles.toolButton}
               onClick={exportPdf}
-              disabled={exporting}
+              disabled={exporting || weekLoading || Boolean(weekError)}
             >
               <Download aria-hidden="true" size={16} />
               Export PDF
@@ -769,6 +833,12 @@ export default function TeacherTimetable() {
           </div>
         }
       />
+
+      {exportError && (
+        <div className="noPrint">
+          <RequestError message={exportError} onRetry={exportPdf} />
+        </div>
+      )}
 
       <div className={`${styles.tabBar} noPrint`}>
         <Tabs
@@ -786,7 +856,14 @@ export default function TeacherTimetable() {
       </div>
 
       {tab === "mine" && (
-        <section className={styles.panel} aria-label="My weekly timetable">
+        <section
+          id="panel-mine"
+          role="tabpanel"
+          aria-labelledby="tab-mine"
+          tabIndex={0}
+          className={styles.panel}
+          aria-label="My weekly timetable"
+        >
           <div className={`${styles.sectionHead} noPrint`}>
             <div>
               <h2>Weekly schedule</h2>
@@ -823,8 +900,9 @@ export default function TeacherTimetable() {
               </Select>
             </label>
           </div>
-          <ErrorBanner message={weekError} />
-          {weekLoading && !week ? (
+          {weekError ? (
+            <RequestError message={weekError} onRetry={refetchWeek} />
+          ) : weekLoading || !week ? (
             <LoadingState label="Loading your timetable…" />
           ) : !periodRows.length ? (
             <EmptyState>No timetable entries yet.</EmptyState>
@@ -836,6 +914,7 @@ export default function TeacherTimetable() {
               today={today}
               now={now}
               entryAt={(periodId, day) => filteredEntryByCell.get(`${day}|${periodId}`)}
+              unfilteredEntryAt={(periodId, day) => allTeacherEntryByCell.get(`${day}|${periodId}`)}
               subjectName={entrySubject}
               teacherName={entryTeacher}
               onOpen={(entry) => openEntry(entry, weekContext)}
@@ -845,7 +924,14 @@ export default function TeacherTimetable() {
       )}
 
       {tab === "daily" && (
-        <section className={styles.panel} aria-label="Daily schedule">
+        <section
+          id="panel-daily"
+          role="tabpanel"
+          aria-labelledby="tab-daily"
+          tabIndex={0}
+          className={styles.panel}
+          aria-label="Daily schedule"
+        >
           <div className={`${styles.sectionHead} noPrint`}>
             <div>
               <h2>Daily schedule</h2>
@@ -886,8 +972,9 @@ export default function TeacherTimetable() {
               </button>
             </div>
           </div>
-          <ErrorBanner message={dayError} />
-          {dayLoading && !dayData ? (
+          {dayError ? (
+            <RequestError message={dayError} onRetry={refetchDay} />
+          ) : dayLoading || !dayData ? (
             <LoadingState label="Loading your day…" />
           ) : (
             <DailyTimeline
@@ -905,7 +992,14 @@ export default function TeacherTimetable() {
       )}
 
       {tab === "class" && (
-        <section className={styles.panel} aria-label="Class timetable">
+        <section
+          id="panel-class"
+          role="tabpanel"
+          aria-labelledby="tab-class"
+          tabIndex={0}
+          className={styles.panel}
+          aria-label="Class timetable"
+        >
           <div className={`${styles.sectionHead} noPrint`}>
             <div>
               <h2>Class timetable</h2>
@@ -929,12 +1023,13 @@ export default function TeacherTimetable() {
           <div className={`${styles.weekToolbar} noPrint`}>
             <WeekSelector weekStart={weekStart} onChange={setWeekStart} busy={classLoading} />
           </div>
-          <ErrorBanner message={classError} />
           {authorizedClassId == null ? (
             <EmptyState>Select one of your classes to view its timetable.</EmptyState>
-          ) : classLoading && !classWeek ? (
+          ) : classError ? (
+            <RequestError message={classError} onRetry={refetchClass} />
+          ) : classLoading || !classWeek ? (
             <LoadingState label="Loading class timetable…" />
-          ) : !classPeriodRows.length ? (
+          ) : !classEntries.length ? (
             <EmptyState>No timetable entries for this class yet.</EmptyState>
           ) : (
             <ClassTimetableGrid
@@ -943,6 +1038,7 @@ export default function TeacherTimetable() {
               today={today}
               subjectName={entrySubject}
               teacherName={entryTeacher}
+              periodNumber={periodNumberFor}
               onOpen={(entry) => openEntry(entry, classContext)}
             />
           )}
@@ -950,15 +1046,23 @@ export default function TeacherTimetable() {
       )}
 
       {tab === "workload" && (
-        <section className={styles.panel} aria-label="Teaching workload">
+        <section
+          id="panel-workload"
+          role="tabpanel"
+          aria-labelledby="tab-workload"
+          tabIndex={0}
+          className={styles.panel}
+          aria-label="Teaching workload"
+        >
           <div className={`${styles.sectionHead} noPrint`}>
             <div>
               <h2>Teaching workload</h2>
               <p>{formatWeekRangeLabel(weekStart, visibleColumns.length || 6)}</p>
             </div>
           </div>
-          <ErrorBanner message={weekError} />
-          {weekLoading && !week ? (
+          {weekError ? (
+            <RequestError message={weekError} onRetry={refetchWeek} />
+          ) : weekLoading || !week ? (
             <LoadingState label="Loading workload…" />
           ) : (
             <WorkloadView workload={workload} />

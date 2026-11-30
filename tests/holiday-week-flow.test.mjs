@@ -681,4 +681,24 @@ test("workload counts, hours, classes, subjects and free periods from the week d
     0,
     "an inactive holiday override is not a teaching day",
   );
+
+  const sixPeriods = [1, 2, 3, 4, 5, 6].map((period_id) => ({ period_id }));
+  assert.equal(
+    computeTeacherWorkload(overrideWeek, sixPeriods).freePeriods,
+    0,
+    "a holiday opens only the override slot, not all six catalog periods",
+  );
+  const oneLessonWeek = {
+    days: [{
+      day_of_week: "Mon",
+      date: "2026-10-05",
+      is_school_day: true,
+      entries: [{ period_id: 1, subject_id: 7, class_id: 1 }],
+    }],
+  };
+  assert.equal(
+    computeTeacherWorkload(oneLessonWeek, sixPeriods).freePeriods,
+    5,
+    "a normal six-period day with one lesson still has five free periods",
+  );
 });
