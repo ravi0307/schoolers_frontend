@@ -63,6 +63,7 @@ export default function TeacherMarksEntry() {
   const [dirtyIds, setDirtyIds] = useState({});
   const dirtyRef = useRef({});
   const [savingIds, setSavingIds] = useState({});
+  const savingIdsRef = useRef({});
   const [savingAll, setSavingAll] = useState(false);
   const [submitPrompt, setSubmitPrompt] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -238,13 +239,15 @@ export default function TeacherMarksEntry() {
   }
 
   async function saveRow(row, quiet = false) {
-    if (!rowEditable(row) || savingIds[row.student_id]) return false;
+    if (!rowEditable(row) || savingIdsRef.current[row.student_id]) return false;
     const draft = drafts[row.student_id] || { status: "present", value: "" };
     const validated = validateEntry(row, draft);
     if (validated.error) {
       if (!quiet) toast(validated.error);
       return false;
     }
+    // Synchronously mark this row as saving to prevent duplicate concurrent saves
+    savingIdsRef.current[row.student_id] = true;
     setSavingIds((previous) => ({ ...previous, [row.student_id]: true }));
     try {
       if (row.mark_id != null) {
@@ -265,6 +268,7 @@ export default function TeacherMarksEntry() {
       if (!quiet) toast(apiErrorMessage(error));
       return false;
     } finally {
+      delete savingIdsRef.current[row.student_id];
       setSavingIds((previous) => {
         const next = { ...previous };
         delete next[row.student_id];
