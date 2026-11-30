@@ -430,8 +430,9 @@ export default function TeacherMarksEntry() {
 
   // Review must describe exactly what Submit would send. Commit any pending
   // drafts and refresh the roster first; never open the drawer on a failed save.
+  // An in-flight import commit owns the roster until its refresh completes.
   async function openReview() {
-    if (!canEdit || reviewing || savingAll || submitting) return;
+    if (!canEdit || reviewing || savingAll || submitting || committing) return;
     setReviewing(true);
     try {
       if (dirtyCount) {
@@ -856,7 +857,7 @@ export default function TeacherMarksEntry() {
         <button
           type="button"
           className="btn ghost"
-          disabled={!canEdit || reviewing || savingAll || submitting}
+          disabled={!canEdit || reviewing || savingAll || submitting || committing}
           onClick={openReview}
         >
           <Eye size={16} aria-hidden="true" />
