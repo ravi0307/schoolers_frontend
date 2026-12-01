@@ -28,7 +28,7 @@ test("parent gallery client only calls read-only gallery endpoints", () => {
   assert.doesNotMatch(read(api), /parent.*\.(post|patch|delete)\(`?\/media\/(?!parent)/);
 });
 
-test("parent gallery page is read-only and keeps child and notification context", () => {
+test("parent gallery page is read-only and keeps child context", () => {
   const page = read("src/pages/parent/ParentGallery.jsx");
   for (const pattern of [
     /parentGalleryMedia/,
@@ -36,8 +36,6 @@ test("parent gallery page is read-only and keeps child and notification context"
     /parentGalleryChildActivities/,
     /useParentContext/,
     /selectedChildId/,
-    /parentUnreadCount/,
-    /to="\/parent\/notifications"/,
     /searchParams\.get\("albumId"\)/,
     /searchParams\.get\("mediaId"\)/,
     /searchParams\.get\("classId"\)/,
@@ -53,7 +51,6 @@ test("parent gallery page is read-only and keeps child and notification context"
     assert.match(page, pattern, `ParentGallery is missing ${pattern}`);
   }
   assert.doesNotMatch(page, /apiErrorMessage\(filterError\)/);
-  assert.doesNotMatch(page, /action=\{/);
   assert.doesNotMatch(page, /canUpload/);
   assert.doesNotMatch(page, /deleteGalleryMedia/);
   assert.doesNotMatch(page, /style=\{\{/i);
@@ -72,9 +69,9 @@ test("parent gallery exposes search, filters, sorting and all three views", () =
     /id="gallery-sort"/,
     /id="gallery-child-filter"/,
     /role="tablist"/,
-    /"All media"/,
+    /"All Media"/,
     /"Albums"/,
-    /"My child's activities"/,
+    /"My Child's Activities"/,
     /Clear filters/,
     /<Pagination/,
     /\{tab !== "activities" && \(/,
@@ -99,10 +96,11 @@ test("media cards and drawers cover unavailable previews, downloads and reports"
     /kind === "video"/,
     /<video/,
     /<img/,
-    /Download \$\{item\.title\}/,
-    /Report \$\{item\.title\}/,
+    /Actions for \$\{item\.title\}/,
+    /label: "Download"/,
+    /label: "Report"/,
     /album\.photo_count/,
-    /activity\.album\?\.title/,
+    /group\.album/,
   ]) {
     assert.match(cards, pattern, `cards are missing ${pattern}`);
   }
@@ -110,8 +108,10 @@ test("media cards and drawers cover unavailable previews, downloads and reports"
   for (const pattern of [
     /<SideDrawer/,
     /controls/,
-    /Submit report/,
-    /maxLength=\{1000\}/,
+    /Submit Report/,
+    /title="Report Media"/,
+    /REPORT_MAX_LENGTH = 500/,
+    /maxLength=\{REPORT_MAX_LENGTH\}/,
     /media\?\.preview_url \|\| media\?\.thumbnail_url/,
     /src=\{source\}/,
     /media\?\.media_kind === "video"/,

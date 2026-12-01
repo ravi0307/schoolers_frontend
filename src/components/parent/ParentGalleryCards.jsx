@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   Camera,
   ChevronRight,
   Download,
+  Eye,
   Flag,
   Images,
+  MoreVertical,
   Play,
   Video,
 } from "lucide-react";
@@ -24,6 +26,76 @@ function formatDuration(seconds) {
   const minutes = Math.floor(total / 60);
   const rest = Math.floor(total % 60);
   return `${minutes}:${String(rest).padStart(2, "0")}`;
+}
+
+function KindIcon({ kind, size = 14 }) {
+  return kind === "video"
+    ? <Video size={size} aria-hidden="true" />
+    : <Camera size={size} aria-hidden="true" />;
+}
+
+function kindLabel(kind) {
+  return kind === "video" ? "Video" : "Photo";
+}
+
+/** A small overflow menu shared by media and album cards. */
+function CardMenu({ label, actions }) {
+  const [open, setOpen] = useState(false);
+  const wrapRef = useRef(null);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const onPointerDown = (event) => {
+      if (!wrapRef.current?.contains(event.target)) setOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const visible = actions.filter(Boolean);
+  if (visible.length === 0) return null;
+
+  return (
+    <div className={styles.menuWrap} ref={wrapRef}>
+      <button
+        type="button"
+        className={styles.menuButton}
+        onClick={() => setOpen((value) => !value)}
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+      >
+        <MoreVertical size={18} aria-hidden="true" />
+      </button>
+      {open && (
+        <div className={styles.menuList} role="menu">
+          {visible.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              role="menuitem"
+              className={styles.menuItem}
+              disabled={action.disabled}
+              onClick={() => {
+                setOpen(false);
+                action.onSelect();
+              }}
+            >
+              {action.icon}
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** A preview that never exposes a raw storage path and survives expired URLs. */
@@ -45,7 +117,7 @@ function MediaPreview({ item, onOpen, compact = false }) {
     >
       {failed ? (
         <span className={styles.previewFallback}>
-          <Images size={compact ? 22 : 28} aria-hidden="true" />
+          <Images size={compact ? 22 : 30} aria-hidden="true" />
           <span>Preview unavailable</span>
         </span>
       ) : isVideo && !item.thumbnail_url ? (
@@ -83,49 +155,46 @@ export function MediaCard({ item, onOpen, onDownload, onReport, busy = false }) 
     <article className={styles.card}>
       <MediaPreview item={item} onOpen={onOpen} />
       <div className={styles.cardBody}>
-        <div className={styles.kindRow}>
-          <span className={styles.kindLabel}>
-            {item.media_kind === "video" ? (
-              <Video size={14} aria-hidden="true" />
-            ) : (
-              <Camera size={14} aria-hidden="true" />
-            )}
-            {item.media_kind === "video" ? "Video" : "Photo"}
+        <div className={styles.cardTitleRow}>
+          <h3 className={styles.cardTitle}>{item.title}</h3>
+          <CardMenu
+            label={`Actions for ${item.title}`}
+            actions={[
+              {
+                label: "View details",
+                icon: <Eye size={15} aria-hidden="true" />,
+                onSelect: () => onOpen(item.media_id),
+              },
+              item.allow_download && {
+                label: "Download",
+                icon: <Download size={15} aria-hidden="true" />,
+                disabled: busy,
+                onSelect: () => onDownload(item),
+              },
+              {
+                label: "Report",
+                icon: <Flag size={15} aria-hidden="true" />,
+                onSelect: () => onReport(item),
+              },
+            ]}
+          />
+        </div>
+        <div className={styles.metaRow}>
+          <span className={styles.metaItem}>
+            <KindIcon kind={item.media_kind} />
+            {kindLabel(item.media_kind)}
           </span>
-          {item.category_name && <span className={styles.category}>{item.category_name}</span>}
-        </div>
-        <h3 className={styles.cardTitle}>{item.title}</h3>
-        <p className={styles.cardMeta}>
-          {[item.album_title, formatDate(item.event_date || item.published_at)]
-            .filter(Boolean)
-            .join(" · ") || "Shared with parents"}
-        </p>
-        <div className={styles.cardActions}>
-          <button type="button" className={styles.textButton} onClick={() => onOpen(item.media_id)}>
-            View details
-          </button>
-          {item.allow_download && (
-            <button
-              type="button"
-              className={styles.iconButton}
-              onClick={() => onDownload(item)}
-              disabled={busy}
-              aria-label={`Download ${item.title}`}
-              title="Download"
-            >
-              <Download size={16} aria-hidden="true" />
-            </button>
+          {item.album_title && (
+            <span className={styles.metaItem}>
+              <Images size={14} aria-hidden="true" />
+              {item.album_title}
+            </span>
           )}
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={() => onReport(item)}
-            aria-label={`Report ${item.title}`}
-            title="Report a concern"
-          >
-            <Flag size={16} aria-hidden="true" />
-          </button>
         </div>
+        <p className={styles.cardDate}>
+          <CalendarDays size={14} aria-hidden="true" />
+          {formatDate(item.event_date || item.published_at) || "Shared with parents"}
+        </p>
       </div>
     </article>
   );
@@ -148,26 +217,84 @@ export function AlbumCard({ album, onOpen }) {
             <span>School album</span>
           </span>
         )}
-        <span className={styles.albumCount}>{album.media_count} items</span>
       </button>
       <div className={styles.cardBody}>
-        <div className={styles.kindRow}>
-          <span className={styles.kindLabel}>
-            <Images size={14} aria-hidden="true" /> Album
+        <div className={styles.cardTitleRow}>
+          <h3 className={styles.cardTitle}>{album.title}</h3>
+          <CardMenu
+            label={`Actions for ${album.title}`}
+            actions={[
+              {
+                label: "Open album",
+                icon: <ChevronRight size={15} aria-hidden="true" />,
+                onSelect: () => onOpen(album.album_id),
+              },
+            ]}
+          />
+        </div>
+        <div className={styles.albumCounts}>
+          <span className={styles.countItem}>
+            <Camera size={15} aria-hidden="true" /> {album.photo_count}
+          </span>
+          <span className={styles.countItem}>
+            <Video size={15} aria-hidden="true" /> {album.video_count}
           </span>
           {album.category_name && <span className={styles.category}>{album.category_name}</span>}
         </div>
-        <h3 className={styles.cardTitle}>{album.title}</h3>
-        <p className={styles.albumCounts}>
-          <Camera size={14} aria-hidden="true" /> {album.photo_count} photos
-          <span className={styles.countDivider} aria-hidden="true">·</span>
-          <Video size={14} aria-hidden="true" /> {album.video_count} videos
-        </p>
-        <p className={styles.cardMeta}>
-          <CalendarDays size={13} aria-hidden="true" />
+        <p className={styles.cardDate}>
+          <CalendarDays size={14} aria-hidden="true" />
           {formatDate(album.event_date || album.published_at) || "School album"}
         </p>
       </div>
+    </article>
+  );
+}
+
+export function ActivityAlbumCard({ group, onOpen }) {
+  const album = group.album;
+  const date = album?.event_date || group.eventDate;
+  return (
+    <article className={styles.activityRow}>
+      <button
+        type="button"
+        className={styles.activityCover}
+        onClick={() => onOpen(album.album_id)}
+        aria-label={`Open album ${album.title}`}
+      >
+        {album.cover_url ? (
+          <img src={album.cover_url} alt="" loading="lazy" />
+        ) : (
+          <span className={styles.activityCoverFallback}>
+            <Images size={24} aria-hidden="true" />
+          </span>
+        )}
+      </button>
+      <div className={styles.activityInfo}>
+        <h3 className={styles.activityTitle}>{album.title}</h3>
+        {album.description && (
+          <p className={styles.activityDescription}>{album.description}</p>
+        )}
+        <div className={styles.activityMetaRow}>
+          <span className={styles.countItem}>
+            <Camera size={14} aria-hidden="true" /> {album.photo_count}
+          </span>
+          <span className={styles.countItem}>
+            <Video size={14} aria-hidden="true" /> {album.video_count}
+          </span>
+          <span className={styles.metaItem}>
+            <CalendarDays size={14} aria-hidden="true" /> {formatDate(date) || "School album"}
+          </span>
+        </div>
+      </div>
+      <span className={styles.activityItems}>{album.media_count} items</span>
+      <button
+        type="button"
+        className={styles.rowButton}
+        onClick={() => onOpen(album.album_id)}
+        aria-label={`View album ${album.title}`}
+      >
+        <ChevronRight size={18} aria-hidden="true" />
+      </button>
     </article>
   );
 }
@@ -178,22 +305,21 @@ export function ActivityCard({ activity, onOpen }) {
     <article className={styles.activityRow}>
       <MediaPreview item={item} onOpen={onOpen} compact />
       <div className={styles.activityInfo}>
-        <div className={styles.kindRow}>
-          <span className={styles.kindLabel}>
-            <CalendarDays size={14} aria-hidden="true" /> Child activity
+        <h3 className={styles.activityTitle}>{item.title}</h3>
+        {item.description && (
+          <p className={styles.activityDescription}>{item.description}</p>
+        )}
+        <div className={styles.activityMetaRow}>
+          <span className={styles.metaItem}>
+            <KindIcon kind={item.media_kind} />
+            {kindLabel(item.media_kind)}
           </span>
-          {activity.album?.title && <span className={styles.category}>{activity.album.title}</span>}
+          <span className={styles.metaItem}>
+            <CalendarDays size={14} aria-hidden="true" />
+            {formatDate(activity.event_date || item.published_at) || "Shared with your family"}
+          </span>
         </div>
-        <h3 className={styles.cardTitle}>{item.title}</h3>
-        <p className={styles.cardMeta}>
-          {formatDate(activity.event_date || item.published_at) || "Shared with your family"}
-        </p>
       </div>
-      <span className={styles.activityCounts}>
-        <Camera size={14} aria-hidden="true" /> {activity.album?.photo_count ?? 0}
-        <span className={styles.countDivider} aria-hidden="true">·</span>
-        <Video size={14} aria-hidden="true" /> {activity.album?.video_count ?? 0}
-      </span>
       <button
         type="button"
         className={styles.rowButton}

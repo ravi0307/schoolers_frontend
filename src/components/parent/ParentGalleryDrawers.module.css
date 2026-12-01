@@ -10,13 +10,14 @@
 .previewStage {
   position: relative;
   display: flex;
-  min-height: 16rem;
-  max-height: 32rem;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-height: 30rem;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   border-radius: var(--radius-lg);
-  background: var(--color-background);
+  background: var(--color-neutral-100);
 }
 
 .previewStage:fullscreen {
@@ -27,7 +28,8 @@
 .preview {
   display: block;
   width: 100%;
-  max-height: 32rem;
+  height: 100%;
+  max-height: 30rem;
   object-fit: contain;
 }
 
@@ -38,14 +40,15 @@
 .previewFallback {
   display: flex;
   width: 100%;
-  min-height: 16rem;
+  height: 100%;
+  min-height: 14rem;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  border: var(--border-width-thin) dashed var(--color-border-on-dark);
+  border: var(--border-width-thin) dashed var(--color-border);
   border-radius: var(--radius-lg);
-  color: var(--color-text-muted-on-dark);
+  color: var(--color-text-muted);
   font-size: var(--font-size-label);
 }
 
@@ -102,6 +105,21 @@
   height: 2.25rem;
 }
 
+.mediaHeading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.mediaTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+}
+
 .badges {
   display: flex;
   flex-wrap: wrap;
@@ -125,41 +143,42 @@
 }
 
 .badgeSoft {
-  background: var(--color-neutral-100);
-  color: var(--color-text-muted);
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
 }
 
 .meta {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
   margin: 0;
 }
 
 .meta div {
-  padding: var(--space-3);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-surface-raised);
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width-thin) solid var(--color-border);
 }
 
 .meta dt {
-  display: flex;
+  display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-2);
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-label);
-  text-transform: uppercase;
+  font-size: var(--font-size-label);
 }
 
 .meta dd {
-  margin: var(--space-2) 0 0;
+  margin: 0;
   color: var(--color-text);
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-label);
   font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
+  text-align: right;
 }
 
 .descriptionBlock {
@@ -171,15 +190,13 @@
 .blockTitle {
   margin: 0;
   color: var(--color-text);
-  font-size: var(--font-size-label);
+  font-size: var(--font-size-body);
   font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-label);
-  text-transform: uppercase;
 }
 
 .description {
   margin: 0;
-  color: var(--color-text);
+  color: var(--color-text-muted);
   font-size: var(--font-size-body);
   line-height: var(--line-height-relaxed);
 }
@@ -228,20 +245,20 @@
   color: var(--color-text-muted);
 }
 
-.reportTarget > span:last-child {
+.reportTargetCopy {
   display: flex;
   min-width: 0;
   flex-direction: column;
   gap: var(--space-1);
 }
 
-.reportTarget strong {
+.reportTargetCopy strong {
   color: var(--color-text);
   font-size: var(--font-size-body);
   overflow-wrap: anywhere;
 }
 
-.reportTarget small {
+.reportTargetCopy small {
   color: var(--color-text-muted);
   font-size: var(--font-size-label);
 }
@@ -256,9 +273,8 @@
 }
 
 .field em {
-  color: var(--color-text-muted);
+  color: var(--color-danger);
   font-style: normal;
-  font-weight: var(--font-weight-regular);
 }
 
 .control,
@@ -289,13 +305,12 @@
 }
 
 @media (max-width: 40rem) {
-  .preview,
   .previewStage {
-    max-height: 24rem;
+    max-height: 22rem;
   }
 
   .meta {
-    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
   }
 
   .stageNav {

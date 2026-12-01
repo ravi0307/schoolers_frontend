@@ -124,6 +124,16 @@ async function chooseSelect(page, id, label) {
   await page.getByRole("option", { name: label, exact: true }).click();
 }
 
+async function openCardMenu(page, title, action) {
+  await page.getByRole("button", { name: `Actions for ${title}` }).click();
+  await page.getByRole("menuitem", { name: action, exact: true }).click();
+}
+
+async function openFilters(page) {
+  const toggle = page.getByRole("button", { name: "Filters" });
+  if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
+}
+
 async function installApiFixtures(page, overrides = {}) {
   const requests = [];
   await page.addInitScript((user) => {
@@ -238,13 +248,14 @@ test("parent gallery shows real published media with no staff controls", async (
 
   await page.goto("/parent/gallery");
   await expect(page.getByRole("heading", { level: 1, name: "Gallery" })).toBeVisible();
-  await expect(page.getByText("3 items · 2 albums")).toBeVisible();
-  await expect(page.getByText("Viewing as Aarav Sharma")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "All Media" })).toBeVisible();
+  await expect(page.getByRole("tab", { name: "Albums" })).toBeVisible();
+  await expect(page.getByText("Recent Photos & Videos")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Annual Day Photos" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open album Annual Day 2026" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Open album Annual Day 2026" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Upload/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Delete/ })).toHaveCount(0);
-  await expect(page.locator('a[href="/parent/notifications"]').first()).toBeVisible();
+  await expect(page.locator("#gallery-child-context")).toHaveCount(0);
 
   expect(requests.some((entry) => entry.path === "/api/v1/media")).toBe(false);
   expect(requests.some((entry) => entry.path.includes("/media/parent/gallery/summary"))).toBe(true);
@@ -256,19 +267,20 @@ test("search, media type and album filters reach the parent API", async ({ page 
   await page.goto("/parent/gallery");
 
   await page.locator("#gallery-search").fill("Video");
-  await page.getByRole("button", { name: "Apply search" }).click();
+  await page.locator("#gallery-search").press("Enter");
   await expect(page.getByRole("button", { name: "Open Annual Day Video" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Annual Day Photos" })).toHaveCount(0);
 
+  await openFilters(page);
   await chooseSelect(page, "gallery-type", "Photos");
   await expect(page.getByText("No photos and videos match your filters.")).toBeVisible();
   await page.getByRole("button", { name: "Clear filters" }).click();
   await expect(page.getByRole("button", { name: "Open Annual Day Photos" })).toBeVisible();
 
+  await openFilters(page);
   await chooseSelect(page, "gallery-album", "Sports Day");
-  await expect(page.getByRole("button", { name: "Opening Sports Day Highlights" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Open Sports Day Highlights" })).toBeVisible();
-  await expect(page.getByText("Showing Sports Day")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Sports Day" })).toBeVisible();
 
   const galleryQueries = requests
     .filter((entry) => entry.path === "/api/v1/media/parent/gallery" && entry.query.search)
@@ -280,8 +292,10 @@ test("album cards open the album filter instead of a staff editor", async ({ pag
   const requests = await installApiFixtures(page);
   await page.goto("/parent/gallery");
   await page.getByRole("tab", { name: "Albums" }).click();
-  await expect(page.getByRole("heading", { name: "School albums" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Albums & Events" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "All Albums" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Open album Annual Day 2026" })).toBeVisible();
+  // Filter controls are hidden in album view
   for (const id of ["gallery-type", "gallery-album", "gallery-child-filter"]) {
     await expect(page.locator(`#${id}`)).toHaveCount(0);
   }
@@ -297,7 +311,7 @@ test("album cards open the album filter instead of a staff editor", async ({ pag
   }
 
   await page.getByRole("button", { name: "Open album Annual Day 2026" }).click();
-  await expect(page.getByRole("tab", { name: "All media" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { level: 2, name: "Annual Day 2026" })).toBeVisible();
   await expect(page.getByText("Showing Annual Day 2026")).toBeVisible();
   expect(requests.some((entry) =>
     entry.path === "/api/v1/media/parent/gallery" && entry.query.album_id === "1")).toBe(true);
@@ -307,27 +321,27 @@ test("media details download through the API and reports use allow-listed reason
   const requests = await installApiFixtures(page);
   await page.goto("/parent/gallery");
 
-  await page.getByRole("button", { name: "Download Annual Day Photos" }).click();
+  await openCardMenu(page, "Annual Day Photos", "Download");
   await expect(page.getByText("Download started")).toBeVisible();
   expect(requests.some((entry) => entry.path === "/api/v1/media/parent/gallery/media/1/download")).toBe(true);
 
-  await page.getByRole("button", { name: "Report Annual Day Photos" }).click();
+  await openCardMenu(page, "Annual Day Photos", "Report");
   const dialog = page.getByRole("dialog");
   await expect(dialog).toHaveCount(1);
-  await expect(dialog.getByRole("heading", { name: "Report this media" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Report Media" })).toBeVisible();
   await dialog.locator("#gallery-report-reason").selectOption("privacy");
   await dialog.locator("#gallery-report-description").fill("Please check this photo.");
-  await dialog.getByRole("button", { name: "Submit report" }).click();
+  await dialog.getByRole("button", { name: "Submit Report" }).click();
   await expect(page.getByText("Thank you. Your report was sent to the school.")).toBeVisible();
   const report = requests.find((entry) => entry.path.endsWith("/reports"));
   expect(report?.method).toBe("POST");
 
-  await page.getByRole("button", { name: "View details" }).first().click();
+  await openCardMenu(page, "Annual Day Photos", "View details");
   const details = page.getByRole("dialog");
   await expect(details.getByRole("heading", { name: "Annual Day Photos" })).toBeVisible();
   await expect(details.getByText("The full performance.")).toHaveCount(0);
   await expect(details.locator('img[src*="media/files/annual.jpg"]')).toBeVisible();
-  await expect(details.locator('img[src*="media/files/annual-thumb.jpg"]')).toHaveCount(0);
+  await expect(details.locator('img[src*="media/files/annual-thumb.jpg"]').first()).toHaveCount(0);
   await expect(details.getByRole("button", { name: "Download" })).toBeVisible();
 });
 
@@ -362,14 +376,14 @@ test("stale report results cannot close or pollute a newer report form", async (
   });
   await page.goto("/parent/gallery");
 
-  await page.getByRole("button", { name: "Report Annual Day Photos" }).click();
+  await openCardMenu(page, "Annual Day Photos", "Report");
   let dialog = page.getByRole("dialog");
   await dialog.locator("#gallery-report-description").fill("A draft");
-  await dialog.getByRole("button", { name: "Submit report" }).click();
+  await dialog.getByRole("button", { name: "Submit Report" }).click();
   await expect.poll(() => pending.length).toBe(1);
 
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Report Annual Day Video" }).click();
+  await openCardMenu(page, "Annual Day Video", "Report");
   dialog = page.getByRole("dialog");
   await dialog.locator("#gallery-report-description").fill("B draft");
   await pending[0].route.fulfill({
@@ -381,10 +395,10 @@ test("stale report results cannot close or pollute a newer report form", async (
   await expect(dialog.locator("#gallery-report-description")).toHaveValue("B draft");
   await expect(dialog.getByText("Old report failed")).toHaveCount(0);
 
-  await dialog.getByRole("button", { name: "Submit report" }).click();
+  await dialog.getByRole("button", { name: "Submit Report" }).click();
   await expect.poll(() => pending.length).toBe(2);
   await dialog.getByRole("button", { name: "Cancel" }).click();
-  await page.getByRole("button", { name: "Report Sports Day Highlights" }).click();
+  await openCardMenu(page, "Sports Day Highlights", "Report");
   const third = page.getByRole("dialog");
   await third.locator("#gallery-report-description").fill("C draft");
   await fulfillReport(pending[1].route, pending[1].mediaId, 2);
@@ -392,7 +406,7 @@ test("stale report results cannot close or pollute a newer report form", async (
   await expect(third.locator("#gallery-report-description")).toHaveValue("C draft");
   await expect(page.getByText("Thank you. Your report was sent to the school.")).toHaveCount(0);
 
-  await third.getByRole("button", { name: "Submit report" }).click();
+  await third.getByRole("button", { name: "Submit Report" }).click();
   await expect.poll(() => pending.length).toBe(3);
   await fulfillReport(pending[2].route, pending[2].mediaId, 4);
   await expect(third).toHaveCount(0);
@@ -411,9 +425,9 @@ test("notification deep links open the exact media and album", async ({ page }) 
 test("activities are scoped to the selected child", async ({ page }) => {
   const requests = await installApiFixtures(page);
   await page.goto("/parent/gallery");
-  await page.getByRole("tab", { name: "My child's activities" }).click();
-  await expect(page.getByRole("heading", { name: "Aarav Sharma's activities" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Open Annual Day Photos" })).toBeVisible();
+  await page.getByRole("tab", { name: "My Child's Activities" }).click();
+  await expect(page.getByRole("heading", { name: "My Child's Activities" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Open album Annual Day 2026" })).toBeVisible();
   for (const id of [
     "gallery-search",
     "gallery-type",
@@ -429,8 +443,8 @@ test("activities are scoped to the selected child", async ({ page }) => {
   }
   await expect(page.getByRole("button", { name: "Refresh gallery" })).toBeVisible();
 
-  await page.locator("#gallery-child-context").selectOption("11");
-  await expect(page.getByText("Viewing as Neha Sharma")).toBeVisible();
+  await page.locator("#parent-child-select").selectOption("11");
+  await expect(page.locator("#parent-child-select")).toHaveValue("11");
   await expect(page.getByText("No activities have been shared for Neha Sharma yet.")).toBeVisible();
   expect(requests.some((entry) =>
     entry.path === "/api/v1/media/parent/gallery/children/11/activities")).toBe(true);
@@ -450,7 +464,7 @@ test("report target falls back for a video without a thumbnail", async ({ page }
   });
   await page.goto("/parent/gallery");
 
-  await page.getByRole("button", { name: "Report Sports Day Video" }).click();
+  await openCardMenu(page, "Sports Day Video", "Report");
   const dialog = page.getByRole("dialog");
   await expect(dialog.locator("img")).toHaveCount(0);
   await expect(dialog.getByRole("img", { name: "Report preview unavailable" })).toBeVisible();
@@ -461,8 +475,9 @@ test("album view shows and clears the active media search", async ({ page }) => 
   await page.goto("/parent/gallery");
 
   await page.locator("#gallery-search").fill("performance");
-  await page.getByRole("button", { name: "Apply search" }).click();
+  await page.locator("#gallery-search").press("Enter");
   await expect(page.getByRole("button", { name: "Open Annual Day Video" })).toBeVisible();
+  await openFilters(page);
   await chooseSelect(page, "gallery-album", "Annual Day 2026");
 
   await expect(page.getByRole("button", { name: "Clear album search" })).toBeVisible();
@@ -498,7 +513,7 @@ test("album exit stays available when album details fail", async ({ page }) => {
   await expect(page.getByText("Album details are unavailable right now.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Open Archived Album Photos" })).toBeVisible();
 
-  await page.getByRole("button", { name: "Back to gallery" }).click();
+  await page.getByRole("button", { name: "Gallery" }).click();
   await expect(page.locator("#gallery-search")).toBeVisible();
 });
 
@@ -526,7 +541,7 @@ test("activity page clamps when the final page becomes empty", async ({ page }) 
     .at(-1)?.query.page;
 
   await page.goto("/parent/gallery");
-  await page.getByRole("tab", { name: "My child's activities" }).click();
+  await page.getByRole("tab", { name: "My Child's Activities" }).click();
   await expect(page.getByRole("button", { name: "Next page" })).toBeVisible();
   await page.getByRole("button", { name: "2", exact: true }).click();
   await expect.poll(latestPage).toBe("2");
