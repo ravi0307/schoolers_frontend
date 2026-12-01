@@ -1,4 +1,4 @@
-/* Parent gallery cards — white surfaces on the shared light Parent Portal. */
+/* Parent gallery cards — white surfaces with tinted metadata on the light portal. */
 
 .card,
 .activityRow {
@@ -39,7 +39,7 @@
 .previewButton::after,
 .thumbButton::after {
   position: absolute;
-  inset: 50% 0 0;
+  inset: 55% 0 0;
   background: linear-gradient(to top, var(--color-overlay-control), transparent);
   content: "";
   pointer-events: none;
@@ -72,7 +72,7 @@
 }
 
 .albumFallback {
-  background: var(--color-primary-light);
+  background: linear-gradient(135deg, var(--color-primary-light), var(--color-info-light));
   color: var(--color-primary-dark);
   font-weight: var(--font-weight-semibold);
 }
@@ -99,8 +99,7 @@
   transform: translate(-50%, -50%) scale(1.08);
 }
 
-.duration,
-.albumCount {
+.duration {
   position: absolute;
   right: var(--space-2);
   bottom: var(--space-2);
@@ -114,13 +113,6 @@
   font-weight: var(--font-weight-semibold);
 }
 
-.albumCount {
-  border-radius: var(--radius-full);
-  background: var(--color-neutral-0);
-  color: var(--color-text);
-  box-shadow: var(--shadow-sm);
-}
-
 .cardBody {
   display: flex;
   flex: 1;
@@ -129,23 +121,72 @@
   padding: var(--space-4);
 }
 
-.kindRow {
+.cardTitleRow {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  min-width: 0;
+  align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-2);
 }
 
-.kindLabel {
+.cardTitle,
+.activityTitle {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.metaItem {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.metaItem svg {
+  flex-shrink: 0;
+}
+
+.cardDate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.albumCounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.countItem {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  color: var(--color-primary);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: var(--letter-spacing-label);
-  text-transform: uppercase;
 }
 
 .category {
@@ -161,86 +202,76 @@
   white-space: nowrap;
 }
 
-.cardTitle {
-  display: -webkit-box;
-  margin: 0;
-  overflow: hidden;
+/* Overflow menu */
+.menuWrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.menuButton {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.menuButton:hover {
+  background: var(--color-neutral-100);
   color: var(--color-text);
-  font-size: var(--font-size-card-title);
-  font-weight: var(--font-weight-bold);
-  line-height: var(--line-height-tight);
-  overflow-wrap: anywhere;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 
-.cardMeta,
-.albumCounts {
+.menuList {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--z-sidebar);
   display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-label);
-  line-height: var(--line-height-normal);
-}
-
-.albumCounts {
-  color: var(--color-primary-dark);
-  font-weight: var(--font-weight-semibold);
-}
-
-.countDivider {
-  margin: 0 var(--space-1);
-  color: var(--color-text-muted);
-}
-
-.cardActions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: auto;
-  padding-top: var(--space-2);
-}
-
-.textButton,
-.iconButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  min-width: 11rem;
+  flex-direction: column;
+  padding: var(--space-1);
   border: var(--border-width-thin) solid var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-neutral-0);
-  color: var(--color-primary);
-  cursor: pointer;
-  font-size: var(--font-size-label);
-  font-weight: var(--font-weight-semibold);
-  transition: background var(--transition-fast), border-color var(--transition-fast);
+  box-shadow: var(--shadow-md);
 }
 
-.textButton {
-  flex: 1;
-  min-height: 2.25rem;
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  white-space: nowrap;
 }
 
-.iconButton {
-  width: 2.25rem;
-  height: 2.25rem;
+.menuItem:hover {
+  background: var(--color-neutral-100);
 }
 
-.textButton:hover,
-.iconButton:hover:not(:disabled) {
-  border-color: var(--color-primary);
-  background: var(--color-primary-light);
-}
-
-.iconButton:disabled {
+.menuItem:disabled {
   cursor: not-allowed;
-  opacity: 0.6;
+  opacity: 0.5;
 }
 
-/* Child activity list rows */
+.menuItem svg {
+  color: var(--color-text-muted);
+}
+
+/* Child activity rows */
 .activityRow {
   position: relative;
   align-items: center;
@@ -248,12 +279,43 @@
   padding: var(--space-3);
 }
 
-.thumbButton {
-  width: 9rem;
-  height: 6rem;
+.thumbButton,
+.activityCover {
+  width: 7.5rem;
+  height: 5.5rem;
   flex: 0 0 auto;
   aspect-ratio: auto;
+  border: 0;
   border-radius: var(--radius-md);
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-neutral-100);
+  cursor: pointer;
+}
+
+.activityCover {
+  display: block;
+}
+
+.activityCover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--transition-normal);
+}
+
+.activityCover:hover img {
+  transform: scale(1.04);
+}
+
+.activityCoverFallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
 }
 
 .thumbButton .previewFallback {
@@ -277,18 +339,37 @@
   gap: var(--space-1);
 }
 
-.activityInfo .cardTitle {
+.activityTitle {
   -webkit-line-clamp: 1;
 }
 
-.activityCounts {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
+.activityDescription {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
   color: var(--color-text-muted);
   font-size: var(--font-size-label);
-  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.activityMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
   font-variant-numeric: tabular-nums;
+}
+
+.activityItems {
+  flex: 0 0 auto;
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -303,6 +384,7 @@
   background: var(--color-neutral-0);
   color: var(--color-primary);
   cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
 }
 
 .rowButton:hover {
@@ -319,9 +401,10 @@
     gap: var(--space-3);
   }
 
-  .thumbButton {
-    width: 7rem;
-    height: 5rem;
+  .thumbButton,
+  .activityCover {
+    width: 6.5rem;
+    height: 4.75rem;
   }
 }
 
@@ -339,21 +422,23 @@
     flex-wrap: wrap;
   }
 
-  .thumbButton {
-    width: 6rem;
-    height: 4.5rem;
+  .thumbButton,
+  .activityCover {
+    width: 5.5rem;
+    height: 4.25rem;
   }
 
   .activityInfo {
     flex-basis: calc(100% - 7rem);
   }
 
-  .activityCounts {
-    padding-left: calc(6rem + var(--space-3));
+  .activityItems {
+    padding-left: calc(5.5rem + var(--space-3));
   }
 
   .rowButton {
     position: absolute;
     right: var(--space-3);
+    bottom: var(--space-3);
   }
 }

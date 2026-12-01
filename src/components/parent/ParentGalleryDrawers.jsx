@@ -16,11 +16,26 @@ import { ErrorBanner, Spinner } from "../ui/Primitives";
 import { REPORT_REASONS } from "../../utils/parentGallery";
 import styles from "./ParentGalleryDrawers.module.css";
 
+const REPORT_MAX_LENGTH = 500;
+
 function formatDate(value) {
   if (!value) return "—";
   const date = new Date(String(value).slice(0, 10).length === 10 ? `${String(value).slice(0, 10)}T00:00:00` : value);
   if (Number.isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function formatDateTime(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleString("en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 function durationLabel(seconds) {
@@ -140,8 +155,7 @@ export function MediaDetailsDrawer({
 
   return (
     <SideDrawer
-      title={media?.title || "Gallery media"}
-      subtitle={media?.album_title || "School gallery"}
+      title="Media Details"
       icon={media?.media_kind === "video" ? <Video size={18} /> : <Images size={18} />}
       onClose={onClose}
       footer={footer}
@@ -151,19 +165,22 @@ export function MediaDetailsDrawer({
       {media && (
         <div className={styles.details}>
           <DetailPreview media={media} position={position} onNavigate={onNavigate} />
-          <div className={styles.badges}>
-            <span className={styles.badge}>
-              {media.media_kind === "video" ? (
-                <Video size={14} aria-hidden="true" />
-              ) : (
-                <Camera size={14} aria-hidden="true" />
+          <div className={styles.mediaHeading}>
+            <h3 className={styles.mediaTitle}>{media.title}</h3>
+            <div className={styles.badges}>
+              <span className={styles.badge}>
+                {media.media_kind === "video" ? (
+                  <Video size={14} aria-hidden="true" />
+                ) : (
+                  <Camera size={14} aria-hidden="true" />
+                )}
+                {media.media_kind === "video" ? "Video" : "Photo"}
+              </span>
+              {media.album_title && (
+                <span className={styles.badge}><Images size={14} aria-hidden="true" /> {media.album_title}</span>
               )}
-              {media.media_kind === "video" ? "Video" : "Photo"}
-            </span>
-            {media.album_title && (
-              <span className={styles.badge}><Images size={14} aria-hidden="true" /> {media.album_title}</span>
-            )}
-            {media.category_name && <span className={styles.badgeSoft}>{media.category_name}</span>}
+              {media.category_name && <span className={styles.badgeSoft}>{media.category_name}</span>}
+            </div>
           </div>
           <dl className={styles.meta}>
             <div>
@@ -171,8 +188,8 @@ export function MediaDetailsDrawer({
               <dd>{formatDate(media.event_date)}</dd>
             </div>
             <div>
-              <dt><CalendarDays size={14} aria-hidden="true" /> Shared on</dt>
-              <dd>{formatDate(media.published_at)}</dd>
+              <dt><CalendarDays size={14} aria-hidden="true" /> Published on</dt>
+              <dd>{formatDateTime(media.published_at)}</dd>
             </div>
             {media.duration_seconds > 0 && (
               <div>
@@ -224,15 +241,14 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
         loading={busy}
         onClick={() => onSubmit({ reason, description: description.trim() || null })}
       >
-        Submit report
+        Submit Report
       </Button>
     </>
   );
 
   return (
     <SideDrawer
-      title="Report this media"
-      subtitle={media?.title || "School gallery"}
+      title="Report Media"
       icon={<Flag size={18} />}
       onClose={onClose}
       footer={footer}
@@ -252,14 +268,14 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
                 <Images size={20} aria-hidden="true" />
               </span>
             )}
-            <span>
+            <span className={styles.reportTargetCopy}>
               <strong>{media.title}</strong>
-              <small>{media.album_title || "School gallery"}</small>
+              <small>{media.album_title ? `Album: ${media.album_title}` : "School gallery"}</small>
             </span>
           </div>
         )}
         <label className={styles.field} htmlFor="gallery-report-reason">
-          <span>Report Reason</span>
+          <span>Report Reason <em aria-hidden="true">*</em></span>
           <select
             id="gallery-report-reason"
             className={styles.control}
@@ -272,23 +288,21 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
           </select>
         </label>
         <label className={styles.field} htmlFor="gallery-report-description">
-          <span>
-            Additional Details <em>(optional)</em>
-          </span>
+          <span>Additional Details</span>
           <textarea
             id="gallery-report-description"
             className={styles.textarea}
             rows={5}
-            maxLength={1000}
+            maxLength={REPORT_MAX_LENGTH}
             value={description}
             onChange={(event) => setDescription(event.target.value)}
             placeholder="Add a short explanation for the school"
           />
         </label>
-        <span className={styles.counter}>{description.length}/1000</span>
+        <span className={styles.counter}>{description.length}/{REPORT_MAX_LENGTH}</span>
         <p className={styles.note}>
           <ShieldCheck size={15} aria-hidden="true" />
-          Your report is sent privately to your school. It is not shown to other parents.
+          Your report will be reviewed by the school administration. You will be notified about the action taken.
         </p>
       </div>
     </SideDrawer>
