@@ -108,6 +108,16 @@ export default function ParentBarter() {
   const [page, setPage] = useState(1);
   const [moreFilters, setMoreFilters] = useState(false);
 
+  // Count active filters (non-default values for advanced filters)
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (filters.minPrice !== "" && filters.minPrice !== null && filters.minPrice !== undefined) count++;
+    if (filters.maxPrice !== "" && filters.maxPrice !== null && filters.maxPrice !== undefined) count++;
+    if (filters.location !== "" && filters.location !== null && filters.location !== undefined) count++;
+    if (filters.availability !== "" && filters.availability !== null && filters.availability !== undefined) count++;
+    return count;
+  }, [filters.minPrice, filters.maxPrice, filters.location, filters.availability]);
+
   const query = useMemo(
     () => buildListingQuery(filters, page, MARKETPLACE_PAGE_SIZE),
     [filters, page],
@@ -426,7 +436,8 @@ export default function ParentBarter() {
                 aria-expanded={moreFilters}
                 onClick={() => setMoreFilters((open) => !open)}
               >
-                <SlidersHorizontal size={14} aria-hidden="true" /> More filters
+                <SlidersHorizontal size={14} aria-hidden="true" />
+                {moreFilters ? "Hide" : "More"} filters{activeFilterCount > 0 ? ` (${activeFilterCount})` : ""}
               </button>
               <Button variant="subtle" onClick={clearFilters}>Clear Filters</Button>
             </div>

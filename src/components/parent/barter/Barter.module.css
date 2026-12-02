@@ -958,6 +958,8 @@
 }
 
 .imageUpsell {
+  position: relative;
+  overflow: hidden;
   display: flex;
   min-height: 5.5rem;
   align-items: center;
@@ -972,6 +974,11 @@
 .imageUpsell:hover {
   border-color: #14639e;
   color: #14639e;
+}
+
+.imageUpsell:focus-visible {
+  outline: 2px solid #14639e;
+  outline-offset: 2px;
 }
 
 .imageTools {
@@ -1000,7 +1007,8 @@
 /* Lists and tables                                                    */
 /* ------------------------------------------------------------------ */
 .listPanel {
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: visible;
   border: 1px solid var(--color-border);
   border-radius: 0.9rem;
   background: var(--color-neutral-0);
@@ -1113,6 +1121,7 @@
 
 .rowMenu {
   position: relative;
+  /* Position the menu panel anchor; the panel itself escapes the row */
 }
 
 .rowMenu summary {

@@ -29,6 +29,7 @@ import {
   requestTypeLabel,
   statusLabel,
 } from "../../../utils/parentBarter";
+import { csvCell } from "../../../utils/csv";
 import {
   BarterImage,
   StatusTag,
@@ -311,6 +312,10 @@ function rangeStart(range) {
   if (range === "all") return "";
   const date = new Date();
   date.setMonth(date.getMonth() - (range === "6m" ? 6 : 12));
+  // Clamp to last day of the target month to avoid month overflow
+  // e.g., Aug 31 - 12 months = Mar 31, but Feb might have only 28/29 days
+  date.setDate(1);
+  date.setMonth(date.getMonth() + 1, 0);
   return date.toISOString().slice(0, 10);
 }
 
@@ -324,8 +329,8 @@ function exportRows(items) {
     statusLabel(transaction.status),
   ]);
   const csv = [header, ...rows]
-    .map((row) => row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(","))
-    .join("\n");
+    .map((row) => row.map((value) => csvCell(value)).join(","))
+    .join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -387,7 +392,8 @@ export function HistoryView({ onView, onConfirm, refreshToken = 0 }) {
         </div>
         <div className={styles.filterActions}>
           <Button variant="outline" onClick={() => exportRows(items)} disabled={!items.length}>
-            <Download size={14} aria-hidden="true" /> Export
+            <Download size={14} aria-hidden="true" />
+            Export current page
           </Button>
         </div>
       </div>
