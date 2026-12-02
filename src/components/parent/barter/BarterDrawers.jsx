@@ -1,11 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  ArrowLeftRight,
+  BadgeCheck,
+  Bookmark,
   CalendarDays,
-  Heart,
   ImagePlus,
+  IndianRupee,
   MapPin,
   MessageCircle,
+  Plus,
   ShieldCheck,
+  Tag as TagIcon,
   Trash2,
   UserRound,
 } from "lucide-react";
@@ -24,6 +29,7 @@ import {
   formFromListing,
   formatDateTime,
   formatPrice,
+  formatRelativeDate,
   listingActions,
   requestPayload,
   requestTypeLabel,
@@ -78,6 +84,16 @@ export function ListingDetailsDrawer({
 
   const images = listing?.images || [];
   const activeImage = images[selectedImage] || images[0];
+  const categoryName =
+    CATEGORIES.find((item) => item.value === listing?.category)?.label ||
+    conditionLabel(listing?.category);
+  const sellerName = listing?.seller_name || listing?.listed_by || "Parent";
+  const sellerInitials = sellerName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
 
   return (
     <SideDrawer
@@ -86,21 +102,21 @@ export function ListingDetailsDrawer({
       onClose={onClose}
       footer={
         <Footer>
-          <Button variant="outline" onClick={onClose}>Close</Button>
-          <Button variant="outline" onClick={() => onReport?.(listing)}>Report Listing</Button>
-          <Button variant="outline" onClick={() => onInquiry?.(listing)}>
-            <MessageCircle size={14} aria-hidden="true" /> Contact Seller
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => onFavourite?.(listing)}
-            disabled={favouriteBusy || loading || Boolean(error) || !listing}
-            aria-pressed={Boolean(listing?.is_favourite)}
-          >
-            <Heart size={14} fill={listing?.is_favourite ? "currentColor" : "none"} aria-hidden="true" />
-            {listing?.is_favourite ? "Saved" : "Save Listing"}
-          </Button>
-          {listing?.listing_type === "exchange" && (
+          {!listing?.is_own && (
+            <Button
+              variant="outline"
+              onClick={() => onFavourite?.(listing)}
+              disabled={favouriteBusy || loading || Boolean(error) || !listing}
+              aria-pressed={Boolean(listing?.is_favourite)}
+            >
+              <Bookmark size={14} fill={listing?.is_favourite ? "currentColor" : "none"} aria-hidden="true" />
+              {listing?.is_favourite ? "Saved" : "Save Listing"}
+            </Button>
+          )}
+          {!listing?.is_own && (
+            <Button variant="subtle" onClick={() => onReport?.(listing)}>Report Listing</Button>
+          )}
+          {!listing?.is_own && listing?.listing_type === "exchange" && (
             <div className={styles.exchangePicker}>
               <label className={styles.formField} style={{ minWidth: "11rem" }}>
                 <span className={styles.formLabel}>Your listing to exchange</span>
@@ -137,7 +153,7 @@ export function ListingDetailsDrawer({
           {actions.map((action) => (
             <Button
               key={action.key}
-              variant="primary"
+              variant="outline"
               disabled={
                 action.key === "propose" &&
                 (!exchangeId || myListingsLoading || Boolean(myListingsError))
@@ -147,6 +163,14 @@ export function ListingDetailsDrawer({
               {action.label}
             </Button>
           ))}
+          {!listing?.is_own && (
+            <Button variant="primary" disabled={!listing} onClick={() => onInquiry?.(listing)}>
+              <MessageCircle size={14} aria-hidden="true" /> Contact Seller
+            </Button>
+          )}
+          {listing?.is_own && (
+            <Button variant="primary" onClick={onClose}>Close</Button>
+          )}
         </Footer>
       }
     >
@@ -154,13 +178,17 @@ export function ListingDetailsDrawer({
       <ErrorBanner message={error} />
       {listing && (
         <>
-          {activeImage ? (
-            <>
-              <BarterImage
-                imageId={activeImage.image_id}
-                alt={listing.title}
-                className={styles.detailImage}
-              />
+          <div className={styles.detailHero}>
+            <div className={styles.detailMedia}>
+              {activeImage ? (
+                <BarterImage
+                  imageId={activeImage.image_id}
+                  alt={listing.title}
+                  className={styles.detailImage}
+                />
+              ) : (
+                <BarterImage alt={listing.title} className={styles.detailImage} />
+              )}
               {images.length > 1 && (
                 <div className={styles.thumbRow}>
                   {images.map((image, index) => (
@@ -176,38 +204,61 @@ export function ListingDetailsDrawer({
                   ))}
                 </div>
               )}
-            </>
-          ) : (
-            <BarterImage alt={listing.title} className={styles.detailImage} />
-          )}
+            </div>
 
-          <Section title="Item information">
-            <div className={styles.cardTop}>
+            <div className={styles.detailSummary}>
               <strong className={styles.sectionTitle}>{listing.title}</strong>
               <div className={styles.tagRow}>
                 <TypeTag type={listing.listing_type} />
                 <Tag tone={statusTone(listing.status)}>{statusLabel(listing.status)}</Tag>
               </div>
+              <div className={styles.detailInfoList}>
+                <div className={styles.detailInfoRow}>
+                  <TagIcon size={16} aria-hidden="true" />
+                  <span>Category: <strong>{categoryName}</strong></span>
+                </div>
+                <div className={styles.detailInfoRow}>
+                  <BadgeCheck size={16} aria-hidden="true" />
+                  <span>Condition: <strong>{conditionLabel(listing.condition)}</strong></span>
+                </div>
+                <div className={styles.detailInfoRow}>
+                  <CalendarDays size={16} aria-hidden="true" />
+                  <span>Posted: <strong>{formatRelativeDate(listing.created_at)}</strong></span>
+                </div>
+                <div className={styles.detailInfoRow}>
+                  <IndianRupee size={16} aria-hidden="true" />
+                  <span>Price: <strong>{formatPrice(listing)}</strong></span>
+                </div>
+                {listing.pickup_location && (
+                  <div className={styles.detailInfoRow}>
+                    <MapPin size={16} aria-hidden="true" />
+                    <span>Pickup: <strong>{listing.pickup_location}</strong></span>
+                  </div>
+                )}
+              </div>
+              {listing.description && (
+                <div>
+                  <h4 className={styles.sectionHeading}>Description</h4>
+                  <p className={styles.sectionHint}>{listing.description}</p>
+                </div>
+              )}
+              {listing.exchange_item && <p className={styles.sectionHint}>Expected item: {listing.exchange_item}</p>}
+              {listing.exchange_preferences && <p className={styles.sectionHint}>Preferences: {listing.exchange_preferences}</p>}
             </div>
-            <div className={styles.detailGrid}>
-              <DetailField label="Category">{conditionLabel(listing.category)}</DetailField>
-              <DetailField label="Condition">{conditionLabel(listing.condition)}</DetailField>
-              <DetailField label="Price">{formatPrice(listing)}</DetailField>
-              <DetailField label="Posted">{formatDateTime(listing.created_at)}</DetailField>
-              <DetailField label="Availability">{statusLabel(listing.status)}</DetailField>
-              {listing.expires_at && <DetailField label="Expires">{formatDateTime(listing.expires_at)}</DetailField>}
-            </div>
-            {listing.description && <p className={styles.sectionHint}>{listing.description}</p>}
-            {listing.exchange_item && <p className={styles.sectionHint}>Expected item: {listing.exchange_item}</p>}
-            {listing.exchange_preferences && <p className={styles.sectionHint}>Preferences: {listing.exchange_preferences}</p>}
-          </Section>
+          </div>
 
-          <Section title="Seller information" hint="Only display names are shared. Contact details are never shown publicly.">
+          <Section title="Seller information" icon={<UserRound size={14} aria-hidden="true" />} hint="Only display names are shared. Contact details are never shown publicly.">
+            <div className={styles.sellerCard}>
+              <span className={styles.sellerAvatar} aria-hidden="true">{sellerInitials}</span>
+              <div className={styles.sellerMeta}>
+                <strong>{listing.is_own ? "You" : sellerName}</strong>
+                <span>{listing.is_own ? "Your listing" : "Parent"} · {schoolLabel(listing.school_name)}</span>
+              </div>
+            </div>
             <div className={styles.detailGrid}>
-              <DetailField label="Seller"><span><UserRound size={13} aria-hidden="true" /> {listing.seller_name || listing.listed_by}</span></DetailField>
               <DetailField label="School"><span><ShieldCheck size={13} aria-hidden="true" /> {schoolLabel(listing.school_name)}</span></DetailField>
-              <DetailField label="Pickup"><span><MapPin size={13} aria-hidden="true" /> {listing.pickup_location || "Arrange through inquiry"}</span></DetailField>
               <DetailField label="Availability notes">{listing.availability_notes || "Not specified"}</DetailField>
+              {listing.expires_at && <DetailField label="Expires">{formatDateTime(listing.expires_at)}</DetailField>}
             </div>
           </Section>
         </>
@@ -344,7 +395,8 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
         </Footer>
       }
     >
-      <Section title="Basic information">
+      <Section title="Item Information" icon={<TagIcon size={14} aria-hidden="true" />}>
+        <p className="sr-only">Create a Listing</p>
         <FormField id="barter-item-title" label="Item Title" required error={errors.title}>
           <input id="barter-item-title" className={styles.formInput} value={form.title} onChange={(e) => set("title", e.target.value)} placeholder="e.g. Grade III Maths textbook" />
         </FormField>
@@ -363,9 +415,23 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
           </FormField>
         </div>
         <FormField id="barter-listing-type" label="Listing Type" required error={errors.listing_type}>
-          <select id="barter-listing-type" className={styles.formSelect} value={form.listing_type} onChange={(e) => set("listing_type", e.target.value)}>
-            {LISTING_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
+          <div className={styles.typeChoices} role="radiogroup" aria-label="Listing Type">
+            {LISTING_TYPES.map((item) => (
+              <label
+                key={item.value}
+                className={`${styles.typeChoice} ${form.listing_type === item.value ? styles.isSelected : ""}`.trim()}
+              >
+                <input
+                  type="radio"
+                  name="barter-listing-type"
+                  value={item.value}
+                  checked={form.listing_type === item.value}
+                  onChange={() => set("listing_type", item.value)}
+                />
+                {item.label}
+              </label>
+            ))}
+          </div>
         </FormField>
         <FormField id="barter-description" label="Description" hint="Accurately describe the item and its condition.">
           <textarea id="barter-description" className={styles.formTextarea} value={form.description} onChange={(e) => set("description", e.target.value)} />
@@ -373,7 +439,7 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
       </Section>
 
       {form.listing_type === "sale" && (
-        <Section title="Pricing">
+        <Section title="Pricing" icon={<IndianRupee size={14} aria-hidden="true" />}>
           <FormField id="barter-price" label="Asking Price" required error={errors.price_amount}>
             <input id="barter-price" type="number" min="0" step="0.01" className={styles.formInput} value={form.price_amount} onChange={(e) => set("price_amount", e.target.value)} placeholder="₹0" />
           </FormField>
@@ -385,7 +451,7 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
       )}
 
       {form.listing_type === "exchange" && (
-        <Section title="Exchange preferences">
+        <Section title="Exchange preferences" icon={<ArrowLeftRight size={14} aria-hidden="true" />}>
           <FormField id="barter-exchange-item" label="Expected Exchange Item" error={errors.exchange_item}>
             <input id="barter-exchange-item" className={styles.formInput} value={form.exchange_item} onChange={(e) => set("exchange_item", e.target.value)} placeholder="e.g. Class IV science book" />
           </FormField>
@@ -395,11 +461,13 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
         </Section>
       )}
 
-      <Section title="Images" hint="Up to 8 genuine photos. Choose a primary image; the first image is used on the card.">
-        <label className={styles.filterField}>
-          <span className={styles.formLabel}><ImagePlus size={14} aria-hidden="true" /> Upload images</span>
-          <input type="file" accept="image/*" multiple disabled={uploading} onChange={handleFiles} aria-label="Upload listing images" />
-        </label>
+      <Section title="Upload Images" icon={<ImagePlus size={14} aria-hidden="true" />} hint="Up to 8 genuine photos. Choose a primary image; the first image is used on the card.">
+        <input
+          id="barter-image-upload"
+          className="sr-only"
+          type="file"
+          accept="image/*" multiple disabled={uploading} onChange={handleFiles} aria-label="Upload listing images"
+        />
         {uploading && <p className={styles.sectionHint} role="status">Uploading images… saving is paused until they finish.</p>}
         {errors.images && (
           <div className={styles.imageErrorRow}>
@@ -414,30 +482,33 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
             </button>
           </div>
         )}
-        {form.images.length > 0 && (
-          <div className={styles.imageGrid}>
-            {form.images.map((image, index) => (
-              <div key={`${image.image_id}-${index}`} className={`${styles.imageTile} ${image.primary ? styles.isPrimary : ""}`.trim()}>
-                {image.preview?.startsWith?.("blob:") ? (
-                  <img src={image.preview} alt={`Uploaded image ${index + 1}`} />
-                ) : (
-                  <BarterImage imageId={image.image_id} alt={`Uploaded image ${index + 1}`} />
-                )}
-                <div className={styles.imageTools}>
-                  <button type="button" className={`${styles.tinyButton} ${image.primary ? styles.isActive : ""}`.trim()} onClick={() => makePrimary(index)}>
-                    {image.primary ? "Primary" : "Make primary"}
-                  </button>
-                  <button type="button" className={styles.tinyButton} onClick={() => removeImage(index)} aria-label={`Remove image ${index + 1}`}>
-                    <Trash2 size={13} aria-hidden="true" />
-                  </button>
-                </div>
+        <div className={styles.imageGrid}>
+          {form.images.map((image, index) => (
+            <div key={`${image.image_id}-${index}`} className={`${styles.imageTile} ${image.primary ? styles.isPrimary : ""}`.trim()}>
+              {image.preview?.startsWith?.("blob:") ? (
+                <img src={image.preview} alt={`Uploaded image ${index + 1}`} />
+              ) : (
+                <BarterImage imageId={image.image_id} alt={`Uploaded image ${index + 1}`} />
+              )}
+              <div className={styles.imageTools}>
+                <button type="button" className={`${styles.tinyButton} ${image.primary ? styles.isActive : ""}`.trim()} onClick={() => makePrimary(index)}>
+                  {image.primary ? "Primary" : "Make primary"}
+                </button>
+                <button type="button" className={styles.tinyButton} onClick={() => removeImage(index)} aria-label={`Remove image ${index + 1}`}>
+                  <Trash2 size={13} aria-hidden="true" />
+                </button>
               </div>
-            ))}
-          </div>
-        )}
+            </div>
+          ))}
+          {form.images.length < 8 && (
+            <label className={styles.imageUpsell} htmlFor="barter-image-upload" title="Add images">
+              <Plus size={22} aria-hidden="true" />
+            </label>
+          )}
+        </div>
       </Section>
 
-      <Section title="Pickup information" hint="Use a school pickup point — no home address is required.">
+      <Section title="Pickup information" icon={<MapPin size={14} aria-hidden="true" />} hint="Use a school pickup point — no home address is required.">
         <div className={styles.formGrid}>
           <FormField id="barter-pickup" label="Preferred school pickup location">
             <input id="barter-pickup" className={styles.formInput} value={form.pickup_location} onChange={(e) => set("pickup_location", e.target.value)} placeholder="e.g. School gate" />
@@ -556,10 +627,23 @@ export function InquiryDrawer({ listing, inquiry, currentUserId, onClose, onSubm
             <div className={styles.thread}>
               {(inquiry.messages || []).map((message, index) => {
                 const mine = message.author_user_id === currentUserId;
+                const author = mine ? "You" : inquiry.other_parent_name;
+                const avatar = (author || "Parent")
+                  .split(/\s+/)
+                  .slice(0, 2)
+                  .map((word) => word[0])
+                  .join("")
+                  .toUpperCase();
                 return (
-                  <div key={`${message.created_at}-${index}`} className={`${styles.message} ${mine ? styles.isMine : ""}`.trim()}>
-                    {message.body}
-                    <small>{mine ? "You" : inquiry.other_parent_name} · {formatDateTime(message.created_at)}</small>
+                  <div key={`${message.created_at}-${index}`} className={`${styles.messageRow} ${mine ? styles.isMine : ""}`.trim()}>
+                    <span className={styles.messageAvatar} aria-hidden="true">{avatar}</span>
+                    <div className={styles.messageBody}>
+                      <span className={styles.messageAuthor}>{author}</span>
+                      <div className={`${styles.message} ${mine ? styles.isMine : ""}`.trim()}>
+                        {message.body}
+                        <small>{formatDateTime(message.created_at)}</small>
+                      </div>
+                    </div>
                   </div>
                 );
               })}
