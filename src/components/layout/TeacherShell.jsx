@@ -8,6 +8,7 @@ import {
   LayoutDashboard,
   Megaphone,
   School,
+  Send,
   Trophy,
   UserRoundCheck,
   UsersRound,
@@ -43,7 +44,8 @@ const NAV = [
   {
     section: "Communication",
     items: [
-      { to: "/teacher/broadcast", icon: Megaphone, label: "Broadcast" },
+      { to: "/teacher/broadcasts", icon: Megaphone, label: "Broadcasts" },
+      { to: "/teacher/broadcast", icon: Send, label: "New Broadcast" },
       { to: "/teacher/notifications", icon: Bell, label: "Notifications" },
     ],
   },

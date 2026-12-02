@@ -39,6 +39,8 @@ import TeacherTimetable from "./pages/teacher/TeacherTimetable";
 import TeacherBroadcast from "./pages/teacher/TeacherBroadcast";
 import TeacherGallery from "./pages/teacher/TeacherGallery";
 import TeacherReport from "./pages/teacher/TeacherReport";
+import TeacherCommunication from "./pages/teacher/TeacherCommunication";
+import TeacherBroadcasts from "./pages/teacher/TeacherBroadcasts";
 // Teacher Portal redesign. Legacy routes above stay registered so saved
 // links, tests and existing browser sessions keep working unchanged.
 import TeacherWorkspace from "./pages/teacher/TeacherWorkspace";
@@ -190,6 +192,8 @@ export default function App() {
               <Route path="legacy/marks-workspace" element={<TeacherMarksWorkspace />} />
               <Route path="timetable" element={<TeacherTimetable />} />
               <Route path="broadcast" element={<TeacherBroadcast />} />
+              <Route path="broadcasts" element={<TeacherBroadcasts />} />
+              <Route path="communication" element={<TeacherCommunication />} />
               <Route path="gallery" element={<TeacherGallery />} />
               <Route path="report" element={<TeacherReport />} />
               <Route path="profile" element={<UserProfile />} />
