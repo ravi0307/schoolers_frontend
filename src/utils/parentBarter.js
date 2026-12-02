@@ -139,6 +139,24 @@ export function formatDate(value) {
   return date.toLocaleDateString([], { day: "2-digit", month: "short", year: "numeric" });
 }
 
+/** "2 days ago" style label used on marketplace cards. */
+export function formatRelativeDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  const seconds = Math.round((Date.now() - date.getTime()) / 1000);
+  if (seconds < 60) return "Just now";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} minute${minutes === 1 ? "" : "s"} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  const weeks = Math.round(days / 7);
+  if (weeks < 5) return `${weeks} week${weeks === 1 ? "" : "s"} ago`;
+  return formatDate(value);
+}
+
 export function formatDateTime(value) {
   if (!value) return "—";
   const date = new Date(value);

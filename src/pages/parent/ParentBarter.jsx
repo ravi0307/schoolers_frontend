@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { BookOpen, Plus, Search, SlidersHorizontal } from "lucide-react";
+import { ArrowLeftRight, Plus, Search, SlidersHorizontal } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import Button from "../../components/ui/Button";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
@@ -50,6 +50,33 @@ const VIEWS = [
   { value: "guidelines", label: "Guidelines" },
 ];
 
+const HEADERS = {
+  marketplace: {
+    title: "Barter",
+    subtitle: "Buy, sell, exchange or donate items within your school community.",
+  },
+  "my-listings": {
+    title: "My Listings",
+    subtitle: "Manage the items you have listed on the school barter.",
+  },
+  requests: {
+    title: "My Requests",
+    subtitle: "Track your item requests and offers from other parents.",
+  },
+  history: {
+    title: "Exchange History",
+    subtitle: "Your completed sales, exchanges and donations.",
+  },
+  inquiries: {
+    title: "Communication",
+    subtitle: "School-only conversations about items you are interested in.",
+  },
+  guidelines: {
+    title: "Barter Guidelines",
+    subtitle: "Please follow these guidelines to keep the school marketplace safe and useful.",
+  },
+};
+
 const MARKET_TABS = [
   { value: "all", label: "All Items" },
   { value: "sale", label: "For Sale" },
@@ -79,6 +106,7 @@ export default function ParentBarter() {
   const [favouriteVersion, setFavouriteVersion] = useState(0);
   const [refreshToken, setRefreshToken] = useState(0);
   const [page, setPage] = useState(1);
+  const [moreFilters, setMoreFilters] = useState(false);
 
   const query = useMemo(
     () => buildListingQuery(filters, page, MARKETPLACE_PAGE_SIZE),
@@ -314,83 +342,118 @@ export default function ParentBarter() {
   return (
     <div className={styles.page}>
       <PageHeader
-        title="Barter"
-        subtitle="Buy, sell, exchange or donate items within your school community."
-        icon={<BookOpen size={22} aria-hidden="true" />}
+        title={HEADERS[view].title}
+        subtitle={HEADERS[view].subtitle}
+        icon={<ArrowLeftRight size={22} aria-hidden="true" />}
         action={
-          <Button variant="primary" disabled={busy} onClick={() => setDrawerNow({ type: "create" })}>
-            <Plus size={16} aria-hidden="true" /> Create Listing
-          </Button>
+          view === "marketplace" ? (
+            <SchoolStrip schoolName={schoolName} />
+          ) : view === "my-listings" ? (
+            <Button variant="primary" disabled={busy} onClick={() => setDrawerNow({ type: "create" })}>
+              <Plus size={16} aria-hidden="true" /> Create Listing
+            </Button>
+          ) : undefined
         }
       />
 
-      <TabStrip tabs={VIEWS} active={view} onChange={setView} label="Barter pages" />
-
       {view === "marketplace" && (
         <>
-          <SchoolStrip schoolName={schoolName} />
           <SummaryCards summary={summary} onNavigate={setView} />
           <ErrorBanner message={summaryError} />
 
+          <TabStrip tabs={VIEWS} active={view} onChange={setView} label="Barter pages" variant="plain" />
           <TabStrip tabs={MARKET_TABS} active={filters.tab} onChange={changeMarketTab} label="Marketplace categories" />
 
           <div className={barterStyles.filterBar}>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-search"><Search size={13} aria-hidden="true" /> Search by item name</label>
-              <input id="barter-search" className={barterStyles.formInput} value={filters.search} onChange={(e) => setFilter("search", e.target.value)} placeholder="Search listings" />
+            <div className={barterStyles.searchBox}>
+              <Search size={15} aria-hidden="true" />
+              <input
+                id="barter-search"
+                value={filters.search}
+                onChange={(e) => setFilter("search", e.target.value)}
+                placeholder="Search items..."
+                aria-label="Search by item name"
+              />
             </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-filter-category">Category</label>
-              <select id="barter-filter-category" className={barterStyles.formSelect} value={filters.category} onChange={(e) => setFilter("category", e.target.value)}>
-                <option value="">All categories</option>
-                {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
+            <select
+              id="barter-filter-category"
+              className={barterStyles.formSelect}
+              aria-label="Category"
+              value={filters.category}
+              onChange={(e) => setFilter("category", e.target.value)}
+            >
+              <option value="">All categories</option>
+              {CATEGORIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <select
+              id="barter-filter-condition"
+              className={barterStyles.formSelect}
+              aria-label="Item Condition"
+              value={filters.condition}
+              onChange={(e) => setFilter("condition", e.target.value)}
+            >
+              <option value="">Any condition</option>
+              {CONDITIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <select
+              id="barter-filter-type"
+              className={barterStyles.formSelect}
+              aria-label="Listing Type"
+              value={filters.listingType}
+              onChange={(e) => setFilter("listingType", e.target.value)}
+            >
+              <option value="all">All types</option>
+              <option value="sale">For Sale</option>
+              <option value="exchange">For Exchange</option>
+              <option value="free">Free</option>
+            </select>
+            <select
+              id="barter-sort"
+              className={barterStyles.formSelect}
+              aria-label="Sort by"
+              value={filters.sort}
+              onChange={(e) => setFilter("sort", e.target.value)}
+            >
+              {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <Button variant="primary" disabled={busy} onClick={() => setDrawerNow({ type: "create" })}>
+              <Plus size={16} aria-hidden="true" /> Create Listing
+            </Button>
+            <div className={barterStyles.filterExtra}>
+              <button
+                type="button"
+                className={barterStyles.moreToggle}
+                aria-expanded={moreFilters}
+                onClick={() => setMoreFilters((open) => !open)}
+              >
+                <SlidersHorizontal size={14} aria-hidden="true" /> More filters
+              </button>
+              <Button variant="subtle" onClick={clearFilters}>Clear Filters</Button>
             </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-filter-type">Listing Type</label>
-              <select id="barter-filter-type" className={barterStyles.formSelect} value={filters.listingType} onChange={(e) => setFilter("listingType", e.target.value)}>
-                <option value="all">All types</option>
-                <option value="sale">For Sale</option>
-                <option value="exchange">For Exchange</option>
-                <option value="free">Free</option>
-              </select>
-            </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-filter-condition">Item Condition</label>
-              <select id="barter-filter-condition" className={barterStyles.formSelect} value={filters.condition} onChange={(e) => setFilter("condition", e.target.value)}>
-                <option value="">Any condition</option>
-                {CONDITIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-min-price">Min Price</label>
-              <input id="barter-min-price" type="number" min="0" className={barterStyles.formInput} value={filters.minPrice} onChange={(e) => setFilter("minPrice", e.target.value)} placeholder="₹" />
-            </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-max-price">Max Price</label>
-              <input id="barter-max-price" type="number" min="0" className={barterStyles.formInput} value={filters.maxPrice} onChange={(e) => setFilter("maxPrice", e.target.value)} placeholder="₹" />
-            </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-location">Pickup Location</label>
-              <input id="barter-location" className={barterStyles.formInput} value={filters.location} onChange={(e) => setFilter("location", e.target.value)} placeholder="e.g. School gate" />
-            </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-availability">Availability Status</label>
-              <select id="barter-availability" className={barterStyles.formSelect} value={filters.availability} onChange={(e) => setFilter("availability", e.target.value)}>
-                <option value="">Any status</option>
-                <option value="active">Available</option>
-                <option value="reserved">Reserved</option>
-              </select>
-            </div>
-            <div className={barterStyles.filterField}>
-              <label htmlFor="barter-sort">Sort by</label>
-              <select id="barter-sort" className={barterStyles.formSelect} value={filters.sort} onChange={(e) => setFilter("sort", e.target.value)}>
-                {SORTS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-              </select>
-            </div>
-            <div className={barterStyles.filterActions}>
-              <Button variant="outline" onClick={clearFilters}><SlidersHorizontal size={14} aria-hidden="true" /> Clear Filters</Button>
-            </div>
+            {moreFilters && (
+              <div className={barterStyles.advancedGrid}>
+                <div className={barterStyles.filterField}>
+                  <label htmlFor="barter-min-price">Min Price</label>
+                  <input id="barter-min-price" type="number" min="0" className={barterStyles.formInput} value={filters.minPrice} onChange={(e) => setFilter("minPrice", e.target.value)} placeholder="₹" />
+                </div>
+                <div className={barterStyles.filterField}>
+                  <label htmlFor="barter-max-price">Max Price</label>
+                  <input id="barter-max-price" type="number" min="0" className={barterStyles.formInput} value={filters.maxPrice} onChange={(e) => setFilter("maxPrice", e.target.value)} placeholder="₹" />
+                </div>
+                <div className={barterStyles.filterField}>
+                  <label htmlFor="barter-location">Pickup Location</label>
+                  <input id="barter-location" className={barterStyles.formInput} value={filters.location} onChange={(e) => setFilter("location", e.target.value)} placeholder="e.g. School gate" />
+                </div>
+                <div className={barterStyles.filterField}>
+                  <label htmlFor="barter-availability">Availability Status</label>
+                  <select id="barter-availability" className={barterStyles.formSelect} value={filters.availability} onChange={(e) => setFilter("availability", e.target.value)}>
+                    <option value="">Any status</option>
+                    <option value="active">Available</option>
+                    <option value="reserved">Reserved</option>
+                  </select>
+                </div>
+              </div>
+            )}
           </div>
 
           {listingsLoading && <Spinner label="Loading marketplace" />}
@@ -425,6 +488,10 @@ export default function ParentBarter() {
             </>
           )}
         </>
+      )}
+
+      {view !== "marketplace" && (
+        <TabStrip tabs={VIEWS} active={view} onChange={setView} label="Barter pages" variant="plain" />
       )}
 
       {view === "my-listings" && (
