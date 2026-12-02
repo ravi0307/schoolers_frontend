@@ -473,8 +473,9 @@ test("gallery drafts need approval without changing the shared GalleryView contr
 test("school-wide broadcasts require an explicit teacher permission", () => {
   const page = source("src/pages/teacher/TeacherBroadcast.jsx");
   assert.match(page, /hasPermission\("school_broadcast"\)/);
-  assert.match(page, /canSchoolBroadcast && <option value="school">/);
-  assert.match(page, /scope === "school" && !canSchoolBroadcast/);
+  assert.match(page, /canSchoolBroadcast && \(/);
+  assert.match(page, /input type="radio" name="scope" value="school"/);
+  assert.match(page, /form\.scope === "school" && !canSchoolBroadcast/);
   assert.match(page, /You need school broadcast permission/);
 });
 

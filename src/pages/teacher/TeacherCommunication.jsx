@@ -1,200 +1,168 @@
 import { useMemo } from "react";
-import { Bell } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import {
+  ArrowRight,
+  Bell,
+  CircleCheck,
+  FileText,
+  Megaphone,
+  Send,
+} from "lucide-react";
 import TeacherShell, { useTeacherNotifications } from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
+import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
-import { useTeacherContext } from "../../context/TeacherContext";
 import * as communicationApi from "../../api/communication";
-import { Spinner, ErrorBanner, Pill } from "../../components/ui/Primitives";
-import { asArray } from "../../utils/teacherPortal";
+import { asArray, formatDateTime } from "../../utils/teacherPortal";
+import { isOwnBroadcast } from "../../utils/broadcastAuthor";
 import styles from "./TeacherCommunication.module.css";
 
-const ONE_WEEK_MS = 7 * 24 * 60 * 60 * 1000;
-
-function formatDateForDisplay(dateString) {
-  if (!dateString) return "";
-  const date = new Date(dateString);
-  if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString();
+function statusTone(status) {
+  if (status === "published") return "ok";
+  if (status === "draft") return "warn";
+  return "mute";
 }
 
 export default function TeacherCommunication() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { unreadCount } = useTeacherNotifications();
-  const { hasPermission } = useTeacherContext();
-  const canSchoolBroadcast = hasPermission("school_broadcast");
-
-  // Stats from API - all broadcasts (includes sent, draft, received)
-  const { data: broadcastsData, loading: _broadcastsLoading, error: broadcastsError } = useApi(
+  const { data: broadcastRows, loading: broadcastsLoading, error: broadcastsError } = useApi(
     () => communicationApi.listBroadcasts(), []
   );
-
-  // Notification activity (last 24h)
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  const { data: recentNotifications, loading: recentLoading } = useApi(
-    () => communicationApi.teacherNotifications({
-      date_from: yesterday.toISOString().split("T")[0],
-      page_size: 50,
-      sort: "newest",
-    }),
-    [],
-    { clearOnChange: true }
+  const { data: notificationPage, loading: notificationsLoading, error: notificationsError } = useApi(
+    () => communicationApi.teacherNotifications({ page: 1, page_size: 5, sort: "newest" }), []
   );
 
-  // Calculate stats - my broadcasts (sent by this user)
-  const myBroadcasts = useMemo(() => {
-    if (!broadcastsData) return [];
-    const currentUserId = String(user?.userId || "");
-    return (broadcastsData || []).filter((item) => {
-      const senderId = String(item.sender_user_id || "");
-      const senderName = String(item.sender_name || "").trim().toLowerCase();
-      const myName = String(user?.name || "").trim().toLowerCase();
-      // Match by user ID first (most reliable), fall back to name match
-      return (
-        (currentUserId && senderId === currentUserId) ||
-        (!currentUserId && senderName === myName)
-      );
-    });
-  }, [broadcastsData, user]);
+  const myBroadcasts = useMemo(
+    () => asArray(broadcastRows).filter((broadcast) => isOwnBroadcast(broadcast, user)),
+    [broadcastRows, user]
+  );
+  const published = myBroadcasts.filter((broadcast) => broadcast.publication_status === "published");
+  const drafts = myBroadcasts.filter((broadcast) => broadcast.publication_status === "draft");
+  const recentBroadcasts = [...myBroadcasts]
+    .sort((left, right) => new Date(right.created_at || 0) - new Date(left.created_at || 0))
+    .slice(0, 5);
+  const notifications = asArray(notificationPage?.items);
 
-  // Sent broadcasts (published status)
-  const sentBroadcasts = useMemo(() => {
-    return myBroadcasts.filter((b) => b.publication_status === "published");
-  }, [myBroadcasts]);
-
-  // Drafts
-  const draftBroadcasts = useMemo(() => {
-    return myBroadcasts.filter((b) => b.publication_status === "draft");
-  }, [myBroadcasts]);
-
-  // Sent this week (published + within last 7 days)
-  const sentThisWeek = useMemo(() => {
-    const cutoff = Date.now() - ONE_WEEK_MS;
-    return sentBroadcasts.filter((b) => {
-      const created = new Date(b.created_at || b.createdAt || 0);
-      return created.getTime() >= cutoff;
-    });
-  }, [sentBroadcasts]);
-
-  // Recent notifications feed
-  const recentFeed = useMemo(() => {
-    return asArray(recentNotifications?.items).slice(0, 5);
-  }, [recentNotifications]);
-
-  const recentCount = useMemo(() => {
-    return asArray(recentNotifications?.items).length;
-  }, [recentNotifications]);
+  const cards = [
+    { label: "My broadcasts", value: myBroadcasts.length, icon: Megaphone, tone: "blue", to: "/teacher/broadcasts" },
+    { label: "Published", value: published.length, icon: CircleCheck, tone: "green", to: "/teacher/broadcasts?tab=sent" },
+    { label: "Drafts", value: drafts.length, icon: FileText, tone: "amber", to: "/teacher/broadcasts?tab=drafts" },
+    { label: "Notifications", value: notificationPage?.total ?? "—", icon: Bell, tone: "purple", to: "/teacher/notifications" },
+    { label: "Unread notifications", value: unreadCount, icon: Bell, tone: "red", to: "/teacher/notifications?status=unread" },
+  ];
 
   return (
     <TeacherShell>
-      <PageHeader
-        title="Communication"
-        subtitle="Broadcasts and notifications"
-        action={
-          <button className="btn primary" type="button" onClick={() => window.location.href = "/teacher/broadcast"}>
-            <Bell size={16} aria-hidden="true" />
-            <span>New Broadcast</span>
-          </button>
-        }
-      />
-
-      <ErrorBanner message={broadcastsError} />
-
-      {/* Stats Grid */}
-      <div className={styles.statsGrid}>
-        <div className={styles.statCard}>
-          <span className={styles.statCardValue}>{unreadCount}</span>
-          <span className={styles.statCardLabel}>Unread Notifications</span>
-        </div>
-        <div className={styles.card}>
-          <div className={styles.quickActions}>
-            <button
-              className="btn primary"
-              type="button"
-              onClick={() => window.location.href = "/teacher/broadcast"}
-            >
-              <Bell size={16} aria-hidden="true" />
-              <span>New Broadcast</span>
-            </button>
-            {canSchoolBroadcast && (
-              <button
-                className="btn secondary"
-                type="button"
-                onClick={() => window.location.href = "/teacher/notifications"}
-              >
-                <Bell size={16} aria-hidden="true" />
-                <span>My Notifications</span>
+      <div className={styles.page}>
+        <PageHeader
+          title="Communication & Notifications"
+          subtitle="Manage your broadcasts and stay up to date with school notices."
+          icon={<Megaphone size={25} aria-hidden="true" />}
+          action={(
+            <div className={styles.headerActions}>
+              <button className="btn primary" type="button" onClick={() => navigate("/teacher/broadcast")}>
+                <Send size={16} aria-hidden="true" /> Create Broadcast
               </button>
-            )}
-            <button
-              className="btn secondary"
-              type="button"
-              onClick={() => window.location.href = "/teacher/broadcasts"}
-            >
-              <Bell size={16} aria-hidden="true" />
-              <span>View Sent Broadcasts</span>
-            </button>
-          </div>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statCardValue}>{draftBroadcasts.length}</span>
-          <span className={styles.statCardLabel}>Drafts</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statCardValue}>{sentThisWeek.length}</span>
-          <span className={styles.statCardLabel}>Sent This Week</span>
-        </div>
-      </div>
-
-      {/* Recent Activity */}
-      <section className={styles.section}>
-        <div className={styles.sectionHeader}>
-          <h3 className={styles.sectionTitle}>Recent Notifications</h3>
-          <button
-            type="button"
-            className={styles.sectionLink}
-            onClick={() => window.location.href = "/teacher/notifications"}
-          >
-            View all {recentCount} →
-          </button>
-        </div>
-
-        <div className={styles.feedContainer}>
-          {recentLoading ? (
-            <div className={styles.feedItem}>
-              <Spinner size={16} />
-              <span>Loading recent notifications…</span>
-            </div>
-          ) : recentFeed.length > 0 ? (
-            recentFeed.map((item, idx) => (
-              <div
-                key={item.notification_id || idx}
-                className={`${styles.feedItem} ${!item.read_at ? styles.feedItemUnread : ""}`}
-              >
-                <div className={styles.feedIcon}>
-                  <Bell size={16} strokeWidth={1.5} />
-                </div>
-                <div className={styles.feedContent}>
-                  <div className={styles.feedTitle}>{item.title}</div>
-                  <div className={styles.feedMeta}>
-                    <Pill tone={item.read_at ? "mute" : "ok"}>
-                      {item.read_at ? "Read" : "Unread"}
-                    </Pill>
-                    <span className={styles.feedDate}>{formatDateForDisplay(item.created_at)}</span>
-                  </div>
-                </div>
-              </div>
-            ))
-          ) : (
-            <div className={styles.feedItem}>
-              <Bell size={22} strokeWidth={1.5} className={styles.feedIcon} />
-              <span>No recent notifications</span>
+              <button className="btn secondary" type="button" onClick={() => navigate("/teacher/broadcasts")}>
+                Sent & Drafts
+              </button>
+              <button className="btn secondary" type="button" onClick={() => navigate("/teacher/notifications")}>
+                <Bell size={16} aria-hidden="true" /> Notifications
+              </button>
             </div>
           )}
+        />
+
+        <ErrorBanner message={broadcastsError || notificationsError} />
+
+        <section className={styles.summaryGrid} aria-label="Communication summary">
+          {cards.map(({ label, value, icon: Icon, tone, to }) => (
+            <button key={label} className={styles.summaryCard} data-tone={tone} type="button" onClick={() => navigate(to)}>
+              <span className={styles.summaryIcon}><Icon size={21} aria-hidden="true" /></span>
+              <span className={styles.summaryText}>
+                <span className={styles.summaryLabel}>{label}</span>
+                <strong className={styles.summaryValue}>{broadcastsLoading && label !== "Notifications" && label !== "Unread notifications" ? "—" : value}</strong>
+              </span>
+              <ArrowRight className={styles.summaryArrow} size={17} aria-hidden="true" />
+            </button>
+          ))}
+        </section>
+
+        <div className={styles.contentGrid}>
+          <section className={styles.panel}>
+            <header className={styles.panelHeader}>
+              <div>
+                <h2>Recent broadcasts</h2>
+                <p>Your latest authored announcements</p>
+              </div>
+              <button className={styles.textAction} type="button" onClick={() => navigate("/teacher/broadcasts")}>
+                View all <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            </header>
+            {broadcastsLoading ? <div className={styles.state}><Spinner /></div> : recentBroadcasts.length ? (
+              <div className={styles.list}>
+                {recentBroadcasts.map((broadcast) => (
+                  <button
+                    className={styles.broadcastRow}
+                    key={broadcast.broadcast_id}
+                    type="button"
+                    onClick={() => navigate(`/teacher/broadcasts?broadcast=${broadcast.broadcast_id}`)}
+                  >
+                    <span className={styles.rowIcon}><Megaphone size={18} aria-hidden="true" /></span>
+                    <span className={styles.rowCopy}>
+                      <strong>{broadcast.title || "Untitled broadcast"}</strong>
+                      <span>{broadcast.scope === "class" ? `Class audience · #${broadcast.class_id}` : "School-wide audience"} · {formatDateTime(broadcast.created_at)}</span>
+                    </span>
+                    <Pill tone={statusTone(broadcast.publication_status)}>{broadcast.publication_status || "unknown"}</Pill>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className={styles.state}>
+                <Empty icon={<Megaphone size={22} />} title="No broadcasts yet" description="Create an announcement for a class you teach or your school, when authorized." />
+              </div>
+            )}
+          </section>
+
+          <section className={styles.panel}>
+            <header className={styles.panelHeader}>
+              <div>
+                <h2>Recent notifications</h2>
+                <p>Updates addressed to your teacher account</p>
+              </div>
+              <button className={styles.textAction} type="button" onClick={() => navigate("/teacher/notifications")}>
+                View all <ArrowRight size={15} aria-hidden="true" />
+              </button>
+            </header>
+            {notificationsLoading ? <div className={styles.state}><Spinner /></div> : notifications.length ? (
+              <div className={styles.list}>
+                {notifications.map((item) => (
+                  <button
+                    className={`${styles.notificationRow} ${!item.read_at ? styles.unread : ""}`}
+                    key={item.notification_id}
+                    type="button"
+                    onClick={() => navigate(`/teacher/notifications?notification=${item.notification_id}`)}
+                  >
+                    <span className={styles.rowIcon}><Bell size={18} aria-hidden="true" /></span>
+                    <span className={styles.rowCopy}>
+                      <strong>{item.title}</strong>
+                      <span>{item.category} · {formatDateTime(item.created_at)}</span>
+                    </span>
+                    {!item.read_at && <span className={styles.unreadDot} aria-label="Unread" />}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className={styles.state}>
+                <Empty icon={<Bell size={22} />} title="You're all caught up" description="New notices for your teacher account will appear here." />
+              </div>
+            )}
+          </section>
         </div>
-      </section>
+      </div>
     </TeacherShell>
   );
 }

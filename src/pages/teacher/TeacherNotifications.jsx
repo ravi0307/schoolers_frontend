@@ -1,57 +1,90 @@
-import { useCallback, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Bell, CheckCheck, MailOpen, RotateCcw, Search } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Bell, CalendarDays, CheckCheck, CircleCheck, FileText, MailOpen, RotateCcw, Search } from "lucide-react";
 import TeacherShell, { useTeacherNotifications } from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination from "../../components/ui/Pagination";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useToast } from "../../context/ToastContext";
 import * as communicationApi from "../../api/communication";
 import { apiErrorMessage } from "../../api/client";
 import { asArray, formatDateTime } from "../../utils/teacherPortal";
+import styles from "./TeacherNotifications.module.css";
 
 const PAGE_SIZE = 10;
-const FILTERS = { search: "", category: "", priority: "", read_status: "" };
+const DEFAULT_FILTERS = { search: "", category: "", read_status: "", date_from: "", date_to: "" };
 
 function toneForPriority(priority) {
-  if (priority === "high" || priority === "urgent") return "warn";
+  if (priority === "urgent" || priority === "high") return "warn";
   if (priority === "low") return "mute";
   return "ok";
 }
 
+function titleCase(value) {
+  return String(value || "general").replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+function moduleLabel(item) {
+  const module = item?.source_module || item?.source_type;
+  return module ? titleCase(module) : "General";
+}
+
+function isKnownTeacherLink(value) {
+  return ["/teacher/academics/attendance", "/teacher/academics/marks", "/teacher/gallery"].includes(value);
+}
+
 export default function TeacherNotifications() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const toast = useToast();
   const { unreadCount, refreshUnreadCount } = useTeacherNotifications();
-  const [filters, setFilters] = useState(FILTERS);
+  const initialStatus = ["read", "unread"].includes(params.get("status")) ? params.get("status") : "";
+  const [filters, setFilters] = useState(() => ({ ...DEFAULT_FILTERS, read_status: initialStatus }));
   const [searchInput, setSearchInput] = useState("");
   const [page, setPage] = useState(1);
-  const [openId, setOpenId] = useState(null);
-  const [busy, setBusy] = useState(false);
+  const [sort, setSort] = useState("newest");
+  const [busyId, setBusyId] = useState(null);
+  const [markingAll, setMarkingAll] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
 
-  const query = useMemo(
-    () => ({
-      page,
-      page_size: PAGE_SIZE,
-      sort: "newest",
-      ...Object.fromEntries(
-        Object.entries(filters).filter(([, value]) => value !== "" && value != null)
-      ),
-    }),
-    [filters, page]
+  const query = useMemo(() => ({
+    page,
+    page_size: PAGE_SIZE,
+    sort,
+    ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== "" && value != null)),
+  }), [filters, page, sort]);
+  const { data: result, loading, error, refetch } = useApi(
+    () => communicationApi.teacherNotifications(query), [query], { clearOnChange: true }
+  );
+  const { data: summary } = useApi(
+    () => communicationApi.teacherNotifications({ page: 1, page_size: 1 }), []
+  );
+  const { data: categoryPage } = useApi(
+    () => communicationApi.teacherNotifications({ page: 1, page_size: 100, sort: "newest" }), []
   );
 
-  const {
-    data: result,
-    loading,
-    error,
-    refetch,
-  } = useApi(() => communicationApi.teacherNotifications(query), [query], {
-    clearOnChange: true,
-  });
-
   const items = asArray(result?.items);
+  const categories = [...new Set(asArray(categoryPage?.items).map((item) => item.category).filter(Boolean))].sort();
+  const allTotal = Number(summary?.total) || 0;
+  const readCount = Math.max(0, allTotal - unreadCount);
+  const notificationId = params.get("notification");
+
+  useEffect(() => {
+    if (!notificationId) {
+      setDetail(null);
+      return undefined;
+    }
+    let active = true;
+    setDetailLoading(true);
+    communicationApi.teacherNotificationDetail(notificationId)
+      .then((value) => { if (active) setDetail(value); })
+      .catch((requestError) => { if (active) toast(apiErrorMessage(requestError)); })
+      .finally(() => { if (active) setDetailLoading(false); });
+    return () => { active = false; };
+  }, [notificationId, toast]);
 
   const refresh = useCallback(() => {
     refetch();
@@ -61,6 +94,14 @@ export default function TeacherNotifications() {
   function updateFilter(key, value) {
     setPage(1);
     setFilters((current) => ({ ...current, [key]: value }));
+    if (key === "read_status") {
+      setParams((current) => {
+        const next = new URLSearchParams(current);
+        if (value) next.set("status", value);
+        else next.delete("status");
+        return next;
+      });
+    }
   }
 
   function commitSearch() {
@@ -70,36 +111,51 @@ export default function TeacherNotifications() {
   function resetFilters() {
     setSearchInput("");
     setPage(1);
-    setFilters(FILTERS);
+    setFilters(DEFAULT_FILTERS);
+    setParams((current) => { const next = new URLSearchParams(current); next.delete("status"); return next; });
   }
 
-  async function changeRead(notificationId, read) {
-    setBusy(true);
+  function openDetail(item) {
+    setDetail(item);
+    setParams((current) => {
+      const next = new URLSearchParams(current);
+      next.set("notification", item.notification_id);
+      return next;
+    });
+  }
+
+  function closeDetail() {
+    setDetail(null);
+    setParams((current) => { const next = new URLSearchParams(current); next.delete("notification"); return next; });
+  }
+
+  async function changeRead(item, read) {
+    setBusyId(item.notification_id);
     try {
-      if (read) {
-        await communicationApi.markTeacherNotificationRead(notificationId);
-      } else {
-        await communicationApi.markTeacherNotificationUnread(notificationId);
-      }
+      const updated = read
+        ? await communicationApi.markTeacherNotificationRead(item.notification_id)
+        : await communicationApi.markTeacherNotificationUnread(item.notification_id);
+      if (detail?.notification_id === item.notification_id) setDetail(updated);
       refresh();
-      toast(read ? "Marked as read" : "Marked as unread");
-    } catch (err) {
-      toast(apiErrorMessage(err));
+      toast(read ? "Notification marked as read" : "Notification marked as unread");
+    } catch (requestError) {
+      toast(apiErrorMessage(requestError));
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   }
 
   async function markAllRead() {
-    setBusy(true);
+    setMarkingAll(true);
     try {
       await communicationApi.markAllTeacherNotificationsRead();
+      if (detail && !detail.read_at) setDetail({ ...detail, read_at: new Date().toISOString() });
       refresh();
-      toast("All notices marked as read");
-    } catch (err) {
-      toast(apiErrorMessage(err));
+      toast("All notifications marked as read");
+    } catch (requestError) {
+      toast(apiErrorMessage(requestError));
     } finally {
-      setBusy(false);
+      setMarkingAll(false);
     }
   }
 
@@ -110,134 +166,103 @@ export default function TeacherNotifications() {
 
   return (
     <TeacherShell>
-      <PageHeader
-        title="Notifications"
-        subtitle="School notices addressed to you, scoped to your teacher account."
-        badge={unreadCount ? `${unreadCount} unread` : null}
-        action={unreadCount ? (
-          <button className="btn primary" type="button" onClick={markAllRead} disabled={busy}>
-            <CheckCheck size={16} aria-hidden="true" /> Mark all read
-          </button>
-        ) : null}
-      />
-      <ErrorBanner message={error} />
+      <div className={styles.page}>
+        <PageHeader
+          title="Notifications Inbox"
+          subtitle="School updates addressed to your teacher account."
+          icon={<Bell size={24} aria-hidden="true" />}
+          badge={unreadCount ? `${unreadCount} unread` : "All caught up"}
+          action={unreadCount ? <button className="btn primary" type="button" onClick={markAllRead} disabled={markingAll}><CheckCheck size={16} /> {markingAll ? "Marking…" : "Mark all as read"}</button> : null}
+        />
+        <ErrorBanner message={error} />
 
-      <section className="card white" style={{ marginBottom: 16 }}>
-        <div className="grid3">
-          <div className="field">
-            <label htmlFor="notice-search">Search</label>
-            <div className="input-with-icon">
-              <Search size={16} aria-hidden="true" />
-              <input
-                id="notice-search"
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") commitSearch();
-                }}
-                placeholder="Search your notices"
-              />
-            </div>
-          </div>
-          <div className="field">
-            <label htmlFor="notice-status">Status</label>
-            <select
-              id="notice-status"
-              value={filters.read_status}
-              onChange={(event) => updateFilter("read_status", event.target.value)}
-            >
-              <option value="">All</option>
-              <option value="unread">Unread</option>
-              <option value="read">Read</option>
-            </select>
-          </div>
-          <div className="field">
-            <label htmlFor="notice-priority">Priority</label>
-            <select
-              id="notice-priority"
-              value={filters.priority}
-              onChange={(event) => updateFilter("priority", event.target.value)}
-            >
-              <option value="">All</option>
-              <option value="high">High</option>
-              <option value="normal">Normal</option>
-              <option value="low">Low</option>
-            </select>
-          </div>
+        <section className={styles.summary} aria-label="Notification summary">
+          <div data-tone="blue"><span className={styles.summaryIcon}><Bell size={20} /></span><span><small>Total notifications</small><strong>{summary ? allTotal : "—"}</strong></span></div>
+          <div data-tone="amber"><span className={styles.summaryIcon}><MailOpen size={20} /></span><span><small>Unread</small><strong>{unreadCount}</strong></span></div>
+          <div data-tone="green"><span className={styles.summaryIcon}><CircleCheck size={20} /></span><span><small>Read</small><strong>{summary ? readCount : "—"}</strong></span></div>
+        </section>
+
+        <div className={styles.statusTabs} role="tablist" aria-label="Read status">
+          {[["", "All", allTotal], ["unread", "Unread", unreadCount], ["read", "Read", readCount]].map(([value, label, count]) => (
+            <button key={value || "all"} type="button" role="tab" aria-selected={filters.read_status === value} className={filters.read_status === value ? styles.selectedTab : ""} onClick={() => updateFilter("read_status", value)}>
+              {label}<span>{count}</span>
+            </button>
+          ))}
         </div>
-        <div className="cta-row">
+
+        <section className={styles.filters} aria-label="Filter notifications">
+          <label className={styles.searchField}><Search size={17} aria-hidden="true" /><input value={searchInput} onChange={(event) => setSearchInput(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") commitSearch(); }} placeholder="Search title or message" aria-label="Search notifications" /></label>
+          <label><span>Category</span><select value={filters.category} onChange={(event) => updateFilter("category", event.target.value)}><option value="">All categories</option>{categories.map((category) => <option key={category} value={category}>{titleCase(category)}</option>)}</select></label>
+          <label><span>From</span><input type="date" value={filters.date_from} onChange={(event) => updateFilter("date_from", event.target.value)} /></label>
+          <label><span>To</span><input type="date" value={filters.date_to} onChange={(event) => updateFilter("date_to", event.target.value)} /></label>
           <button className="btn ghost sm" type="button" onClick={commitSearch}>Search</button>
           <button className="btn ghost sm" type="button" onClick={resetFilters}>Reset</button>
-        </div>
-      </section>
+        </section>
 
-      <section className="card white">
-        <div className="section-label">My inbox</div>
-        {loading ? (
-          <Spinner />
-        ) : items.length ? (
-          <>
-            {items.map((item) => {
-              const expanded = openId === item.notification_id;
-              return (
-                <div key={item.notification_id} className="listitem" style={{ flexWrap: "wrap" }}>
-                  <div className="avatar" aria-hidden="true"><Bell size={18} /></div>
-                  <div className="meta" style={{ flex: 1 }}>
-                    <b>{item.title}</b>
-                    <span>{formatDateTime(item.created_at)} · {item.category}</span>
-                    {expanded && <p>{item.message}</p>}
-                    {expanded && item.deep_link && (
-                      <button
-                        className="btn ghost sm"
-                        type="button"
-                        onClick={() => navigate(item.deep_link)}
-                      >
-                        Open linked page
+        <section className={styles.inbox}>
+          <header className={styles.inboxHeader}>
+            <div><h2>Your notifications</h2><span>{total} matching notices</span></div>
+            <label className={styles.sortField}><span>Sort</span><select value={sort} onChange={(event) => { setSort(event.target.value); setPage(1); }}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+          </header>
+          {loading ? <div className={styles.loading}><Spinner /></div> : items.length ? (
+            <>
+              <div className={styles.notificationList}>
+                {items.map((item) => (
+                  <article key={item.notification_id} className={`${styles.notificationRow} ${!item.read_at ? styles.unread : ""}`}>
+                    <span className={styles.rowIcon}><Bell size={18} aria-hidden="true" /></span>
+                    <button className={styles.rowMain} type="button" onClick={() => openDetail(item)}>
+                      <span className={styles.rowTitle}>{item.title}</span>
+                      <span className={styles.rowMessage}>{item.message}</span>
+                      <span className={styles.rowMeta}><span>{titleCase(item.category)}</span><span><CalendarDays size={13} /> {formatDateTime(item.created_at)}</span><span>{moduleLabel(item)}</span></span>
+                    </button>
+                    <div className={styles.rowStatus}>
+                      <Pill tone={toneForPriority(item.priority)}>{titleCase(item.priority)}</Pill>
+                      <Pill tone={item.read_at ? "mute" : "ok"}>{item.read_at ? "Read" : "Unread"}</Pill>
+                    </div>
+                    <div className={styles.rowActions}>
+                      <button className="btn secondary sm" type="button" onClick={() => openDetail(item)}>Open</button>
+                      <button className="btn ghost sm" type="button" disabled={busyId === item.notification_id} onClick={() => changeRead(item, !item.read_at)} aria-label={item.read_at ? "Mark as unread" : "Mark as read"}>
+                        {item.read_at ? <RotateCcw size={15} /> : <MailOpen size={15} />}{item.read_at ? "Unread" : "Read"}
                       </button>
-                    )}
-                  </div>
-                  <Pill tone={item.read_at ? "mute" : "ok"}>
-                    {item.read_at ? "Read" : "Unread"}
-                  </Pill>
-                  <Pill tone={toneForPriority(item.priority)}>{item.priority || "normal"}</Pill>
-                  <button
-                    className="btn ghost sm"
-                    type="button"
-                    onClick={() => setOpenId(expanded ? null : item.notification_id)}
-                  >
-                    {expanded ? "Hide" : "View"}
-                  </button>
-                  <button
-                    className="btn ghost sm"
-                    type="button"
-                    disabled={busy}
-                    onClick={() => changeRead(item.notification_id, !item.read_at)}
-                  >
-                    {item.read_at ? <RotateCcw size={14} aria-hidden="true" /> : <MailOpen size={14} aria-hidden="true" />}
-                    {item.read_at ? "Unread" : "Read"}
-                  </button>
-                </div>
-              );
-            })}
-            <Pagination
-              page={page}
-              setPage={setPage}
-              pageCount={pageCount}
-              total={total}
-              start={start}
-              end={end}
-              pageSize={PAGE_SIZE}
-              label="notifications"
-            />
-          </>
-        ) : (
-          <Empty
-            icon={<Bell size={22} />}
-            title="Inbox zero"
-            description="School notices sent to you will appear here."
-          />
-        )}
-      </section>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              <Pagination page={page} setPage={setPage} pageCount={pageCount} total={total} start={start} end={end} pageSize={PAGE_SIZE} label="notifications" />
+            </>
+          ) : (
+            <div className={styles.empty}><Empty icon={<Bell size={23} />} title="No notifications found" description="Try another search or filter. New notices for your account will appear here." /></div>
+          )}
+        </section>
+      </div>
+
+      {notificationId && (
+        <SideDrawer
+          title="Notification details"
+          subtitle={detail?.category ? titleCase(detail.category) : undefined}
+          icon={<Bell size={19} />}
+          onClose={closeDetail}
+          footer={detail && (
+            <>
+              <button className="btn secondary" type="button" onClick={closeDetail}>Close</button>
+              <button className="btn ghost" type="button" disabled={busyId === detail.notification_id} onClick={() => changeRead(detail, !detail.read_at)}>
+                {detail.read_at ? <RotateCcw size={15} /> : <MailOpen size={15} />}{detail.read_at ? "Mark unread" : "Mark read"}
+              </button>
+              {isKnownTeacherLink(detail.deep_link) && <button className="btn primary" type="button" onClick={() => navigate(detail.deep_link)}><FileText size={15} /> Open related page</button>}
+            </>
+          )}
+        >
+          {detailLoading || !detail ? <div className={styles.loading}><Spinner /></div> : (
+            <div className={styles.detailBody}>
+              <div className={styles.detailHeading}><h3>{detail.title}</h3><Pill tone={detail.read_at ? "mute" : "ok"}>{detail.read_at ? "Read" : "Unread"}</Pill></div>
+              <div className={styles.detailMeta}><span><CalendarDays size={15} /> Received {formatDateTime(detail.created_at)}</span><Pill tone={toneForPriority(detail.priority)}>{titleCase(detail.priority)}</Pill></div>
+              <section className={styles.detailMessage}><h4>Message</h4><p>{detail.message}</p></section>
+              <section className={styles.detailInfo}><h4>Notification information</h4><dl><div><dt>Category</dt><dd>{titleCase(detail.category)}</dd></div><div><dt>Related module</dt><dd>{moduleLabel(detail)}</dd></div>{detail.source_type && <div><dt>Source</dt><dd>{titleCase(detail.source_type)}</dd></div>}</dl></section>
+              {isKnownTeacherLink(detail.deep_link) && <p className={styles.linkNote}>This notice includes a link to its related page.</p>}
+            </div>
+          )}
+        </SideDrawer>
+      )}
     </TeacherShell>
   );
 }

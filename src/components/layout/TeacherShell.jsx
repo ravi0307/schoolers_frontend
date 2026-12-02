@@ -44,9 +44,10 @@ const NAV = [
   {
     section: "Communication",
     items: [
-      { to: "/teacher/broadcasts", icon: Megaphone, label: "Broadcasts" },
-      { to: "/teacher/broadcast", icon: Send, label: "New Broadcast" },
-      { to: "/teacher/notifications", icon: Bell, label: "Notifications" },
+      { to: "/teacher/communication", icon: Megaphone, label: "Communication Dashboard" },
+      { to: "/teacher/broadcast", icon: Send, label: "Create Broadcast" },
+      { to: "/teacher/broadcasts", icon: ClipboardList, label: "Broadcast" },
+      { to: "/teacher/notifications", icon: Bell, label: "Notifications Inbox" },
     ],
   },
   {

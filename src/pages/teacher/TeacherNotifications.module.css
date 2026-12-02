@@ -1,0 +1,78 @@
+.page { display: flex; min-width: 0; flex-direction: column; gap: 0.9rem; }
+.summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.75rem; }
+.summary > div { display: flex; min-width: 0; align-items: center; gap: 0.75rem; padding: 0.85rem; border: 1px solid #d4e4ef; border-radius: 13px; background: #fff; box-shadow: 0 4px 12px #1948650a; }
+.summary > div[data-tone="blue"] .summaryIcon { background: #e4f3ff; color: #1477b7; }
+.summary > div[data-tone="amber"] .summaryIcon { background: #fff1d4; color: #a16608; }
+.summary > div[data-tone="green"] .summaryIcon { background: #e1f7e8; color: #168048; }
+.summaryIcon { display: grid; width: 2.5rem; height: 2.5rem; flex: 0 0 auto; place-items: center; border-radius: 11px; }
+.summary > div > span:last-child { display: flex; min-width: 0; flex-direction: column; gap: 0.18rem; }
+.summary small { color: #657d8f; font-size: 0.7rem; }
+.summary strong { color: #102b48; font-size: 1.4rem; line-height: 1.1; }
+.statusTabs { display: flex; gap: 0.15rem; border-bottom: 1px solid #d5e3ec; }
+.statusTabs button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.7rem; padding: 0.4rem 0.9rem; border: 0; border-bottom: 3px solid transparent; background: transparent; color: #597286; font: inherit; font-size: 0.78rem; font-weight: 700; cursor: pointer; }
+.statusTabs button span { display: inline-flex; min-width: 1.35rem; height: 1.35rem; align-items: center; justify-content: center; border-radius: 999px; background: #edf3f7; color: #516b7e; font-size: 0.64rem; }
+.statusTabs button.selectedTab { border-color: #008b9d; color: #006677; }
+.statusTabs button.selectedTab span { background: #e0f5f8; color: #006677; }
+.filters { display: grid; grid-template-columns: minmax(13rem, 1.5fr) repeat(3, minmax(8rem, 0.8fr)) auto auto; gap: 0.6rem; align-items: end; padding: 0.8rem; border: 1px solid #d7e5ee; border-radius: 12px; background: #fff; }
+.filters label { display: flex; min-width: 0; flex-direction: column; gap: 0.3rem; color: #627b8e; font-size: 0.66rem; font-weight: 700; }
+.filters label input,
+.filters label select { width: 100%; min-width: 0; height: 2.35rem; padding: 0.45rem 0.55rem; border: 1px solid #cadce7; border-radius: 8px; background: #fff; color: #183650; font: inherit; font-size: 0.72rem; }
+.searchField { position: relative; }
+.searchField svg { position: absolute; bottom: 0.66rem; left: 0.65rem; color: #6e8698; }
+.searchField input { padding-left: 2rem !important; }
+.filters > button { height: 2.35rem; white-space: nowrap; }
+.inbox { min-width: 0; overflow: hidden; border: 1px solid #d3e3ee; border-radius: 14px; background: #fff; box-shadow: 0 5px 18px #1948650a; }
+.inboxHeader { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.85rem 1rem; border-bottom: 1px solid #e4edf3; }
+.inboxHeader h2 { margin: 0; color: #102b48; font-size: 0.98rem; }
+.inboxHeader > div > span { display: block; margin-top: 0.2rem; color: #708697; font-size: 0.67rem; }
+.sortField { display: flex; align-items: center; gap: 0.4rem; color: #6c8293; font-size: 0.66rem; }
+.sortField select { height: 2.1rem; padding: 0.3rem 0.5rem; border: 1px solid #d0dfe8; border-radius: 7px; background: #fff; color: #183650; font-size: 0.7rem; }
+.loading,
+.empty { display: grid; min-height: 14rem; place-items: center; padding: 1.25rem; }
+.notificationList { display: flex; flex-direction: column; }
+.notificationRow { display: flex; min-width: 0; align-items: center; gap: 0.7rem; padding: 0.75rem 0.9rem; border-bottom: 1px solid #ebf1f5; }
+.notificationRow:last-child { border-bottom: 0; }
+.notificationRow.unread { background: #f2fafc; }
+.rowIcon { display: grid; width: 2.35rem; height: 2.35rem; flex: 0 0 auto; place-items: center; border-radius: 10px; background: #e4f5f8; color: #04748a; }
+.rowMain { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 0.2rem; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.rowTitle { overflow: hidden; color: #14334e; font-size: 0.8rem; font-weight: 750; text-overflow: ellipsis; white-space: nowrap; }
+.rowMessage { overflow: hidden; color: #587286; font-size: 0.7rem; text-overflow: ellipsis; white-space: nowrap; }
+.rowMeta { display: flex; flex-wrap: wrap; gap: 0.65rem; color: #718899; font-size: 0.64rem; }
+.rowMeta span { display: inline-flex; align-items: center; gap: 0.2rem; }
+.rowStatus { display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 0.35rem; }
+.rowActions { display: flex; flex: 0 0 auto; align-items: center; gap: 0.3rem; }
+.detailBody { color: #213d55; }
+.detailHeading { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.7rem; }
+.detailHeading h3 { margin: 0; color: #102b48; font-size: 1.1rem; line-height: 1.35; }
+.detailMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-top: 0.75rem; color: #647d90; font-size: 0.7rem; }
+.detailMeta > span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.detailMessage,
+.detailInfo { margin-top: 1.1rem; padding-top: 0.9rem; border-top: 1px solid #e4edf3; }
+.detailMessage h4,
+.detailInfo h4 { margin: 0 0 0.55rem; color: #25455e; font-size: 0.78rem; }
+.detailMessage p { margin: 0; color: #27435c; font-size: 0.82rem; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.detailInfo dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.55rem; margin: 0; }
+.detailInfo dl > div { padding: 0.6rem; border: 1px solid #e0ebf2; border-radius: 8px; background: #f8fbfd; }
+.detailInfo dt { color: #718697; font-size: 0.63rem; }
+.detailInfo dd { margin: 0.2rem 0 0; color: #193a55; font-size: 0.72rem; font-weight: 650; overflow-wrap: anywhere; }
+.linkNote { margin-top: 0.9rem; padding: 0.65rem; border-radius: 8px; background: #f0f7fa; color: #5e778a; font-size: 0.68rem; }
+
+@media (max-width: 72rem) {
+  .filters { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .searchField { grid-column: span 2; }
+}
+@media (max-width: 50rem) {
+  .summary { grid-template-columns: minmax(0, 1fr); }
+  .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .searchField { grid-column: 1 / -1; }
+  .notificationRow { flex-wrap: wrap; align-items: flex-start; }
+  .rowMain { flex-basis: calc(100% - 3.2rem); }
+  .rowStatus { margin-left: 3rem; flex-direction: row; align-items: center; }
+  .rowActions { width: 100%; padding-left: 3rem; }
+}
+@media (max-width: 36rem) {
+  .inboxHeader { align-items: flex-start; }
+  .sortField { flex-direction: column; align-items: flex-end; }
+  .detailInfo dl { grid-template-columns: minmax(0, 1fr); }
+  .statusTabs button { padding-right: 0.65rem; padding-left: 0.65rem; }
+}
