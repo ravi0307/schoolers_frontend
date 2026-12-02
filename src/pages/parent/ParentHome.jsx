@@ -5,6 +5,7 @@ import {
   ArrowRight,
   Bell,
   Bus,
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
   Clock3,
@@ -63,6 +64,16 @@ const ICON_TONE_CLASS = {
 
 const BAR_TONE_CLASS = [styles.barTone0, styles.barTone1, styles.barTone2];
 
+const PERIOD_TONE_CLASS = [styles.periodTone0, styles.periodTone1, styles.periodTone2];
+
+const ANNOUNCEMENT_ICON = [Megaphone, CalendarDays, Trophy];
+
+const ANNOUNCEMENT_TONE_CLASS = [
+  styles.announcementTone0,
+  styles.announcementTone1,
+  styles.announcementTone2,
+];
+
 const NOTIFICATION_ICON = {
   check: CheckCircle2,
   alert: AlertCircle,
@@ -95,24 +106,27 @@ function PanelHead({ icon: Icon, title, to, linkLabel = "View All", onToggle, ex
           aria-expanded={expanded}
         >
           {expanded ? "Show less" : "View All"}
+          <ArrowRight aria-hidden="true" />
         </button>
       ) : null}
     </div>
   );
 }
 
-function StatusCard({ to, icon: Icon, title, value, detail, tone = "mute" }) {
+function StatusCard({ to, icon: Icon, title, value, detail, tone = "mute", iconTone }) {
   return (
     <Link to={to} className={styles.statusCard}>
-      <span className={`${styles.statusIcon} ${ICON_TONE_CLASS[tone] || ""}`.trim()}>
+      <span className={`${styles.statusIcon} ${ICON_TONE_CLASS[iconTone || tone] || ""}`.trim()}>
         <Icon aria-hidden="true" />
       </span>
       <span className={styles.statusBody}>
         <span className={styles.statusLabel}>{title}</span>
-        <span className={styles.statusValue}>{value}</span>
+        <span className={styles.statusValueRow}>
+          <span className={styles.statusValue}>{value}</span>
+          <span className={`${styles.statusDot} ${TONE_CLASS[tone] || ""}`.trim()} aria-hidden="true" />
+        </span>
         {detail && <span className={styles.statusDetail}>{detail}</span>}
       </span>
-      <span className={`${styles.statusDot} ${TONE_CLASS[tone] || ""}`.trim()} aria-hidden="true" />
     </Link>
   );
 }
@@ -297,7 +311,6 @@ export default function ParentHome() {
 
   const firstName = selectedChild.name?.split(" ")[0] || selectedChild.name;
   const photo = selectedChild.photo_url ? resolveMediaUrl(selectedChild.photo_url) : "";
-  const classLabel = selectedChild.class_name || `Class ${selectedChild.class_id}`;
 
   const attendanceTone =
     attendanceSummary.today === "Present"
@@ -324,6 +337,7 @@ export default function ParentHome() {
       value={transportValue}
       detail={transportDetail}
       tone={pickdropError ? "mute" : transport.tone}
+      iconTone="warn"
     />
   );
 
@@ -379,7 +393,6 @@ export default function ParentHome() {
             <p className={styles.welcomeGreeting}>{greetingFor(now)},</p>
             <h2 className={styles.welcomeName}>{firstName}!</h2>
             <p className={styles.welcomeNote}>Have a great day at school.</p>
-            <span className={styles.welcomeClass}>{classLabel}</span>
           </div>
         </section>
 
@@ -391,6 +404,7 @@ export default function ParentHome() {
             value={attendanceValue}
             detail={attendanceSummary.total ? `${attendanceSummary.percent}% this year` : ""}
             tone={attendanceTone}
+            iconTone="info"
           />
           {pickdropError ? (
             <div>
@@ -405,6 +419,7 @@ export default function ParentHome() {
             value={nextValue}
             detail={nextDetail}
             tone={nextTone}
+            iconTone="info"
           />
         </div>
       </div>
@@ -427,7 +442,7 @@ export default function ParentHome() {
               {schedule.slice(0, 3).map((row, index) => (
                 <li key={row.id} className={styles.periodRow}>
                   <span
-                    className={`${styles.periodNumber} ${styles[`periodTone${index % 3}`]}`.trim()}
+                    className={`${styles.periodNumber} ${PERIOD_TONE_CLASS[index % 3]}`.trim()}
                   >
                     {row.number}
                   </span>
@@ -517,12 +532,15 @@ export default function ParentHome() {
             <PanelError message={leaveError} onRetry={refetchLeave} retryLabel="Retry leave requests" />
           ) : (
             <div className={styles.leaveBody}>
+              <span className={styles.leaveArt} aria-hidden="true">
+                <CalendarClock />
+              </span>
               <div className={styles.leaveCount}>
                 <b>{pendingCount}</b>
-                <span>
-                  {pendingCount === 1 ? "Request pending" : "Requests pending"}
-                </span>
               </div>
+              <span className={styles.leaveLabel}>
+                {pendingCount === 1 ? "Request Pending" : "Requests Pending"}
+              </span>
               <Link to="/parent/leave" className={styles.trackButton}>
                 {leaveButtonLabel}
               </Link>
@@ -553,23 +571,29 @@ export default function ParentHome() {
             <EmptyState>No announcements have been published yet.</EmptyState>
           ) : (
             <ul className={styles.announcementList}>
-              {visibleAnnouncements.map((item) => (
-                <li key={item.id} className={styles.announcementRow}>
-                  <span className={styles.announcementIcon} aria-hidden="true">
-                    <Megaphone />
-                  </span>
-                  <span className={styles.announcementCopy}>
-                    <b>{item.title}</b>
-                    {item.body && <small>{item.body}</small>}
-                  </span>
-                  <span className={styles.announcementMeta}>
-                    <Pill tone={item.tone}>{item.category}</Pill>
-                    <time className={styles.announcementDate} dateTime={item.date || undefined}>
-                      {item.dateLabel}
-                    </time>
-                  </span>
-                </li>
-              ))}
+              {visibleAnnouncements.map((item, index) => {
+                const Icon = ANNOUNCEMENT_ICON[index % ANNOUNCEMENT_ICON.length];
+                return (
+                  <li key={item.id} className={styles.announcementRow}>
+                    <span
+                      className={`${styles.announcementIcon} ${ANNOUNCEMENT_TONE_CLASS[index % 3]}`.trim()}
+                      aria-hidden="true"
+                    >
+                      <Icon />
+                    </span>
+                    <span className={styles.announcementCopy}>
+                      <b>{item.title}</b>
+                      {item.body && <small>{item.body}</small>}
+                    </span>
+                    <span className={styles.announcementMeta}>
+                      <Pill tone={item.tone}>{item.category}</Pill>
+                      <time className={styles.announcementDate} dateTime={item.date || undefined}>
+                        {item.dateLabel}
+                      </time>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           )}
         </Card>
