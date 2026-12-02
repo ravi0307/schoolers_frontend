@@ -1,4 +1,6 @@
-import { useMemo, useState } from "react";
+import React from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import {
   ArrowLeftRight,
@@ -105,6 +107,10 @@ function ThumbFallback({ icon: Icon = TagIcon }) {
 export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToken = 0 }) {
   const [tab, setTab] = useState("all");
   const [page, setPage] = useState(1);
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [menuAnchor, setMenuAnchor] = useState(null); // DOM node of trigger element
+  const menuRef = useRef(null);
+  const menuTriggerWrapperRef = useRef(null);
   const query = useMemo(
     () => ({ page, page_size: BARTER_LIST_PAGE_SIZE, status: STATUS_QUERY[tab] }),
     [tab, page],
@@ -148,6 +154,69 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToke
     return buttons;
   }
 
+  // Position menu in portal using useLayoutEffect (similar to AdminExaminations)
+  useLayoutEffect(() => {
+    if (!menuAnchor || !menuRef.current) return;
+    const menu = menuRef.current;
+    if (!menuAnchor.isConnected) {
+      setOpenMenuId(null);
+      return;
+    }
+    const rect = menuAnchor.getBoundingClientRect();
+    const { width, height } = menu.getBoundingClientRect();
+    const margin = 8;
+    const gap = 6;
+    const below = window.innerHeight - rect.bottom - gap - margin;
+    const above = rect.top - gap - margin;
+    const openUp = height > below && above > below;
+    const available = Math.max(0, openUp ? above : below);
+    const visibleHeight = Math.min(height, available);
+    Object.assign(menu.style, {
+      left: `${Math.max(margin, Math.min(rect.right - width, window.innerWidth - width - margin))}px`,
+      top: `${openUp ? rect.top - gap - visibleHeight : rect.bottom + gap}px`,
+      maxHeight: `${available}px`,
+      visibility: "visible",
+    });
+    menu.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
+  }, [menuAnchor]);
+
+  // Close menu when clicking outside
+  useEffect(() => {
+    if (!openMenuId) return;
+    const onDown = (e) => {
+      if (menuRef.current?.contains(e.target)) return;
+      setOpenMenuId(null);
+      setMenuAnchor(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [openMenuId]);
+
+  const activeListing = useMemo(() => {
+    if (!openMenuId) return null;
+    return items.find((item) => String(item.listing_id) === String(openMenuId)) || null;
+  }, [openMenuId, items]);
+
+  // Render menu panel in portal to avoid clipping by parent overflow
+  const menuPortal = openMenuId && activeListing ? createPortal(
+    <div
+      ref={menuRef}
+      className={styles.menuPanel}
+      style={{ position: "fixed", top: 0, left: 0, width: 180, minWidth: 0, maxWidth: "calc(100vw - 16px)", overflowY: "auto", zIndex: 100, visibility: "hidden" }}
+      role="menu"
+    >
+      <div className={styles.menuItemWrapper}>
+        <Button variant="subtle" role="menuitem" onClick={() => { setOpenMenuId(null); setMenuAnchor(null); onView(activeListing); }}>
+          View Details
+        </Button>
+        {statusActions(activeListing).map((btn) => (
+          React.cloneElement(btn, { key: btn.key })
+        ))}
+      </div>
+    </div>,
+    document.body
+  ) : null;
+
   return (
     <div className={styles.page}>
       <TabStrip tabs={MY_TABS} active={tab} onChange={changeTab} label="My listings status" />
@@ -161,6 +230,7 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToke
         onRetry={refetch}
         render={(listing) => {
           const editable = listing.status !== "completed";
+          const isMenuOpen = String(listing.listing_id) === String(openMenuId);
           return (
             <div key={listing.listing_id} className={styles.listRow}>
               <div className={styles.listLeading}>
@@ -195,20 +265,28 @@ export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToke
                 >
                   {editable ? "Edit" : "View"}
                 </Button>
-                <details className={styles.rowMenu}>
-                  <summary aria-label={`More actions for ${listing.title}`}>
-                    <MoreHorizontal size={16} aria-hidden="true" />
-                  </summary>
-                  <div className={styles.menuPanel}>
-                    <Button variant="subtle" onClick={() => onView(listing)}>View Details</Button>
-                    {statusActions(listing)}
-                  </div>
-                </details>
+                {/* Menu trigger button - renders menu in portal to avoid clipping */}
+                <button
+                  type="button"
+                  className={styles.rowMenuSummary}
+                  aria-label={`More actions for ${listing.title}`}
+                  aria-haspopup="menu"
+                  aria-expanded={isMenuOpen}
+                  ref={isMenuOpen ? menuTriggerWrapperRef : null}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    setOpenMenuId(isMenuOpen ? null : listing.listing_id);
+                    if (!isMenuOpen) setMenuAnchor(e.currentTarget);
+                  }}
+                >
+                  <MoreHorizontal size={16} aria-hidden="true" />
+                </button>
               </div>
             </div>
           );
         }}
       />
+      {menuPortal}
     </div>
   );
 }
@@ -311,10 +389,13 @@ const RANGE_OPTIONS = [
 function rangeStart(range) {
   if (range === "all") return "";
   const date = new Date();
+  // Clamp to first day of current month BEFORE subtracting months to avoid overflow
+  // e.g., Aug 31 - 12 months would give Sep 31 (invalid, rolls to Oct);
+  // but Aug 1 - 12 months = Mar 1, then clamp to Mar 31 (last day of Feb in leap years)
+  date.setDate(1);
   date.setMonth(date.getMonth() - (range === "6m" ? 6 : 12));
   // Clamp to last day of the target month to avoid month overflow
   // e.g., Aug 31 - 12 months = Mar 31, but Feb might have only 28/29 days
-  date.setDate(1);
   date.setMonth(date.getMonth() + 1, 0);
   return date.toISOString().slice(0, 10);
 }

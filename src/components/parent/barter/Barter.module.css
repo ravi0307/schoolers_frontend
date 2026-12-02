@@ -1007,8 +1007,7 @@
 /* Lists and tables                                                    */
 /* ------------------------------------------------------------------ */
 .listPanel {
-  overflow-x: hidden;
-  overflow-y: visible;
+  overflow: visible;
   border: 1px solid var(--color-border);
   border-radius: 0.9rem;
   background: var(--color-neutral-0);
@@ -1506,4 +1505,53 @@
   .historyTable td:last-child { padding-bottom: 0; }
   .drawerFooter button { flex: 1; }
   .messageBody { max-width: 100%; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Row menu button (portal-based menu)                                 */
+/* ------------------------------------------------------------------ */
+.rowMenuSummary {
+  display: inline-flex;
+  width: 2.2rem;
+  height: 2.2rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-muted);
+  cursor: pointer;
+  background: transparent;
+  padding: 0;
+  font-size: inherit;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.rowMenuSummary:hover,
+.rowMenuSummary:focus-visible {
+  background: var(--color-interactive);
+  color: var(--color-onsurface);
+  border-color: var(--color-interactive);
+}
+
+.rowMenuSummary:focus-visible {
+  outline: 2px solid var(--color-interactive);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Image upload focus indicator                                        */
+/* ------------------------------------------------------------------ */
+#barter-image-upload:focus-visible ~ .imageGrid .imageUpsell {
+  outline: 2px solid var(--color-interactive);
+  outline-offset: 2px;
+  border-radius: var(--radius-md);
+}
+
+/* ------------------------------------------------------------------ */
+/* Menu item wrapper (portal-based menu items)                         */
+/* ------------------------------------------------------------------ */
+.menuItemWrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
 }
