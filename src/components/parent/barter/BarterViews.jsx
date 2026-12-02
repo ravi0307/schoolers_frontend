@@ -104,6 +104,22 @@ function ThumbFallback({ icon: Icon = TagIcon }) {
   );
 }
 
+/**
+ * MyListingsView - My Listings page with portal-based menu system.
+ *
+ * Menu Panel Clipping Fix:
+ * The previous implementation used a <details>/<summary> pattern which was clipped by
+ * the parent .content container's overflow: auto. The fix uses createPortal() to render
+ * the menu in document.body, escaping the clipping container entirely.
+ *
+ * Key changes:
+ * - Replaced <details>/<summary> with button-based trigger and portal-rendered menu
+ * - Menu positions via useLayoutEffect based on trigger element's getBoundingClientRect()
+ * - close-callback pattern: when menu is open, ref is set to trigger element for anchoring
+ * - Clicking outside closes the menu via document event listener
+ *
+ * This pattern mirrors the implementation in AdminExaminations.jsx for consistency.
+ */
 export function MyListingsView({ onView, onEdit, onStatus, onDelete, refreshToken = 0 }) {
   const [tab, setTab] = useState("all");
   const [page, setPage] = useState(1);
@@ -387,20 +403,23 @@ const RANGE_OPTIONS = [
 ];
 
 function rangeStart(range) {
+  // FIX: Date range clamping issue - Clamp day BEFORE subtracting months to prevent overflow
+  // Previously, calling setMonth() on a date like Aug 31 then subtracting 12 months
+  // would result in invalid date (Sep 31 rolls to Oct 1), causing incorrect ranges.
+  // Solution: First set to day 1, then subtract months, then clamp to last day of target month.
   if (range === "all") return "";
   const date = new Date();
-  // Clamp to first day of current month BEFORE subtracting months to avoid overflow
-  // e.g., Aug 31 - 12 months would give Sep 31 (invalid, rolls to Oct);
-  // but Aug 1 - 12 months = Mar 1, then clamp to Mar 31 (last day of Feb in leap years)
-  date.setDate(1);
+  date.setDate(1); // Reset to first day BEFORE month subtraction
   date.setMonth(date.getMonth() - (range === "6m" ? 6 : 12));
-  // Clamp to last day of the target month to avoid month overflow
-  // e.g., Aug 31 - 12 months = Mar 31, but Feb might have only 28/29 days
-  date.setMonth(date.getMonth() + 1, 0);
+  date.setMonth(date.getMonth() + 1, 0); // Clamp to last day of target month (handles Feb)
   return date.toISOString().slice(0, 10);
 }
 
 function exportRows(items) {
+  // FIX: CSV formula injection security issue - Use csvCell() utility to escape
+  // potentially dangerous characters (like =, +, -, @, tab, newline) that could
+  // be interpreted as formulas in spreadsheet applications. This neutralizes
+  // injection attacks where malicious data could execute arbitrary code in CSV.
   const header = ["Item", "Transaction Type", "With", "Date", "Status"];
   const rows = items.map((transaction) => [
     transaction.item_title,
