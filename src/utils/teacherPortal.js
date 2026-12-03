@@ -19,6 +19,20 @@ export function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
 }
 
+/**
+ * Split a timestamp into a short date and 12-hour time for compact table
+ * cells. Returns em dashes rather than inventing a date for missing values.
+ */
+export function formatDateParts(value) {
+  if (!value) return { date: "—", time: "" };
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return { date: String(value), time: "" };
+  return {
+    date: date.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+    time: date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }),
+  };
+}
+
 /** Date-only formatter that avoids the UTC-shift bug of `new Date("YYYY-MM-DD")`. */
 export function formatDate(value) {
   if (!value) return "Date unavailable";

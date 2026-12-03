@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { AlertCircle, FileText, Megaphone, Paperclip, Send, UploadCloud, X } from "lucide-react";
+import { AlertCircle, Bell, Eye, FileText, Megaphone, Monitor, Paperclip, Save, Send, UploadCloud, UsersRound, X } from "lucide-react";
 import TeacherShell from "../../components/layout/TeacherShell";
 import { useTeacherContext } from "../../context/TeacherContext";
 import { useAuth } from "../../context/AuthContext";
@@ -223,11 +223,12 @@ export default function TeacherBroadcast() {
   const [form, setForm] = useState(() => emptyForm(canSchoolBroadcast));
   const [attachments, setAttachments] = useState([]);
   const [files, setFiles] = useState([]);
-  const [formOpen, setFormOpen] = useState(true);
+  const formOpen = true;
   const [savedDraftId, setSavedDraftId] = useState(null);
   const [loadedDraft, setLoadedDraft] = useState(false);
   const [loadingDraft, setLoadingDraft] = useState(Boolean(draftId));
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [previewMode, setPreviewMode] = useState("announcement");
   const [publishPrompt, setPublishPrompt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [validation, setValidation] = useState("");
@@ -277,6 +278,10 @@ export default function TeacherBroadcast() {
   function chooseFiles(event) {
     const chosen = Array.from(event.target.files || []);
     event.target.value = "";
+    addFiles(chosen);
+  }
+
+  function addFiles(chosen) {
     const invalid = chosen.find((file) => !ACCEPTED_TYPES.has(file.type) || file.size > MAX_FILE_BYTES);
     if (invalid) {
       setValidation(!ACCEPTED_TYPES.has(invalid.type)
@@ -391,19 +396,23 @@ export default function TeacherBroadcast() {
   const priorityLabel = PRIORITIES.find(([value]) => value === form.priority)?.[1] || "Normal";
   const plainText = plainMessage(form.message).trim();
   const wordCount = plainText ? plainText.split(/\s+/).length : 0;
+  const selectedClass = classes.find((item) => String(item.class_id ?? item.id) === String(form.class_id));
+  const attachmentRows = [
+    ...attachments.map((file) => ({ id: `saved-${file.attachment_id}`, name: file.original_name, size: file.size_bytes, saved: true })),
+    ...files.map((file) => ({ id: `new-${file.name}-${file.lastModified}`, name: file.name, size: file.size, file, saved: false })),
+  ];
 
   return (
     <TeacherShell>
       <div className={styles.composePage}>
+        <div className={styles.breadcrumb} aria-label="Breadcrumb">
+          <span aria-hidden="true">⌂</span><span>/</span><span>Communication</span><span>/</span><span>Broadcasts</span><span>/</span><strong>Create Broadcast</strong>
+        </div>
         <PageHeader
-          title={loadedDraft ? "Continue Draft" : "Create Broadcast"}
-          subtitle="Send an announcement to an audience you are authorized to reach."
+          className={styles.pageHeader}
+          title={loadedDraft ? "Continue Draft" : "Create Broadcast / Announcement"}
+          subtitle="Send an announcement to your students, parents or staff."
           icon={<Megaphone size={24} aria-hidden="true" />}
-          action={!formOpen && (
-            <button className="btn primary" type="button" onClick={() => setFormOpen(true)}>
-              <Send size={16} aria-hidden="true" /> New Broadcast
-            </button>
-          )}
         />
         {formOpen && (
           <form className={styles.composeForm} onSubmit={(event) => { event.preventDefault(); saveDraft(); }} aria-busy={busy}>
@@ -413,23 +422,22 @@ export default function TeacherBroadcast() {
               <div className={styles.formColumn}>
               <section className={styles.formSection}>
                 <header className={styles.sectionHeading}>
-                  <span className={styles.sectionNumber}>1</span>
-                  <div><h2>Announcement details</h2><p>Choose a clear title and share the important information.</p></div>
+                  <h2>Announcement Details</h2>
                 </header>
                 <label className={styles.field}>
-                  <span>Announcement title <b aria-hidden="true">*</b></span>
+                  <span>Announcement Title <b aria-hidden="true">*</b></span>
                   <input maxLength={200} value={form.title} onChange={(event) => updateForm("title", event.target.value)} placeholder="e.g. Unit test schedule update" required />
                   <small>{form.title.length}/200 characters</small>
                 </label>
                 <div className={styles.fieldGrid}>
                   <label className={styles.field}>
-                    <span>Category</span>
+                    <span>Category <b aria-hidden="true">*</b></span>
                     <select value={form.category} onChange={(event) => updateForm("category", event.target.value)}>
                       {CATEGORIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </label>
                   <label className={styles.field}>
-                    <span>Priority</span>
+                    <span>Priority <span className={styles.infoMark} title="Priority helps recipients understand urgency.">ⓘ</span></span>
                     <select value={form.priority} onChange={(event) => updateForm("priority", event.target.value)}>
                       {PRIORITIES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
@@ -438,32 +446,32 @@ export default function TeacherBroadcast() {
                 <label className={styles.field}>
                   <span>Message <b aria-hidden="true">*</b></span>
                   <RichTextEditor value={form.message} onChange={(value) => updateForm("message", value)} />
-                  <small>{wordCount} {wordCount === 1 ? "word" : "words"}</small>
+                  <small className={styles.messageCount}>{wordCount} {wordCount === 1 ? "word" : "words"} &nbsp;|&nbsp; Characters: {plainText.length}</small>
                 </label>
               </section>
 
               <section className={styles.formSection}>
                 <header className={styles.sectionHeading}>
-                  <span className={styles.sectionNumber}>2</span>
-                  <div><h2>Audience</h2><p>Recipients are limited to your current teacher permissions.</p></div>
+                  <h2>Recipients <b aria-hidden="true">*</b></h2>
                 </header>
+                <div className={styles.recipientTypeLabel}>Recipient Type <b aria-hidden="true">*</b></div>
                 <div className={styles.audienceChoices} role="radiogroup" aria-label="Broadcast audience">
                   <label className={`${styles.audienceChoice} ${form.scope === "class" ? styles.selected : ""}`}>
                     <input type="radio" name="scope" value="class" checked={form.scope === "class"} onChange={() => updateForm("scope", "class")} />
-                    <span><strong>Selected class</strong><small>Classes in your teaching assignments</small></span>
+                    <span><strong>Classes / Sections</strong></span>
                   </label>
                   {canSchoolBroadcast && (
                     <label className={`${styles.audienceChoice} ${form.scope === "school" ? styles.selected : ""}`}>
                       <input type="radio" name="scope" value="school" checked={form.scope === "school"} onChange={() => updateForm("scope", "school")} />
-                      <span><strong>Entire school</strong><small>Available with school broadcast permission</small></span>
+                      <span><strong>Whole School</strong></span>
                     </label>
                   )}
                 </div>
                 {form.scope === "class" && (
                   <label className={styles.field}>
-                    <span>Class <b aria-hidden="true">*</b></span>
+                    <span>Select Classes / Sections <b aria-hidden="true">*</b></span>
                     <select value={form.class_id} onChange={(event) => updateForm("class_id", event.target.value)} required>
-                      <option value="">Choose a class</option>
+                      <option value="">Choose a class or section</option>
                       {classesLoading ? <option value="">Loading assigned classes…</option> : classes.map((item) => {
                         const id = item.class_id ?? item.id;
                         return <option key={id} value={id}>{item.name || item.class_name || `Class #${id}`}</option>;
@@ -471,35 +479,31 @@ export default function TeacherBroadcast() {
                     </select>
                   </label>
                 )}
-                <div className={styles.audienceSummary}>
-                  <span className={styles.audienceSummaryIcon}><Megaphone size={18} aria-hidden="true" /></span>
-                  <span><small>Audience preview</small><strong>{audienceLabel}</strong></span>
-                  <span className={styles.recipientNote}>Recipient count is not available for this audience.</span>
-                </div>
               </section>
 
               <section className={styles.formSection}>
                 <header className={styles.sectionHeading}>
-                  <span className={styles.sectionNumber}>3</span>
-                  <div><h2>Attachments <span>(optional)</span></h2><p>PDF, DOC, DOCX, JPG or PNG · up to 5 MB each.</p></div>
+                  <h2>Attachments <span>(Optional)</span> <span className={styles.infoMark} title="Maximum 5 MB per file.">ⓘ</span></h2>
                 </header>
-                <button className={styles.uploadArea} type="button" onClick={() => fileInputRef.current?.click()}>
+                <button
+                  className={styles.uploadArea}
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => { event.preventDefault(); addFiles(Array.from(event.dataTransfer.files || [])); }}
+                >
                   <UploadCloud size={25} aria-hidden="true" />
-                  <strong>Choose files to attach</strong>
-                  <span>Attachments are uploaded securely to this draft.</span>
+                  <strong>Drag &amp; drop files here or click to upload</strong>
+                  <span>Supports: PDF, DOC, DOCX, JPG, PNG (Max 5 MB per file)</span>
                 </button>
                 <input ref={fileInputRef} className={styles.hiddenInput} type="file" multiple accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onChange={chooseFiles} />
                 {(files.length > 0 || attachments.length > 0) && (
                   <div className={styles.attachmentList}>
-                    {attachments.map((file) => (
-                      <div className={styles.attachmentItem} key={`saved-${file.attachment_id}`}>
-                        <FileText size={18} aria-hidden="true" /><span>{file.original_name}</span><small>{formatBytes(file.size_bytes)}</small>
-                      </div>
-                    ))}
-                    {files.map((file, index) => (
-                      <div className={styles.attachmentItem} key={`new-${file.name}-${file.lastModified}`}>
-                        <Paperclip size={18} aria-hidden="true" /><span>{file.name}</span><small>{formatBytes(file.size)}</small>
-                        <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((current) => current.filter((_, itemIndex) => itemIndex !== index))}><X size={15} /></button>
+                    {attachmentRows.map((file) => (
+                      <div className={styles.attachmentItem} key={file.id}>
+                        <span className={styles.pdfIcon}><FileText size={19} aria-hidden="true" /></span>
+                        <span className={styles.attachmentCopy}><strong>{file.name}</strong><small>{formatBytes(file.size)}</small></span>
+                        {!file.saved && <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((current) => current.filter((candidate) => candidate !== file.file))}><X size={15} /></button>}
                       </div>
                     ))}
                   </div>
@@ -507,27 +511,48 @@ export default function TeacherBroadcast() {
               </section>
 
               {validation && <div className={styles.validation} role="alert"><AlertCircle size={17} />{validation}</div>}
-              <div className={styles.composeActions}>
-                <button className="btn secondary" type="button" onClick={() => setPreviewOpen(true)} disabled={busy}>Preview</button>
-                <button className="btn secondary" type="submit" disabled={busy}>{busy ? "Saving…" : "Save Draft"}</button>
-                <button className="btn primary" type="button" disabled={busy} onClick={() => { const error = validate(); if (error) setValidation(error); else setPublishPrompt(true); }}>
-                  <Send size={16} aria-hidden="true" /> Publish / Send
-                </button>
               </div>
-              </div>
-              <aside className={styles.previewCard}>
-              <header><h2>Message preview</h2><p>Shown as a school announcement</p></header>
-              <div className={styles.previewAnnouncement}>
-                <span className={styles.previewIcon}><Megaphone size={21} aria-hidden="true" /></span>
-                <div className={styles.previewTitleBlock}>
-                  <strong>{form.title || "Your announcement title"}</strong>
-                  <div className={styles.previewTags}><span>{categoryLabel}</span><span data-priority={form.priority}>{priorityLabel}</span></div>
+              <aside className={styles.previewColumn}>
+                <section className={styles.previewCard}>
+                  <header className={styles.previewHeading}><h2>Message Preview</h2></header>
+                  <div className={styles.previewTabs} role="tablist" aria-label="Preview type">
+                    <button className={previewMode === "announcement" ? styles.previewTabActive : ""} type="button" role="tab" aria-selected={previewMode === "announcement"} onClick={() => setPreviewMode("announcement")}><Monitor size={17} aria-hidden="true" /> Announcement View</button>
+                    <button className={previewMode === "notification" ? styles.previewTabActive : ""} type="button" role="tab" aria-selected={previewMode === "notification"} onClick={() => setPreviewMode("notification")}><Bell size={17} aria-hidden="true" /> Notification View</button>
+                  </div>
+                  {previewMode === "announcement" ? <div className={styles.previewAnnouncement}>
+                    <span className={styles.previewIcon}><Megaphone size={21} aria-hidden="true" /></span>
+                    <div className={styles.previewTitleBlock}>
+                      <strong>{form.title || "Your announcement title"}</strong>
+                      <div className={styles.previewTags}><span>{categoryLabel}</span><span data-priority={form.priority}>{priorityLabel}</span></div>
+                    </div>
+                    <div className={styles.previewMessage} dangerouslySetInnerHTML={{ __html: sanitizeRichText(form.message) || "Your message preview will appear here as you write." }} />
+                    {attachmentRows.length > 0 && <div className={styles.previewAttachmentList}>
+                      {attachmentRows.map((file) => <span key={file.id}><Paperclip size={16} aria-hidden="true" /><u>{file.name}</u> ({formatBytes(file.size)})</span>)}
+                    </div>}
+                  </div> : <div className={styles.notificationPreview}>
+                    <span><Bell size={20} aria-hidden="true" /></span>
+                    <div><strong>{form.title || "Your announcement title"}</strong><small>{categoryLabel} · {priorityLabel}</small><p>{plainText || "Your message will appear here as a notification."}</p></div>
+                  </div>}
+                </section>
+
+                <section className={styles.audienceCard}>
+                  <header><UsersRound size={22} aria-hidden="true" /><h2>Audience Summary</h2></header>
+                  <div className={styles.audienceSummaryTable}>
+                    <div><strong>Recipient Type</strong><span>{form.scope === "class" ? "Classes / Sections" : "Whole School"}</span></div>
+                    <div><strong>Selected Class</strong><span>{form.scope === "class" ? (form.class_id ? (selectedClass?.name || selectedClass?.class_name || audienceLabel) : "Choose a class") : "All school recipients"}</span></div>
+                    <div><strong>Total Recipients</strong><span className={styles.recipientCount}>—</span></div>
+                  </div>
+                  <p className={styles.recipientNote}>Recipient totals are not provided by the broadcast service.</p>
+                </section>
+
+                <div className={styles.permissionNote}>Your sender name is attached by the server. Only audiences authorized for your account can be selected.</div>
+                <div className={styles.composeActions}>
+                  <button className="btn secondary" type="submit" disabled={busy}><Save size={17} aria-hidden="true" /> {busy ? "Saving…" : "Save Draft"}</button>
+                  <button className="btn secondary" type="button" onClick={() => setPreviewOpen(true)} disabled={busy}><Eye size={17} aria-hidden="true" /> Preview</button>
+                  <button className="btn primary" type="button" disabled={busy} onClick={() => { const error = validate(); if (error) setValidation(error); else setPublishPrompt(true); }}>
+                    <Send size={17} aria-hidden="true" /> Publish / Send
+                  </button>
                 </div>
-                <p dangerouslySetInnerHTML={{ __html: sanitizeRichText(form.message) || "Your message preview will appear here as you write." }} />
-                <div className={styles.previewAudience}><span>Audience</span><strong>{audienceLabel}</strong></div>
-                {(files.length + attachments.length) > 0 && <div className={styles.previewFiles}><Paperclip size={15} /> {files.length + attachments.length} attachment{files.length + attachments.length === 1 ? "" : "s"}</div>}
-              </div>
-              <div className={styles.permissionNote}>Your sender name is attached by the server. Only your authorized class or school audience can be selected.</div>
               </aside>
             </div>
           </form>

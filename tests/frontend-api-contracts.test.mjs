@@ -855,7 +855,7 @@ test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", (
   assertContains("src/components/layout/TeacherShell.jsx", [
     /to: "\/teacher\/broadcast"/,
     /icon:\s*Megaphone/,
-    /label: "Broadcast"/,
+    /label: "Sent Broadcasts"/,
   ]);
   assertContains("src/App.jsx", [/import TeacherBroadcast from/, /path="broadcast" element=\{<TeacherBroadcast \/>\}/]);
   assertContains("src/pages/teacher/TeacherBroadcast.jsx", [

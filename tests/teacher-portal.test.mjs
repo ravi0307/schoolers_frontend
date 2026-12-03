@@ -143,7 +143,7 @@ test("new teacher routes are registered and every legacy route survives", () => 
   }
 });
 
-test("teacher navigation is grouped, badged and keeps the legacy labels", () => {
+test("teacher navigation is grouped, badged and follows the communication design", () => {
   const shell = source("src/components/layout/TeacherShell.jsx");
   for (const nav of [
     'to: "/teacher/workspace"',
@@ -152,7 +152,8 @@ test("teacher navigation is grouped, badged and keeps the legacy labels", () => 
     'to: "/teacher/academics/marks"',
     'to: "/teacher/broadcast"',
     'icon: Megaphone',
-    'label: "Broadcast"',
+    'label: "Sent Broadcasts"',
+    'label: "Drafts"',
     'to: "/teacher/gallery"',
     'label: "My Report"',
     'to: "/teacher/report"',
@@ -421,11 +422,12 @@ test("published marks are changed only through teacher requests and admin approv
 
 test("teacher inbox is owned by the signed-in teacher", () => {
   assertContains("src/pages/teacher/TeacherNotifications.jsx", [
-    /communicationApi\.teacherNotifications\(query\)/,
-    /clearOnChange: true/,
-    /const \{ unreadCount, refreshUnreadCount \} = useTeacherNotifications\(\);/,
+    /communicationApi\.teacherNotifications\(\{/,
+    /page_size: FETCH_PAGE_SIZE/,
+    /clearOnError: true/,
+    /const \{ refreshUnreadCount \} = useTeacherNotifications\(\);/,
     /refreshUnreadCount\?\.\(\)/,
-    /const start = total \? \(page - 1\) \* PAGE_SIZE : 0;/,
+    /usePagination\(filtered, pageSize, resetKey\)/,
     /communicationApi\.markTeacherNotificationRead/,
     /communicationApi\.markTeacherNotificationUnread/,
     /communicationApi\.markAllTeacherNotificationsRead/,

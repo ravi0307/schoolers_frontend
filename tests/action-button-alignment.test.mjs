@@ -40,7 +40,6 @@ test("primary Add actions live in the page header action slot", () => {
     "src/pages/teacher/TeacherGallery.jsx": "Add to Gallery",
     "src/pages/admin/AdminGallery.jsx": "Add to Gallery",
     "src/pages/admin/AdminBroadcast.jsx": "New Broadcast",
-    "src/pages/teacher/TeacherBroadcast.jsx": "New Broadcast",
     "src/pages/admin/AdminStudents.jsx": "Add Student",
     "src/pages/admin/AdminTeachers.jsx": "Add Teacher",
     "src/pages/admin/AdminClasses.jsx": "Add Class",
@@ -172,7 +171,6 @@ test("header actions hide while their own form is open", () => {
   // button and the header action can stay put.
   for (const file of [
     "src/pages/admin/AdminBroadcast.jsx",
-    "src/pages/teacher/TeacherBroadcast.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
     "src/pages/master/MasterSchools.jsx",

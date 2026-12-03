@@ -46,8 +46,9 @@ const NAV = [
     items: [
       { to: "/teacher/communication", icon: Megaphone, label: "Communication Dashboard" },
       { to: "/teacher/broadcast", icon: Send, label: "Create Broadcast" },
-      { to: "/teacher/broadcasts", icon: ClipboardList, label: "Broadcast" },
-      { to: "/teacher/notifications", icon: Bell, label: "Notifications Inbox" },
+      { to: "/teacher/broadcasts?tab=sent", icon: ClipboardList, label: "Sent Broadcasts", exactSearch: true },
+      { to: "/teacher/broadcasts?tab=drafts", icon: FileText, label: "Drafts", exactSearch: true },
+      { to: "/teacher/notifications", icon: Bell, label: "Notifications" },
     ],
   },
   {
