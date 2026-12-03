@@ -153,10 +153,11 @@ export default function TeacherMarksEntry() {
     loading: rosterLoading,
     error: rosterError,
     refetch: refetchRoster,
+    setData: setRoster,
   } = useApi(
     () => (sessionId ? marksApi.sessionRoster(sessionId) : Promise.resolve(null)),
     [sessionId],
-    { clearOnChange: true, clearOnError: true }
+    { clearOnChange: false, clearOnError: true }
   );
 
   const sessionRow = useMemo(
@@ -239,7 +240,8 @@ export default function TeacherMarksEntry() {
     setPreview(null);
     setImportFile(null);
     setCorrectionRow(null);
-  }, [sessionId]);
+    setRoster(null);
+  }, [sessionId, setRoster]);
 
   useEffect(() => {
     if (roster == null) return;
@@ -258,14 +260,22 @@ export default function TeacherMarksEntry() {
     });
   }, [roster, gradeMode]);
 
+  const [revisions, setRevisions] = useState({});
+  const revisionsRef = useRef({});
+
   function markDirty(studentId, patch) {
+    const rev = (revisionsRef.current[studentId] || 0) + 1;
+    revisionsRef.current[studentId] = rev;
+    setRevisions((prev) => ({ ...prev, [studentId]: rev }));
+
     const key = dirtyRef.current[studentId] ? drafts[studentId] || {} : {};
     dirtyRef.current[studentId] = true;
     setDrafts((previous) => ({ ...previous, [studentId]: { ...key, ...previous[studentId], ...patch } }));
     setDirtyIds({ ...dirtyRef.current });
   }
 
-  function clearDirty(studentId) {
+  function clearDirty(studentId, revision) {
+    if (revision != null && revisionsRef.current[studentId] !== revision) return;
     delete dirtyRef.current[studentId];
     setDirtyIds({ ...dirtyRef.current });
   }
@@ -341,6 +351,7 @@ export default function TeacherMarksEntry() {
     // Synchronously mark this row as saving to prevent duplicate concurrent saves
     savingIdsRef.current[row.student_id] = true;
     setSavingIds((previous) => ({ ...previous, [row.student_id]: true }));
+    const savedRevision = revisionsRef.current[row.student_id];
     try {
       if (row.mark_id != null) {
         await marksApi.updateSessionMark(row.mark_id, validated);
@@ -352,7 +363,7 @@ export default function TeacherMarksEntry() {
           ...validated,
         });
       }
-      clearDirty(row.student_id);
+      clearDirty(row.student_id, savedRevision);
       if (!quiet) toast("Draft saved");
       await refetchRoster();
       return true;

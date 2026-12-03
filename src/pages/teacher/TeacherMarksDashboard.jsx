@@ -283,9 +283,11 @@ export default function TeacherMarksDashboard() {
 
   const distribution = useMemo(() => {
     const items = asArray(resultsListing?.items);
+    const total = resultsListing?.total ?? 0;
+    const isPartial = items.length < total;
     const grades = distributionFromRows(items, "grade");
-    return grades.length ? { title: "Grade distribution", rows: grades } : {
-      title: "Result distribution",
+    return grades.length ? { title: `Grade distribution ${isPartial ? "(This page)" : ""}`, rows: grades } : {
+      title: `Result distribution ${isPartial ? "(This page)" : ""}`,
       rows: distributionFromRows(items, "result_status"),
     };
   }, [resultsListing]);
@@ -512,7 +514,7 @@ export default function TeacherMarksDashboard() {
                             aria-label="More actions"
                             onClick={() => openExamDetails(row)}
                           >
-                            ⋯
+                            ⋮
                           </button>
                         </div>
                       )}

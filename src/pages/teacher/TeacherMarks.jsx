@@ -57,7 +57,7 @@ export default function TeacherMarks() {
     [periods]
   );
 
-  const { data: marks, error: marksError, refetch: refetchMarks } = useApi(
+  const { data: marks, loading: marksLoading, error: marksError, refetch: refetchMarks } = useApi(
     () => (selectedClassId && term ? marksApi.classMarks(selectedClassId, term) : Promise.resolve([])),
     [selectedClassId, term],
     { clearOnChange: true, clearOnError: true }
@@ -166,9 +166,9 @@ export default function TeacherMarks() {
   );
 
   async function refetchCatalog() {
-    if (subjectsError) refetchSubjects();
-    if (yearsError) refetchYears();
-    if (periodsError) refetchPeriods();
+    if (subjectsError) refetchSubjects().catch(() => {});
+    if (yearsError) refetchYears().catch(() => {});
+    if (periodsError) refetchPeriods().catch(() => {});
   }
 
   async function saveSessionCell(studentId) {
@@ -370,9 +370,9 @@ export default function TeacherMarks() {
         <ErrorBanner message="Select an academic period to view legacy term marks." />
       )}
 
-      {mode === "term" && loading && <Spinner />}
-      {mode === "term" && <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />}
-      {mode === "term" && !loading && !error && !marksError && (
+      {mode === "term" && (loading || marksLoading) && <Spinner />}
+      {mode === "term" && !loading && !marksLoading && <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />}
+      {mode === "term" && !loading && !marksLoading && !error && !marksError && (
         <div className="card white table-scroll">
           <table className="data-table">
             <thead>
