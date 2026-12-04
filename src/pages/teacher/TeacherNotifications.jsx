@@ -332,7 +332,14 @@ export default function TeacherNotifications() {
       const results = await Promise.allSettled(
         targets.map((item) => communicationApi.markTeacherNotificationRead(item.notification_id)),
       );
+      const fulfilledIds = new Set(
+        results.map((result, index) => result.status === "fulfilled" ? targets[index].notification_id : null).filter(Boolean)
+      );
       const failed = results.filter((result) => result.status === "rejected").length;
+      // Functional update: apply fulfilled mutation results to open detail
+      setDetail((current) => (current && fulfilledIds.has(current.notification_id)
+        ? { ...current, read_at: new Date().toISOString() }
+        : current));
       setSelectedIds(new Set());
       refresh();
       toast(failed
@@ -696,8 +703,7 @@ export default function TeacherNotifications() {
             </>
           )}
         >
-          {!detail ? (
-            detailError ? (
+          {detailError && (
               <div className={styles.detailError}>
                 <ErrorBanner message={detailError} />
                 <button className="btn secondary sm" type="button" onClick={() => setDetailAttempt((attempt) => attempt + 1)}>
@@ -705,8 +711,9 @@ export default function TeacherNotifications() {
                 </button>
                 <button className="btn ghost sm" type="button" onClick={closeDetail}>Close</button>
               </div>
-            ) : <div className={styles.state}><Spinner /></div>
-          ) : (
+            )}
+            {!detail && !detailError && <div className={styles.state}><Spinner /></div>}
+            {detail && (
             <div className={styles.detailBody}>
               <div className={styles.detailHero}>
                 <span className={styles.detailHeroIcon} data-category={categoryKey(detail)}>
@@ -764,13 +771,13 @@ export default function TeacherNotifications() {
               </section>
 
               <div className={styles.detailNote}>
-                <Pill tone="mute">Read state is per teacher</Pill>
-                <p>Sender details and attachments are not recorded for this notification type.</p>
+                  <Pill tone="mute">Read state is per teacher</Pill>
+                  <p>Sender details and attachments are not recorded for this notification type.</p>
+                </div>
               </div>
-            </div>
-          )}
-        </SideDrawer>
-      )}
+            )}
+          </SideDrawer>
+        )}
     </TeacherShell>
   );
 }

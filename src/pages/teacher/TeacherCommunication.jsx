@@ -94,7 +94,7 @@ export default function TeacherCommunication() {
   const now = Date.now();
   const last30Days = now - 30 * 24 * 60 * 60 * 1000;
   const activityCount = [...myBroadcasts, ...notifications].filter((item) => {
-    const date = new Date(item.created_at || 0).getTime();
+    const date = new Date(item.published_at || item.created_at || 0).getTime();
     return date >= last30Days && date <= now;
   }).length;
   const recentActivity = useMemo(() => [
@@ -171,7 +171,12 @@ export default function TeacherCommunication() {
               <span className={styles.summaryIcon}><Icon size={25} aria-hidden="true" /></span>
               <span className={styles.summaryText}>
                 <span className={styles.summaryLabel}>{label}</span>
-                <strong className={styles.summaryValue}>{broadcastsLoading && label !== "Notifications Received" && label !== "Unread Notifications" ? "—" : value}</strong>
+                <strong className={styles.summaryValue}>
+                  {(label === "Communication Activity"
+                    ? (broadcastsLoading || notificationsLoading)
+                    : (broadcastsLoading && label !== "Notifications Received" && label !== "Unread Notifications"))
+                  ? "—" : value}
+                </strong>
                 <span className={styles.summaryNote}>{note}</span>
               </span>
             </button>

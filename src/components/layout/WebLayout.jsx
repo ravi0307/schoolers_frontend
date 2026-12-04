@@ -309,7 +309,7 @@ export default function WebLayout({
         onBlur={hideTooltip}
         className={({ isActive }) =>
           `${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${
-            isActive && (!item.exactSearch || location.search === `?${item.to.split("?")[1]}`)
+            (isActive || (item.to.includes("?tab=") && location.search.includes(item.to.split("?")[1]))) && (!item.exactSearch || location.search === `?${item.to.split("?")[1]}`)
               ? ` ${styles.navLinkActive} active`
               : ""
           }`

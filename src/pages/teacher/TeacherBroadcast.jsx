@@ -517,9 +517,10 @@ export default function TeacherBroadcast() {
                 <button
                   className={styles.uploadArea}
                   type="button"
+                  disabled={busy}
                   onClick={() => fileInputRef.current?.click()}
                   onDragOver={(event) => event.preventDefault()}
-                  onDrop={(event) => { event.preventDefault(); addFiles(Array.from(event.dataTransfer.files || [])); }}
+                  onDrop={(event) => { event.preventDefault(); if (!busy) addFiles(Array.from(event.dataTransfer.files || [])); }}
                 >
                   <UploadCloud size={25} aria-hidden="true" />
                   <strong>Drag &amp; drop files here or click to upload</strong>
@@ -532,7 +533,7 @@ export default function TeacherBroadcast() {
                       <div className={styles.attachmentItem} key={file.id}>
                         <span className={styles.pdfIcon}><FileText size={19} aria-hidden="true" /></span>
                         <span className={styles.attachmentCopy}><strong>{file.name}</strong><small>{formatBytes(file.size)}</small></span>
-                        {!file.saved && <button type="button" aria-label={`Remove ${file.name}`} onClick={() => setFiles((current) => current.filter((candidate) => candidate !== file.file))}><X size={15} /></button>}
+                        {!file.saved && <button type="button" aria-label={`Remove ${file.name}`} disabled={busy} onClick={() => setFiles((current) => current.filter((candidate) => candidate !== file.file))}><X size={15} /></button>}
                       </div>
                     ))}
                   </div>

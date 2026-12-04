@@ -1,7 +1,10 @@
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
 
-const OUT = "/Users/ravi/Desktop/Schoolers/schoolers_frontend/.comm-shots";
+const checkoutRoot = dirname(fileURLToPath(import.meta.url));
+const OUT = join(checkoutRoot, ".comm-shots");
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch();

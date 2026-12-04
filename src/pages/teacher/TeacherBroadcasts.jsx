@@ -50,9 +50,8 @@ const DEFAULT_FILTERS = { search: "", audience: "all", category: "all", status: 
 
 function plainMessage(value) {
   if (typeof document === "undefined") return String(value || "").replace(/<[^>]*>/g, " ");
-  const element = document.createElement("div");
-  element.innerHTML = value || "";
-  return element.textContent || "";
+  const parsed = new DOMParser().parseFromString(value || "", "text/html");
+  return parsed.body.textContent || "";
 }
 
 function snippet(value, limit = 70) {

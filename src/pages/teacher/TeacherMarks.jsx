@@ -370,8 +370,8 @@ export default function TeacherMarks() {
         <ErrorBanner message="Select an academic period to view legacy term marks." />
       )}
 
-      {mode === "term" && (loading || marksLoading) && <Spinner />}
-      {mode === "term" && !loading && !marksLoading && <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />}
+      {mode === "term" && (loading || marksLoading) && !marksError && !error && <Spinner />}
+      {mode === "term" && (friendlyApiMessage(error) || friendlyApiMessage(marksError)) && <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />}
       {mode === "term" && !loading && !marksLoading && !error && !marksError && (
         <div className="card white table-scroll">
           <table className="data-table">

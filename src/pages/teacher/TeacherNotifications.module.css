@@ -534,7 +534,7 @@
 
 .menuToggle:hover { background: #f2f8fb; }
 
-.menu {
+.menuPortal {
   position: absolute;
   top: calc(100% + 0.35rem);
   right: 0;
@@ -547,7 +547,7 @@
   box-shadow: 0 12px 30px #123a551f;
 }
 
-.menu button {
+.menuPortal button {
   display: flex;
   width: 100%;
   align-items: center;
@@ -563,8 +563,8 @@
   cursor: pointer;
 }
 
-.menu button:hover { background: #eff8fb; }
-.menu button:disabled { opacity: 0.45; cursor: not-allowed; }
+.menuPortal button:hover { background: #eff8fb; }
+  .menuPortal button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 .state {
   display: grid;
