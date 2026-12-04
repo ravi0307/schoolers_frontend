@@ -343,8 +343,10 @@ export default function WebLayout({
       <NavLink
         {...shared}
         className={({ isActive }) =>
+          // `end` opts an item out of NavLink's default prefix match, so
+          // parent paths like /teacher/resources stay inactive on child pages.
           `${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${
-            isActive && (!item.exactSearch || location.search === `?${item.to.split("?")[1]}`)
+            isActive && (!item.end && !item.exactSearch || location.search === `?${item.to.split("?")[1]}`)
               ? ` ${styles.navLinkActive} active`
               : ""
           }`

@@ -1,7 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ImageOff, RotateCcw } from "lucide-react";
 import client from "../../api/client";
 import styles from "./GalleryMedia.module.css";
+
+// Protected file URLs need the session's bearer token, so they are fetched as
+// authenticated blobs rather than handed to a native <img>/<video> element.
+const PROTECTED_URL = /^\/api\/v1\/media\/\d+\/file(?:\?|$)/;
 
 export default function GalleryMedia({
   src,
@@ -13,17 +17,45 @@ export default function GalleryMedia({
 }) {
   const [failed, setFailed] = useState(!src);
   const [retryKey, setRetryKey] = useState(0);
-  const [displaySrc, setDisplaySrc] = useState(src || "");
+  const [displaySrc, setDisplaySrc] = useState(src && !PROTECTED_URL.test(src) ? src : "");
+  const [visible, setVisible] = useState(false);
+  const holderRef = useRef(null);
+
+  // Defer the authenticated fetch until the tile is near the viewport. A grid
+  // of protected media would otherwise download every full file on mount.
+  useEffect(() => {
+    const node = holderRef.current;
+    if (!node || typeof IntersectionObserver === "undefined") {
+      setVisible(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "300px" }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    let objectUrl = null;
     setFailed(!src);
-    setDisplaySrc(src || "");
-    if (!src || !/^\/api\/v1\/media\/\d+\/file(?:\?|$)/.test(src)) {
-      return () => {};
+    if (!src) {
+      setDisplaySrc("");
+      return;
+    }
+    if (!PROTECTED_URL.test(src)) {
+      setDisplaySrc(src);
+      return;
     }
     setDisplaySrc("");
+    if (!visible) return;
+    let active = true;
+    let objectUrl = null;
     client.get(src.replace(/^\/api\/v1/, ""), { responseType: "blob" })
       .then(({ data }) => {
         if (!active) return;
@@ -33,11 +65,12 @@ export default function GalleryMedia({
       .catch(() => {
         if (active) setFailed(true);
       });
+    // Cancelling also revokes the object URL as soon as this src is replaced.
     return () => {
       active = false;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [src, retryKey]);
+  }, [src, retryKey, visible]);
 
   const mediaClassName = [className, styles.media].filter(Boolean).join(" ");
   if (failed) {
@@ -73,6 +106,7 @@ export default function GalleryMedia({
     return (
       <video
         key={retryKey}
+        ref={holderRef}
         className={mediaClassName}
         src={displaySrc}
         muted
@@ -90,6 +124,7 @@ export default function GalleryMedia({
   return (
     <img
       key={retryKey}
+      ref={holderRef}
       className={mediaClassName}
       src={displaySrc}
       alt={alt || "Gallery media"}

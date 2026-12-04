@@ -39,6 +39,7 @@ import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { useTeacherContext } from "../../context/TeacherContext";
+import { useToast } from "../../context/ToastContext";
 import * as resourcesApi from "../../api/resources";
 import * as academicsApi from "../../api/academics";
 import { apiErrorMessage } from "../../api/client";
@@ -169,9 +170,9 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
     event.preventDefault();
     setSaving(true);
     try {
-      await resourcesApi.updateResource(resource.resource_id, form);
+      const updated = await resourcesApi.updateResource(resource.resource_id, form);
       setEditing(false);
-      onChanged();
+      onChanged(updated);
     } catch (err) { setError(apiErrorMessage(err)); }
     finally { setSaving(false); }
   }
@@ -298,7 +299,7 @@ export default function TeacherResources({ view = "dashboard" }) {
       {view === "dashboard"
         ? <Dashboard refresh={refresh} onOpen={setSelected} />
         : <ResourcesLibrary view={view} refresh={refresh} onOpen={setSelected} classes={classes} subjects={subjects} years={years} />}
-      {selected && <ResourceDrawer key={selected.resource_id} resource={selected} onClose={() => setSelected(null)} onChanged={refreshData} />}
+      {selected && <ResourceDrawer key={selected?.resource_id} resource={selected} onClose={() => setSelected(null)} onChanged={(updated) => { refreshData(); if (updated) setSelected(updated); }} />}
     </main>
   );
 }
@@ -486,6 +487,7 @@ function ResourcesLibrary({ view, refresh, onOpen, classes, subjects, years }) {
 
 function ResourceCard({ item, onOpen }) {
   const { user } = useAuth();
+  const toast = useToast();
   const canManage = Number(item.uploader_user_id) === Number(user && user.userId);
   return <article className={styles.resourceCard}>
     <button className={styles.cardOpen} type="button" onClick={onOpen} aria-label={`View ${item.title}`}>
@@ -496,7 +498,7 @@ function ResourceCard({ item, onOpen }) {
       <span className={styles.cardMeta}><UsersRound />{item.class_name || (item.class_id ? `Class ${item.class_id}` : "Private")}</span>
       <span className={styles.cardFooter}><span>{sizeText(item.file_size)}</span><span>Uploaded: {dateText(item.created_at)}</span></span>
     </button>
-    <div className={styles.cardActions}><button type="button" onClick={onOpen}><Eye /> View</button><button type="button" onClick={() => resourcesApi.downloadResource(item)}><ArrowDownToLine /> Download</button>{canManage && <button type="button" onClick={onOpen} aria-label="Manage resource"><Pencil /></button>}</div>
+    <div className={styles.cardActions}><button type="button" onClick={onOpen}><Eye /> View</button><button type="button" onClick={() => resourcesApi.downloadResource(item).catch((err) => toast(apiErrorMessage(err)))}><ArrowDownToLine /> Download</button>{canManage && <button type="button" onClick={onOpen} aria-label="Manage resource"><Pencil /></button>}</div>
   </article>;
 }
 

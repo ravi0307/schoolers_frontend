@@ -181,8 +181,9 @@
 .uploadVisibility b svg { width: 14px; height: 14px; color: #078697; }
 .uploadVisibility small { display: block; margin-top: .15rem; color: #61758a; font-size: .65rem; }
 .visibilityNote { color: #708499; font-size: .64rem; line-height: 1.4; }
-.imageDrop { min-height: 105px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .35rem; margin: .6rem 0; border: 1px dashed #54a5c2; border-radius: 9px; color: #345973; background: #f2faff; text-align: center; cursor: pointer; }
-.imageDrop input { display: none; }
+.imageDrop { position: relative; min-height: 105px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: .35rem; margin: .6rem 0; border: 1px dashed #54a5c2; border-radius: 9px; color: #345973; background: #f2faff; text-align: center; cursor: pointer; }
+.imageDrop:focus-within { outline: 2px solid #078e9b; outline-offset: 2px; }
+.imageDrop input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .imageDrop > svg { width: 28px; height: 28px; color: #078e9b; }
 .imageDrop b { font-size: .72rem; line-height: 1.35; }
 .imageDrop u { color: #008e98; }
@@ -243,17 +244,17 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 1180px) {
-  .albumGrid, .imageGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .albumGrid:not(.albumList), .imageGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .recentGrid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 1000px) {
   .albumWorkspace { grid-template-columns: 1fr; }
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .albumGrid, .imageGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .albumGrid:not(.albumList), .imageGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .recentGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 650px) {
-  .stats, .albumGrid, .imageGrid, .recentGrid, .uploadGrid { grid-template-columns: 1fr 1fr; }
+  .stats, .albumGrid:not(.albumList), .imageGrid, .recentGrid, .uploadGrid { grid-template-columns: 1fr 1fr; }
   .controls > * { flex: 1 1 100%; }
   .albumList .albumCard { grid-template-columns: 120px 1fr; }
   .drawer { width: 100%; border-radius: 0; }
@@ -261,6 +262,6 @@
   .drawerDetails div { grid-template-columns: 1fr; gap: .2rem; }
 }
 @media (max-width: 480px) {
-  .stats, .albumGrid, .imageGrid, .recentGrid, .uploadGrid { grid-template-columns: 1fr; }
+  .stats, .albumGrid:not(.albumList), .imageGrid, .recentGrid, .uploadGrid { grid-template-columns: 1fr; }
   .recentGrid > button:first-child { grid-row: auto; }
 }
