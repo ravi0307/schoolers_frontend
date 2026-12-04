@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ImageOff, RotateCcw } from "lucide-react";
+import client from "../../api/client";
 import styles from "./GalleryMedia.module.css";
 
 export default function GalleryMedia({
@@ -12,10 +13,31 @@ export default function GalleryMedia({
 }) {
   const [failed, setFailed] = useState(!src);
   const [retryKey, setRetryKey] = useState(0);
+  const [displaySrc, setDisplaySrc] = useState(src || "");
 
   useEffect(() => {
+    let active = true;
+    let objectUrl = null;
     setFailed(!src);
-  }, [src]);
+    setDisplaySrc(src || "");
+    if (!src || !/^\/api\/v1\/media\/\d+\/file(?:\?|$)/.test(src)) {
+      return () => {};
+    }
+    setDisplaySrc("");
+    client.get(src.replace(/^\/api\/v1/, ""), { responseType: "blob" })
+      .then(({ data }) => {
+        if (!active) return;
+        objectUrl = URL.createObjectURL(data);
+        setDisplaySrc(objectUrl);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      });
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [src, retryKey]);
 
   const mediaClassName = [className, styles.media].filter(Boolean).join(" ");
   if (failed) {
@@ -52,7 +74,7 @@ export default function GalleryMedia({
       <video
         key={retryKey}
         className={mediaClassName}
-        src={src}
+        src={displaySrc}
         muted
         preload="metadata"
         onError={() => setFailed(true)}
@@ -69,7 +91,7 @@ export default function GalleryMedia({
     <img
       key={retryKey}
       className={mediaClassName}
-      src={src}
+      src={displaySrc}
       alt={alt || "Gallery media"}
       loading="lazy"
       onError={() => setFailed(true)}

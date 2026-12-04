@@ -4,8 +4,11 @@ import {
   CalendarDays,
   ClipboardList,
   FileText,
+  FileUp,
   Image,
+  Images,
   LayoutDashboard,
+  Folder,
   Megaphone,
   School,
   Send,
@@ -54,7 +57,18 @@ const NAV = [
   {
     section: "School",
     items: [
-      { to: "/teacher/gallery", icon: Image, label: "Gallery" },
+      {
+        label: "Resources & Gallery",
+        icon: Folder,
+        items: [
+          { to: "/teacher/resources", icon: LayoutDashboard, label: "Resources Dashboard" },
+          { to: "/teacher/resources/library", icon: Folder, label: "Resource Library" },
+          { to: "/teacher/resources/upload", icon: FileText, label: "Upload Resource" },
+          { to: "/teacher/resources/uploads", icon: FileUp, label: "My Uploads" },
+          { to: "/teacher/gallery", icon: Image, label: "School Gallery" },
+          { to: "/teacher/gallery/albums", icon: Images, label: "Gallery Albums" },
+        ],
+      },
       { to: "/teacher/report", icon: FileText, label: "My Report" },
     ],
   },

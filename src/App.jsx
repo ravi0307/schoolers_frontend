@@ -38,6 +38,7 @@ import TeacherMarks from "./pages/teacher/TeacherMarks";
 import TeacherTimetable from "./pages/teacher/TeacherTimetable";
 import TeacherBroadcast from "./pages/teacher/TeacherBroadcast";
 import TeacherGallery from "./pages/teacher/TeacherGallery";
+import TeacherResources from "./pages/teacher/TeacherResources";
 import TeacherReport from "./pages/teacher/TeacherReport";
 import TeacherCommunication from "./pages/teacher/TeacherCommunication";
 import TeacherBroadcasts from "./pages/teacher/TeacherBroadcasts";
@@ -195,6 +196,11 @@ export default function App() {
               <Route path="broadcasts" element={<TeacherBroadcasts />} />
               <Route path="communication" element={<TeacherCommunication />} />
               <Route path="gallery" element={<TeacherGallery />} />
+              <Route path="gallery/albums" element={<TeacherGallery view="albums" />} />
+              <Route path="resources" element={<TeacherResources view="dashboard" />} />
+              <Route path="resources/library" element={<TeacherResources view="library" />} />
+              <Route path="resources/upload" element={<TeacherResources view="upload" />} />
+              <Route path="resources/uploads" element={<TeacherResources view="uploads" />} />
               <Route path="report" element={<TeacherReport />} />
               <Route path="profile" element={<UserProfile />} />
               <Route path="*" element={<Navigate to="/teacher/dashboard" replace />} />
