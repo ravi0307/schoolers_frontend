@@ -178,9 +178,21 @@ export default function TeacherBroadcasts() {
   }, [resetKey]);
 
   useEffect(() => {
-    if (!broadcastParam || !allItems.length) return;
+    // Keep the drawer in sync with the ?broadcast= parameter so browser Back
+    // (which drops the parameter) also closes the drawer, and a stale id that
+    // no longer matches a broadcast does not keep a removed item open.
+    if (!broadcastParam) {
+      setSelected(null);
+      setDetailSection(null);
+      return;
+    }
+    if (!allItems.length) return;
     const item = allItems.find((broadcast) => String(broadcast.broadcast_id) === broadcastParam);
     if (item) setSelected(item);
+    else {
+      setSelected(null);
+      setDetailSection(null);
+    }
   }, [allItems, broadcastParam]);
 
   useEffect(() => {

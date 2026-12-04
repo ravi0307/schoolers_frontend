@@ -103,6 +103,7 @@ export default function TeacherNotifications() {
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [detail, setDetail] = useState(null);
   const [detailError, setDetailError] = useState(null);
+  const [detailAttempt, setDetailAttempt] = useState(0);
 
   // The endpoint caps page_size at 100, so the page reads every page once and
   // then filters locally. That keeps the Module filter and the headline counts
@@ -203,7 +204,7 @@ export default function TeacherNotifications() {
       .then((value) => { if (active) setDetail(value); })
       .catch((requestError) => { if (active) setDetailError(apiErrorMessage(requestError)); });
     return () => { active = false; };
-  }, [notificationId]);
+  }, [notificationId, detailAttempt]);
 
   useEffect(() => {
     const paramStatus = ["read", "unread"].includes(params.get("status")) ? params.get("status") : "";
@@ -290,7 +291,10 @@ export default function TeacherNotifications() {
       const updated = read
         ? await communicationApi.markTeacherNotificationRead(item.notification_id)
         : await communicationApi.markTeacherNotificationUnread(item.notification_id);
-      if (detail?.notification_id === item.notification_id) setDetail(updated);
+      // Functional update: only replace the drawer contents when the drawer
+      // still shows this notification (the selection may have changed while
+      // the request was in flight).
+      setDetail((current) => (current?.notification_id === item.notification_id ? updated : current));
       refresh();
       toast(read ? "Notification marked as read" : "Notification marked as unread");
     } catch (requestError) {
@@ -304,7 +308,9 @@ export default function TeacherNotifications() {
     setMarkingAll(true);
     try {
       await communicationApi.markAllTeacherNotificationsRead();
-      if (detail && !detail.read_at) setDetail({ ...detail, read_at: new Date().toISOString() });
+      // Functional update: mark the currently open detail read without
+      // resurrecting a stale selection captured before the request started.
+      setDetail((current) => (current && !current.read_at ? { ...current, read_at: new Date().toISOString() } : current));
       setSelectedIds(new Set());
       refresh();
       toast("All notifications marked as read");
@@ -694,6 +700,9 @@ export default function TeacherNotifications() {
             detailError ? (
               <div className={styles.detailError}>
                 <ErrorBanner message={detailError} />
+                <button className="btn secondary sm" type="button" onClick={() => setDetailAttempt((attempt) => attempt + 1)}>
+                  Retry
+                </button>
                 <button className="btn ghost sm" type="button" onClick={closeDetail}>Close</button>
               </div>
             ) : <div className={styles.state}><Spinner /></div>

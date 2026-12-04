@@ -232,10 +232,26 @@ export default function TeacherBroadcast() {
   const [publishPrompt, setPublishPrompt] = useState(false);
   const [busy, setBusy] = useState(false);
   const [validation, setValidation] = useState("");
+  const submitInFlightRef = useRef(false);
+  const previousDraftIdRef = useRef(draftId);
 
   useEffect(() => {
+    const hadDraft = Boolean(previousDraftIdRef.current);
+    previousDraftIdRef.current = draftId;
     if (!draftId) {
       setLoadingDraft(false);
+      if (hadDraft) {
+        // Returning to /teacher/broadcast (e.g. browser Back from ?edit=7)
+        // must unbind the previously loaded draft, otherwise Save Draft
+        // silently overwrites the old draft instead of creating a new one.
+        setSavedDraftId(null);
+        setLoadedDraft(false);
+        setForm(emptyForm(canSchoolBroadcast));
+        setAttachments([]);
+        setFiles([]);
+        setPublishPrompt(false);
+        setValidation("");
+      }
       return;
     }
     if (broadcastsLoading) return;
@@ -257,7 +273,7 @@ export default function TeacherBroadcast() {
     setSavedDraftId(draft.broadcast_id);
     setLoadedDraft(true);
     setLoadingDraft(false);
-  }, [broadcasts, broadcastsLoading, draftId, user]);
+  }, [broadcasts, broadcastsLoading, draftId, user, canSchoolBroadcast]);
 
   function updateForm(key, value) {
     setValidation("");
@@ -322,18 +338,22 @@ export default function TeacherBroadcast() {
   }
 
   async function saveDraft() {
+    if (submitInFlightRef.current) return;
     const message = validate();
     if (message) {
       setValidation(message);
       return;
     }
     setBusy(true);
+    submitInFlightRef.current = true;
     try {
       const id = await createDraftIfNeeded();
       if (savedDraftId) {
         await communicationApi.updateBroadcast(id, {
           title: form.title.trim(), message: sanitizeRichText(form.message), description: sanitizeRichText(form.message),
           category: form.category, priority: form.priority,
+          scope: form.scope,
+          class_id: form.scope === "class" ? Number(form.class_id) : null,
         });
       }
       await uploadPendingFiles(id);
@@ -342,11 +362,16 @@ export default function TeacherBroadcast() {
     } catch (error) {
       toast(apiErrorMessage(error));
     } finally {
+      submitInFlightRef.current = false;
       setBusy(false);
     }
   }
 
   async function publish() {
+    // A second confirmation click while publication is pending must not start
+    // another create/update; ConfirmDialog keeps its button enabled, so guard
+    // here and hold the guard through failure cleanup.
+    if (submitInFlightRef.current) return;
     const message = validate();
     if (message) {
       setValidation(message);
@@ -354,6 +379,7 @@ export default function TeacherBroadcast() {
       return;
     }
     setBusy(true);
+    submitInFlightRef.current = true;
     try {
       let id = savedDraftId;
       if (!id && !files.length) {
@@ -373,6 +399,8 @@ export default function TeacherBroadcast() {
           await communicationApi.updateBroadcast(id, {
             title: form.title.trim(), message: sanitizeRichText(form.message), description: sanitizeRichText(form.message),
             category: form.category, priority: form.priority,
+            scope: form.scope,
+            class_id: form.scope === "class" ? Number(form.class_id) : null,
           });
         }
         await uploadPendingFiles(id);
@@ -385,6 +413,7 @@ export default function TeacherBroadcast() {
       setPublishPrompt(false);
       toast(apiErrorMessage(error));
     } finally {
+      submitInFlightRef.current = false;
       setBusy(false);
     }
   }
@@ -547,9 +576,9 @@ export default function TeacherBroadcast() {
 
                 <div className={styles.permissionNote}>Your sender name is attached by the server. Only audiences authorized for your account can be selected.</div>
                 <div className={styles.composeActions}>
-                  <button className="btn secondary" type="submit" disabled={busy}><Save size={17} aria-hidden="true" /> {busy ? "Saving…" : "Save Draft"}</button>
+                  <button className="btn secondary" type="submit" disabled={busy || loadingDraft}><Save size={17} aria-hidden="true" /> {busy ? "Saving…" : "Save Draft"}</button>
                   <button className="btn secondary" type="button" onClick={() => setPreviewOpen(true)} disabled={busy}><Eye size={17} aria-hidden="true" /> Preview</button>
-                  <button className="btn primary" type="button" disabled={busy} onClick={() => { const error = validate(); if (error) setValidation(error); else setPublishPrompt(true); }}>
+                  <button className="btn primary" type="button" disabled={busy || loadingDraft} onClick={() => { const error = validate(); if (error) setValidation(error); else setPublishPrompt(true); }}>
                     <Send size={17} aria-hidden="true" /> Publish / Send
                   </button>
                 </div>
