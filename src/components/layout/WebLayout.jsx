@@ -301,10 +301,12 @@ export default function WebLayout({
   // Their active state is query-aware only, and that same result must drive
   // both the styling and aria-current so screen readers announce one link.
   function tabLinkActive(item) {
-    const query = item.to.split("?")[1];
-    return Boolean(query)
-      && location.search.includes(query)
-      && (!item.exactSearch || location.search === `?${query}`);
+    const [path, query] = item.to.split("?");
+    if (!query) return false;
+    if (!item.exactSearch) return location.pathname === path && location.search.includes(query);
+    const requested = new URLSearchParams(location.search).get("tab");
+    const activeTab = ["sent", "drafts", "received"].includes(requested) ? requested : "sent";
+    return location.pathname === path && activeTab === new URLSearchParams(query).get("tab");
   }
 
   function renderLink(item, { child = false } = {}) {

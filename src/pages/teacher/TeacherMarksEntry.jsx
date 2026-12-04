@@ -276,7 +276,7 @@ export default function TeacherMarksEntry() {
   }
 
   function clearDirty(studentId, revision) {
-    if (revision != null && revisionsRef.current[studentId] !== revision) return;
+    if (revisionsRef.current[studentId] !== revision) return;
     delete dirtyRef.current[studentId];
     setDirtyIds({ ...dirtyRef.current });
   }

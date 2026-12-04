@@ -395,7 +395,7 @@ export default function TeacherMarks() {
         <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
           <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />
           {friendlyApiMessage(marksError) && (
-            <button type="button" className="btn ghost sm" onClick={() => refetchMarks()}>
+            <button type="button" className="btn ghost sm" onClick={() => refetchMarks().catch(() => {})}>
               Retry marks
             </button>
           )}

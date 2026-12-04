@@ -204,8 +204,14 @@ export default function TeacherNotifications() {
     }
     let active = true;
     setDetailError(null);
+    const mutationSeqAtStart = readMutationSeqRef.current.get(notificationId) || 0;
     communicationApi.teacherNotificationDetail(notificationId)
-      .then((value) => { if (active) setDetail(value); })
+      .then((value) => {
+        if (!active) return;
+        // Skip if a mutation (e.g., read/unread) succeeded while we were loading
+        if ((readMutationSeqRef.current.get(notificationId) || 0) !== mutationSeqAtStart) return;
+        setDetail(value);
+      })
       .catch((requestError) => { if (active) setDetailError(apiErrorMessage(requestError)); });
     return () => { active = false; };
   }, [notificationId, detailAttempt]);
