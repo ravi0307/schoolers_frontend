@@ -407,7 +407,7 @@ test("parent pages keep per-child selection in every layout", () => {
   assert.match(shell, /selectedChildId/);
 });
 
-test("admin broadcast history uses direction tabs while teacher history keeps its two columns", () => {
+test("admin broadcast history uses direction tabs and teacher history separates sent, drafts and received", () => {
   assertContains("src/pages/admin/AdminBroadcast.jsx", [
     /Posted by Me \/ School/,
     /Received Broadcasts/,
@@ -420,32 +420,24 @@ test("admin broadcast history uses direction tabs while teacher history keeps it
     /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
     /@media \(max-width: 48rem\)/,
   ]);
-  for (const file of ["src/pages/teacher/TeacherBroadcast.jsx"]) {
-    assertContains(file, [
-      /Posted \(Outgoing\)/,
-      /Received \(Incoming\)/,
-      /postedPager\.pageItems\.map\(\(item\) => renderBroadcastRow\(item, true\)\)/,
-      /receivedPager\.pageItems\.map\(\(item\) => renderBroadcastRow\(item, false\)\)/,
-      // Ownership is decided by the author's user id in the shared helper, not
-      // by comparing the sender's display name against the signed-in user's.
-      /splitBroadcastsByAuthor\(filteredBroadcasts, user\)/,
-      /\{(?:editable|canManage) &&/,
-    ]);
-    // The name comparison that put every message in Received is gone, and with
-    // it the local sender-name helper it needed.
-    const text = source(file);
-    assert.doesNotMatch(text, /senderNameOf\(item\) === myName/,
-      `${file} still decides ownership by display name`);
-    assert.doesNotMatch(text, /senderNameForUser/);
-  }
+  assertContains("src/pages/teacher/TeacherBroadcasts.jsx", [
+    /const activeTab/,
+    /receivedItems/,
+    /activeTab === "received"/,
+    /publication_status === "draft"/,
+    /isOwnBroadcast\(item, user\)/,
+    /Continue editing/,
+    /<SideDrawer/,
+    /PAGE_SIZE = 10/,
+  ]);
+  const history = source("src/pages/teacher/TeacherBroadcasts.jsx");
+  assert.doesNotMatch(history, /senderNameOf\(item\) === myName/);
+  assert.doesNotMatch(history, /senderNameForUser/);
   assertContains("src/pages/admin/AdminBroadcast.module.css", [
-    /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
     /@media \(max-width: 48rem\)/,
   ]);
-  assertContains("src/pages/teacher/TeacherBroadcast.module.css", [
-    /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/,
-    /@media \(max-width: 48rem\)/,
-  ]);
+  assertContains("src/pages/teacher/TeacherBroadcasts.module.css", [/@media \(max-width: 46rem\)/]);
 });
 
 test("parent home renders school announcements from the parent feed", () => {
@@ -684,7 +676,7 @@ test("teacher marks entry gates submission, corrections, and import commits", ()
     /marksApi\.previewImport\(currentSessionId, currentFile\)/,
     /const previewValid = Boolean\(preview\?\.batch_id\) && previewInvalid === 0/,
     // The extra guard disables import commits while Review Marks is saving drafts.
-    /disabled=\{!previewValid \|\| committing(?: \|\| reviewing)?\}/,
+    /disabled=\{!previewValid \|\| committing \|\| reviewing \|\| submittingPrep\}/,
     /marksApi\.commitImport\(preview\.batch_id\)/,
   ]);
   const entry = source("src/pages/teacher/TeacherMarksEntry.jsx");
@@ -863,7 +855,7 @@ test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", (
   assertContains("src/components/layout/TeacherShell.jsx", [
     /to: "\/teacher\/broadcast"/,
     /icon:\s*Megaphone/,
-    /label: "Broadcast"/,
+    /label: "Sent Broadcasts"/,
   ]);
   assertContains("src/App.jsx", [/import TeacherBroadcast from/, /path="broadcast" element=\{<TeacherBroadcast \/>\}/]);
   assertContains("src/pages/teacher/TeacherBroadcast.jsx", [
@@ -872,9 +864,11 @@ test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", (
     /communicationApi\.listBroadcasts\(\)/,
     /RichTextEditor/,
     /useTeacherContext\(\)/,
-    /classIds\.includes/,
-    /\(myClasses \|\| \[\]\)\.map/,
-    /myClasses\.some/,
+    /classIds\.some\(/,
+    /classes\.map/,
+    /communicationApi\.uploadBroadcastAttachment/,
+    /publication_status: "draft"/,
+    /ConfirmDialog/,
   ]);
   const dashboard = source("src/pages/teacher/TeacherDashboard.jsx");
   assert.doesNotMatch(dashboard, /BroadcastFeed|Announcements/);
@@ -902,7 +896,7 @@ test("pagination caps every list at 25 records per page", () => {
     "src/pages/master/MasterSchoolDetail.jsx",
     "src/pages/teacher/TeacherAttendance.jsx",
     "src/pages/teacher/TeacherMarks.jsx",
-    "src/pages/teacher/TeacherBroadcast.jsx",
+    "src/pages/teacher/TeacherBroadcasts.jsx",
     "src/pages/parent/ParentAttendance.jsx",
     "src/pages/parent/ParentMarks.jsx",
     "src/pages/parent/ParentLeave.jsx",
@@ -913,6 +907,10 @@ test("pagination caps every list at 25 records per page", () => {
   for (const file of paginatedPages) {
     // The marketplace is server-paged so records beyond the first page are
     // reachable; other lists still use the in-memory hook.
+    if (file === "src/pages/teacher/TeacherBroadcasts.jsx") {
+      assertContains(file, [/PAGE_SIZE = 10/, /pageItems\.map\(/, /<Pagination/]);
+      continue;
+    }
     const hook = file === "src/pages/parent/ParentBarter.jsx"
       ? /useServerPagination\(/
       : /usePagination\(/;

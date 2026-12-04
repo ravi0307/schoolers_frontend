@@ -4,6 +4,26 @@ export const createBroadcast = (data) => client.post("/broadcasts", data).then((
 export const listBroadcasts = (params) => client.get("/broadcasts", { params }).then((r) => r.data);
 export const updateBroadcast = (id, data) => client.patch(`/broadcasts/${id}`, data).then((r) => r.data);
 export const deleteBroadcast = (id) => client.delete(`/broadcasts/${id}`).then((r) => r.data);
+export const uploadBroadcastAttachment = (id, file) => {
+  const body = new FormData();
+  body.append("file", file);
+  return client.post(`/broadcasts/${id}/attachments`, body).then((r) => r.data);
+};
+export const downloadBroadcastAttachment = async (broadcastId, attachmentId, filename) => {
+  const response = await client.get(
+    `/broadcasts/${broadcastId}/attachments/${attachmentId}`,
+    { responseType: "blob" },
+  );
+  const blob = response.data instanceof Blob ? response.data : new Blob([response.data]);
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = filename || `attachment-${attachmentId}`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 0);
+};
 
 export const createMedia = (data) => client.post("/media", data).then((r) => r.data);
 export const listMedia = (params) => client.get("/media", { params }).then((r) => r.data);

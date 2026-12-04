@@ -118,6 +118,18 @@
   background: var(--color-neutral-0);
 }
 
+/* The portal shell tints `.btn.ghost` for dark backgrounds. Inside this light
+   drawer they must use the normal ink palette or they render invisibly. */
+:global(.web-content) .panel :global(.btn.ghost) {
+  border-color: var(--line);
+  background: transparent;
+  color: var(--ink);
+}
+
+:global(.web-content) .panel :global(.btn.ghost):hover {
+  background: var(--paper);
+}
+
 @media (max-width: 64rem) {
   .panel {
     width: 64vw;

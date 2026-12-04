@@ -207,6 +207,8 @@
   border-radius: var(--radius-md); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
 }
 .btn.primary { background: var(--chalk-green); color: var(--paper-light); }
+.btn.secondary { background: var(--color-neutral-0); border: 1.5px solid var(--line); color: var(--ink); }
+.btn.secondary:hover:not(:disabled) { background: var(--paper); }
 .btn.gold { background: var(--pencil-yellow); color: var(--chalk-green-dark); }
 .btn.ghost { background: transparent; border: 1.5px solid var(--line); color: var(--ink); }
 .btn.danger { border: 1.5px solid var(--red-pen); color: var(--red-pen); background: transparent; }

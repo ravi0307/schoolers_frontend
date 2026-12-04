@@ -15,6 +15,24 @@ import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 
 const SESSION_STATUSES = ["present", "absent", "missing", "exempt"];
 
+const MARKS_TIMEOUT_MS = 20000;
+
+// The marks API client has no cancellation, so a stalled request would keep
+// the term grid hidden behind an indefinite spinner. Bound the wait with a
+// timer: a stalled request becomes a visible, retryable error instead.
+function withTimeout(promise, ms = MARKS_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("Loading marks timed out. Check your connection and try again.")),
+      ms,
+    );
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 export default function TeacherMarks() {
   const { user } = useAuth();
   const { load, classIds, selectedClassId, setSelectedClassId, subjectsForSelectedClass, loading: loadLoading } =
@@ -57,8 +75,10 @@ export default function TeacherMarks() {
     [periods]
   );
 
-  const { data: marks, error: marksError, refetch: refetchMarks } = useApi(
-    () => (selectedClassId && term ? marksApi.classMarks(selectedClassId, term) : Promise.resolve([])),
+  const { data: marks, loading: marksLoading, error: marksError, refetch: refetchMarks } = useApi(
+    () => (selectedClassId && term
+      ? withTimeout(marksApi.classMarks(selectedClassId, term))
+      : Promise.resolve([])),
     [selectedClassId, term],
     { clearOnChange: true, clearOnError: true }
   );
@@ -166,9 +186,9 @@ export default function TeacherMarks() {
   );
 
   async function refetchCatalog() {
-    if (subjectsError) refetchSubjects();
-    if (yearsError) refetchYears();
-    if (periodsError) refetchPeriods();
+    if (subjectsError) refetchSubjects().catch(() => {});
+    if (yearsError) refetchYears().catch(() => {});
+    if (periodsError) refetchPeriods().catch(() => {});
   }
 
   async function saveSessionCell(studentId) {
@@ -370,9 +390,18 @@ export default function TeacherMarks() {
         <ErrorBanner message="Select an academic period to view legacy term marks." />
       )}
 
-      {mode === "term" && loading && <Spinner />}
-      {mode === "term" && <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />}
-      {mode === "term" && !loading && !error && !marksError && (
+      {mode === "term" && (loading || marksLoading) && !marksError && !error && <Spinner />}
+      {mode === "term" && (friendlyApiMessage(error) || friendlyApiMessage(marksError)) && (
+        <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+          <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />
+          {friendlyApiMessage(marksError) && (
+            <button type="button" className="btn ghost sm" onClick={() => refetchMarks().catch(() => {})}>
+              Retry marks
+            </button>
+          )}
+        </div>
+      )}
+      {mode === "term" && !loading && !marksLoading && !error && !marksError && (
         <div className="card white table-scroll">
           <table className="data-table">
             <thead>

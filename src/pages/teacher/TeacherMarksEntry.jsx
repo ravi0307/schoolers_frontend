@@ -128,6 +128,7 @@ export default function TeacherMarksEntry() {
   const [pageSize, setPageSize] = useState(10);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewing, setReviewing] = useState(false);
+  const [submittingPrep, setSubmittingPrep] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const entryInputRefs = useRef({});
   const pendingFocusRef = useRef(null);
@@ -153,10 +154,11 @@ export default function TeacherMarksEntry() {
     loading: rosterLoading,
     error: rosterError,
     refetch: refetchRoster,
+    setData: setRoster,
   } = useApi(
     () => (sessionId ? marksApi.sessionRoster(sessionId) : Promise.resolve(null)),
     [sessionId],
-    { clearOnChange: true, clearOnError: true }
+    { clearOnChange: false, clearOnError: true }
   );
 
   const sessionRow = useMemo(
@@ -239,7 +241,8 @@ export default function TeacherMarksEntry() {
     setPreview(null);
     setImportFile(null);
     setCorrectionRow(null);
-  }, [sessionId]);
+    setRoster(null);
+  }, [sessionId, setRoster]);
 
   useEffect(() => {
     if (roster == null) return;
@@ -258,14 +261,22 @@ export default function TeacherMarksEntry() {
     });
   }, [roster, gradeMode]);
 
+  const [revisions, setRevisions] = useState({});
+  const revisionsRef = useRef({});
+
   function markDirty(studentId, patch) {
+    const rev = (revisionsRef.current[studentId] || 0) + 1;
+    revisionsRef.current[studentId] = rev;
+    setRevisions((prev) => ({ ...prev, [studentId]: rev }));
+
     const key = dirtyRef.current[studentId] ? drafts[studentId] || {} : {};
     dirtyRef.current[studentId] = true;
     setDrafts((previous) => ({ ...previous, [studentId]: { ...key, ...previous[studentId], ...patch } }));
     setDirtyIds({ ...dirtyRef.current });
   }
 
-  function clearDirty(studentId) {
+  function clearDirty(studentId, revision) {
+    if (revisionsRef.current[studentId] !== revision) return;
     delete dirtyRef.current[studentId];
     setDirtyIds({ ...dirtyRef.current });
   }
@@ -341,6 +352,7 @@ export default function TeacherMarksEntry() {
     // Synchronously mark this row as saving to prevent duplicate concurrent saves
     savingIdsRef.current[row.student_id] = true;
     setSavingIds((previous) => ({ ...previous, [row.student_id]: true }));
+    const savedRevision = revisionsRef.current[row.student_id];
     try {
       if (row.mark_id != null) {
         await marksApi.updateSessionMark(row.mark_id, validated);
@@ -352,7 +364,7 @@ export default function TeacherMarksEntry() {
           ...validated,
         });
       }
-      clearDirty(row.student_id);
+      clearDirty(row.student_id, savedRevision);
       if (!quiet) toast("Draft saved");
       await refetchRoster();
       return true;
@@ -373,16 +385,90 @@ export default function TeacherMarksEntry() {
     if (!canEdit || !dirtyCount || savingAll) return;
     setSavingAll(true);
     try {
+      // Capture draft snapshots at the start to prevent race conditions
+      // with roster refetches that would reset drafts mid-save
+      const savedSnapshots = {};
       for (const row of allStudents) {
         if (!dirtyRef.current[row.student_id]) continue;
-        const saved = await saveRow(row, true);
-        if (!saved) {
+        savedSnapshots[row.student_id] = {
+          draft: drafts[row.student_id] || { status: "present", value: "" },
+          revision: revisionsRef.current[row.student_id],
+        };
+      }
+      let savedAny = false;
+      const writeRow = async (row) => {
+        const snapshot = savedSnapshots[row.student_id];
+        const draft = snapshot.draft;
+        const savedRevision = snapshot.revision;
+        const validated = validateEntry(row, draft);
+        if (validated.error) {
           toast("Fix the highlighted draft before saving all rows");
-          return;
+          return false;
+        }
+        savingIdsRef.current[row.student_id] = true;
+        setSavingIds((previous) => ({ ...previous, [row.student_id]: true }));
+        try {
+          if (row.mark_id != null) {
+            await marksApi.updateSessionMark(row.mark_id, validated);
+          } else {
+            await marksApi.createSessionMark({
+              session_id: idOf(sessionId),
+              student_id: idOf(row.student_id),
+              subject_id: idOf(row.subject_id ?? roster?.subject_id ?? sessionRow?.subject_id),
+              ...validated,
+            });
+          }
+          clearDirty(row.student_id, savedRevision);
+          savedAny = true;
+          return true;
+        } catch (error) {
+          toast(apiErrorMessage(error));
+          return false;
+        } finally {
+          delete savingIdsRef.current[row.student_id];
+          setSavingIds((previous) => {
+            const next = { ...previous };
+            delete next[row.student_id];
+            return next;
+          });
+        }
+      };
+      // The bulk path honors the same per-row exclusion as saveRow: never a
+      // second concurrent write for a student that already has one in flight.
+      const busyRows = [];
+      let aborted = false;
+      for (const row of allStudents) {
+        if (!dirtyRef.current[row.student_id]) continue;
+        if (savingIdsRef.current[row.student_id]) {
+          busyRows.push(row);
+          continue;
+        }
+        if (!(await writeRow(row))) {
+          aborted = true;
+          break;
         }
       }
-      toast("All drafts saved");
-      refetchExams();
+      // Rows skipped above had an inline save in flight. That save has
+      // settled by now: the row is either clean (already saved) or still
+      // dirty and safe to write once its saving marker is gone.
+      for (const row of busyRows) {
+        if (aborted) break;
+        if (!dirtyRef.current[row.student_id]) continue;
+        if (savingIdsRef.current[row.student_id]) continue;
+        if (!(await writeRow(row))) break;
+      }
+      const stillSaving = busyRows.some(
+        (row) => dirtyRef.current[row.student_id] && savingIdsRef.current[row.student_id],
+      );
+      if (stillSaving) toast("Some rows were still saving — try again in a moment");
+      if (savedAny) {
+        // Created marks leave mark_id null until the roster refreshes, and
+        // counters/results stay stale. Refresh even after a partial failure;
+        // the reconciliation preserves drafts that remain dirty.
+        await refetchRoster();
+        refetchExams();
+        if (!aborted && !stillSaving) toast("All drafts saved");
+      }
     } finally {
       setSavingAll(false);
     }
@@ -407,25 +493,30 @@ export default function TeacherMarksEntry() {
   }
 
   async function requestSubmit() {
-    if (!canEdit || submitting || savingAll) return;
-    if (dirtyCount) {
-      for (const row of allStudents) {
-        if (!dirtyRef.current[row.student_id]) continue;
-        const saved = await saveRow(row, true);
-        if (!saved) {
-          toast("Save or correct every edited row before submitting");
-          return;
+    if (!canEdit || submitting || savingAll || submittingPrep) return;
+    setSubmittingPrep(true);
+    try {
+      if (dirtyCount) {
+        for (const row of allStudents) {
+          if (!dirtyRef.current[row.student_id]) continue;
+          const saved = await saveRow(row, true);
+          if (!saved) {
+            toast("Save or correct every edited row before submitting");
+            return;
+          }
         }
+        await refetchExams();
       }
-      await refetchExams();
+      const updatedRoster = await refetchRoster();
+      const updatedMissing = (updatedRoster?.students || []).filter((row) => String(row.status ?? row.assessment_status ?? "").toLowerCase() === "missing");
+      if (updatedMissing.length || Number(updatedRoster?.summary?.missing) > 0) {
+        setSubmitPrompt(true);
+        return;
+      }
+      await submitSession();
+    } finally {
+      setSubmittingPrep(false);
     }
-    const updatedRoster = await refetchRoster();
-    const updatedMissing = (updatedRoster?.students || []).filter((row) => String(row.status ?? row.assessment_status ?? "").toLowerCase() === "missing");
-    if (updatedMissing.length || Number(updatedRoster?.summary?.missing) > 0) {
-      setSubmitPrompt(true);
-      return;
-    }
-    await submitSession();
   }
 
   // Review must describe exactly what Submit would send. Commit any pending
@@ -701,7 +792,7 @@ export default function TeacherMarksEntry() {
                             aria-label={`Grade for ${row.name}`}
                             list={gradeOptions.length ? "marks-grade-options" : undefined}
                             value={draft.value}
-                            disabled={reviewing}
+                            disabled={reviewing || submittingPrep || savingAll}
                             ref={(node) => { entryInputRefs.current[row.student_id] = node; }}
                             onKeyDown={(event) => handleEntryKey(event, row)}
                             onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
@@ -714,7 +805,7 @@ export default function TeacherMarksEntry() {
                             max={row.max_marks ?? roster?.max_marks ?? undefined}
                             aria-label={`Score for ${row.name}`}
                             value={draft.value}
-                            disabled={reviewing}
+                            disabled={reviewing || submittingPrep || savingAll}
                             ref={(node) => { entryInputRefs.current[row.student_id] = node; }}
                             onKeyDown={(event) => handleEntryKey(event, row)}
                             onChange={(event) => markDirty(row.student_id, { value: event.target.value })}
@@ -745,7 +836,7 @@ export default function TeacherMarksEntry() {
                           className={styles.statusSelect}
                           aria-label={`Assessment status for ${row.name}`}
                           value={draft.status}
-                          disabled={reviewing}
+                          disabled={reviewing || submittingPrep || savingAll}
                           onChange={(event) => markDirty(row.student_id, { status: event.target.value })}
                         >
                           {assessmentStatuses.map((status) => (
@@ -763,7 +854,7 @@ export default function TeacherMarksEntry() {
                           <button
                             type="button"
                             className={styles.inlineSave}
-                            disabled={reviewing}
+                            disabled={reviewing || submittingPrep || savingAll}
                             onClick={() => openCorrection(row)}
                           >
                             Request correction
@@ -902,7 +993,7 @@ export default function TeacherMarksEntry() {
               className={styles.fileInput}
               type="file"
               accept=".csv,text/csv"
-              disabled={reviewing}
+              disabled={reviewing || submittingPrep || savingAll}
               onChange={(event) => {
                 setImportFile(event.target.files?.[0] || null);
                 setPreview(null);
@@ -916,7 +1007,7 @@ export default function TeacherMarksEntry() {
             <button
               type="button"
               className="btn primary sm"
-              disabled={!previewValid || committing || reviewing}
+              disabled={!previewValid || committing || reviewing || submittingPrep}
               onClick={commitPreview}
             >
               {committing ? "Committing…" : "Commit valid rows"}

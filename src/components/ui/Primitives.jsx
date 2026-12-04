@@ -57,8 +57,7 @@ export function ErrorBanner({ message }) {
 
 export function Empty({ icon, title, description, children }) {
   return (
-    <EmptyState>
-      {icon && <div className="empty-icon" aria-hidden="true">{icon}</div>}
+    <EmptyState icon={icon ? <span aria-hidden="true">{icon}</span> : undefined}>
       {title && <h3 className="empty-title">{title}</h3>}
       {description && <p className="empty-description">{description}</p>}
       {children}
