@@ -54,20 +54,23 @@ export default function GalleryMedia({
     }
     setDisplaySrc("");
     if (!visible) return;
-    let active = true;
     let objectUrl = null;
-    client.get(src.replace(/^\/api\/v1/, ""), { responseType: "blob" })
+    // Aborting on cleanup stops an obsolete download instead of letting it
+    // finish in the background after the src changes or the tile unmounts.
+    const controller = new AbortController();
+    client.get(src.replace(/^\/api\/v1/, ""), { responseType: "blob", signal: controller.signal })
       .then(({ data }) => {
-        if (!active) return;
         objectUrl = URL.createObjectURL(data);
         setDisplaySrc(objectUrl);
       })
-      .catch(() => {
-        if (active) setFailed(true);
+      .catch((err) => {
+        // Aborted requests resolve through here; they are not failures.
+        if (err && (err.name === "CanceledError" || err.name === "AbortError" || err.code === "ERR_CANCELED")) return;
+        setFailed(true);
       });
-    // Cancelling also revokes the object URL as soon as this src is replaced.
+    // Cleanup revokes the object URL as soon as this src is replaced.
     return () => {
-      active = false;
+      controller.abort();
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [src, retryKey, visible]);

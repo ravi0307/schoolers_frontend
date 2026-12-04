@@ -85,11 +85,11 @@ function withinDate(value, filter) {
   return true;
 }
 
-/** Page through every server page (bounded) so client-side filters and
- * pagination always see the full result set, not just the first 100. */
+/** Page through every server page so client-side filters and pagination
+ * always see the complete result set, not just the first 100 items. */
 async function fetchAllPages(fetcher) {
   const first = await fetcher(1);
-  const totalPages = Math.min(first?.total_pages || 1, 10);
+  const totalPages = first?.total_pages || 1;
   if (totalPages <= 1) return first;
   const rest = await Promise.all(
     Array.from({ length: totalPages - 1 }, (_, index) => fetcher(index + 2))
@@ -103,9 +103,13 @@ async function fetchAllPages(fetcher) {
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /** Modal keyboard lifecycle: move focus in on open, trap Tab, close on
- * Escape, and restore focus to the trigger on close. */
+ * Escape, and restore focus to the trigger on close. The lifecycle binds
+ * once at mount; parent rerenders (new inline onClose callbacks) must not
+ * re-run it and yank focus back to the first control. */
 function useOverlayFocus(onClose) {
   const containerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     const container = containerRef.current;
@@ -116,7 +120,7 @@ function useOverlayFocus(onClose) {
     function handleKeyDown(event) {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (event.key !== "Tab") return;
@@ -137,7 +141,7 @@ function useOverlayFocus(onClose) {
       container.removeEventListener("keydown", handleKeyDown);
       if (previouslyFocused && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return containerRef;
 }
@@ -358,8 +362,7 @@ export default function TeacherGallery({ view = "gallery" }) {
   const albumPage = filteredAlbums.slice(albumStart, albumStart + pageSize);
   const recentImages = images.filter((item) => item.media_kind === "image").slice(0, 8);
   const visibleImages = useMemo(() => {
-    let list = images.filter((item) => item.media_kind !== "video"
-      && (!albumFilter || String(item.album_id) === albumFilter)
+    let list = images.filter((item) => (!albumFilter || String(item.album_id) === albumFilter)
       && withinDate(item.created_at, dateFilter));
     list = [...list].sort((a, b) => sort === "oldest"
       ? new Date(a.created_at || 0) - new Date(b.created_at || 0)
@@ -458,7 +461,7 @@ export default function TeacherGallery({ view = "gallery" }) {
 
   const mediaCard = (media) => (
     <button key={media.media_id} type="button" className={styles.imageCard} onClick={() => setSelected({ kind: "media", media })}>
-      <span className={styles.imageThumb}><GalleryMedia src={resolveMediaUrl(media.preview_url || media.file_url)} alt={media.title} /></span>
+      <span className={styles.imageThumb}><GalleryMedia src={resolveMediaUrl(media.preview_url || media.file_url)} alt={media.title} kind={media.media_kind} /></span>
       <span><b>{media.title}</b><small>{albumById.get(Number(media.album_id))?.title || "School Gallery"} · {dateText(media.created_at)}</small></span>
     </button>
   );
@@ -470,12 +473,16 @@ export default function TeacherGallery({ view = "gallery" }) {
       <nav className={styles.tabs} aria-label="Gallery sections">
         <button type="button" className={tab === "albums" ? styles.active : ""} onClick={() => setTab("albums")}><Images /> Albums</button>
         <button type="button" className={tab === "upload" ? styles.active : ""} onClick={() => setTab("upload")}><UploadCloud /> Upload Images</button>
-        <button type="button" className={tab === "mine" ? styles.active : ""} onClick={() => { setTab("mine"); setMineOnly(true); }}><UsersRound /> My Uploads</button>
+        <button type="button" className={tab === "mine" ? styles.active : ""} onClick={() => { setTab("mine"); setMineOnly(true); setAlbumFilter(""); }}><UsersRound /> My Uploads</button>
       </nav>
       <div className={styles.albumWorkspace}>
         {tab === "mine" ? <section className={styles.galleryPanel}>
-          <div className={styles.albumTableHead}><h2>My Gallery Uploads ({visibleImages.length})</h2><button className={styles.primaryButton} type="button" onClick={() => setCreateOpen(true)}><Plus /> Create Album</button></div>
-          {(albumsRequest.loading || mediaRequest.loading) ? <Spinner label="Loading uploads…" /> : mediaRequest.error ? <ErrorBanner message={mediaRequest.error} /> : visibleImages.length ? <div className={styles.imageGrid}>{visibleImages.map(mediaCard)}</div> : <Empty icon={<Image />} title="No uploads yet" description="Photos you upload to the gallery will appear here." />}
+          <div className={styles.albumTableHead}>
+            <h2>My Gallery Uploads ({visibleImages.length})</h2>
+            <label className={styles.searchBox}><Search /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search uploads..." /></label>
+            <button className={styles.primaryButton} type="button" onClick={() => setCreateOpen(true)}><Plus /> Create Album</button>
+          </div>
+          {(albumsRequest.loading || mediaRequest.loading) ? <Spinner label="Loading uploads…" /> : mediaRequest.error ? <ErrorBanner message={mediaRequest.error} /> : visibleImages.length ? <div className={styles.imageGrid}>{visibleImages.map(mediaCard)}</div> : <Empty icon={<Image />} title="No uploads found" description={search ? `No uploads match “${search}”.` : "Photos and videos you upload to the gallery will appear here."} />}
         </section> : <section className={styles.galleryPanel}>
           <div className={styles.albumTableHead}><h2>Gallery Albums ({filteredAlbums.length})</h2><button className={styles.primaryButton} type="button" onClick={() => setCreateOpen(true)}><Plus /> Create Album</button></div>
           <div className={styles.albumTableControls}>
@@ -530,8 +537,8 @@ export default function TeacherGallery({ view = "gallery" }) {
             <label>Album <em>*</em><select required value={uploadAlbumId} onChange={(event) => setUploadAlbumId(event.target.value)}><option value="">Select album</option>{ownedAlbums.map((album) => <option key={album.album_id} value={album.album_id}>{album.title}</option>)}</select></label>
             <label>Category<select value={uploadCategoryId} onChange={(event) => setUploadCategoryId(event.target.value)}><option value="">Select category</option>{categories.map((item) => <option key={item.category_id} value={item.category_id}>{item.name}</option>)}</select></label>
           </div>
-          <label>Image Title <em>*</em><input value={imageTitle} maxLength={150} onChange={(event) => setImageTitle(event.target.value)} placeholder="Finals – 100m Race" required /></label>
-          <label>Description<textarea value={imageDescription} maxLength={500} rows="3" onChange={(event) => setImageDescription(event.target.value)} placeholder="Students competing in the 100m finals during the Annual Sports Day." /></label>
+          <label>Image Title <em>*</em><input value={imageTitle} maxLength={150} disabled={uploading} onChange={(event) => setImageTitle(event.target.value)} placeholder="Finals – 100m Race" required /></label>
+          <label>Description<textarea value={imageDescription} maxLength={500} rows="3" disabled={uploading} onChange={(event) => setImageDescription(event.target.value)} placeholder="Students competing in the 100m finals during the Annual Sports Day." /></label>
           <div className={styles.uploadGrid}>
             <label>Event Date<input type="date" value={uploadEventDate} onChange={(event) => setUploadEventDate(event.target.value)} /></label>
             <label>Class / Section<select value={uploadClassId} onChange={(event) => setUploadClassId(event.target.value)}><option value="">All Classes</option>{classes.map((item) => <option key={item.class_id || item.id} value={item.class_id || item.id}>{item.name || item.class_name}</option>)}</select></label>
@@ -553,7 +560,7 @@ export default function TeacherGallery({ view = "gallery" }) {
             <input type="file" accept="image/jpeg,image/png,image/gif,image/webp" multiple disabled={uploading} onChange={(event) => chooseFiles(event.target.files)} />
             <UploadCloud /><b>Drag and drop images here<br />or <u>click to browse</u></b><small>Supported: JPG, JPEG, PNG · Max size: 5 MB per image</small>
           </label>
-          {filePreviews.length > 0 && <div className={styles.uploadThumbs}>{filePreviews.map((url, index) => <span key={`${url}-${index}`}><img src={url} alt="" /><button type="button" aria-label={`Remove ${files[index]?.name || "image"}`} onClick={() => setFiles(files.filter((entry) => entry !== files[index]))}><X /></button></span>)}</div>}
+          {filePreviews.length > 0 && <div className={styles.uploadThumbs}>{filePreviews.map((url, index) => <span key={`${url}-${index}`}><img src={url} alt="" /><button type="button" disabled={uploading} aria-label={`Remove ${files[index]?.name || "image"}`} onClick={() => setFiles(files.filter((entry) => entry !== files[index]))}><X /></button></span>)}</div>}
           {uploadError && <ErrorBanner message={uploadError} />}
           {uploading && <div className={styles.uploadProgress}><span>Uploading {files.length} image{files.length === 1 ? "" : "s"}... <b>{uploadProgress}%</b></span><div><i style={{ width: `${uploadProgress}%` }} /></div></div>}
           <footer><button className={styles.secondaryButton} type="button" onClick={resetUpload} disabled={uploading}>Cancel</button><button className={styles.primaryButton} disabled={uploading}>{uploading ? <><LoaderCircle className={styles.spin} /> Uploading…</> : <><UploadCloud /> Upload Images</>}</button></footer>
