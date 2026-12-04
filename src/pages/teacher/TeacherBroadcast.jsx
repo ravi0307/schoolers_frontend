@@ -326,15 +326,17 @@ export default function TeacherBroadcast() {
     return created.broadcast_id;
   }
 
-  async function uploadPendingFiles(broadcastId) {
+  // Runs inside the caller's operation token: the token is owned by
+  // saveDraft/publish and is never replaced here, so a superseded
+  // composition can neither attach uploads to the new composition nor
+  // suppress the caller's error reporting.
+  async function uploadPendingFiles(broadcastId, operationId) {
     if (!files.length) return [];
-    const uploadId = Date.now(); // Unique ID for this upload batch
-    activeBroadcastIdRef.current = uploadId;
     const uploaded = [];
     for (const file of [...files]) {
-      if (activeBroadcastIdRef.current !== uploadId) return uploaded;
+      if (activeBroadcastIdRef.current !== operationId) return uploaded;
       const attachment = await communicationApi.uploadBroadcastAttachment(broadcastId, file);
-      if (activeBroadcastIdRef.current !== uploadId) return uploaded;
+      if (activeBroadcastIdRef.current !== operationId) return uploaded;
       uploaded.push(attachment);
       setAttachments((current) => [...current, attachment]);
       setFiles((current) => current.filter((candidate) => candidate !== file));
@@ -365,7 +367,7 @@ export default function TeacherBroadcast() {
         });
         if (activeBroadcastIdRef.current !== operationId) return;
       }
-      await uploadPendingFiles(id);
+      await uploadPendingFiles(id, operationId);
       if (activeBroadcastIdRef.current !== operationId) return;
       setLoadedDraft(true);
       toast("Draft saved");
@@ -420,7 +422,7 @@ export default function TeacherBroadcast() {
           });
           if (activeBroadcastIdRef.current !== operationId) return;
         }
-        await uploadPendingFiles(id);
+        await uploadPendingFiles(id, operationId);
         if (activeBroadcastIdRef.current !== operationId) return;
         await communicationApi.updateBroadcast(id, { publication_status: "published" });
         if (activeBroadcastIdRef.current !== operationId) return;

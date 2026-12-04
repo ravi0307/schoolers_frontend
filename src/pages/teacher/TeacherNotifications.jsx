@@ -104,6 +104,10 @@ export default function TeacherNotifications() {
   const [detail, setDetail] = useState(null);
   const [detailError, setDetailError] = useState(null);
   const [detailAttempt, setDetailAttempt] = useState(0);
+  // Per-notification sequence of individual read/unread mutations. Bulk-read
+  // completion must not patch the drawer over a newer individual mutation
+  // (e.g. a successful "mark unread" that raced the bulk request).
+  const readMutationSeqRef = useRef(new Map());
 
   // The endpoint caps page_size at 100, so the page reads every page once and
   // then filters locally. That keeps the Module filter and the headline counts
@@ -291,6 +295,12 @@ export default function TeacherNotifications() {
       const updated = read
         ? await communicationApi.markTeacherNotificationRead(item.notification_id)
         : await communicationApi.markTeacherNotificationUnread(item.notification_id);
+      // Record this individual mutation so a later-settling bulk read cannot
+      // overwrite it in the drawer.
+      readMutationSeqRef.current.set(
+        item.notification_id,
+        (readMutationSeqRef.current.get(item.notification_id) || 0) + 1,
+      );
       // Functional update: only replace the drawer contents when the drawer
       // still shows this notification (the selection may have changed while
       // the request was in flight).
@@ -328,6 +338,12 @@ export default function TeacherNotifications() {
       return;
     }
     setBulkBusy(true);
+    // Snapshot each target's individual-mutation sequence before dispatching,
+    // so the completion patch below applies only when no newer individual
+    // read/unread change (e.g. "mark unread" on the open detail) landed first.
+    const seqAtStart = new Map(
+      targets.map((item) => [item.notification_id, readMutationSeqRef.current.get(item.notification_id) || 0]),
+    );
     try {
       const results = await Promise.allSettled(
         targets.map((item) => communicationApi.markTeacherNotificationRead(item.notification_id)),
@@ -336,10 +352,13 @@ export default function TeacherNotifications() {
         results.map((result, index) => result.status === "fulfilled" ? targets[index].notification_id : null).filter(Boolean)
       );
       const failed = results.filter((result) => result.status === "rejected").length;
-      // Functional update: apply fulfilled mutation results to open detail
-      setDetail((current) => (current && fulfilledIds.has(current.notification_id)
-        ? { ...current, read_at: new Date().toISOString() }
-        : current));
+      // Functional update: apply fulfilled mutation results to open detail,
+      // unless a newer individual mutation touched that notification.
+      setDetail((current) => {
+        if (!current || !fulfilledIds.has(current.notification_id)) return current;
+        if ((readMutationSeqRef.current.get(current.notification_id) || 0) !== seqAtStart.get(current.notification_id)) return current;
+        return { ...current, read_at: new Date().toISOString() };
+      });
       setSelectedIds(new Set());
       refresh();
       toast(failed

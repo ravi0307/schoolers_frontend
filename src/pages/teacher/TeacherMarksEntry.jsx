@@ -395,15 +395,15 @@ export default function TeacherMarksEntry() {
           revision: revisionsRef.current[row.student_id],
         };
       }
-      for (const row of allStudents) {
-        if (!dirtyRef.current[row.student_id]) continue;
+      let savedAny = false;
+      const writeRow = async (row) => {
         const snapshot = savedSnapshots[row.student_id];
         const draft = snapshot.draft;
         const savedRevision = snapshot.revision;
         const validated = validateEntry(row, draft);
         if (validated.error) {
           toast("Fix the highlighted draft before saving all rows");
-          return;
+          return false;
         }
         savingIdsRef.current[row.student_id] = true;
         setSavingIds((previous) => ({ ...previous, [row.student_id]: true }));
@@ -419,9 +419,11 @@ export default function TeacherMarksEntry() {
             });
           }
           clearDirty(row.student_id, savedRevision);
+          savedAny = true;
+          return true;
         } catch (error) {
           toast(apiErrorMessage(error));
-          return;
+          return false;
         } finally {
           delete savingIdsRef.current[row.student_id];
           setSavingIds((previous) => {
@@ -430,9 +432,43 @@ export default function TeacherMarksEntry() {
             return next;
           });
         }
+      };
+      // The bulk path honors the same per-row exclusion as saveRow: never a
+      // second concurrent write for a student that already has one in flight.
+      const busyRows = [];
+      let aborted = false;
+      for (const row of allStudents) {
+        if (!dirtyRef.current[row.student_id]) continue;
+        if (savingIdsRef.current[row.student_id]) {
+          busyRows.push(row);
+          continue;
+        }
+        if (!(await writeRow(row))) {
+          aborted = true;
+          break;
+        }
       }
-      toast("All drafts saved");
-      refetchExams();
+      // Rows skipped above had an inline save in flight. That save has
+      // settled by now: the row is either clean (already saved) or still
+      // dirty and safe to write once its saving marker is gone.
+      for (const row of busyRows) {
+        if (aborted) break;
+        if (!dirtyRef.current[row.student_id]) continue;
+        if (savingIdsRef.current[row.student_id]) continue;
+        if (!(await writeRow(row))) break;
+      }
+      const stillSaving = busyRows.some(
+        (row) => dirtyRef.current[row.student_id] && savingIdsRef.current[row.student_id],
+      );
+      if (stillSaving) toast("Some rows were still saving — try again in a moment");
+      if (savedAny) {
+        // Created marks leave mark_id null until the roster refreshes, and
+        // counters/results stay stale. Refresh even after a partial failure;
+        // the reconciliation preserves drafts that remain dirty.
+        await refetchRoster();
+        refetchExams();
+        if (!aborted && !stillSaving) toast("All drafts saved");
+      }
     } finally {
       setSavingAll(false);
     }

@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
   GraduationCap,
@@ -296,28 +296,59 @@ export default function WebLayout({
       : `${item.label}, ${item.badge} unread`;
   }
 
+  // Entries whose destination encodes a query (e.g. /teacher/broadcasts?tab=sent)
+  // share a pathname, so NavLink's pathname match cannot distinguish them.
+  // Their active state is query-aware only, and that same result must drive
+  // both the styling and aria-current so screen readers announce one link.
+  function tabLinkActive(item) {
+    const query = item.to.split("?")[1];
+    return Boolean(query)
+      && location.search.includes(query)
+      && (!item.exactSearch || location.search === `?${query}`);
+  }
+
   function renderLink(item, { child = false } = {}) {
+    const children = (
+      <>
+        <item.icon className={styles.navIcon} aria-hidden="true" />
+        <span className={styles.navLabel}>{item.label}</span>
+        {renderBadge(item)}
+      </>
+    );
+    const shared = {
+      key: item.to,
+      to: item.to,
+      onClick: closeDrawer,
+      "aria-label": navAriaLabel(item),
+      onMouseEnter: (event) => showTooltip(event, item.label),
+      onMouseLeave: hideTooltip,
+      onFocus: (event) => showTooltip(event, item.label),
+      onBlur: hideTooltip,
+    };
+    if (item.to.includes("?")) {
+      const active = tabLinkActive(item);
+      return (
+        <Link
+          {...shared}
+          aria-current={active ? "page" : undefined}
+          className={`${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${active ? ` ${styles.navLinkActive} active` : ""}`}
+        >
+          {children}
+        </Link>
+      );
+    }
     return (
       <NavLink
-        key={item.to}
-        to={item.to}
-        onClick={closeDrawer}
-        aria-label={navAriaLabel(item)}
-        onMouseEnter={(event) => showTooltip(event, item.label)}
-        onMouseLeave={hideTooltip}
-        onFocus={(event) => showTooltip(event, item.label)}
-        onBlur={hideTooltip}
+        {...shared}
         className={({ isActive }) =>
           `${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${
-            (isActive || (item.to.includes("?tab=") && location.search.includes(item.to.split("?")[1]))) && (!item.exactSearch || location.search === `?${item.to.split("?")[1]}`)
+            isActive && (!item.exactSearch || location.search === `?${item.to.split("?")[1]}`)
               ? ` ${styles.navLinkActive} active`
               : ""
           }`
         }
       >
-        <item.icon className={styles.navIcon} aria-hidden="true" />
-        <span className={styles.navLabel}>{item.label}</span>
-        {renderBadge(item)}
+        {children}
       </NavLink>
     );
   }
