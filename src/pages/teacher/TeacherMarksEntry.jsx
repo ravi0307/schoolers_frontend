@@ -1007,7 +1007,7 @@ export default function TeacherMarksEntry() {
             <button
               type="button"
               className="btn primary sm"
-              disabled={!previewValid || committing || reviewing}
+              disabled={!previewValid || committing || reviewing || submittingPrep}
               onClick={commitPreview}
             >
               {committing ? "Committing…" : "Commit valid rows"}

@@ -676,7 +676,7 @@ test("teacher marks entry gates submission, corrections, and import commits", ()
     /marksApi\.previewImport\(currentSessionId, currentFile\)/,
     /const previewValid = Boolean\(preview\?\.batch_id\) && previewInvalid === 0/,
     // The extra guard disables import commits while Review Marks is saving drafts.
-    /disabled=\{!previewValid \|\| committing(?: \|\| reviewing)?\}/,
+    /disabled=\{!previewValid \|\| committing \|\| reviewing \|\| submittingPrep\}/,
     /marksApi\.commitImport\(preview\.batch_id\)/,
   ]);
   const entry = source("src/pages/teacher/TeacherMarksEntry.jsx");

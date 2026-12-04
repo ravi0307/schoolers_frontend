@@ -202,8 +202,11 @@ export default function TeacherNotifications() {
       setDetailError(null);
       return undefined;
     }
-    let active = true;
+    // Clear any stale detail from a different notification before loading the new one.
+    // This ensures UI consistency when navigating via browser back/forward.
+    setDetail(null);
     setDetailError(null);
+    let active = true;
     const mutationSeqAtStart = readMutationSeqRef.current.get(notificationId) || 0;
     communicationApi.teacherNotificationDetail(notificationId)
       .then((value) => {
