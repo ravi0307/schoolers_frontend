@@ -124,7 +124,7 @@ export default function TeacherCommunication() {
     { label: "Draft Broadcasts", value: drafts.length, icon: FileText, tone: "amber", note: "Saved for later", to: "/teacher/broadcasts?tab=drafts" },
     { label: "Notifications Received", value: notificationPage?.total ?? "—", icon: Bell, tone: "purple", note: "Updates for your account", to: "/teacher/notifications" },
     { label: "Unread Notifications", value: unreadCount, icon: Bell, tone: "red", note: "Awaiting your review", to: "/teacher/notifications?status=unread" },
-    { label: "Communication Activity", value: activityCount, icon: ChartNoAxesColumnIncreasing, tone: "blue", note: "In the last 30 days", to: "/teacher/broadcasts" },
+    { label: "Communication Activity", value: activityCount, icon: ChartNoAxesColumnIncreasing, tone: "blue", note: notifications.length === 100 ? "In the last 30 days (may be more)" : "In the last 30 days", to: "/teacher/broadcasts" },
   ];
 
   const quickActions = [

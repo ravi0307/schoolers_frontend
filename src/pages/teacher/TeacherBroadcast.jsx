@@ -91,9 +91,8 @@ function formatBytes(size) {
 
 function plainMessage(value) {
   if (typeof document === "undefined") return String(value || "").replace(/<[^>]*>/g, " ");
-  const element = document.createElement("div");
-  element.innerHTML = value || "";
-  return element.textContent || "";
+  const parsed = new DOMParser().parseFromString(value || "", "text/html");
+  return parsed.body.textContent || "";
 }
 
 function RichTextEditor({ value, onChange }) {
@@ -234,6 +233,8 @@ export default function TeacherBroadcast() {
   const [validation, setValidation] = useState("");
   const submitInFlightRef = useRef(false);
   const previousDraftIdRef = useRef(draftId);
+  // Guards against stale operations when navigating between drafts
+  const activeBroadcastIdRef = useRef(savedDraftId);
 
   useEffect(() => {
     const hadDraft = Boolean(previousDraftIdRef.current);
@@ -327,9 +328,13 @@ export default function TeacherBroadcast() {
 
   async function uploadPendingFiles(broadcastId) {
     if (!files.length) return [];
+    const uploadId = Date.now(); // Unique ID for this upload batch
+    activeBroadcastIdRef.current = uploadId;
     const uploaded = [];
     for (const file of [...files]) {
+      if (activeBroadcastIdRef.current !== uploadId) return uploaded;
       const attachment = await communicationApi.uploadBroadcastAttachment(broadcastId, file);
+      if (activeBroadcastIdRef.current !== uploadId) return uploaded;
       uploaded.push(attachment);
       setAttachments((current) => [...current, attachment]);
       setFiles((current) => current.filter((candidate) => candidate !== file));
@@ -346,8 +351,11 @@ export default function TeacherBroadcast() {
     }
     setBusy(true);
     submitInFlightRef.current = true;
+    const operationId = Date.now();
+    activeBroadcastIdRef.current = operationId;
     try {
       const id = await createDraftIfNeeded();
+      if (activeBroadcastIdRef.current !== operationId) return;
       if (savedDraftId) {
         await communicationApi.updateBroadcast(id, {
           title: form.title.trim(), message: sanitizeRichText(form.message), description: sanitizeRichText(form.message),
@@ -355,12 +363,16 @@ export default function TeacherBroadcast() {
           scope: form.scope,
           class_id: form.scope === "class" ? Number(form.class_id) : null,
         });
+        if (activeBroadcastIdRef.current !== operationId) return;
       }
       await uploadPendingFiles(id);
+      if (activeBroadcastIdRef.current !== operationId) return;
       setLoadedDraft(true);
       toast("Draft saved");
     } catch (error) {
-      toast(apiErrorMessage(error));
+      if (activeBroadcastIdRef.current === operationId) {
+        toast(apiErrorMessage(error));
+      }
     } finally {
       submitInFlightRef.current = false;
       setBusy(false);
@@ -380,6 +392,8 @@ export default function TeacherBroadcast() {
     }
     setBusy(true);
     submitInFlightRef.current = true;
+    const operationId = Date.now();
+    activeBroadcastIdRef.current = operationId;
     try {
       let id = savedDraftId;
       if (!id && !files.length) {
@@ -393,8 +407,10 @@ export default function TeacherBroadcast() {
           priority: form.priority,
           publication_status: "published",
         });
+        if (activeBroadcastIdRef.current !== operationId) return;
       } else {
         id = id || await createDraftIfNeeded();
+        if (activeBroadcastIdRef.current !== operationId) return;
         if (loadedDraft || savedDraftId) {
           await communicationApi.updateBroadcast(id, {
             title: form.title.trim(), message: sanitizeRichText(form.message), description: sanitizeRichText(form.message),
@@ -402,16 +418,21 @@ export default function TeacherBroadcast() {
             scope: form.scope,
             class_id: form.scope === "class" ? Number(form.class_id) : null,
           });
+          if (activeBroadcastIdRef.current !== operationId) return;
         }
         await uploadPendingFiles(id);
+        if (activeBroadcastIdRef.current !== operationId) return;
         await communicationApi.updateBroadcast(id, { publication_status: "published" });
+        if (activeBroadcastIdRef.current !== operationId) return;
       }
       setPublishPrompt(false);
       toast("Broadcast published");
       navigate("/teacher/broadcasts?tab=sent");
     } catch (error) {
-      setPublishPrompt(false);
-      toast(apiErrorMessage(error));
+      if (activeBroadcastIdRef.current === operationId) {
+        setPublishPrompt(false);
+        toast(apiErrorMessage(error));
+      }
     } finally {
       submitInFlightRef.current = false;
       setBusy(false);
