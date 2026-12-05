@@ -76,10 +76,10 @@ const NAV = [
         icon: Activity,
         items: [
           { to: "/teacher/reports", end: true, icon: LayoutDashboard, label: "Reports Dashboard" },
-          { to: "/teacher/reports/attendance", icon: CalendarDays, label: "Attendance Report" },
+          { to: "/teacher/reports/attendance", icon: CalendarDays, label: "My Attendance Report" },
           { to: "/teacher/reports/salary", icon: Wallet, label: "Salary & Payslip Report" },
-          { to: "/teacher/reports/leave", icon: ClipboardList, label: "Leave Report" },
-          { to: "/teacher/reports/teaching", icon: Trophy, label: "Teaching Activity Report" },
+          { to: "/teacher/reports/leave", icon: ClipboardList, label: "My Leave Report" },
+          { to: "/teacher/reports/teaching", icon: Trophy, label: "Teaching Activity & Workload" },
         ],
       },
     ],
