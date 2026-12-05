@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   ArrowDownToLine,
@@ -126,6 +126,52 @@ function CategoryPill({ category }) {
   return <span className={`${styles.categoryPill} ${styles[`category_${categoryTone(category)}`]}`}>{category || "Other"}</span>;
 }
 
+const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+/** Modal keyboard lifecycle: move focus in on open, trap Tab, close on
+ * Escape, and restore focus to the trigger on close. The lifecycle binds
+ * once at mount; parent rerenders (new inline onClose callbacks) must not
+ * re-run it and yank focus back to the first control. */
+function useOverlayFocus(onClose) {
+  const containerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return undefined;
+    const previouslyFocused = document.activeElement;
+    const first = container.querySelector(FOCUSABLE);
+    if (first) first.focus();
+    function handleKeyDown(event) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const focusables = Array.from(container.querySelectorAll(FOCUSABLE));
+      if (!focusables.length) return;
+      const firstEl = focusables[0];
+      const lastEl = focusables[focusables.length - 1];
+      if (event.shiftKey && document.activeElement === firstEl) {
+        event.preventDefault();
+        lastEl.focus();
+      } else if (!event.shiftKey && document.activeElement === lastEl) {
+        event.preventDefault();
+        firstEl.focus();
+      }
+    }
+    container.addEventListener("keydown", handleKeyDown);
+    return () => {
+      container.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
+    };
+  }, []);
+
+  return containerRef;
+}
+
 function StatCard({ icon, value, label, tone }) {
   return (
     <div className={`${styles.statCard} ${styles[`stat_${tone}`]}`}>
@@ -150,6 +196,7 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
   const meta = fileMeta(resource);
   const isPdf = meta.tone === "pdf";
   const isImage = meta.tone === "image";
+  const overlayRef = useOverlayFocus(onClose);
 
   useEffect(() => {
     let active = true;
@@ -188,8 +235,8 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
   const previewSrc = isPdf && preview ? `${preview}#page=${page}&zoom=${zoom}` : preview;
 
   return (
-    <div className={styles.overlay} role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <aside className={`${styles.drawer} ${expanded ? styles.drawerExpanded : ""}`} role="dialog" aria-modal="true" aria-labelledby="resource-details-title">
+    <div className={styles.overlay} role="presentation" ref={overlayRef} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
+      <aside className={`${styles.drawer} ${expanded ? styles.drawerExpanded : ""}`} role="dialog" aria-modal="true" aria-labelledby="resource-details-title" tabIndex={-1}>
         <header className={styles.drawerHead}>
           <h2 id="resource-details-title">Resource &amp; Gallery Details</h2>
           <button className={styles.closeButton} type="button" onClick={onClose} aria-label="Close details"><X /></button>
@@ -299,7 +346,7 @@ export default function TeacherResources({ view = "dashboard" }) {
       {view === "dashboard"
         ? <Dashboard refresh={refresh} onOpen={setSelected} />
         : <ResourcesLibrary view={view} refresh={refresh} onOpen={setSelected} classes={classes} subjects={subjects} years={years} />}
-      {selected && <ResourceDrawer key={selected?.resource_id} resource={selected} onClose={() => setSelected(null)} onChanged={(updated) => { refreshData(); if (updated) setSelected(updated); }} />}
+      {selected && <ResourceDrawer key={selected?.resource_id} resource={selected} onClose={() => setSelected(null)} onChanged={(updated) => { refreshData(); if (updated && selected && String(updated.resource_id) === String(selected.resource_id)) setSelected(updated); }} />}
     </main>
   );
 }
@@ -519,8 +566,25 @@ function UploadResource({ classes, subjects, years, onUploaded }) {
   }, [classes]);
   const classOptions = section ? classes.filter((item) => sectionOf(item.name || item.class_name) === section) : classes;
 
+  // Track active state to prevent navigation after unmount
+  const activeRef = useRef(true);
+  const timeoutRef = useRef(null);
+  useEffect(() => {
+    activeRef.current = true;
+    return () => {
+      activeRef.current = false;
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  const isSubmitting = saving || done;
+
   function choose(next) {
     if (!next) return;
+    if (isSubmitting) return; // Prevent draft replacement during upload
     if (next.size > MAX_BYTES) { setError("The file exceeds the 5 MB limit."); return; }
     if (!/\.(pdf|docx?|jpe?g|png)$/i.test(next.name)) { setError("Choose a PDF, DOC, DOCX, JPG or PNG file."); return; }
     setFile(next);
@@ -538,7 +602,9 @@ function UploadResource({ classes, subjects, years, onUploaded }) {
     try {
       await resourcesApi.uploadResource({ ...form, file }, { onProgress: (loaded, total) => setProgress(total ? Math.round((loaded * 100) / total) : 0) });
       setDone(true);
-      window.setTimeout(onUploaded, 650);
+      timeoutRef.current = window.setTimeout(() => {
+        if (activeRef.current) onUploaded();
+      }, 650);
     } catch (err) { setError(apiErrorMessage(err)); }
     finally { setSaving(false); }
   }
@@ -549,19 +615,19 @@ function UploadResource({ classes, subjects, years, onUploaded }) {
     <div className={styles.uploadColumns}>
       <form className={styles.uploadForm} onSubmit={submit}>
         <h2>Resource Details</h2>
-        <label className={styles.formField}>Resource Title <em>*</em><input value={form.title} maxLength={150} onChange={(event) => set("title", event.target.value)} required /></label>
-        <label className={styles.formField}>Description<textarea rows="3" maxLength={500} value={form.description} onChange={(event) => set("description", event.target.value)} placeholder="Add a short description to help teachers find this resource." /><small className={styles.charCount}>{form.description.length} / 500</small></label>
+        <label className={styles.formField}>Resource Title <em>*</em><input value={form.title} maxLength={150} onChange={(event) => set("title", event.target.value)} required disabled={isSubmitting} /></label>
+        <label className={styles.formField}>Description<textarea rows="3" maxLength={500} value={form.description} onChange={(event) => set("description", event.target.value)} placeholder="Add a short description to help teachers find this resource." disabled={isSubmitting} /><small className={styles.charCount}>{form.description.length} / 500</small></label>
         <div className={styles.formGrid}>
-          <label className={styles.formField}>Resource Category <em>*</em><select value={form.category} onChange={(event) => set("category", event.target.value)}>{CATEGORIES.map((value) => <option key={value}>{value}</option>)}</select></label>
-          <label className={styles.formField}>Subject <em>*</em><select value={form.subject_id} onChange={(event) => set("subject_id", event.target.value)}><option value="">Select subject</option>{subjects.map((item) => <option key={item.subject_id} value={item.subject_id}>{item.name}</option>)}</select></label>
-          <label className={styles.formField}>Class <em>{form.visibility === "class" ? "*" : ""}</em><select value={form.class_id} onChange={(event) => set("class_id", event.target.value)}><option value="">Select class</option>{classOptions.map((item) => <option key={item.class_id || item.id} value={item.class_id || item.id}>{item.name || item.class_name}</option>)}</select></label>
-          <label className={styles.formField}>Section<select value={section} onChange={(event) => { setSection(event.target.value); set("class_id", ""); }}><option value="">All Sections</option>{sections.map((name) => <option key={name}>{name}</option>)}</select></label>
-          <label className={styles.formField}>Academic Year <em>*</em><select value={form.academic_year_id} onChange={(event) => set("academic_year_id", event.target.value)}><option value="">Select academic year</option>{years.map((item) => <option key={item.year_id} value={item.year_id}>{item.name}</option>)}</select></label>
+          <label className={styles.formField}>Resource Category <em>*</em><select value={form.category} onChange={(event) => set("category", event.target.value)} disabled={isSubmitting}>{CATEGORIES.map((value) => <option key={value}>{value}</option>)}</select></label>
+          <label className={styles.formField}>Subject <em>*</em><select value={form.subject_id} onChange={(event) => set("subject_id", event.target.value)} disabled={isSubmitting}><option value="">Select subject</option>{subjects.map((item) => <option key={item.subject_id} value={item.subject_id}>{item.name}</option>)}</select></label>
+          <label className={styles.formField}>Class <em>{form.visibility === "class" ? "*" : ""}</em><select value={form.class_id} onChange={(event) => set("class_id", event.target.value)} disabled={isSubmitting}><option value="">Select class</option>{classOptions.map((item) => <option key={item.class_id || item.id} value={item.class_id || item.id}>{item.name || item.class_name}</option>)}</select></label>
+          <label className={styles.formField}>Section<select value={section} onChange={(event) => { setSection(event.target.value); set("class_id", ""); }} disabled={isSubmitting}><option value="">All Sections</option>{sections.map((name) => <option key={name}>{name}</option>)}</select></label>
+          <label className={styles.formField}>Academic Year <em>*</em><select value={form.academic_year_id} onChange={(event) => set("academic_year_id", event.target.value)} disabled={isSubmitting}><option value="">Select academic year</option>{years.map((item) => <option key={item.year_id} value={item.year_id}>{item.name}</option>)}</select></label>
         </div>
 
         <span className={styles.fieldLabel}>File Upload <em>*</em></span>
-        <label className={`${styles.dropzone} ${dragging ? styles.dragging : ""}`} onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { event.preventDefault(); setDragging(false); choose(event.dataTransfer.files && event.dataTransfer.files[0]); }}>
-          <input type="file" accept={ACCEPT} onChange={(event) => choose(event.target.files && event.target.files[0])} />
+        <label className={`${styles.dropzone} ${dragging ? styles.dragging : ""} ${isSubmitting ? styles.disabled : ""}`} onDragOver={(event) => { if (isSubmitting) return; event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)} onDrop={(event) => { if (isSubmitting) return; event.preventDefault(); setDragging(false); choose(event.dataTransfer.files && event.dataTransfer.files[0]); }}>
+          <input type="file" accept={ACCEPT} onChange={(event) => choose(event.target.files && event.target.files[0])} disabled={isSubmitting} />
           <UploadCloud /><b>Drag and drop files here, or <u>click to browse</u></b><small>Supported: PDF, DOC, DOCX, JPG, PNG · Max size: 5 MB per file</small>
         </label>
         {file && <div className={styles.selectedFile}>
@@ -573,12 +639,12 @@ function UploadResource({ classes, subjects, years, onUploaded }) {
         <fieldset className={styles.visibilityField}>
           <legend><Share2 /> Sharing / Visibility Settings</legend>
           <div className={styles.visibilityOptions}>
-            <label className={form.visibility === "class" ? styles.visibilityActive : ""}><input type="radio" name="resource-visibility" checked={form.visibility === "class"} onChange={() => set("visibility", "class")} /><span><b><UsersRound /> Assigned Class / Section</b><small>Available to teachers assigned to the selected class</small></span></label>
-            <label className={form.visibility === "private" ? styles.visibilityActive : ""}><input type="radio" name="resource-visibility" checked={form.visibility === "private"} onChange={() => set("visibility", "private")} /><span><b><Lock /> Private</b><small>Only you and school administrators can access this resource</small></span></label>
+            <label className={form.visibility === "class" ? styles.visibilityActive : ""}><input type="radio" name="resource-visibility" checked={form.visibility === "class"} onChange={() => set("visibility", "class")} disabled={isSubmitting} /><span><b><UsersRound /> Assigned Class / Section</b><small>Available to teachers assigned to the selected class</small></span></label>
+            <label className={form.visibility === "private" ? styles.visibilityActive : ""}><input type="radio" name="resource-visibility" checked={form.visibility === "private"} onChange={() => set("visibility", "private")} disabled={isSubmitting} /><span><b><Lock /> Private</b><small>Only you and school administrators can access this resource</small></span></label>
           </div>
           <div className={styles.assignRow}><span>Assign To <em>*</em></span><div className={styles.assignTo}>
-            {form.class_id ? <span className={styles.chip}>{classes.find((item) => String(item.class_id || item.id) === String(form.class_id))?.name || `Class ${form.class_id}`}<button type="button" aria-label="Remove class" onClick={() => set("class_id", "")}><X /></button></span> : <span className={styles.chipMuted}>No class selected</span>}
-            <select value={form.class_id} onChange={(event) => set("class_id", event.target.value)}><option value="">Select a class</option>{classOptions.map((item) => <option key={item.class_id || item.id} value={item.class_id || item.id}>{item.name || item.class_name}</option>)}</select>
+            {form.class_id ? <span className={styles.chip}>{classes.find((item) => String(item.class_id || item.id) === String(form.class_id))?.name || `Class ${form.class_id}`}<button type="button" aria-label="Remove class" onClick={() => set("class_id", "")} disabled={isSubmitting}><X /></button></span> : <span className={styles.chipMuted}>No class selected</span>}
+            <select value={form.class_id} onChange={(event) => set("class_id", event.target.value)} disabled={isSubmitting}><option value="">Select a class</option>{classOptions.map((item) => <option key={item.class_id || item.id} value={item.class_id || item.id}>{item.name || item.class_name}</option>)}</select>
           </div></div>
         </fieldset>
 

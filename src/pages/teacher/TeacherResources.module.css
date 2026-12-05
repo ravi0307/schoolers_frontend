@@ -201,6 +201,10 @@
 .dropzone:focus-within { outline: 2px solid #0c9b9d; outline-offset: 2px; }
 .dropzone input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .dragging { border-color: #00989d; background: #e9ffff; }
+.dropzone.disabled { border-color: #b8cdd8; background: #f1f5f8; color: #8a9cb0; cursor: not-allowed; }
+.dropzone.disabled > svg { color: #a8bcc8; }
+.dropzone.disabled u { color: #a8bcc8; }
+.dropzone.disabled:focus-within { outline: none; }
 .selectedFile { display: flex; align-items: center; gap: .6rem; padding: .55rem; border: 1px solid #d4e2eb; border-radius: 9px; background: #fff; }
 .selectedFile > span:nth-child(2) { flex: 1; min-width: 0; }
 .selectedFile b, .selectedFile small { display: block; overflow: hidden; text-overflow: ellipsis; }
