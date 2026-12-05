@@ -286,7 +286,7 @@ export default function TeacherMarksDashboard() {
     const total = resultsListing?.total ?? 0;
     const isPartial = items.length < total;
     const grades = distributionFromRows(items, "grade");
-    return grades.length ? { title: `Grade distribution ${isPartial ? "(This page)" : ""}`, rows: grades } : {
+    return grades.length ? { title: `Grade distribution${isPartial ? " (This page)" : ""}`, rows: grades } : {
       title: `Result distribution ${isPartial ? "(This page)" : ""}`,
       rows: distributionFromRows(items, "result_status"),
     };
