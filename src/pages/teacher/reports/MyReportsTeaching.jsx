@@ -1,186 +1,414 @@
+import { useMemo, useState } from "react";
+import {
+  ArrowUpDown,
+  BookOpen,
+  CalendarDays,
+  CalendarRange,
+  ChevronDown,
+  Clock,
+  Layers,
+  Timer,
+  TrendingUp,
+  Users,
+  BarChart3,
+} from "lucide-react";
+import TeacherShell from "../../../components/layout/TeacherShell";
 import { useApi } from "../../../hooks/useApi";
 import * as reportsApi from "../../../api/reports";
-import TeacherShell from "../../../components/layout/TeacherShell";
-import { Spinner, ErrorBanner } from "../../../components/ui/Primitives";
-import Card from "../../../components/ui/Card";
-import PageHeader from "../../../components/ui/PageHeader";
-import DataTable from "../../../components/ui/DataTable";
-import { Trophy, Users, BookOpen, CalendarDays, Clock, FileText } from "lucide-react";
+import { useToast } from "../../../context/ToastContext";
+import {
+  EmptyReport,
+  ErrorState,
+  ExportMenu,
+  Kpi,
+  Panel,
+  ReportPage,
+  ReportSkeleton,
+  SearchBox,
+} from "./MyReportUI";
+import { WeekdayBarChart, DonutChart, CHART_COLORS } from "./MyReportCharts";
+import {
+  exportCsv,
+  exportPdf,
+  hoursCompact,
+  printPdf,
+} from "./reportUtils";
 import styles from "./MyReports.module.css";
 
-function formatTime(timeStr) {
-  if (!timeStr) return "—";
-  // timeStr could be "HH:MM:SS" or "HH:MM"
-  const parts = String(timeStr).split(":");
-  if (parts.length >= 2) {
-    const h = Number(parts[0]);
-    const m = parts[1];
-    const ampm = h >= 12 ? "PM" : "AM";
-    const h12 = h % 12 || 12;
-    return `${h12}:${m} ${ampm}`;
-  }
-  return timeStr;
+const TERMS = ["Term I", "Term II", "Term III"];
+const DONUT_COLORS = [
+  CHART_COLORS.teal,
+  CHART_COLORS.blue,
+  CHART_COLORS.purple,
+  CHART_COLORS.amber,
+  CHART_COLORS.green,
+  CHART_COLORS.red,
+];
+
+function currentAcademicYear() {
+  const now = new Date();
+  const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return `${start} – ${start + 1}`;
 }
 
-function formatDay(day) {
-  const map = { Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday", Fri: "Friday", Sat: "Saturday", Sun: "Sunday" };
-  return map[day] || day;
+function academicYearOptions() {
+  const now = new Date();
+  const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
+  return [0, 1, 2, 3].map((offset) => `${start - offset} – ${start - offset + 1}`);
 }
 
-function Panel({ title, subtitle, action, children, className = "" }) {
-  return (
-    <section className={`${styles.panel} ${className}`.trim()}>
-      <div className={styles.panelHead}>
-        <div className={styles.panelCopy}>
-          <h2 className={styles.panelTitle}>{title}</h2>
-          {subtitle && <p className={styles.panelSub}>{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-      <div className={styles.panelBody}>{children}</div>
-    </section>
-  );
+function sortAssignments(rows, sort) {
+  const sorted = [...rows].sort((a, b) => {
+    if (sort.key === "weekly_periods") return (a.weekly_periods || 0) - (b.weekly_periods || 0);
+    if (sort.key === "scheduled_hours") return (a.scheduled_hours || 0) - (b.scheduled_hours || 0);
+    if (sort.key === "subject_name") {
+      return String(a.subject_name || "").localeCompare(String(b.subject_name || ""));
+    }
+    return String(a.class_name || "").localeCompare(String(b.class_name || ""));
+  });
+  return sort.dir === "asc" ? sorted : sorted.reverse();
 }
 
 export default function MyReportsTeaching() {
-  const { data, loading, error } = useApi(() => reportsApi.myReportTeaching());
+  const showToast = useToast();
+  const [academicYear, setAcademicYear] = useState(currentAcademicYear());
+  const [term, setTerm] = useState("Term II");
+  const [search, setSearch] = useState("");
+  const [sort, setSort] = useState({ key: "class_name", dir: "asc" });
 
-  if (loading) {
-    return <TeacherShell><div className="scr-title">Teaching Activity Report</div><Spinner /></TeacherShell>;
-  }
-  if (error) {
-    return <TeacherShell><div className="scr-title">Teaching Activity Report</div><ErrorBanner message={error} /></TeacherShell>;
-  }
-  if (!data) {
-    return <TeacherShell><div className="scr-title">Teaching Activity Report</div><p>No report data found.</p></TeacherShell>;
-  }
+  const query = useMemo(() => {
+    const params = {};
+    if (academicYear) params.academic_year = academicYear;
+    if (term) params.term = term;
+    return params;
+  }, [academicYear, term]);
 
-  const { assigned_classes, assigned_subjects, weekly_periods, estimated_hours_week, rows } = data;
+  const { data, loading, error } = useApi(() => reportsApi.myReportTeaching(query), [query]);
+
+  const view = data && typeof data === "object" ? data : {};
+  const assignments = useMemo(
+    () => (Array.isArray(view.assignments) ? view.assignments : []),
+    [view.assignments],
+  );
+  const byWeekday = useMemo(
+    () => (Array.isArray(view.by_weekday) ? view.by_weekday : []),
+    [view.by_weekday],
+  );
+  const bySubject = useMemo(
+    () => (Array.isArray(view.by_subject) ? view.by_subject : []),
+    [view.by_subject],
+  );
+
+  const identity = { name: view.name, employee_id: view.employee_id };
+
+  const filtered = useMemo(() => {
+    const term2 = search.trim().toLowerCase();
+    const rows = term2
+      ? assignments.filter((item) =>
+          `${item.class_name} ${item.subject_name || ""}`.toLowerCase().includes(term2),
+        )
+      : assignments;
+    return sortAssignments(rows, sort);
+  }, [assignments, search, sort]);
+
+  const totalPeriods = view.total_scheduled_periods ?? view.weekly_periods ?? 0;
+  const totalHours = view.weekly_hours ?? view.estimated_hours_week ?? 0;
+
+  const donutData = bySubject.map((item) => ({
+    name: item.subject,
+    value: item.periods,
+    percentage: item.percentage,
+  }));
+
+  const exportRows = filtered.map((item) => ({
+    className: item.class_name,
+    subject: item.subject_name || "—",
+    periods: item.weekly_periods,
+    hours: hoursCompact(item.scheduled_hours),
+  }));
+
+  const meta = [
+    { label: "Teacher", value: identity.name || "—" },
+    { label: "Employee ID", value: identity.employee_id || "—" },
+    { label: "Academic year", value: academicYear },
+    { label: "Term", value: term },
+    { label: "Weekly periods", value: totalPeriods },
+    { label: "Weekly hours", value: hoursCompact(totalHours) },
+  ];
+  const sections = [
+    {
+      heading: "Teaching assignments",
+      columns: [
+        { key: "className", label: "Class" },
+        { key: "subject", label: "Subject" },
+        { key: "periods", label: "Weekly periods" },
+        { key: "hours", label: "Scheduled hours" },
+      ],
+      rows: exportRows,
+    },
+  ];
+
+  const handlePdf = async () => {
+    if (!exportRows.length) {
+      showToast("No teaching assignments to export.");
+      return;
+    }
+    try {
+      await exportPdf({
+        filename: "teaching-activity-report.pdf",
+        title: "Teaching Activity & Workload",
+        subtitle: `${academicYear} · ${term}`,
+        meta,
+        sections,
+      });
+      showToast("Teaching activity PDF downloaded.");
+    } catch {
+      showToast("Could not export the PDF. Please try again.");
+    }
+  };
+
+  const handleExcel = () => {
+    if (!exportRows.length) {
+      showToast("No teaching assignments to export.");
+      return;
+    }
+    exportCsv(
+      "teaching-activity-report.csv",
+      [
+        { key: "className", label: "Class" },
+        { key: "subject", label: "Subject" },
+        { key: "periods", label: "Weekly Periods" },
+        { key: "hours", label: "Scheduled Hours" },
+      ],
+      exportRows,
+    );
+    showToast("Teaching activity Excel (CSV) downloaded.");
+  };
+
+  const handlePrint = async () => {
+    if (!exportRows.length) {
+      showToast("No teaching assignments to print.");
+      return;
+    }
+    try {
+      await printPdf({ title: "Teaching Activity & Workload", subtitle: `${academicYear} · ${term}`, meta, sections });
+    } catch {
+      showToast("Could not open the print window.");
+    }
+  };
+
+  const toggleSort = (key) => {
+    setSort((prev) => ({
+      key,
+      dir: prev.key === key && prev.dir === "asc" ? "desc" : "asc",
+    }));
+  };
 
   return (
     <TeacherShell>
-      <PageHeader
-        title="Teaching Activity Report"
-        subtitle={`${assigned_classes} classes · ${assigned_subjects} subjects · ${weekly_periods} periods/week`}
-        icon={<Trophy size={22} aria-hidden="true" />}
-      />
-
-      <div className="scr-container">
-        {/* Summary cards */}
-        <Panel title="Teaching Summary" subtitle="Your current teaching workload">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-            <Card className={styles.kpiCard} data-tone="blue">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="blue"><Users size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Assigned Classes</span>
-              </div>
-              <span className={styles.kpiValue}>{assigned_classes}</span>
-              <span className={styles.kpiHint} data-tone="blue">classes</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="green">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="green"><BookOpen size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Assigned Subjects</span>
-              </div>
-              <span className={styles.kpiValue}>{assigned_subjects}</span>
-              <span className={styles.kpiHint} data-tone="green">subjects</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="purple">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="purple"><CalendarDays size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Weekly Periods</span>
-              </div>
-              <span className={styles.kpiValue}>{weekly_periods}</span>
-              <span className={styles.kpiHint} data-tone="purple">periods/week</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="orange">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="orange"><Clock size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Est. Hours/Week</span>
-              </div>
-              <span className={styles.kpiValue}>{estimated_hours_week?.toFixed(1) || "0.0"}</span>
-              <span className={styles.kpiHint} data-tone="orange">hours</span>
-            </Card>
-          </div>
-        </Panel>
-
-        {/* Weekly schedule table */}
-        <Panel
-          title="Weekly Schedule"
-          subtitle={`${rows?.length || 0} timetable entries`}
-        >
-          {rows?.length ? (
-            <div className={styles.tableWrap}>
-              <table className={styles.reportTable}>
-                <thead>
-                  <tr>
-                    <th>Day</th>
-                    <th>Period</th>
-                    <th>Time</th>
-                    <th>Class</th>
-                    <th>Subject</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((r, i) => (
-                    <tr key={i}>
-                      <td>{formatDay(r.day_of_week)}</td>
-                      <td>{r.period_no != null ? `Period ${r.period_no}` : "—"}</td>
-                      <td>
-                        {r.start_time && r.end_time
-                          ? `${formatTime(r.start_time)} – ${formatTime(r.end_time)}`
-                          : "—"}
-                      </td>
-                      <td>{r.class_name || (r.class_id ? `Class #${r.class_id}` : "—")}</td>
-                      <td>{r.subject_name || (r.subject_id ? `Subject #${r.subject_id}` : "—")}</td>
-                    </tr>
+      <ReportPage
+        title="Teaching Activity & Workload Report"
+        subtitle="Your assigned classes, subjects and teaching workload for the selected period."
+        icon={BarChart3}
+        actions={
+          <div className={styles.headerFilters}>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel} htmlFor="ta-year">Academic Year</label>
+              <div className={styles.selectWrap}>
+                <CalendarRange className={styles.selectIcon} size={15} />
+                <select
+                  id="ta-year"
+                  className={styles.select}
+                  value={academicYear}
+                  onChange={(event) => setAcademicYear(event.target.value)}
+                  title="Timetable is a current weekly template."
+                >
+                  {academicYearOptions().map((value) => (
+                    <option key={value} value={value}>{value}</option>
                   ))}
-                </tbody>
-              </table>
+                </select>
+                <ChevronDown className={styles.selectChevron} size={15} />
+              </div>
             </div>
-          ) : (
-            <div className={styles.empty}><FileText size={28} aria-hidden="true" /><span>No timetable entries found</span></div>
-          )}
-        </Panel>
+            <div className={styles.field}>
+              <label className={styles.fieldLabel} htmlFor="ta-term">Term</label>
+              <div className={styles.selectWrap}>
+                <CalendarDays className={styles.selectIcon} size={15} />
+                <select
+                  id="ta-term"
+                  className={styles.select}
+                  value={term}
+                  onChange={(event) => setTerm(event.target.value)}
+                  title="Timetable is a current weekly template."
+                >
+                  {TERMS.map((value) => (
+                    <option key={value} value={value}>{value}</option>
+                  ))}
+                </select>
+                <ChevronDown className={styles.selectChevron} size={15} />
+              </div>
+            </div>
+          </div>
+        }
+      >
+        {loading && <ReportSkeleton kpis={5} />}
 
-        {/* Classes breakdown */}
-        {rows?.length && (
-          <Panel
-            title="Classes & Subjects Breakdown"
-            subtitle="Your teaching assignments grouped by class"
-          >
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "0.75rem" }}>
-              {Object.entries(
-                rows.reduce((acc, r) => {
-                  const key = r.class_id;
-                  if (!acc[key]) {
-                    acc[key] = { class_id: r.class_id, class_name: r.class_name, subjects: new Set(), periods: 0 };
-                  }
-                  if (r.subject_id) acc[key].subjects.add(r.subject_name || `Subject #${r.subject_id}`);
-                  acc[key].periods++;
-                  return acc;
-                }, {})
-              ).map(([classId, info]) => (
-                <Card key={classId} className={styles.kpiCard} data-tone="teal" style={{ flexDirection: "column", alignItems: "flex-start" }}>
-                  <div style={{ fontWeight: 700, color: "var(--td-navy)", marginBottom: "0.25rem" }}>
-                    {info.class_name || `Class #${classId}`}
-                  </div>
-                  <div style={{ fontSize: "0.75rem", color: "var(--td-muted)", marginBottom: "0.25rem" }}>
-                    {info.periods} period{info.periods !== 1 ? "s" : ""} / week
-                  </div>
-                  <div style={{ fontSize: "0.7rem", color: "var(--td-teal)", display: "flex", flexWrap: "wrap", gap: "0.25rem" }}>
-                    {Array.from(info.subjects).map((s, si) => (
-                      <span key={si} style={{ background: "var(--td-teal-soft)", padding: "0.1rem 0.4rem", borderRadius: "999px" }}>
-                        {s}
-                      </span>
-                    ))}
-                  </div>
-                </Card>
-              ))}
+        {!loading && error && <ErrorState message={error} />}
+
+        {!loading && !error && (
+          <>
+            <div className={`${styles.kpiGrid} ${styles.kpiGrid5}`}>
+              <Kpi icon={Users} label="Assigned Classes" value={view.assigned_classes ?? 0} tone="teal" />
+              <Kpi icon={BookOpen} label="Assigned Subjects" value={view.assigned_subjects ?? 0} tone="blue" />
+              <Kpi icon={Layers} label="Weekly Teaching Periods" value={totalPeriods} tone="amber" />
+              <Kpi icon={Timer} label="Weekly Teaching Hours" value={hoursCompact(totalHours)} tone="purple" />
+              <Kpi icon={CalendarDays} label="Total Scheduled Periods" value={view.total_scheduled_periods ?? totalPeriods} tone="teal" />
             </div>
-          </Panel>
+
+            <div className={styles.panelGridEven}>
+              <Panel
+                icon={TrendingUp}
+                title="Teaching Periods by Weekday"
+                action={
+                  <span className={`${styles.badge} ${styles.badgeTeal}`}>Total: {totalPeriods} Periods</span>
+                }
+              >
+                <div className={styles.chartBox}>
+                  <WeekdayBarChart data={byWeekday} height={248} />
+                </div>
+              </Panel>
+
+              <Panel icon={BookOpen} title="Subject-wise Teaching Distribution">
+                {donutData.length ? (
+                  <div className={styles.donutSplit}>
+                    <DonutChart
+                      data={donutData}
+                      height={200}
+                      centerValue={totalPeriods}
+                      centerLabel="Periods"
+                      colors={DONUT_COLORS}
+                    />
+                    <div className={styles.legend}>
+                      {bySubject.map((item, index) => (
+                        <div key={item.subject} className={styles.legendRow}>
+                          <span className={styles.legendLabel}>
+                            <span
+                              className={styles.legendDot}
+                              style={{ background: DONUT_COLORS[index % DONUT_COLORS.length] }}
+                            />
+                            {item.subject}
+                          </span>
+                          <span className={styles.legendValue}>
+                            {item.periods} Periods ({item.percentage}%)
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <EmptyReport
+                    icon={BookOpen}
+                    title="No subject distribution"
+                    description="Timetable assignments will be summarized by subject here."
+                  />
+                )}
+              </Panel>
+            </div>
+
+            <section className={styles.tableCard}>
+              <header className={styles.tableHead}>
+                <div className={styles.tableHeadMain}>
+                  <span className={styles.panelIcon}>
+                    <Layers size={16} />
+                  </span>
+                  <div>
+                    <h2 className={styles.tableTitle}>Teaching Assignments</h2>
+                    <p className={styles.tableSub}>
+                      Scheduled from your current weekly timetable; break periods are excluded.
+                    </p>
+                  </div>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                  <SearchBox value={search} onChange={setSearch} placeholder="Search by class or subject..." />
+                  <ExportMenu onPdf={handlePdf} onExcel={handleExcel} onPrint={handlePrint} disabled={loading} />
+                </div>
+              </header>
+
+              {assignments.length === 0 ? (
+                <EmptyReport
+                  icon={Layers}
+                  title="No teaching assignments"
+                  description="Your timetable has no class or subject assignments for the selected period."
+                />
+              ) : filtered.length === 0 ? (
+                <EmptyReport
+                  icon={Layers}
+                  title="No matching assignments"
+                  description="No assignment matches your search. Try another class or subject."
+                />
+              ) : (
+                <>
+                  <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th>
+                            <button type="button" className={styles.thSort} onClick={() => toggleSort("class_name")}>
+                              Class <ArrowUpDown size={12} />
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" className={styles.thSort} onClick={() => toggleSort("subject_name")}>
+                              Subject <ArrowUpDown size={12} />
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" className={styles.thSort} onClick={() => toggleSort("weekly_periods")}>
+                              Weekly Periods <ArrowUpDown size={12} />
+                            </button>
+                          </th>
+                          <th>
+                            <button type="button" className={styles.thSort} onClick={() => toggleSort("scheduled_hours")}>
+                              Scheduled Hours <ArrowUpDown size={12} />
+                            </button>
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map((item) => (
+                          <tr key={`${item.class_id}-${item.subject_id}`}>
+                            <td className={styles.cellStrong}>{item.class_name}</td>
+                            <td>{item.subject_name || "—"}</td>
+                            <td>{item.weekly_periods}</td>
+                            <td>{hoursCompact(item.scheduled_hours)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className={styles.totalRow}>
+                          <td colSpan={2}>Total</td>
+                          <td>{filtered.reduce((sum, item) => sum + (item.weekly_periods || 0), 0)}</td>
+                          <td>
+                            {hoursCompact(
+                              filtered.reduce((sum, item) => sum + (item.scheduled_hours || 0), 0),
+                            )}
+                          </td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                  <div className={styles.panelFoot}>
+                    <span>
+                      <Clock size={13} style={{ verticalAlign: "middle", marginRight: 4 }} />
+                      Hours are calculated from recorded period durations. Completed lessons are not tracked.
+                    </span>
+                  </div>
+                </>
+              )}
+            </section>
+          </>
         )}
-      </div>
+      </ReportPage>
     </TeacherShell>
   );
 }
