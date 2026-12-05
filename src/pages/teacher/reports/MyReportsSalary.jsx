@@ -5,6 +5,7 @@ import {
   ChevronDown,
   Coins,
   Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   Landmark,
@@ -117,9 +118,9 @@ export default function MyReportsSalary() {
 
   const exportRows = history.map((row) => ({
     period: monthLabel(row.month),
-    gross: row.gross_salary != null ? inr(row.gross_salary) : "Not recorded",
-    deductions: row.deductions != null ? inr(row.deductions) : "Not recorded",
-    net: inr(row.net_salary ?? row.amount),
+    gross: row.gross_salary != null ? inr(row.gross_salary, { decimals: 2 }) : "Not recorded",
+    deductions: row.deductions != null ? inr(row.deductions, { decimals: 2 }) : "Not recorded",
+    net: inr(row.net_salary ?? row.amount, { decimals: 2 }),
     status: row.status,
   }));
 
@@ -128,7 +129,7 @@ export default function MyReportsSalary() {
     { label: "Teacher", value: identity.name || "—" },
     { label: "Employee ID", value: identity.employee_id || "—" },
     { label: "Reporting period", value: filterLabel },
-    { label: "Latest net salary", value: inr(latest.net_salary ?? latest.amount) },
+    { label: "Latest net salary", value: inr(latest.net_salary ?? latest.amount, { decimals: 2 }) },
   ];
   const sections = [
     {
@@ -275,34 +276,94 @@ export default function MyReportsSalary() {
 
         {!loading && error && <ErrorState message={error} />}
 
+        <div className={styles.toolbar}>
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor="sal-month">Month</label>
+            <div className={styles.selectWrap}>
+              <CalendarDays className={styles.selectIcon} size={15} />
+              <select
+                id="sal-month"
+                className={styles.select}
+                value={month}
+                onChange={(event) => {
+                  setMonth(event.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">All Months</option>
+                {MONTHS.map((label, index) => (
+                  <option key={label} value={String(index + 1)}>{label}</option>
+                ))}
+              </select>
+              <ChevronDown className={styles.selectChevron} size={15} />
+            </div>
+          </div>
+
+          <div className={styles.field}>
+            <label className={styles.fieldLabel} htmlFor="sal-year">Year</label>
+            <div className={styles.selectWrap}>
+              <CalendarDays className={styles.selectIcon} size={15} />
+              <select
+                id="sal-year"
+                className={styles.select}
+                value={year}
+                onChange={(event) => {
+                  setYear(event.target.value);
+                  setPage(1);
+                }}
+              >
+                {[0, 1, 2, 3, 4].map((offset) => {
+                  const value = currentYear() - offset;
+                  return <option key={value} value={String(value)}>{value}</option>;
+                })}
+              </select>
+              <ChevronDown className={styles.selectChevron} size={15} />
+            </div>
+          </div>
+
+          <div className={styles.toolbarActions}>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() => {
+                setMonth("");
+                setYear(String(currentYear()));
+                setPage(1);
+              }}
+            >
+              <RotateCcw size={15} /> Reset Filters
+            </button>
+          </div>
+        </div>
+
         {!loading && !error && (
           <>
             <div className={`${styles.kpiGrid} ${styles.kpiGrid6}`}>
               <Kpi
                 icon={Wallet}
                 label="Latest Salary"
-                value={inr(latest.net_salary ?? latest.amount)}
+                value={inr(latest.net_salary ?? latest.amount, { decimals: 2 })}
                 meta={latest.month ? monthLabel(latest.month) : "No salary recorded"}
                 tone="green"
               />
               <Kpi
                 icon={Landmark}
                 label="Gross Salary"
-                value={latest.gross_salary != null ? inr(latest.gross_salary) : "—"}
+                value={latest.gross_salary != null ? inr(latest.gross_salary, { decimals: 2 }) : "—"}
                 meta={latest.gross_salary != null ? monthLabel(latest.month) : "Not recorded"}
                 tone="blue"
               />
               <Kpi
                 icon={Receipt}
                 label="Total Deductions"
-                value={latest.deductions != null ? inr(latest.deductions) : "—"}
+                value={latest.deductions != null ? inr(latest.deductions, { decimals: 2 }) : "—"}
                 meta={latest.deductions != null ? monthLabel(latest.month) : "Not recorded"}
                 tone="red"
               />
               <Kpi
                 icon={Coins}
                 label="Net Salary"
-                value={inr(latest.net_salary ?? latest.amount)}
+                value={inr(latest.net_salary ?? latest.amount, { decimals: 2 })}
                 meta={latest.month ? monthLabel(latest.month) : "—"}
                 tone="green"
               />
@@ -321,66 +382,6 @@ export default function MyReportsSalary() {
               />
             </div>
 
-            <div className={styles.toolbar}>
-              <div className={styles.field}>
-                <label className={styles.fieldLabel} htmlFor="sal-month">Month</label>
-                <div className={styles.selectWrap}>
-                  <CalendarDays className={styles.selectIcon} size={15} />
-                  <select
-                    id="sal-month"
-                    className={styles.select}
-                    value={month}
-                    onChange={(event) => {
-                      setMonth(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    <option value="">All Months</option>
-                    {MONTHS.map((label, index) => (
-                      <option key={label} value={String(index + 1)}>{label}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className={styles.selectChevron} size={15} />
-                </div>
-              </div>
-
-              <div className={styles.field}>
-                <label className={styles.fieldLabel} htmlFor="sal-year">Year</label>
-                <div className={styles.selectWrap}>
-                  <CalendarDays className={styles.selectIcon} size={15} />
-                  <select
-                    id="sal-year"
-                    className={styles.select}
-                    value={year}
-                    onChange={(event) => {
-                      setYear(event.target.value);
-                      setPage(1);
-                    }}
-                  >
-                    {[0, 1, 2, 3, 4].map((offset) => {
-                      const value = currentYear() - offset;
-                      return <option key={value} value={String(value)}>{value}</option>;
-                    })}
-                  </select>
-                  <ChevronDown className={styles.selectChevron} size={15} />
-                </div>
-              </div>
-
-              <div className={styles.toolbarActions}>
-                <button
-                  type="button"
-                  className={styles.btn}
-                  onClick={() => {
-                    setMonth("");
-                    setYear(String(currentYear()));
-                    setPage(1);
-                  }}
-                >
-                  <RotateCcw size={15} /> Reset Filters
-                </button>
-              </div>
-            </div>
-
             <section className={styles.tableCard}>
               <header className={styles.tableHead}>
                 <div className={styles.tableHeadMain}>
@@ -396,7 +397,7 @@ export default function MyReportsSalary() {
                   <span className={`${styles.badge} ${styles.badgeBlue}`}>
                     <FileText size={12} /> Showing {history.length} records for {year}
                   </span>
-                  <ExportMenu onPdf={exportPdfHistory} onExcel={exportExcelHistory} onPrint={printHistory} />
+                  <ExportMenu onPdf={exportPdfHistory} onExcel={exportExcelHistory} onPrint={printHistory} disabled={loading} />
                 </div>
               </header>
 
@@ -428,11 +429,21 @@ export default function MyReportsSalary() {
                             onClick={() => openRecord(row)}
                           >
                             <td className={styles.cellStrong}>{monthLabel(row.month)}</td>
-                            <td>{row.gross_salary != null ? inr(row.gross_salary) : <span className={styles.cellMuted}>Not recorded</span>}</td>
-                            <td>{row.deductions != null ? inr(row.deductions) : <span className={styles.cellMuted}>Not recorded</span>}</td>
-                            <td className={styles.cellStrong}>{inr(row.net_salary ?? row.amount)}</td>
+                            <td>{row.gross_salary != null ? inr(row.gross_salary, { decimals: 2 }) : <span className={styles.cellMuted}>Not recorded</span>}</td>
+                            <td>{row.deductions != null ? inr(row.deductions, { decimals: 2 }) : <span className={styles.cellMuted}>Not recorded</span>}</td>
+                            <td className={styles.cellStrong}>{inr(row.net_salary ?? row.amount, { decimals: 2 })}</td>
                             <td><StatusBadge status={row.status} /></td>
                             <td>
+                              <button
+                                type="button"
+                                className={`${styles.btn} ${styles.btnSm}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openRecord(row);
+                                }}
+                              >
+                                <Eye size={13} /> View details
+                              </button>
                               <button
                                 type="button"
                                 className={`${styles.btn} ${styles.btnSm}`}
@@ -550,6 +561,8 @@ export default function MyReportsSalary() {
                         { key: "amount", label: "Amount (₹)" },
                       ],
                       rows: [
+                        ...(record.basic_salary != null ? [{ component: "Basic Salary", amount: record.basic_salary }] : []),
+                        ...(record.allowances != null ? [{ component: "Allowances", amount: record.allowances }] : []),
                         { component: "Gross Salary", amount: record.gross_salary ?? "Not recorded" },
                         { component: "Total Deductions", amount: record.deductions ?? "Not recorded" },
                         { component: "Net Salary", amount: record.net_salary ?? record.amount },

@@ -7,7 +7,7 @@
  */
 
 import { csvCell } from "../../../utils/csv.js";
-import { registerUnicodeFont } from "../../../utils/loadUnicodeFont.js";
+import { registerUnicodeFont, getUnicodeFontFamily } from "../../../utils/loadUnicodeFont.js";
 
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -67,14 +67,15 @@ export function isoDate(value) {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-export function inr(value, { decimals = 0 } = {}) {
+export function inr(value, { decimals = 0, useSymbol = true } = {}) {
   if (value === null || value === undefined || value === "") return "—";
   const number = Number(value);
   if (!Number.isFinite(number)) return "—";
-  return `₹${number.toLocaleString("en-IN", {
+  const formatted = number.toLocaleString("en-IN", {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
-  })}`;
+  });
+  return useSymbol ? `₹${formatted}` : `INR ${formatted}`;
 }
 
 export function timeLabel(value) {
@@ -158,7 +159,8 @@ async function buildPdfDoc({ title, subtitle, schoolName, meta = [], sections = 
     import("jspdf-autotable"),
   ]);
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
-  await registerUnicodeFont(doc);
+  const hasUnicode = await registerUnicodeFont(doc);
+  const unicodeFont = getUnicodeFontFamily();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 44;
 
@@ -203,8 +205,8 @@ async function buildPdfDoc({ title, subtitle, schoolName, meta = [], sections = 
         section.columns.map((column) => row[column.key] ?? "—"),
       ),
       margin: { left: margin, right: margin },
-      styles: { fontSize: 8.5, cellPadding: 5, textColor: [30, 50, 66] },
-      headStyles: { fillColor: [231, 242, 249], textColor: [20, 44, 59], fontStyle: "bold" },
+      styles: { fontSize: 8.5, cellPadding: 5, textColor: [30, 50, 66], font: hasUnicode ? unicodeFont : "helvetica" },
+      headStyles: { fillColor: [231, 242, 249], textColor: [20, 44, 59], fontStyle: "bold", font: hasUnicode ? unicodeFont : "helvetica" },
       alternateRowStyles: { fillColor: [248, 251, 253] },
     });
     y = doc.lastAutoTable.finalY + 20;
@@ -242,15 +244,27 @@ export async function printPdf(options) {
     URL.revokeObjectURL(url);
     throw new Error("Print window was blocked");
   }
-  win.addEventListener("load", () => {
+  let revoked = false;
+  const revoke = () => {
+    if (!revoked) {
+      revoked = true;
+      URL.revokeObjectURL(url);
+    }
+  };
+  const onLoad = () => {
     try {
       win.print();
     } catch {
       // ignore print errors
     }
-    // Revoke the blob URL after a generous timeout to allow printing
-    setTimeout(() => URL.revokeObjectURL(url), 10000);
-  });
+    // Revoke after a generous timeout to allow printing
+    setTimeout(revoke, 10000);
+  };
+  const onBeforeUnload = () => revoke();
+  win.addEventListener("load", onLoad, { once: true });
+  win.addEventListener("beforeunload", onBeforeUnload, { once: true });
+  // Safety: revoke after 30s if load never fires
+  setTimeout(revoke, 30000);
 }
 
 /**
@@ -261,7 +275,7 @@ export async function exportSalaryPayslip({
   record,
   staff,
   filename,
-  schoolName = SCHOOL_NAME,
+  schoolName = "School",
   generatedOn = dateShort(new Date()),
 }) {
   const month = monthLabel(record?.month);

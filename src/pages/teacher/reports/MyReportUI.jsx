@@ -129,6 +129,11 @@ export function ExportMenu({ onPdf, onExcel, onPrint, disabled = false, label = 
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
+  // Close menu when disabled becomes true (e.g., loading starts)
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+
   useEffect(() => {
     if (!open) return undefined;
     const onClick = (event) => {

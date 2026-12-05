@@ -207,35 +207,6 @@ export default function MyReportsLeave() {
         {!loading && error && <ErrorState message={error} />}
 
         <div className={styles.toolbar}>
-              <Kpi
-                icon={CalendarDays}
-                label="Total Leave Allocation"
-                value={view.total_allocation != null ? `${view.total_allocation} Days` : "—"}
-                meta={view.total_allocation != null ? "Allocated" : "Not configured by the school"}
-                tone="blue"
-                accent="blue"
-              />
-              <Kpi
-                icon={CalendarDays}
-                label="Used Leave"
-                value={`${view.used_leave_days ?? 0} Days`}
-                tone="red"
-                accent="red"
-              />
-              <Kpi
-                icon={CalendarDays}
-                label="Remaining Leave"
-                value={view.remaining_leave != null ? `${view.remaining_leave} Days` : "—"}
-                meta={view.remaining_leave != null ? "Available" : "Not tracked"}
-                tone="green"
-                accent="green"
-              />
-              <Kpi icon={Hourglass} label="Pending Requests" value={view.pending_requests ?? 0} tone="amber" accent="amber" />
-              <Kpi icon={CheckCircle2} label="Approved Requests" value={view.approved_requests ?? 0} tone="green" accent="teal" />
-              <Kpi icon={XCircle} label="Rejected Requests" value={view.rejected_requests ?? 0} tone="red" accent="red" />
-            </div>
-
-            <div className={styles.toolbar}>
               <div className={styles.field}>
                 <label className={styles.fieldLabel} htmlFor="lv-type">Leave Type</label>
                 <div className={styles.selectWrap}>

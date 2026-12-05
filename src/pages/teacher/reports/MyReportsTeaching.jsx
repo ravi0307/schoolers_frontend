@@ -116,6 +116,9 @@ export default function MyReportsTeaching() {
   const totalPeriods = view.total_scheduled_periods ?? view.weekly_periods ?? 0;
   const totalHours = view.weekly_hours ?? view.estimated_hours_week ?? 0;
 
+  const filteredTotalPeriods = filtered.reduce((sum, item) => sum + (item.weekly_periods || 0), 0);
+  const filteredTotalHours = filtered.reduce((sum, item) => sum + (item.scheduled_hours || 0), 0);
+
   const donutData = bySubject.map((item) => ({
     name: item.subject,
     value: item.periods,
@@ -134,8 +137,8 @@ export default function MyReportsTeaching() {
     { label: "Employee ID", value: identity.employee_id || "—" },
     { label: "Academic year", value: academicYear },
     { label: "Term", value: term },
-    { label: "Weekly periods", value: totalPeriods },
-    { label: "Weekly hours", value: hoursCompact(totalHours) },
+    { label: "Weekly periods (filtered)", value: filteredTotalPeriods },
+    { label: "Weekly hours (filtered)", value: hoursCompact(filteredTotalHours) },
   ];
   const sections = [
     {
