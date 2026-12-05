@@ -1,172 +1,488 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  ClipboardList,
+  Clock,
+  Eye,
+  Filter,
+  Hourglass,
+  Printer,
+  RotateCcw,
+  UserRound,
+  XCircle,
+} from "lucide-react";
+import TeacherShell from "../../../components/layout/TeacherShell";
 import { useApi } from "../../../hooks/useApi";
 import * as reportsApi from "../../../api/reports";
-import TeacherShell from "../../../components/layout/TeacherShell";
-import { Spinner, ErrorBanner } from "../../../components/ui/Primitives";
-import Card from "../../../components/ui/Card";
-import PageHeader from "../../../components/ui/PageHeader";
-import DataTable from "../../../components/ui/DataTable";
-import { ClipboardList, CheckCircle2, XCircle, Clock, CalendarDays, AlertCircle, FileText } from "lucide-react";
+import { useToast } from "../../../context/ToastContext";
+import {
+  EmptyReport,
+  ErrorState,
+  ExportMenu,
+  Kpi,
+  Pagination,
+  ReportPage,
+  ReportSkeleton,
+  StatusBadge,
+} from "./MyReportUI";
+import { dateShort, exportCsv, exportPdf, printPdf } from "./reportUtils";
+import ReportDrawer from "./ReportDrawer";
 import styles from "./MyReports.module.css";
 
-function StatusBadge({ status }) {
-  const map = {
-    Approved: { cls: styles.badgeApproved, label: "Approved" },
-    Pending: { cls: styles.badgePending, label: "Pending" },
-    Rejected: { cls: styles.badgeRejected, label: "Rejected" },
-  };
-  const { cls, label } = map[status] || { cls: "", label: status };
-  return <span className={`${styles.badge} ${cls}`}>{label}</span>;
-}
+const STATUS_OPTIONS = ["Pending", "Approved", "Rejected"];
+const PAGE_SIZE = 8;
 
-function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function Panel({ title, subtitle, action, children, className = "" }) {
-  return (
-    <section className={`${styles.panel} ${className}`.trim()}>
-      <div className={styles.panelHead}>
-        <div className={styles.panelCopy}>
-          <h2 className={styles.panelTitle}>{title}</h2>
-          {subtitle && <p className={styles.panelSub}>{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-      <div className={styles.panelBody}>{children}</div>
-    </section>
-  );
+function currentYear() {
+  return new Date().getFullYear();
 }
 
 export default function MyReportsLeave() {
-  const { data, loading, error } = useApi(() => reportsApi.myReportLeave());
+  const showToast = useToast();
+  const [draft, setDraft] = useState({ leave_type: "", status: "", year: String(currentYear()) });
+  const [query, setQuery] = useState(() => ({ year: String(currentYear()) }));
+  const [knownTypes, setKnownTypes] = useState([]);
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState(null);
 
-  if (loading) {
-    return <TeacherShell><div className="scr-title">Leave Report</div><Spinner /></TeacherShell>;
-  }
-  if (error) {
-    return <TeacherShell><div className="scr-title">Leave Report</div><ErrorBanner message={error} /></TeacherShell>;
-  }
-  if (!data) {
-    return <TeacherShell><div className="scr-title">Leave Report</div><p>No report data found.</p></TeacherShell>;
-  }
+  const { data, loading, error } = useApi(() => reportsApi.myReportLeave(query), [query]);
 
-  const { used_leave_days, pending_requests, approved_requests, rejected_requests, total_allocation, remaining_leave, history } = data;
+  const view = data && typeof data === "object" ? data : {};
+  const history = useMemo(
+    () => (Array.isArray(view.history) ? view.history : []),
+    [view.history],
+  );
+  const identity = {
+    name: view.name,
+    employee_id: view.employee_id,
+    designation: view.designation,
+    department: view.department,
+  };
+
+  useEffect(() => {
+    const types = history.map((item) => item.leave_type).filter(Boolean);
+    if (!types.length) return;
+    setKnownTypes((prev) => {
+      const merged = new Set([...prev, ...types]);
+      return Array.from(merged).sort();
+    });
+  }, [history]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query]);
+
+  const pageCount = Math.max(1, Math.ceil(history.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = history.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const record = selected || {};
+  const closeDrawer = () => setSelected(null);
+  const openRecord = (row) => setSelected(row);
+
+  const activeYear = query.year || "all";
+  const activeType = query.leave_type || "All Leave Types";
+  const activeStatus = query.status || "All Statuses";
+
+  const exportRows = history.map((item) => ({
+    type: item.leave_type || "—",
+    from: dateShort(item.from_date),
+    to: dateShort(item.to_date),
+    days: item.days,
+    applied: dateShort(item.applied_on),
+    status: item.status,
+  }));
+
+  const meta = [
+    { label: "Teacher", value: identity.name || "—" },
+    { label: "Employee ID", value: identity.employee_id || "—" },
+    { label: "Year", value: activeYear },
+    { label: "Leave type", value: activeType },
+    { label: "Status", value: activeStatus },
+  ];
+  const sections = [
+    {
+      heading: "Leave history",
+      columns: [
+        { key: "type", label: "Leave type" },
+        { key: "from", label: "From" },
+        { key: "to", label: "To" },
+        { key: "days", label: "Days" },
+        { key: "applied", label: "Applied on" },
+        { key: "status", label: "Status" },
+      ],
+      rows: exportRows,
+    },
+  ];
+
+  const handlePdf = async () => {
+    if (!exportRows.length) {
+      showToast("No leave records to export for the selected filters.");
+      return;
+    }
+    try {
+      await exportPdf({
+        filename: `leave-report-${activeYear}.pdf`,
+        title: "My Leave Report",
+        subtitle: `Year ${activeYear}`,
+        meta,
+        sections,
+      });
+      showToast("Leave report PDF downloaded.");
+    } catch {
+      showToast("Could not export the PDF. Please try again.");
+    }
+  };
+
+  const handleExcel = () => {
+    if (!exportRows.length) {
+      showToast("No leave records to export for the selected filters.");
+      return;
+    }
+    exportCsv(
+      `leave-report-${activeYear}.csv`,
+      [
+        { key: "type", label: "Leave Type" },
+        { key: "from", label: "From Date" },
+        { key: "to", label: "To Date" },
+        { key: "days", label: "Days" },
+        { key: "applied", label: "Applied Date" },
+        { key: "status", label: "Status" },
+      ],
+      exportRows,
+    );
+    showToast("Leave report Excel (CSV) downloaded.");
+  };
+
+  const handlePrint = async () => {
+    if (!exportRows.length) {
+      showToast("No leave records to print for the selected filters.");
+      return;
+    }
+    try {
+      await printPdf({ title: "My Leave Report", subtitle: `Year ${activeYear}`, meta, sections });
+    } catch {
+      showToast("Could not open the print window.");
+    }
+  };
+
+  const applyFilters = () => {
+    const next = {};
+    if (draft.year) next.year = draft.year;
+    if (draft.leave_type) next.leave_type = draft.leave_type;
+    if (draft.status) next.status = draft.status;
+    setQuery(next);
+  };
+
+  const resetFilters = () => {
+    const fresh = { leave_type: "", status: "", year: String(currentYear()) };
+    setDraft(fresh);
+    setQuery({ year: fresh.year });
+  };
 
   return (
     <TeacherShell>
-      <PageHeader
-        title="Leave Report"
-        subtitle={`${history?.length || 0} requests on record`}
-        icon={<ClipboardList size={22} aria-hidden="true" />}
-      />
+      <ReportPage
+        title="My Leave Report"
+        subtitle="View your leave allocation, usage and leave history."
+        icon={ClipboardList}
+        actions={<ExportMenu onPdf={handlePdf} onExcel={handleExcel} onPrint={handlePrint} disabled={loading} />}
+      >
+        {loading && <ReportSkeleton kpis={6} />}
 
-      <div className="scr-container">
-        {/* Summary cards */}
-        <Panel title="Leave Summary" subtitle="Your leave balances and request status">
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-            <Card className={styles.kpiCard} data-tone="green">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="green"><CheckCircle2 size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Approved Requests</span>
-              </div>
-              <span className={styles.kpiValue}>{approved_requests}</span>
-              <span className={styles.kpiHint} data-tone="green">requests</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="orange">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="orange"><Clock size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Pending Requests</span>
-              </div>
-              <span className={styles.kpiValue}>{pending_requests}</span>
-              <span className={styles.kpiHint} data-tone="orange">requests</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="purple">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="purple"><XCircle size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Rejected Requests</span>
-              </div>
-              <span className={styles.kpiValue}>{rejected_requests}</span>
-              <span className={styles.kpiHint} data-tone="purple">requests</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="blue">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="blue"><CalendarDays size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Days Used</span>
-              </div>
-              <span className={styles.kpiValue}>{used_leave_days}</span>
-              <span className={styles.kpiHint} data-tone="blue">leave days</span>
-            </Card>
-            {total_allocation != null && (
-              <Card className={styles.kpiCard} data-tone="teal">
-                <div className={styles.kpiTop}>
-                  <span className={styles.kpiIcon} data-tone="teal"><FileText size={19} aria-hidden="true" /></span>
-                  <span className={styles.kpiLabel}>Total Allocation</span>
-                </div>
-                <span className={styles.kpiValue}>{total_allocation}</span>
-                <span className={styles.kpiHint} data-tone="teal">days/year</span>
-              </Card>
-            )}
-            {remaining_leave != null && (
-              <Card className={styles.kpiCard} data-tone="purple">
-                <div className={styles.kpiTop}>
-                  <span className={styles.kpiIcon} data-tone="purple"><AlertCircle size={19} aria-hidden="true" /></span>
-                  <span className={styles.kpiLabel}>Remaining Leave</span>
-                </div>
-                <span className={styles.kpiValue}>{remaining_leave}</span>
-                <span className={styles.kpiHint} data-tone="purple">days available</span>
-              </Card>
-            )}
-          </div>
-        </Panel>
+        {!loading && error && <ErrorState message={error} />}
 
-        {/* Leave history table */}
-        <Panel
-          title="Leave History"
-          subtitle={`Showing ${history?.length || 0} requests`}
-        >
-          {history?.length ? (
-            <div className={styles.tableWrap}>
-              <table className={styles.reportTable}>
-                <thead>
-                  <tr>
-                    <th>Type</th>
-                    <th>From</th>
-                    <th>To</th>
-                    <th>Days</th>
-                    <th>Applied</th>
-                    <th>Status</th>
-                    <th>Reason</th>
-                    <th>Review Remark</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((h, i) => (
-                    <tr key={i}>
-                      <td>{h.leave_type || "—"}</td>
-                      <td>{formatDate(h.from_date)}</td>
-                      <td>{formatDate(h.to_date)}</td>
-                      <td>
-                        {h.from_date && h.to_date ? (
-                          Math.ceil((new Date(h.to_date) - new Date(h.from_date)) / (1000 * 60 * 60 * 24)) + 1
-                        ) : "—"}
-                      </td>
-                      <td>{h.applied_on ? formatDate(h.applied_on) : "—"}</td>
-                      <td><StatusBadge status={h.status} /></td>
-                      <td style={{ maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.reason || "—"}</td>
-                      <td style={{ maxWidth: "200px", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{h.review_remark || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        {!loading && !error && (
+          <>
+            <div className={`${styles.kpiGrid} ${styles.kpiGrid6}`}>
+              <Kpi
+                icon={CalendarDays}
+                label="Total Leave Allocation"
+                value={view.total_allocation != null ? `${view.total_allocation} Days` : "—"}
+                meta={view.total_allocation != null ? "Allocated" : "Not configured by the school"}
+                tone="blue"
+                accent="blue"
+              />
+              <Kpi
+                icon={CalendarDays}
+                label="Used Leave"
+                value={`${view.used_leave_days ?? 0} Days`}
+                tone="red"
+                accent="red"
+              />
+              <Kpi
+                icon={CalendarDays}
+                label="Remaining Leave"
+                value={view.remaining_leave != null ? `${view.remaining_leave} Days` : "—"}
+                meta={view.remaining_leave != null ? "Available" : "Not tracked"}
+                tone="green"
+                accent="green"
+              />
+              <Kpi icon={Hourglass} label="Pending Requests" value={view.pending_requests ?? 0} tone="amber" accent="amber" />
+              <Kpi icon={CheckCircle2} label="Approved Requests" value={view.approved_requests ?? 0} tone="green" accent="teal" />
+              <Kpi icon={XCircle} label="Rejected Requests" value={view.rejected_requests ?? 0} tone="red" accent="red" />
             </div>
-          ) : (
-            <div className={styles.empty}><ClipboardList size={28} aria-hidden="true" /><span>No leave requests found</span></div>
-          )}
-        </Panel>
-      </div>
+
+            <div className={styles.toolbar}>
+              <div className={styles.field}>
+                <label className={styles.fieldLabel} htmlFor="lv-type">Leave Type</label>
+                <div className={styles.selectWrap}>
+                  <ClipboardList className={styles.selectIcon} size={15} />
+                  <select
+                    id="lv-type"
+                    className={styles.select}
+                    value={draft.leave_type}
+                    onChange={(event) => setDraft((prev) => ({ ...prev, leave_type: event.target.value }))}
+                  >
+                    <option value="">All Leave Types</option>
+                    {knownTypes.map((type) => (
+                      <option key={type} value={type}>{type}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className={styles.selectChevron} size={15} />
+                </div>
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.fieldLabel} htmlFor="lv-status">Status</label>
+                <div className={styles.selectWrap}>
+                  <Filter className={styles.selectIcon} size={15} />
+                  <select
+                    id="lv-status"
+                    className={styles.select}
+                    value={draft.status}
+                    onChange={(event) => setDraft((prev) => ({ ...prev, status: event.target.value }))}
+                  >
+                    <option value="">All Statuses</option>
+                    {STATUS_OPTIONS.map((status) => (
+                      <option key={status} value={status}>{status}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className={styles.selectChevron} size={15} />
+                </div>
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.fieldLabel} htmlFor="lv-year">Year</label>
+                <div className={styles.selectWrap}>
+                  <CalendarDays className={styles.selectIcon} size={15} />
+                  <select
+                    id="lv-year"
+                    className={styles.select}
+                    value={draft.year}
+                    onChange={(event) => setDraft((prev) => ({ ...prev, year: event.target.value }))}
+                  >
+                    <option value="">All Years</option>
+                    {[0, 1, 2, 3, 4].map((offset) => {
+                      const year = currentYear() - offset;
+                      return <option key={year} value={String(year)}>{year}</option>;
+                    })}
+                  </select>
+                  <ChevronDown className={styles.selectChevron} size={15} />
+                </div>
+              </div>
+
+              <div className={styles.toolbarActions}>
+                <button type="button" className={styles.btn} onClick={resetFilters}>
+                  <RotateCcw size={15} /> Reset Filters
+                </button>
+                <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={applyFilters}>
+                  <Filter size={15} /> Apply Filters
+                </button>
+              </div>
+            </div>
+
+            <section className={styles.tableCard}>
+              <header className={styles.tableHead}>
+                <div className={styles.tableHeadMain}>
+                  <span className={styles.panelIcon}>
+                    <ClipboardList size={16} />
+                  </span>
+                  <div>
+                    <h2 className={styles.tableTitle}>Leave History</h2>
+                    <p className={styles.tableSub}>A record of your leave applications and their current status.</p>
+                  </div>
+                </div>
+              </header>
+
+              {history.length === 0 ? (
+                <EmptyReport
+                  icon={ClipboardList}
+                  title="No leave records"
+                  description="There are no leave applications for the selected filters."
+                />
+              ) : (
+                <>
+                  <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th>#</th>
+                          <th>Leave Type</th>
+                          <th>From Date</th>
+                          <th>To Date</th>
+                          <th>Days</th>
+                          <th>Applied Date</th>
+                          <th>Status</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageRows.map((item, index) => (
+                          <tr
+                            key={item.leave_id}
+                            className={styles.rowClick}
+                            onClick={() => openRecord(item)}
+                          >
+                            <td className={styles.cellMuted}>{(currentPage - 1) * PAGE_SIZE + index + 1}</td>
+                            <td className={styles.cellStrong}>{item.leave_type || "—"}</td>
+                            <td>{dateShort(item.from_date)}</td>
+                            <td>{dateShort(item.to_date)}</td>
+                            <td>{item.days}</td>
+                            <td className={styles.cellMuted}>{dateShort(item.applied_on)}</td>
+                            <td><StatusBadge status={item.status} /></td>
+                            <td>
+                              <button
+                                type="button"
+                                className={styles.btnIcon}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  openRecord(item);
+                                }}
+                                aria-label="View leave details"
+                              >
+                                <Eye size={14} />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <Pagination
+                    page={currentPage}
+                    pageCount={pageCount}
+                    total={history.length}
+                    pageSize={PAGE_SIZE}
+                    onPage={setPage}
+                  />
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </ReportPage>
+
+      <ReportDrawer
+        open={Boolean(selected)}
+        onClose={closeDrawer}
+        title="Leave Request Details"
+        subtitle="Your personal leave application and its review status."
+        icon={ClipboardList}
+        actions={
+          <button
+            type="button"
+            className={styles.btn}
+            onClick={() =>
+              printPdf({
+                title: "Leave Request Details",
+                subtitle: record.leave_type || "Leave",
+                meta: [
+                  { label: "Teacher", value: identity.name || "—" },
+                  { label: "Employee ID", value: identity.employee_id || "—" },
+                  { label: "Status", value: record.status },
+                ],
+                sections: [
+                  {
+                    heading: "Leave details",
+                    columns: [
+                      { key: "field", label: "Field" },
+                      { key: "value", label: "Value" },
+                    ],
+                    rows: [
+                      { field: "Leave type", value: record.leave_type || "—" },
+                      { field: "From", value: dateShort(record.from_date) },
+                      { field: "To", value: dateShort(record.to_date) },
+                      { field: "Days", value: record.days },
+                      { field: "Applied on", value: dateShort(record.applied_on) },
+                      { field: "Status", value: record.status },
+                      { field: "Reason", value: record.reason || "—" },
+                      { field: "Review remark", value: record.review_remark || "—" },
+                    ],
+                  },
+                ],
+              }).catch(() => showToast("Could not open the print window."))
+            }
+          >
+            <Printer size={15} /> Print Report
+          </button>
+        }
+      >
+        <div className={styles.drawerIdentity}>
+          <span className={styles.drawerIdentityIcon}>
+            <UserRound size={18} />
+          </span>
+          <div>
+            <div className={styles.drawerIdentityName}>{identity.name || "—"}</div>
+            <div className={styles.drawerIdentityMeta}>
+              Employee ID: {identity.employee_id || "—"}
+              {identity.designation ? `  ·  ${identity.designation}` : ""}
+              {identity.department ? `  ·  ${identity.department}` : ""}
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.drawerMetaGrid}>
+          <div className={styles.drawerMetaItem}>
+            <ClipboardList size={16} style={{ color: "#3b82c4" }} />
+            <div>
+              <div className={styles.drawerMetaLabel}>Leave Type</div>
+              <div className={styles.drawerMetaValue}>{record.leave_type || "—"}</div>
+            </div>
+          </div>
+          <div className={styles.drawerMetaItem}>
+            <CalendarDays size={16} style={{ color: "#3b82c4" }} />
+            <div>
+              <div className={styles.drawerMetaLabel}>Period</div>
+              <div className={styles.drawerMetaValue}>
+                {dateShort(record.from_date)} – {dateShort(record.to_date)}
+              </div>
+            </div>
+          </div>
+          <div className={styles.drawerMetaItem}>
+            <Clock size={16} style={{ color: "#3b82c4" }} />
+            <div>
+              <div className={styles.drawerMetaLabel}>Days</div>
+              <div className={styles.drawerMetaValue}>{record.days ?? "—"}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.payslipList}>
+          <div className={styles.payslipRow}>
+            <span className={styles.payslipRowLabel}>Applied On</span>
+            <span className={styles.payslipRowValue}>{dateShort(record.applied_on)}</span>
+          </div>
+          <div className={styles.payslipRow}>
+            <span className={styles.payslipRowLabel}>Status</span>
+            <span className={styles.payslipRowValue}><StatusBadge status={record.status} /></span>
+          </div>
+          <div className={styles.payslipRow}>
+            <span className={styles.payslipRowLabel}>Reason</span>
+            <span className={styles.payslipRowValue}>{record.reason || "—"}</span>
+          </div>
+          <div className={styles.payslipRow}>
+            <span className={styles.payslipRowLabel}>Review Remark</span>
+            <span className={styles.payslipRowValue}>{record.review_remark || "—"}</span>
+          </div>
+        </div>
+
+        <p className={styles.notice}>
+          Leave balances are managed by the school&apos;s leave policy. This report shows your application history
+          and its authoritative review status.
+        </p>
+      </ReportDrawer>
     </TeacherShell>
   );
 }
