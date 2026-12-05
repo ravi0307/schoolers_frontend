@@ -63,9 +63,26 @@ function albumDate(album) {
   return album?.event_date || album?.published_at || album?.created_at;
 }
 
+/** Parse a date-only value (YYYY-MM-DD) as a local calendar date.
+ *  When the input is a date-only string (no time component), `new Date()`
+ *  interprets it as midnight UTC, which shifts in timezones west of UTC.
+ *  This helper normalizes date-only values to local midnight for correct
+ *  calendar comparisons. */
+function parseAsLocalDate(value) {
+  const date = new Date(value);
+  // If the value is a date-only string (no 'T' in ISO format), treat as local calendar date
+  if (typeof value === "string" && !value.includes("T") && !value.includes("Z")) {
+    const parts = value.split("-");
+    if (parts.length === 3) {
+      return new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
+  }
+  return date;
+}
+
 function withinDate(value, filter) {
   if (!filter || filter === "all") return true;
-  const date = new Date(value);
+  const date = parseAsLocalDate(value);
   if (Number.isNaN(date.getTime())) return false;
   const now = new Date();
   if (filter === "today") {
@@ -211,7 +228,7 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
   }
 
   return <div className={styles.overlay} role="presentation" ref={overlayRef} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <aside className={styles.drawer} role="dialog" aria-modal="true" aria-label={album ? "Album details" : "Gallery details"}>
+    <aside className={styles.drawer} role="dialog" aria-modal="true" aria-label={album ? "Album details" : "Gallery details"} tabIndex={-1}>
       <header className={styles.drawerHeader}><h2>{album ? "Album Details" : "Gallery Details"}</h2><button type="button" aria-label="Close" onClick={onClose}><X /></button></header>
       <div className={styles.drawerContent}>
         <div className={styles.drawerPreview}>
@@ -344,6 +361,7 @@ export default function TeacherGallery({ view = "gallery" }) {
   const filteredAlbums = useMemo(() => {
     const term = search.trim().toLowerCase();
     let list = albums.filter((album) => {
+      if (mineOnly && Number(album.created_by) !== userId && user?.role !== "admin") return false;
       if (categoryId && String(album.category_id) !== categoryId) return false;
       if (albumFilter && String(album.album_id) !== albumFilter) return false;
       if (term && ![album.title, album.description, album.category_name].some((value) => String(value || "").toLowerCase().includes(term))) return false;
@@ -354,7 +372,7 @@ export default function TeacherGallery({ view = "gallery" }) {
       ? new Date(albumDate(a) || 0) - new Date(albumDate(b) || 0)
       : new Date(albumDate(b) || 0) - new Date(albumDate(a) || 0));
     return list;
-  }, [albums, search, categoryId, albumFilter, dateFilter, sort]);
+  }, [albums, search, categoryId, albumFilter, dateFilter, sort, mineOnly, userId, user]);
 
   const albumPageCount = Math.max(1, Math.ceil(filteredAlbums.length / pageSize));
   const safeAlbumPage = Math.min(page, albumPageCount);

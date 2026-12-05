@@ -93,3 +93,23 @@ export const staffReports = (params = {}) =>
  */
 export const teacherDashboard = () =>
   client.get("/reports/teachers/me/dashboard").then((r) => r.data);
+
+/**
+ * My Reports: the signed-in teacher's personal reports dashboard.
+ *
+ * No ids here -- the server resolves the teacher from the session.
+ */
+export const myReportDashboard = () =>
+  client.get("/reports/teacher/dashboard").then((r) => r.data);
+
+export const myReportAttendance = () =>
+  client.get("/reports/teacher/attendance").then((r) => r.data);
+
+export const myReportSalaryHistory = () =>
+  client.get("/reports/teacher/salary/history").then((r) => r.data);
+
+export const myReportLeave = () =>
+  client.get("/reports/teacher/leave").then((r) => r.data);
+
+export const myReportTeaching = () =>
+  client.get("/reports/teacher/teaching").then((r) => r.data);

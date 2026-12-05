@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo } from "react";
 import {
+  Activity,
   Bell,
   CalendarDays,
   ClipboardList,
@@ -15,6 +16,7 @@ import {
   Trophy,
   UserRoundCheck,
   UsersRound,
+  Wallet,
 } from "lucide-react";
 import WebLayout from "../layout/WebLayout";
 import { useApi } from "../../hooks/useApi";
@@ -69,7 +71,17 @@ const NAV = [
           { to: "/teacher/gallery/albums", icon: Images, label: "Gallery Albums" },
         ],
       },
-      { to: "/teacher/report", icon: FileText, label: "My Report" },
+      {
+        label: "My Reports",
+        icon: Activity,
+        items: [
+          { to: "/teacher/reports", end: true, icon: LayoutDashboard, label: "Reports Dashboard" },
+          { to: "/teacher/reports/attendance", icon: CalendarDays, label: "Attendance Report" },
+          { to: "/teacher/reports/salary", icon: Wallet, label: "Salary & Payslip Report" },
+          { to: "/teacher/reports/leave", icon: ClipboardList, label: "Leave Report" },
+          { to: "/teacher/reports/teaching", icon: Trophy, label: "Teaching Activity Report" },
+        ],
+      },
     ],
   },
 ];

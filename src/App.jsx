@@ -40,6 +40,12 @@ import TeacherBroadcast from "./pages/teacher/TeacherBroadcast";
 import TeacherGallery from "./pages/teacher/TeacherGallery";
 import TeacherResources from "./pages/teacher/TeacherResources";
 import TeacherReport from "./pages/teacher/TeacherReport";
+// My Reports redesign
+import MyReportsDashboard from "./pages/teacher/reports/MyReportsDashboard";
+import MyReportsAttendance from "./pages/teacher/reports/MyReportsAttendance";
+import MyReportsSalary from "./pages/teacher/reports/MyReportsSalary";
+import MyReportsLeave from "./pages/teacher/reports/MyReportsLeave";
+import MyReportsTeaching from "./pages/teacher/reports/MyReportsTeaching";
 import TeacherCommunication from "./pages/teacher/TeacherCommunication";
 import TeacherBroadcasts from "./pages/teacher/TeacherBroadcasts";
 // Teacher Portal redesign. Legacy routes above stay registered so saved
@@ -202,6 +208,11 @@ export default function App() {
               <Route path="resources/upload" element={<TeacherResources view="upload" />} />
               <Route path="resources/uploads" element={<TeacherResources view="uploads" />} />
               <Route path="report" element={<TeacherReport />} />
+              <Route path="reports" element={<MyReportsDashboard />} />
+              <Route path="reports/attendance" element={<MyReportsAttendance />} />
+              <Route path="reports/salary" element={<MyReportsSalary />} />
+              <Route path="reports/leave" element={<MyReportsLeave />} />
+              <Route path="reports/teaching" element={<MyReportsTeaching />} />
               <Route path="profile" element={<UserProfile />} />
               <Route path="*" element={<Navigate to="/teacher/dashboard" replace />} />
             </Route>

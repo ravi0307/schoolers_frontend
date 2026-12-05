@@ -155,8 +155,12 @@ test("teacher navigation is grouped, badged and follows the communication design
     'label: "Sent Broadcasts"',
     'label: "Drafts"',
     'to: "/teacher/gallery"',
-    'label: "My Report"',
-    'to: "/teacher/report"',
+    'label: "Reports Dashboard"',
+    'to: "/teacher/reports"',
+    'to: "/teacher/reports/attendance"',
+    'to: "/teacher/reports/salary"',
+    'to: "/teacher/reports/leave"',
+    'to: "/teacher/reports/teaching"',
     'to: "/teacher/notifications"',
   ]) {
     assert.ok(shell.includes(nav), `teacher nav is missing ${nav}`);
