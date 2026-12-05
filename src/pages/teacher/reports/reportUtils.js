@@ -6,6 +6,9 @@
  * report cannot disagree with the source module it reads.
  */
 
+import { csvCell } from "../../../utils/csv.js";
+import { registerUnicodeFont } from "../../../utils/loadUnicodeFont.js";
+
 const MONTHS = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -132,14 +135,10 @@ function triggerDownload(blob, filename) {
 
 /** Export a table as CSV, which Excel opens without an extra dependency. */
 export function exportCsv(filename, columns, rows) {
-  const escape = (value) => {
-    const text = value === null || value === undefined ? "" : String(value);
-    return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-  };
   const lines = [
-    columns.map((column) => escape(column.label)).join(","),
+    columns.map((column) => csvCell(column.label)).join(","),
     ...rows.map((row) =>
-      columns.map((column) => escape(row[column.key])).join(","),
+      columns.map((column) => csvCell(row[column.key])).join(","),
     ),
   ];
   triggerDownload(
@@ -148,18 +147,18 @@ export function exportCsv(filename, columns, rows) {
   );
 }
 
-const SCHOOL_NAME = "Blue Horizon Academy";
 
 /**
  * Build the shared PDF document for any report. Sections are
  * `{ heading, columns, rows }` with columns shaped `{ key, label }`.
  */
-async function buildPdfDoc({ title, subtitle, schoolName = SCHOOL_NAME, meta = [], sections = [] }) {
+async function buildPdfDoc({ title, subtitle, schoolName, meta = [], sections = [] }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
   ]);
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
+  await registerUnicodeFont(doc);
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 44;
 
@@ -239,7 +238,19 @@ export async function printPdf(options) {
   const doc = await buildPdfDoc(options);
   const url = doc.output("bloburl");
   const win = window.open(url, "_blank");
-  if (!win) throw new Error("Print window was blocked");
+  if (!win) {
+    URL.revokeObjectURL(url);
+    throw new Error("Print window was blocked");
+  }
+  win.addEventListener("load", () => {
+    try {
+      win.print();
+    } catch {
+      // ignore print errors
+    }
+    // Revoke the blob URL after a generous timeout to allow printing
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
 }
 
 /**

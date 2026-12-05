@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import TeacherShell from "../../../components/layout/TeacherShell";
 import { useApi } from "../../../hooks/useApi";
+import { useAuth } from "../../../context/AuthContext";
 import * as reportsApi from "../../../api/reports";
 import { useToast } from "../../../context/ToastContext";
 import {
@@ -71,6 +72,7 @@ function sortAssignments(rows, sort) {
 
 export default function MyReportsTeaching() {
   const showToast = useToast();
+  const { schoolName } = useAuth();
   const [academicYear, setAcademicYear] = useState(currentAcademicYear());
   const [term, setTerm] = useState("Term II");
   const [search, setSearch] = useState("");
@@ -158,6 +160,7 @@ export default function MyReportsTeaching() {
         filename: "teaching-activity-report.pdf",
         title: "Teaching Activity & Workload",
         subtitle: `${academicYear} · ${term}`,
+        schoolName,
         meta,
         sections,
       });
@@ -191,7 +194,7 @@ export default function MyReportsTeaching() {
       return;
     }
     try {
-      await printPdf({ title: "Teaching Activity & Workload", subtitle: `${academicYear} · ${term}`, meta, sections });
+      await printPdf({ title: "Teaching Activity & Workload", subtitle: `${academicYear} · ${term}`, schoolName, meta, sections });
     } catch {
       showToast("Could not open the print window.");
     }

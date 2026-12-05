@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import TeacherShell from "../../../components/layout/TeacherShell";
 import { useApi } from "../../../hooks/useApi";
+import { useAuth } from "../../../context/AuthContext";
 import * as reportsApi from "../../../api/reports";
 import { useToast } from "../../../context/ToastContext";
 import {
@@ -62,6 +63,7 @@ const REPORT_ROUTES = {
 export default function MyReportsDashboard() {
   const navigate = useNavigate();
   const showToast = useToast();
+  const { schoolName } = useAuth();
   const { data, loading, error, refetch } = useApi(() => reportsApi.myReportDashboard(), []);
 
   const view = useMemo(() => {
@@ -133,6 +135,7 @@ export default function MyReportsDashboard() {
           filename: "attendance-report.pdf",
           title: "My Attendance Report",
           subtitle: row.period,
+          schoolName,
           meta,
           sections: [
             {
@@ -161,6 +164,7 @@ export default function MyReportsDashboard() {
           filename: "leave-report.pdf",
           title: "My Leave Report",
           subtitle: row.period,
+          schoolName,
           meta,
           sections: [
             {
@@ -187,6 +191,7 @@ export default function MyReportsDashboard() {
           filename: "teaching-activity-report.pdf",
           title: "Teaching Activity & Workload",
           subtitle: row.period,
+          schoolName,
           meta,
           sections: [
             {
@@ -220,8 +225,8 @@ export default function MyReportsDashboard() {
         subtitle="Overview of your personal records – attendance, salary, leave and teaching activity."
         icon={Activity}
         actions={
-          <span className={`${styles.btn} ${styles.btnGhost}`} aria-hidden="true">
-            <CalendarDays size={15} />
+          <span className={`${styles.btn} ${styles.btnGhost}`}>
+            <CalendarDays size={15} aria-hidden="true" />
             As of {view.today ? dateShort(view.today) : monthNow}
           </span>
         }

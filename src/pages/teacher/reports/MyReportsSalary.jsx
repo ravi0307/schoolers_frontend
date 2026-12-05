@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import TeacherShell from "../../../components/layout/TeacherShell";
 import { useApi } from "../../../hooks/useApi";
+import { useAuth } from "../../../context/AuthContext";
 import * as reportsApi from "../../../api/reports";
 import { useToast } from "../../../context/ToastContext";
 import {
@@ -57,6 +58,7 @@ function valueOrDash(value, formatter) {
 
 export default function MyReportsSalary() {
   const showToast = useToast();
+  const { schoolName } = useAuth();
   const [month, setMonth] = useState("");
   const [year, setYear] = useState(String(currentYear()));
   const [page, setPage] = useState(1);
@@ -105,6 +107,7 @@ export default function MyReportsSalary() {
         record: row,
         staff: identity,
         filename: `payslip-${row.month || "salary"}.pdf`,
+        schoolName,
       });
       showToast("Payslip downloaded.");
     } catch {
@@ -151,6 +154,7 @@ export default function MyReportsSalary() {
         filename: `salary-report-${year}${month ? `-${month}` : ""}.pdf`,
         title: "Salary & Payslip Report",
         subtitle: filterLabel,
+        schoolName,
         meta,
         sections,
       });
@@ -185,7 +189,7 @@ export default function MyReportsSalary() {
       return;
     }
     try {
-      await printPdf({ title: "Salary & Payslip Report", subtitle: filterLabel, meta, sections });
+      await printPdf({ title: "Salary & Payslip Report", subtitle: filterLabel, schoolName, meta, sections });
     } catch {
       showToast("Could not open the print window.");
     }
@@ -475,6 +479,7 @@ export default function MyReportsSalary() {
                   filename: `salary-details-${record.month || "salary"}.pdf`,
                   title: "Salary & Payslip Report",
                   subtitle: monthLabel(record.month),
+                  schoolName,
                   meta: [
                     { label: "Teacher", value: identity.name || "—" },
                     { label: "Employee ID", value: identity.employee_id || "—" },
@@ -531,6 +536,7 @@ export default function MyReportsSalary() {
                 printPdf({
                   title: "Salary & Payslip Report",
                   subtitle: monthLabel(record.month),
+                  schoolName,
                   meta: [
                     { label: "Teacher", value: identity.name || "—" },
                     { label: "Employee ID", value: identity.employee_id || "—" },

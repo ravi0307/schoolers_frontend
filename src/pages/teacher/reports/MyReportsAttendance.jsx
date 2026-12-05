@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import TeacherShell from "../../../components/layout/TeacherShell";
 import { useApi } from "../../../hooks/useApi";
+import { useAuth } from "../../../context/AuthContext";
 import * as reportsApi from "../../../api/reports";
 import { useToast } from "../../../context/ToastContext";
 import {
@@ -108,20 +109,21 @@ function periodLabel(draft) {
 
 export default function MyReportsAttendance() {
   const showToast = useToast();
-  const [draft, setDraft] = useState({
-    month: currentMonth(),
-    year: String(currentYear()),
-    range: "",
-  });
-  const [query, setQuery] = useState(() =>
-    buildParams({ month: currentMonth(), year: String(currentYear()), range: "" }),
-  );
+  const { schoolName } = useAuth();
+  const initialFilters = { month: currentMonth(), year: String(currentYear()), range: "" };
+  const [draft, setDraft] = useState(initialFilters);
+  // Filters that are actually in effect. Labels and exports must reflect this
+  // snapshot, not `draft`, so typing a new filter without pressing Apply can
+  // never describe a period the data does not cover.
+  const [applied, setApplied] = useState(initialFilters);
+  const [query, setQuery] = useState(() => buildParams(initialFilters));
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
 
   const { data, loading, error } = useApi(
     () => reportsApi.myReportAttendance(query),
     [query],
+    { clearOnError: true },
   );
 
   const summary = data && typeof data === "object" ? data : {};
@@ -144,11 +146,7 @@ export default function MyReportsAttendance() {
   const currentPage = Math.min(page, pageCount);
   const pageRows = filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
-  const activePeriod = periodLabel({
-    month: query.month ? query.month.slice(5) : "",
-    year: query.year,
-    range: draft.range,
-  });
+  const activePeriod = periodLabel(applied);
 
   const donutData = [
     { name: "Present Days", value: summary.present_days || 0, color: CHART_COLORS.teal },
@@ -188,7 +186,10 @@ export default function MyReportsAttendance() {
     },
   ];
 
+  const exportBlocked = Boolean(loading || error);
+
   const handlePdf = async () => {
+    if (exportBlocked) return;
     if (!exportRows.length) {
       showToast("No attendance rows to export for the selected period.");
       return;
@@ -198,6 +199,7 @@ export default function MyReportsAttendance() {
         filename: `attendance-report-${query.month || query.year || "all"}.pdf`,
         title: "My Attendance Report",
         subtitle: activePeriod,
+        schoolName,
         meta,
         sections,
       });
@@ -208,6 +210,7 @@ export default function MyReportsAttendance() {
   };
 
   const handleExcel = () => {
+    if (exportBlocked) return;
     if (!exportRows.length) {
       showToast("No attendance rows to export for the selected period.");
       return;
@@ -228,6 +231,7 @@ export default function MyReportsAttendance() {
   };
 
   const handlePrint = async () => {
+    if (exportBlocked) return;
     if (!exportRows.length) {
       showToast("No attendance rows to print for the selected period.");
       return;
@@ -236,6 +240,7 @@ export default function MyReportsAttendance() {
       await printPdf({
         title: "My Attendance Report",
         subtitle: activePeriod,
+        schoolName,
         meta,
         sections,
       });
@@ -245,12 +250,14 @@ export default function MyReportsAttendance() {
   };
 
   const applyFilters = () => {
+    setApplied(draft);
     setQuery(buildParams(draft));
   };
 
   const resetFilters = () => {
     const fresh = { month: currentMonth(), year: String(currentYear()), range: "" };
     setDraft(fresh);
+    setApplied(fresh);
     setQuery(buildParams(fresh));
     setSearch("");
   };
@@ -263,8 +270,8 @@ export default function MyReportsAttendance() {
         icon={CalendarDays}
         actions={
           <>
-            <ExportMenu onPdf={handlePdf} onExcel={handleExcel} onPrint={handlePrint} disabled={loading} />
-            <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={handlePrint} disabled={loading}>
+            <ExportMenu onPdf={handlePdf} onExcel={handleExcel} onPrint={handlePrint} disabled={exportBlocked} />
+            <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={handlePrint} disabled={exportBlocked}>
               <Printer size={15} /> Print Report
             </button>
           </>
