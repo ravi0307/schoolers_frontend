@@ -186,6 +186,10 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
     ? record && (Number(record.created_by) === userId || user?.role === "admin")
     : media && Number(media.uploader_user_id) === userId;
   const overlayRef = useOverlayFocus(onClose);
+  const firstEditFieldRef = useRef(null);
+  useEffect(() => {
+    if (editing) firstEditFieldRef.current?.focus();
+  }, [editing]);
 
   async function save(event) {
     event.preventDefault();
@@ -238,7 +242,7 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
         </div>
         {!album && <div className={styles.drawerZoom}><button type="button" disabled={zoom <= 50} onClick={() => setZoom((value) => Math.max(50, value - 25))} aria-label="Zoom out"><ZoomOut /></button><span>{zoom}%</span><button type="button" disabled={zoom >= 200} onClick={() => setZoom((value) => Math.min(200, value + 25))} aria-label="Zoom in"><ZoomIn /></button></div>}
         {editing ? <form className={styles.editForm} onSubmit={save}>
-          <label>{album ? "Album Title" : "Image Title"}<input value={title} maxLength={150} onChange={(event) => setTitle(event.target.value)} required /></label>
+          <label>{album ? "Album Title" : "Image Title"}<input ref={firstEditFieldRef} value={title} maxLength={150} onChange={(event) => setTitle(event.target.value)} required /></label>
           <label>Description<textarea rows="3" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
           {album && <label>Event Date<input type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>}
           {error && <ErrorBanner message={error} />}
