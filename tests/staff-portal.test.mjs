@@ -98,36 +98,53 @@ test("staff can request delete confirmation only from their own outgoing broadca
 // and a pilot see exactly what an admin's own report shows -- the same fetch,
 // the same month filter, the same honest "no records" wording.
 
-test("teacher and pilot get a My Report page in the sidebar", () => {
-  for (const [shell, to] of [
-    ["src/components/layout/TeacherShell.jsx", "/teacher/report"],
-    ["src/components/layout/PilotShell.jsx", "/pilot/report"],
-  ]) {
-    const nav = source(shell);
-    assert.ok(nav.includes(`to: "${to}"`), `${shell} nav is missing ${to}`);
-    assert.match(nav, /label:\s*"My Report"/, `${shell} must label the link My Report`);
-  }
+test("teacher gets My Reports pages in the sidebar, pilot has My Report", () => {
+  // TeacherShell has the new /teacher/reports/* section
+  const teacherNav = source("src/components/layout/TeacherShell.jsx");
+  assert.ok(teacherNav.includes('to: "/teacher/reports"'), "TeacherShell nav is missing /teacher/reports");
+  assert.match(teacherNav, /label:\s*".*Report"/, "TeacherShell must have report links with 'Report' in label");
+
+  // PilotShell has the legacy /pilot/report page
+  const pilotNav = source("src/components/layout/PilotShell.jsx");
+  assert.ok(pilotNav.includes('to: "/pilot/report"'), "PilotShell nav is missing /pilot/report");
+  assert.match(pilotNav, /label:\s*"My Report"/, "PilotShell must label the link My Report");
 });
 
-test("the teacher and pilot report routes are registered and guarded", () => {
+test("the teacher My Reports routes and pilot report route are registered and guarded", () => {
   const app = source("src/App.jsx");
-  assert.match(app, /<Route path="report" element=\{<TeacherReport \/>\}/, "/teacher/report is not registered");
-  assert.match(app, /<Route path="report" element=\{<PilotReport \/>\}/, "/pilot/report is not registered");
+  // Teacher My Reports routes
+  assert.match(app, /path="reports" element=\{<MyReportsDashboard \/>\}/, "teacher MyReportsDashboard not registered");
+  assert.match(app, /path="reports\/attendance" element=\{<MyReportsAttendance \/>\}/, "teacher MyReportsAttendance not registered");
+  assert.match(app, /path="reports\/salary" element=\{<MyReportsSalary \/>\}/, "teacher MyReportsSalary not registered");
+  assert.match(app, /path="reports\/leave" element=\{<MyReportsLeave \/>\}/, "teacher MyReportsLeave not registered");
+  assert.match(app, /path="reports\/teaching" element=\{<MyReportsTeaching \/>\}/, "teacher MyReportsTeaching not registered");
+  // Pilot legacy report route
+  assert.match(app, /path="report" element=\{<PilotReport \/>\}/, "pilot report not registered");
+  // Check for role guards on teacher routes
   assert.match(app, /roles=\{\["teacher"\]\}/);
   assert.match(app, /roles=\{\["pilot"\]\}/);
 });
 
-test("every staff-linked non-admin report page reuses the shared self-summary", () => {
+test("teacher My Reports pages use the 'my' report APIs, pilot reuses StaffSelfSummary", () => {
+  // Teacher pages use the myReport* APIs (fetching own data only)
   for (const page of [
-    "src/pages/teacher/TeacherReport.jsx",
-    "src/pages/pilot/PilotReport.jsx",
+    "src/pages/teacher/reports/MyReportsDashboard.jsx",
+    "src/pages/teacher/reports/MyReportsAttendance.jsx",
+    "src/pages/teacher/reports/MyReportsSalary.jsx",
+    "src/pages/teacher/reports/MyReportsLeave.jsx",
+    "src/pages/teacher/reports/MyReportsTeaching.jsx",
   ]) {
     const text = source(page);
-    // The shared component is what carries the /reports/staff/me fetch, so a
-    // per-role copy would be a second implementation of the same report.
-    assert.match(text, /StaffSelfSummary/, `${page} must reuse StaffSelfSummary`);
-    assert.doesNotMatch(text, /staffReport\(|reportsApi\.staffReport/, `${page} must not look up another person's report`);
+    // Must use the "my" API variants that scope to the signed-in user
+    assert.match(text, /myReport/, `${page} must use a myReport* API`);
+    // Must not use the generic staffReport that can look up others
+    assert.doesNotMatch(text, /staffReport\(/, `${page} must not use staffReport`);
   }
+
+  // Pilot report reuses StaffSelfSummary
+  const pilotReport = source("src/pages/pilot/PilotReport.jsx");
+  assert.match(pilotReport, /StaffSelfSummary/, "PilotReport must reuse StaffSelfSummary");
+  assert.doesNotMatch(pilotReport, /staffReport\(/, "PilotReport must not use staffReport directly");
 });
 
 test("My Profile no longer carries attendance and salary", () => {

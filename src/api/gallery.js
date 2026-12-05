@@ -3,6 +3,23 @@ import client from "./client";
 /** List every media file (photo/video) uploaded by staff for this school. */
 export const listGallery = () => client.get("/media").then((r) => r.data);
 
+export const teacherGallery = (params = {}) =>
+  client.get("/media/gallery/teacher", { params }).then((r) => r.data);
+export const teacherGalleryAlbums = (params = {}) =>
+  client.get("/media/gallery/albums/managed", { params }).then((r) => r.data);
+export const teacherGalleryCategories = () =>
+  client.get("/media/gallery/categories/managed").then((r) => r.data);
+export const teacherGalleryAcademicYears = () =>
+  client.get("/media/gallery/academic-years/managed").then((r) => r.data);
+export const createTeacherGalleryAlbum = (payload) =>
+  client.post("/media/gallery/albums", payload).then((r) => r.data);
+export const updateTeacherGalleryAlbum = (albumId, payload) =>
+  client.patch(`/media/gallery/albums/${albumId}`, payload).then((r) => r.data);
+export const deleteTeacherGalleryAlbum = (albumId) =>
+  client.delete(`/media/gallery/albums/${albumId}`);
+export const teacherGalleryFile = (mediaId) =>
+  client.get(`/media/${mediaId}/file`, { responseType: "blob" }).then((r) => r.data);
+
 /** Upload a photo or short video to the school gallery. */
 export function uploadGalleryMedia(file, title, classId = null) {
   const form = new FormData();
@@ -23,9 +40,10 @@ export function uploadGalleryMedia(file, title, classId = null) {
  * existing file is kept as-is (the server unlinks the old one only after the
  * row has stopped pointing at it).
  */
-export function updateGalleryMedia(mediaId, { title, classId, setClassId = false, replacementFile } = {}) {
+export function updateGalleryMedia(mediaId, { title, description, classId, setClassId = false, replacementFile } = {}) {
   const form = new FormData();
   if (title !== undefined) form.append("title", title);
+  if (description !== undefined) form.append("description", description);
   if (setClassId) form.append("class_id", classId ?? "");
   if (setClassId) form.append("set_class_id", "true");
   if (replacementFile) form.append("file", replacementFile);
@@ -97,7 +115,7 @@ export const reportParentGalleryMedia = (mediaId, payload) =>
 // hidden from parents until an admin approves them through the same API.
 // ---------------------------------------------------------------------------
 
-export function uploadGalleryBatch({ files, title, classId, albumId, studentIds = [], description }) {
+export function uploadGalleryBatch({ files, title, classId, albumId, studentIds = [], description, onProgress }) {
   const form = new FormData();
   for (const file of files) form.append("files", file);
   form.append("title", title);
@@ -106,7 +124,10 @@ export function uploadGalleryBatch({ files, title, classId, albumId, studentIds 
   for (const studentId of studentIds) form.append("student_ids", studentId);
   if (description) form.append("description", description);
   return client
-    .post("/media/gallery/uploads", form, { headers: { "Content-Type": "multipart/form-data" } })
+    .post("/media/gallery/uploads", form, {
+      headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: onProgress ? (event) => onProgress(event.loaded, event.total) : undefined,
+    })
     .then((r) => r.data);
 }
 

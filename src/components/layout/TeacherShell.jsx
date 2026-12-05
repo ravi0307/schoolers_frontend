@@ -1,17 +1,22 @@
 import { createContext, useContext, useMemo } from "react";
 import {
+  Activity,
   Bell,
   CalendarDays,
   ClipboardList,
   FileText,
+  FileUp,
   Image,
+  Images,
   LayoutDashboard,
+  Folder,
   Megaphone,
   School,
   Send,
   Trophy,
   UserRoundCheck,
   UsersRound,
+  Wallet,
 } from "lucide-react";
 import WebLayout from "../layout/WebLayout";
 import { useApi } from "../../hooks/useApi";
@@ -54,8 +59,29 @@ const NAV = [
   {
     section: "School",
     items: [
-      { to: "/teacher/gallery", icon: Image, label: "Gallery" },
-      { to: "/teacher/report", icon: FileText, label: "My Report" },
+      {
+        label: "Resources & Gallery",
+        icon: Folder,
+        items: [
+          { to: "/teacher/resources", end: true, icon: LayoutDashboard, label: "Resources Dashboard" },
+          { to: "/teacher/resources/library", icon: Folder, label: "Resource Library" },
+          { to: "/teacher/resources/upload", icon: FileText, label: "Upload Resource" },
+          { to: "/teacher/resources/uploads", icon: FileUp, label: "My Uploads" },
+          { to: "/teacher/gallery", end: true, icon: Image, label: "School Gallery" },
+          { to: "/teacher/gallery/albums", icon: Images, label: "Gallery Albums" },
+        ],
+      },
+      {
+        label: "My Reports",
+        icon: Activity,
+        items: [
+          { to: "/teacher/reports", end: true, icon: LayoutDashboard, label: "Reports Dashboard" },
+          { to: "/teacher/reports/attendance", icon: CalendarDays, label: "Attendance Report" },
+          { to: "/teacher/reports/salary", icon: Wallet, label: "Salary & Payslip Report" },
+          { to: "/teacher/reports/leave", icon: ClipboardList, label: "Leave Report" },
+          { to: "/teacher/reports/teaching", icon: Trophy, label: "Teaching Activity Report" },
+        ],
+      },
     ],
   },
 ];
