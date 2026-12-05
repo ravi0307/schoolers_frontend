@@ -63,7 +63,7 @@ const REPORT_ROUTES = {
 export default function MyReportsDashboard() {
   const navigate = useNavigate();
   const showToast = useToast();
-  const { schoolName } = useAuth();
+  const { schoolName } = useAuth().user || {};
   const { data, loading, error, refetch } = useApi(() => reportsApi.myReportDashboard(), []);
 
   const view = useMemo(() => {
@@ -116,6 +116,7 @@ export default function MyReportsDashboard() {
         record: latestSalary,
         staff: identity,
         filename: `payslip-${latestSalary.month || "salary"}.pdf`,
+        schoolName,
       });
       showToast("Payslip downloaded.");
     } catch {
@@ -158,7 +159,7 @@ export default function MyReportsDashboard() {
           ],
         });
       } else if (row.action === "salary") {
-        await exportSalaryPayslip({ record: latestSalary, staff: identity, filename: "payslip.pdf" });
+        await exportSalaryPayslip({ record: latestSalary, staff: identity, filename: "payslip.pdf", schoolName });
       } else if (row.action === "leave") {
         await exportPdf({
           filename: "leave-report.pdf",

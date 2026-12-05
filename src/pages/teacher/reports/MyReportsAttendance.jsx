@@ -109,7 +109,7 @@ function periodLabel(draft) {
 
 export default function MyReportsAttendance() {
   const showToast = useToast();
-  const { schoolName } = useAuth();
+  const { schoolName } = useAuth().user || {};
   const initialFilters = { month: currentMonth(), year: String(currentYear()), range: "" };
   const [draft, setDraft] = useState(initialFilters);
   // Filters that are actually in effect. Labels and exports must reflect this

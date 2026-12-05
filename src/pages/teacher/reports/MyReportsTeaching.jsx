@@ -72,7 +72,7 @@ function sortAssignments(rows, sort) {
 
 export default function MyReportsTeaching() {
   const showToast = useToast();
-  const { schoolName } = useAuth();
+  const { schoolName } = useAuth().user || {};
   const [academicYear, setAcademicYear] = useState(currentAcademicYear());
   const [term, setTerm] = useState("Term II");
   const [search, setSearch] = useState("");
@@ -85,7 +85,11 @@ export default function MyReportsTeaching() {
     return params;
   }, [academicYear, term]);
 
-  const { data, loading, error } = useApi(() => reportsApi.myReportTeaching(query), [query]);
+  const { data, loading, error } = useApi(
+    () => reportsApi.myReportTeaching(query),
+    [query],
+    { clearOnError: true },
+  );
 
   const view = data && typeof data === "object" ? data : {};
   const assignments = useMemo(
@@ -102,6 +106,8 @@ export default function MyReportsTeaching() {
   );
 
   const identity = { name: view.name, employee_id: view.employee_id };
+
+  const exportBlocked = Boolean(loading || error);
 
   const filtered = useMemo(() => {
     const term2 = search.trim().toLowerCase();
@@ -336,7 +342,7 @@ export default function MyReportsTeaching() {
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
                   <SearchBox value={search} onChange={setSearch} placeholder="Search by class or subject..." />
-                  <ExportMenu onPdf={handlePdf} onExcel={handleExcel} onPrint={handlePrint} disabled={loading} />
+                  <ExportMenu onPdf={handlePdf} onExcel={handleExcel} onPrint={handlePrint} disabled={exportBlocked} />
                 </div>
               </header>
 

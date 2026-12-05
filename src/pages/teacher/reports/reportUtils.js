@@ -153,7 +153,7 @@ export function exportCsv(filename, columns, rows) {
  * Build the shared PDF document for any report. Sections are
  * `{ heading, columns, rows }` with columns shaped `{ key, label }`.
  */
-async function buildPdfDoc({ title, subtitle, schoolName, meta = [], sections = [] }) {
+async function buildPdfDoc({ title, subtitle, schoolName = "School", meta = [], sections = [] }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
@@ -163,6 +163,21 @@ async function buildPdfDoc({ title, subtitle, schoolName, meta = [], sections = 
   const unicodeFont = getUnicodeFontFamily();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 44;
+
+  // If unicode font failed to register, replace ₹ with INR in all section rows
+  // so the built-in helvetica font renders correctly.
+  const effectiveSections = hasUnicode
+    ? sections
+    : sections.map((section) => ({
+        ...section,
+        rows: section.rows.map((row) => {
+          const newRow = {};
+          for (const [key, value] of Object.entries(row)) {
+            newRow[key] = typeof value === "string" ? value.replace(/₹/g, "INR ") : value;
+          }
+          return newRow;
+        }),
+      }));
 
   doc.setFillColor(7, 28, 47);
   doc.rect(0, 0, pageWidth, 74, "F");
@@ -190,7 +205,7 @@ async function buildPdfDoc({ title, subtitle, schoolName, meta = [], sections = 
   }
   y += 4;
 
-  for (const section of sections) {
+  for (const section of effectiveSections) {
     if (section.heading) {
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);

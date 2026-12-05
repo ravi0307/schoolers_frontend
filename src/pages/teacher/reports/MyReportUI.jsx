@@ -135,7 +135,7 @@ export function ExportMenu({ onPdf, onExcel, onPrint, disabled = false, label = 
   }, [disabled]);
 
   useEffect(() => {
-    if (!open) return undefined;
+    if (!open || disabled) return undefined;
     const onClick = (event) => {
       if (ref.current && !ref.current.contains(event.target)) setOpen(false);
     };
@@ -151,6 +151,7 @@ export function ExportMenu({ onPdf, onExcel, onPrint, disabled = false, label = 
   }, [open]);
 
   const run = (fn) => {
+    if (disabled) return; // render-level guard: no export while loading/errored
     setOpen(false);
     fn?.();
   };
@@ -160,7 +161,10 @@ export function ExportMenu({ onPdf, onExcel, onPrint, disabled = false, label = 
       <button
         type="button"
         className={`${styles.btn} ${styles.btnGhost}`}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (disabled) return;
+          setOpen((value) => !value);
+        }}
         disabled={disabled}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -169,7 +173,10 @@ export function ExportMenu({ onPdf, onExcel, onPrint, disabled = false, label = 
         {label}
         <ChevronDown size={14} aria-hidden="true" />
       </button>
-      {open && (
+      {/* Render-level guard: the popover (and its enabled items) is never
+          mounted while disabled, so an export cannot race a pending filtered
+          request even before the close effect runs. */}
+      {open && !disabled && (
         <div className={styles.exportPopover} role="menu">
           <button type="button" className={styles.exportItem} role="menuitem" onClick={() => run(onPdf)}>
             <FileText size={15} aria-hidden="true" /> Export PDF

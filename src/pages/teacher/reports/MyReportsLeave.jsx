@@ -41,7 +41,7 @@ function currentYear() {
 
 export default function MyReportsLeave() {
   const showToast = useToast();
-  const { schoolName } = useAuth();
+  const { schoolName } = useAuth().user || {};
   const initialFilters = { leave_type: "", status: "", year: String(currentYear()) };
   const [draft, setDraft] = useState(initialFilters);
   const [applied, setApplied] = useState(initialFilters);

@@ -59,7 +59,7 @@ function valueOrDash(value, formatter) {
 
 export default function MyReportsSalary() {
   const showToast = useToast();
-  const { schoolName } = useAuth();
+  const { schoolName } = useAuth().user || {};
   const [month, setMonth] = useState("");
   const [year, setYear] = useState(String(currentYear()));
   const [page, setPage] = useState(1);
@@ -76,6 +76,7 @@ export default function MyReportsSalary() {
   const { data, loading, error } = useApi(
     () => reportsApi.myReportSalaryHistory(query),
     [query],
+    { clearOnError: true },
   );
 
   const view = data && typeof data === "object" ? data : {};
@@ -88,6 +89,8 @@ export default function MyReportsSalary() {
     department: view.department,
     email: view.email,
   };
+
+  const exportBlocked = Boolean(loading || error);
 
   const pageCount = Math.max(1, Math.ceil(history.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
@@ -397,7 +400,7 @@ export default function MyReportsSalary() {
                   <span className={`${styles.badge} ${styles.badgeBlue}`}>
                     <FileText size={12} /> Showing {history.length} records for {year}
                   </span>
-                  <ExportMenu onPdf={exportPdfHistory} onExcel={exportExcelHistory} onPrint={printHistory} disabled={loading} />
+                  <ExportMenu onPdf={exportPdfHistory} onExcel={exportExcelHistory} onPrint={printHistory} disabled={exportBlocked} />
                 </div>
               </header>
 
@@ -623,21 +626,21 @@ export default function MyReportsSalary() {
             <Coins size={16} style={{ color: "#0e8c8c" }} />
             <div>
               <div className={styles.drawerKpiLabel}>Gross Salary</div>
-              <div className={styles.drawerKpiValue}>{record.gross_salary != null ? inr(record.gross_salary) : "—"}</div>
+              <div className={styles.drawerKpiValue}>{record.gross_salary != null ? inr(record.gross_salary, { decimals: 2 }) : "—"}</div>
             </div>
           </div>
           <div className={styles.drawerKpi}>
             <Receipt size={16} style={{ color: "#e05252" }} />
             <div>
               <div className={styles.drawerKpiLabel}>Total Deductions</div>
-              <div className={styles.drawerKpiValue}>{record.deductions != null ? inr(record.deductions) : "—"}</div>
+              <div className={styles.drawerKpiValue}>{record.deductions != null ? inr(record.deductions, { decimals: 2 }) : "—"}</div>
             </div>
           </div>
           <div className={styles.drawerKpi}>
             <Wallet size={16} style={{ color: "#1f9d63" }} />
             <div>
               <div className={styles.drawerKpiLabel}>Net Salary</div>
-              <div className={styles.drawerKpiValue}>{inr(record.net_salary ?? record.amount)}</div>
+              <div className={styles.drawerKpiValue}>{inr(record.net_salary ?? record.amount, { decimals: 2 })}</div>
             </div>
           </div>
           <div className={styles.drawerKpi}>
@@ -705,15 +708,15 @@ export default function MyReportsSalary() {
             </div>
             <div className={styles.payslipRow}>
               <span className={styles.payslipRowLabel}>Gross Salary</span>
-              <span className={styles.payslipRowValue}>{record.gross_salary != null ? inr(record.gross_salary) : "Not recorded"}</span>
+              <span className={styles.payslipRowValue}>{record.gross_salary != null ? inr(record.gross_salary, { decimals: 2 }) : "Not recorded"}</span>
             </div>
             <div className={styles.payslipRow}>
               <span className={styles.payslipRowLabel}>Total Deductions</span>
-              <span className={styles.payslipRowValue}>{record.deductions != null ? inr(record.deductions) : "Not recorded"}</span>
+              <span className={styles.payslipRowValue}>{record.deductions != null ? inr(record.deductions, { decimals: 2 }) : "Not recorded"}</span>
             </div>
             <div className={styles.payslipRow}>
               <span className={styles.payslipRowLabel}>Net Salary</span>
-              <span className={styles.payslipRowValue}>{inr(record.net_salary ?? record.amount)}</span>
+              <span className={styles.payslipRowValue}>{inr(record.net_salary ?? record.amount, { decimals: 2 })}</span>
             </div>
             <div className={styles.payslipRow}>
               <span className={styles.payslipRowLabel}>Remark</span>
