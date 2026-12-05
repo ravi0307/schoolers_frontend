@@ -1,189 +1,708 @@
+import { useMemo, useState } from "react";
+import {
+  CalendarDays,
+  CheckCircle2,
+  ChevronDown,
+  Coins,
+  Download,
+  FileSpreadsheet,
+  FileText,
+  Landmark,
+  Printer,
+  Receipt,
+  RotateCcw,
+  UserRound,
+  Wallet,
+} from "lucide-react";
+import TeacherShell from "../../../components/layout/TeacherShell";
 import { useApi } from "../../../hooks/useApi";
 import * as reportsApi from "../../../api/reports";
-import TeacherShell from "../../../components/layout/TeacherShell";
-import { Spinner, ErrorBanner } from "../../../components/ui/Primitives";
-import Card from "../../../components/ui/Card";
-import PageHeader from "../../../components/ui/PageHeader";
-import DataTable from "../../../components/ui/DataTable";
-import { Wallet, AlertCircle, CheckCircle2, Clock, CalendarDays, Download, FileText } from "lucide-react";
+import { useToast } from "../../../context/ToastContext";
+import {
+  EmptyReport,
+  ErrorState,
+  ExportMenu,
+  Kpi,
+  Pagination,
+  ReportPage,
+  ReportSkeleton,
+  StatusBadge,
+} from "./MyReportUI";
+import {
+  dateShort,
+  exportCsv,
+  exportPdf,
+  exportSalaryPayslip,
+  inr,
+  monthLabel,
+  printPdf,
+} from "./reportUtils";
+import ReportDrawer from "./ReportDrawer";
 import styles from "./MyReports.module.css";
 
-function StatusBadge({ status }) {
-  const map = {
-    Paid: { cls: styles.badgePaid, label: "Paid" },
-    Pending: { cls: styles.badgePending, label: "Pending" },
-  };
-  const { cls, label } = map[status] || { cls: "", label: status };
-  return <span className={`${styles.badge} ${cls}`}>{label}</span>;
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+const PAGE_SIZE = 8;
+
+function currentYear() {
+  return new Date().getFullYear();
 }
 
-function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
-
-function formatMonth(ym) {
-  if (!ym) return "—";
-  const [y, m] = String(ym).split("-");
-  return new Date(Number(y), Number(m) - 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-}
-
-function formatAmount(amount) {
-  if (amount == null) return "—";
-  return `₹${Number(amount).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
-
-function Panel({ title, subtitle, action, children, className = "" }) {
-  return (
-    <section className={`${styles.panel} ${className}`.trim()}>
-      <div className={styles.panelHead}>
-        <div className={styles.panelCopy}>
-          <h2 className={styles.panelTitle}>{title}</h2>
-          {subtitle && <p className={styles.panelSub}>{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-      <div className={styles.panelBody}>{children}</div>
-    </section>
-  );
+function valueOrDash(value, formatter) {
+  if (value === null || value === undefined) return "—";
+  return formatter ? formatter(value) : value;
 }
 
 export default function MyReportsSalary() {
-  const { data, loading, error } = useApi(() => reportsApi.myReportSalaryHistory());
+  const showToast = useToast();
+  const [month, setMonth] = useState("");
+  const [year, setYear] = useState(String(currentYear()));
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState(null);
+  const [tab, setTab] = useState("breakdown");
 
-  if (loading) {
-    return <TeacherShell><div className="scr-title">Salary & Payslip Report</div><Spinner /></TeacherShell>;
-  }
-  if (error) {
-    return <TeacherShell><div className="scr-title">Salary & Payslip Report</div><ErrorBanner message={error} /></TeacherShell>;
-  }
-  if (!data) {
-    return <TeacherShell><div className="scr-title">Salary & Payslip Report</div><p>No report data found.</p></TeacherShell>;
-  }
+  const query = useMemo(() => {
+    const params = {};
+    if (year) params.year = year;
+    if (month) params.month = `${year}-${String(Number(month)).padStart(2, "0")}`;
+    return params;
+  }, [month, year]);
 
-  const { latest_salary, salary_history, total_paid, outstanding_months } = data;
+  const { data, loading, error } = useApi(
+    () => reportsApi.myReportSalaryHistory(query),
+    [query],
+  );
+
+  const view = data && typeof data === "object" ? data : {};
+  const history = Array.isArray(view.salary_history) ? view.salary_history : [];
+  const latest = view.latest_salary && typeof view.latest_salary === "object" ? view.latest_salary : {};
+  const identity = {
+    name: view.name,
+    employee_id: view.employee_id,
+    designation: view.designation,
+    department: view.department,
+    email: view.email,
+  };
+
+  const pageCount = Math.max(1, Math.ceil(history.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const pageRows = history.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const record = selected || {};
+
+  const openRecord = (row) => {
+    setSelected(row);
+    setTab("breakdown");
+  };
+
+  const closeDrawer = () => setSelected(null);
+
+  const downloadSlip = async (row) => {
+    try {
+      await exportSalaryPayslip({
+        record: row,
+        staff: identity,
+        filename: `payslip-${row.month || "salary"}.pdf`,
+      });
+      showToast("Payslip downloaded.");
+    } catch {
+      showToast("Could not download the payslip. Please try again.");
+    }
+  };
+
+  const exportRows = history.map((row) => ({
+    period: monthLabel(row.month),
+    gross: row.gross_salary != null ? inr(row.gross_salary) : "Not recorded",
+    deductions: row.deductions != null ? inr(row.deductions) : "Not recorded",
+    net: inr(row.net_salary ?? row.amount),
+    status: row.status,
+  }));
+
+  const filterLabel = month ? `${MONTHS[Number(month) - 1]} ${year}` : `Year ${year}`;
+  const meta = [
+    { label: "Teacher", value: identity.name || "—" },
+    { label: "Employee ID", value: identity.employee_id || "—" },
+    { label: "Reporting period", value: filterLabel },
+    { label: "Latest net salary", value: inr(latest.net_salary ?? latest.amount) },
+  ];
+  const sections = [
+    {
+      heading: "Salary history",
+      columns: [
+        { key: "period", label: "Salary period" },
+        { key: "gross", label: "Gross salary" },
+        { key: "deductions", label: "Deductions" },
+        { key: "net", label: "Net salary" },
+        { key: "status", label: "Payment status" },
+      ],
+      rows: exportRows,
+    },
+  ];
+
+  const exportPdfHistory = async () => {
+    if (!exportRows.length) {
+      showToast("No salary records to export for the selected period.");
+      return;
+    }
+    try {
+      await exportPdf({
+        filename: `salary-report-${year}${month ? `-${month}` : ""}.pdf`,
+        title: "Salary & Payslip Report",
+        subtitle: filterLabel,
+        meta,
+        sections,
+      });
+      showToast("Salary report PDF downloaded.");
+    } catch {
+      showToast("Could not export the PDF. Please try again.");
+    }
+  };
+
+  const exportExcelHistory = () => {
+    if (!exportRows.length) {
+      showToast("No salary records to export for the selected period.");
+      return;
+    }
+    exportCsv(
+      `salary-report-${year}${month ? `-${month}` : ""}.csv`,
+      [
+        { key: "period", label: "Salary Period" },
+        { key: "gross", label: "Gross Salary" },
+        { key: "deductions", label: "Deductions" },
+        { key: "net", label: "Net Salary" },
+        { key: "status", label: "Payment Status" },
+      ],
+      exportRows,
+    );
+    showToast("Salary report Excel (CSV) downloaded.");
+  };
+
+  const printHistory = async () => {
+    if (!exportRows.length) {
+      showToast("No salary records to print for the selected period.");
+      return;
+    }
+    try {
+      await printPdf({ title: "Salary & Payslip Report", subtitle: filterLabel, meta, sections });
+    } catch {
+      showToast("Could not open the print window.");
+    }
+  };
+
+  const drawerSections = () => {
+    const breakdownRows = [];
+    const hasBreakdown =
+      record.basic_salary != null ||
+      record.allowances != null ||
+      record.deductions != null ||
+      record.gross_salary != null;
+
+    if (hasBreakdown) {
+      breakdownRows.push({ group: "Earnings" });
+      if (record.basic_salary != null) {
+        breakdownRows.push({ component: "Basic Salary", amount: inr(record.basic_salary, { decimals: 2 }) });
+      }
+      if (record.allowances != null) {
+        breakdownRows.push({ component: "Allowances", amount: inr(record.allowances, { decimals: 2 }) });
+      }
+      if (record.gross_salary != null) {
+        breakdownRows.push({ component: "Gross Salary", amount: inr(record.gross_salary, { decimals: 2 }), subtotal: true });
+      }
+      if (record.deductions != null) {
+        breakdownRows.push({ group: "Deductions" });
+        breakdownRows.push({ component: "Total Deductions", amount: inr(record.deductions, { decimals: 2 }), subtotal: true });
+      }
+    }
+    breakdownRows.push({
+      component: "Net Salary (Payable)",
+      amount: inr(record.net_salary ?? record.amount, { decimals: 2 }),
+      net: true,
+    });
+
+    return (
+      <table className={styles.breakdownTable}>
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th>Amount (₹)</th>
+          </tr>
+        </thead>
+        <tbody>
+          {breakdownRows.map((row, index) => {
+            if (row.group === "Earnings") {
+              return (
+                <tr key={`earnings-${index}`} className={styles.groupEarnings}>
+                  <td colSpan={2}>Earnings</td>
+                </tr>
+              );
+            }
+            if (row.group === "Deductions") {
+              return (
+                <tr key={`deductions-${index}`} className={styles.groupDeductions}>
+                  <td colSpan={2}>Deductions</td>
+                </tr>
+              );
+            }
+            const cls = [row.subtotal ? styles.subtotal : "", row.net ? styles.groupNet : ""]
+              .filter(Boolean)
+              .join(" ");
+            return (
+              <tr key={row.component} className={cls}>
+                <td>{row.component}</td>
+                <td>{row.amount}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    );
+  };
 
   return (
     <TeacherShell>
-      <PageHeader
+      <ReportPage
         title="Salary & Payslip Report"
-        subtitle={`Total paid: ${formatAmount(total_paid)}${outstanding_months > 0 ? ` · ${outstanding_months} outstanding month${outstanding_months > 1 ? "s" : ""}` : ""}`}
-        icon={<Wallet size={22} aria-hidden="true" />}
-      />
+        subtitle="View your salary details, payment history and download payslips."
+        icon={Coins}
+      >
+        {loading && <ReportSkeleton kpis={6} />}
 
-      <div className="scr-container">
-        {/* Latest salary card */}
-        <Panel
-          title="Latest Salary"
-          subtitle={latest_salary ? `Month: ${formatMonth(latest_salary.month)}` : "No salary records"}
-        >
-          {latest_salary ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-              <Card className={styles.kpiCard} data-tone="green">
-                <div className={styles.kpiTop}>
-                  <span className={styles.kpiIcon} data-tone="green"><Wallet size={19} aria-hidden="true" /></span>
-                  <span className={styles.kpiLabel}>Amount</span>
+        {!loading && error && <ErrorState message={error} />}
+
+        {!loading && !error && (
+          <>
+            <div className={`${styles.kpiGrid} ${styles.kpiGrid6}`}>
+              <Kpi
+                icon={Wallet}
+                label="Latest Salary"
+                value={inr(latest.net_salary ?? latest.amount)}
+                meta={latest.month ? monthLabel(latest.month) : "No salary recorded"}
+                tone="green"
+              />
+              <Kpi
+                icon={Landmark}
+                label="Gross Salary"
+                value={latest.gross_salary != null ? inr(latest.gross_salary) : "—"}
+                meta={latest.gross_salary != null ? monthLabel(latest.month) : "Not recorded"}
+                tone="blue"
+              />
+              <Kpi
+                icon={Receipt}
+                label="Total Deductions"
+                value={latest.deductions != null ? inr(latest.deductions) : "—"}
+                meta={latest.deductions != null ? monthLabel(latest.month) : "Not recorded"}
+                tone="red"
+              />
+              <Kpi
+                icon={Coins}
+                label="Net Salary"
+                value={inr(latest.net_salary ?? latest.amount)}
+                meta={latest.month ? monthLabel(latest.month) : "—"}
+                tone="green"
+              />
+              <Kpi
+                icon={CheckCircle2}
+                label="Payment Status"
+                value={latest.status ? <StatusBadge status={latest.status} /> : "—"}
+                meta={latest.month ? monthLabel(latest.month) : "—"}
+                tone="blue"
+              />
+              <Kpi
+                icon={CalendarDays}
+                label="Last Payment Date"
+                value={valueOrDash(view.last_payment_date, dateShort)}
+                tone="purple"
+              />
+            </div>
+
+            <div className={styles.toolbar}>
+              <div className={styles.field}>
+                <label className={styles.fieldLabel} htmlFor="sal-month">Month</label>
+                <div className={styles.selectWrap}>
+                  <CalendarDays className={styles.selectIcon} size={15} />
+                  <select
+                    id="sal-month"
+                    className={styles.select}
+                    value={month}
+                    onChange={(event) => {
+                      setMonth(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    <option value="">All Months</option>
+                    {MONTHS.map((label, index) => (
+                      <option key={label} value={String(index + 1)}>{label}</option>
+                    ))}
+                  </select>
+                  <ChevronDown className={styles.selectChevron} size={15} />
                 </div>
-                <span className={styles.kpiValue}>{formatAmount(latest_salary.amount)}</span>
-                <span className={styles.kpiHint} data-tone="green">
-                  <StatusBadge status={latest_salary.status} />
-                  {latest_salary.paid_on && ` · Paid ${formatDate(latest_salary.paid_on)}`}
-                </span>
-              </Card>
-              <Card className={styles.kpiCard} data-tone="blue">
-                <div className={styles.kpiTop}>
-                  <span className={styles.kpiIcon} data-tone="blue"><CalendarDays size={19} aria-hidden="true" /></span>
-                  <span className={styles.kpiLabel}>Month</span>
+              </div>
+
+              <div className={styles.field}>
+                <label className={styles.fieldLabel} htmlFor="sal-year">Year</label>
+                <div className={styles.selectWrap}>
+                  <CalendarDays className={styles.selectIcon} size={15} />
+                  <select
+                    id="sal-year"
+                    className={styles.select}
+                    value={year}
+                    onChange={(event) => {
+                      setYear(event.target.value);
+                      setPage(1);
+                    }}
+                  >
+                    {[0, 1, 2, 3, 4].map((offset) => {
+                      const value = currentYear() - offset;
+                      return <option key={value} value={String(value)}>{value}</option>;
+                    })}
+                  </select>
+                  <ChevronDown className={styles.selectChevron} size={15} />
                 </div>
-                <span className={styles.kpiValue}>{formatMonth(latest_salary.month)}</span>
-                <span className={styles.kpiHint} data-tone="blue">salary period</span>
-              </Card>
-              {latest_salary.paid_on && (
-                <Card className={styles.kpiCard} data-tone="purple">
-                  <div className={styles.kpiTop}>
-                    <span className={styles.kpiIcon} data-tone="purple"><CheckCircle2 size={19} aria-hidden="true" /></span>
-                    <span className={styles.kpiLabel}>Paid On</span>
+              </div>
+
+              <div className={styles.toolbarActions}>
+                <button
+                  type="button"
+                  className={styles.btn}
+                  onClick={() => {
+                    setMonth("");
+                    setYear(String(currentYear()));
+                    setPage(1);
+                  }}
+                >
+                  <RotateCcw size={15} /> Reset Filters
+                </button>
+              </div>
+            </div>
+
+            <section className={styles.tableCard}>
+              <header className={styles.tableHead}>
+                <div className={styles.tableHeadMain}>
+                  <span className={styles.panelIcon}>
+                    <Receipt size={16} />
+                  </span>
+                  <div>
+                    <h2 className={styles.tableTitle}>Salary History</h2>
+                    <p className={styles.tableSub}>Select a row to view the full payslip breakdown.</p>
                   </div>
-                  <span className={styles.kpiValue}>{formatDate(latest_salary.paid_on)}</span>
-                  <span className={styles.kpiHint} data-tone="purple">payment date</span>
-                </Card>
-              )}
-            </div>
-          ) : (
-            <div className={styles.empty}><Wallet size={28} aria-hidden="true" /><span>No salary records yet</span></div>
-          )}
-        </Panel>
-
-        {/* Summary stats */}
-        <Panel
-          title="Salary History Summary"
-          subtitle={`${salary_history?.length || 0} months on record · ${outstanding_months > 0 ? `${outstanding_months} month${outstanding_months > 1 ? "s" : ""} without payment record` : "All months accounted for"}`}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-            <Card className={styles.kpiCard} data-tone="green">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="green"><Wallet size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Total Paid</span>
-              </div>
-              <span className={styles.kpiValue}>{formatAmount(total_paid)}</span>
-              <span className={styles.kpiHint} data-tone="green">cumulative</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="blue">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="blue"><FileText size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Months Recorded</span>
-              </div>
-              <span className={styles.kpiValue}>{salary_history?.length || 0}</span>
-              <span className={styles.kpiHint} data-tone="blue">payment entries</span>
-            </Card>
-            {outstanding_months > 0 && (
-              <Card className={styles.kpiCard} data-tone="orange">
-                <div className={styles.kpiTop}>
-                  <span className={styles.kpiIcon} data-tone="orange"><AlertCircle size={19} aria-hidden="true" /></span>
-                  <span className={styles.kpiLabel}>Outstanding Months</span>
                 </div>
-                <span className={styles.kpiValue}>{outstanding_months}</span>
-                <span className={styles.kpiHint} data-tone="orange">no payment recorded</span>
-              </Card>
-            )}
-          </div>
-        </Panel>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.6rem", flexWrap: "wrap" }}>
+                  <span className={`${styles.badge} ${styles.badgeBlue}`}>
+                    <FileText size={12} /> Showing {history.length} records for {year}
+                  </span>
+                  <ExportMenu onPdf={exportPdfHistory} onExcel={exportExcelHistory} onPrint={printHistory} />
+                </div>
+              </header>
 
-        {/* Salary history table */}
-        <Panel
-          title="Salary History"
-          subtitle={`Last ${salary_history?.length || 0} months (rolling 12-month window)`}
-        >
-          {salary_history?.length ? (
-            <div className={styles.tableWrap}>
-              <table className={styles.reportTable}>
-                <thead>
-                  <tr>
-                    <th>Month</th>
-                    <th>Amount</th>
-                    <th>Status</th>
-                    <th>Paid On</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {salary_history.map((s, i) => (
-                    <tr key={i}>
-                      <td>{formatMonth(s.month)}</td>
-                      <td>{formatAmount(s.amount)}</td>
-                      <td><StatusBadge status={s.status} /></td>
-                      <td>{s.paid_on ? formatDate(s.paid_on) : "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              {history.length === 0 ? (
+                <EmptyReport
+                  icon={Wallet}
+                  title="No salary records"
+                  description="There are no salary payments recorded for the selected period."
+                />
+              ) : (
+                <>
+                  <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th>Salary Period</th>
+                          <th>Gross Salary</th>
+                          <th>Deductions</th>
+                          <th>Net Salary</th>
+                          <th>Payment Status</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {pageRows.map((row) => (
+                          <tr
+                            key={row.salary_id || row.month}
+                            className={styles.rowClick}
+                            onClick={() => openRecord(row)}
+                          >
+                            <td className={styles.cellStrong}>{monthLabel(row.month)}</td>
+                            <td>{row.gross_salary != null ? inr(row.gross_salary) : <span className={styles.cellMuted}>Not recorded</span>}</td>
+                            <td>{row.deductions != null ? inr(row.deductions) : <span className={styles.cellMuted}>Not recorded</span>}</td>
+                            <td className={styles.cellStrong}>{inr(row.net_salary ?? row.amount)}</td>
+                            <td><StatusBadge status={row.status} /></td>
+                            <td>
+                              <button
+                                type="button"
+                                className={`${styles.btn} ${styles.btnSm}`}
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  downloadSlip(row);
+                                }}
+                              >
+                                <Download size={13} /> Download Payslip
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <Pagination
+                    page={currentPage}
+                    pageCount={pageCount}
+                    total={history.length}
+                    pageSize={PAGE_SIZE}
+                    onPage={setPage}
+                  />
+                </>
+              )}
+            </section>
+          </>
+        )}
+      </ReportPage>
+
+      <ReportDrawer
+        open={Boolean(selected)}
+        onClose={closeDrawer}
+        title="Salary & Payslip Report – Report Details"
+        subtitle="Your personal salary details and payslip for the selected period."
+        icon={Receipt}
+        actions={
+          <>
+            <button
+              type="button"
+              className={`${styles.btn} ${styles.btnPrimary}`}
+              onClick={() =>
+                exportPdf({
+                  filename: `salary-details-${record.month || "salary"}.pdf`,
+                  title: "Salary & Payslip Report",
+                  subtitle: monthLabel(record.month),
+                  meta: [
+                    { label: "Teacher", value: identity.name || "—" },
+                    { label: "Employee ID", value: identity.employee_id || "—" },
+                    { label: "Reporting period", value: monthLabel(record.month) },
+                  ],
+                  sections: [
+                    {
+                      heading: "Salary breakdown",
+                      columns: [
+                        { key: "component", label: "Component" },
+                        { key: "amount", label: "Amount (₹)" },
+                      ],
+                      rows: [
+                        ...(record.basic_salary != null ? [{ component: "Basic Salary", amount: record.basic_salary }] : []),
+                        ...(record.allowances != null ? [{ component: "Allowances", amount: record.allowances }] : []),
+                        ...(record.gross_salary != null ? [{ component: "Gross Salary", amount: record.gross_salary }] : []),
+                        ...(record.deductions != null ? [{ component: "Total Deductions", amount: record.deductions }] : []),
+                        { component: "Net Salary (Payable)", amount: record.net_salary ?? record.amount },
+                      ],
+                    },
+                  ],
+                }).catch(() => showToast("Could not export the PDF."))
+              }
+            >
+              <FileText size={15} /> Export PDF
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() =>
+                exportCsv(
+                  `salary-details-${record.month || "salary"}.csv`,
+                  [
+                    { key: "component", label: "Component" },
+                    { key: "amount", label: "Amount" },
+                  ],
+                  [
+                    { component: "Month", amount: monthLabel(record.month) },
+                    { component: "Basic Salary", amount: record.basic_salary ?? "Not recorded" },
+                    { component: "Allowances", amount: record.allowances ?? "Not recorded" },
+                    { component: "Gross Salary", amount: record.gross_salary ?? "Not recorded" },
+                    { component: "Deductions", amount: record.deductions ?? "Not recorded" },
+                    { component: "Net Salary", amount: record.net_salary ?? record.amount },
+                  ],
+                )
+              }
+            >
+              <FileSpreadsheet size={15} /> Export Excel
+            </button>
+            <button
+              type="button"
+              className={styles.btn}
+              onClick={() =>
+                printPdf({
+                  title: "Salary & Payslip Report",
+                  subtitle: monthLabel(record.month),
+                  meta: [
+                    { label: "Teacher", value: identity.name || "—" },
+                    { label: "Employee ID", value: identity.employee_id || "—" },
+                    { label: "Reporting period", value: monthLabel(record.month) },
+                  ],
+                  sections: [
+                    {
+                      heading: "Salary breakdown",
+                      columns: [
+                        { key: "component", label: "Component" },
+                        { key: "amount", label: "Amount (₹)" },
+                      ],
+                      rows: [
+                        { component: "Gross Salary", amount: record.gross_salary ?? "Not recorded" },
+                        { component: "Total Deductions", amount: record.deductions ?? "Not recorded" },
+                        { component: "Net Salary", amount: record.net_salary ?? record.amount },
+                      ],
+                    },
+                  ],
+                }).catch(() => showToast("Could not open the print window."))
+              }
+            >
+              <Printer size={15} /> Print Report
+            </button>
+            <button type="button" className={styles.btn} onClick={() => downloadSlip(record)}>
+              <Download size={15} /> Download Payslip
+            </button>
+          </>
+        }
+      >
+        <div className={styles.drawerIdentity}>
+          <span className={styles.drawerIdentityIcon}>
+            <UserRound size={18} />
+          </span>
+          <div>
+            <div className={styles.drawerIdentityName}>Teacher: {identity.name || "—"}</div>
+            <div className={styles.drawerIdentityMeta}>
+              Employee ID: {identity.employee_id || "—"}
+              {identity.designation ? `  ·  Designation: ${identity.designation}` : ""}
+              {identity.department ? `  ·  Department: ${identity.department}` : ""}
             </div>
-          ) : (
-            <div className={styles.empty}><FileText size={28} aria-hidden="true" /><span>No salary history available</span></div>
-          )}
-        </Panel>
-      </div>
+          </div>
+        </div>
+
+        <div className={styles.drawerMetaGrid}>
+          <div className={styles.drawerMetaItem}>
+            <CalendarDays size={16} style={{ color: "#3b82c4" }} />
+            <div>
+              <div className={styles.drawerMetaLabel}>Reporting Period</div>
+              <div className={styles.drawerMetaValue}>{monthLabel(record.month)}</div>
+            </div>
+          </div>
+          <div className={styles.drawerMetaItem}>
+            <CalendarDays size={16} style={{ color: "#3b82c4" }} />
+            <div>
+              <div className={styles.drawerMetaLabel}>Generated Date</div>
+              <div className={styles.drawerMetaValue}>{dateShort(view.generated_on)}</div>
+            </div>
+          </div>
+          <div className={styles.drawerMetaItem}>
+            <FileText size={16} style={{ color: "#3b82c4" }} />
+            <div>
+              <div className={styles.drawerMetaLabel}>Applied Filters</div>
+              <div className={styles.drawerMetaValue}>Period: {filterLabel}</div>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.drawerKpis}>
+          <div className={styles.drawerKpi}>
+            <Coins size={16} style={{ color: "#0e8c8c" }} />
+            <div>
+              <div className={styles.drawerKpiLabel}>Gross Salary</div>
+              <div className={styles.drawerKpiValue}>{record.gross_salary != null ? inr(record.gross_salary) : "—"}</div>
+            </div>
+          </div>
+          <div className={styles.drawerKpi}>
+            <Receipt size={16} style={{ color: "#e05252" }} />
+            <div>
+              <div className={styles.drawerKpiLabel}>Total Deductions</div>
+              <div className={styles.drawerKpiValue}>{record.deductions != null ? inr(record.deductions) : "—"}</div>
+            </div>
+          </div>
+          <div className={styles.drawerKpi}>
+            <Wallet size={16} style={{ color: "#1f9d63" }} />
+            <div>
+              <div className={styles.drawerKpiLabel}>Net Salary</div>
+              <div className={styles.drawerKpiValue}>{inr(record.net_salary ?? record.amount)}</div>
+            </div>
+          </div>
+          <div className={styles.drawerKpi}>
+            <CheckCircle2 size={16} style={{ color: "#1f9d63" }} />
+            <div>
+              <div className={styles.drawerKpiLabel}>Payment Status</div>
+              <div className={styles.drawerKpiValue}><StatusBadge status={record.status} /></div>
+            </div>
+          </div>
+        </div>
+
+        <div className={styles.tabs}>
+          <button
+            type="button"
+            className={`${styles.tab} ${tab === "breakdown" ? styles.tabActive : ""}`.trim()}
+            onClick={() => setTab("breakdown")}
+          >
+            Salary Breakdown
+          </button>
+          <button
+            type="button"
+            className={`${styles.tab} ${tab === "summary" ? styles.tabActive : ""}`.trim()}
+            onClick={() => setTab("summary")}
+          >
+            Payslip Summary
+          </button>
+        </div>
+
+        {tab === "breakdown" ? (
+          <div>
+            <h3 className={styles.breakdownTitle}>Salary Breakdown – {monthLabel(record.month)}</h3>
+            {record.basic_salary == null && record.allowances == null && record.deductions == null && record.gross_salary == null && (
+              <p className={styles.notice}>
+                Detailed salary components are not recorded for this period. The ledger stores the net
+                amount only, so only the net salary is shown below.
+              </p>
+            )}
+            {drawerSections()}
+          </div>
+        ) : (
+          <div className={styles.payslipList}>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Employee</span>
+              <span className={styles.payslipRowValue}>{identity.name || "—"}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Employee ID</span>
+              <span className={styles.payslipRowValue}>{identity.employee_id || "—"}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Designation</span>
+              <span className={styles.payslipRowValue}>{identity.designation || "—"}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Department</span>
+              <span className={styles.payslipRowValue}>{identity.department || "—"}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Salary Period</span>
+              <span className={styles.payslipRowValue}>{monthLabel(record.month)}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Paid On</span>
+              <span className={styles.payslipRowValue}>{record.paid_on ? dateShort(record.paid_on) : "Not paid yet"}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Gross Salary</span>
+              <span className={styles.payslipRowValue}>{record.gross_salary != null ? inr(record.gross_salary) : "Not recorded"}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Total Deductions</span>
+              <span className={styles.payslipRowValue}>{record.deductions != null ? inr(record.deductions) : "Not recorded"}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Net Salary</span>
+              <span className={styles.payslipRowValue}>{inr(record.net_salary ?? record.amount)}</span>
+            </div>
+            <div className={styles.payslipRow}>
+              <span className={styles.payslipRowLabel}>Remark</span>
+              <span className={styles.payslipRowValue}>{record.note || "—"}</span>
+            </div>
+          </div>
+        )}
+      </ReportDrawer>
     </TeacherShell>
   );
 }
