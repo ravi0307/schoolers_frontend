@@ -95,21 +95,30 @@ export const teacherDashboard = () =>
   client.get("/reports/teachers/me/dashboard").then((r) => r.data);
 
 /**
- * My Reports: the signed-in teacher's personal reports dashboard.
+ * My Reports: the signed-in teacher's personal reports.
  *
- * No ids here -- the server resolves the teacher from the session.
+ * No ids are accepted -- the server resolves the teacher from the session, so
+ * filters can only narrow that teacher's own records.
  */
 export const myReportDashboard = () =>
   client.get("/reports/teacher/dashboard").then((r) => r.data);
 
-export const myReportAttendance = () =>
-  client.get("/reports/teacher/attendance").then((r) => r.data);
+export const myReportAttendance = (params = {}) =>
+  client
+    .get("/reports/teacher/attendance", { params: reportParams(params) })
+    .then((r) => r.data);
 
-export const myReportSalaryHistory = () =>
-  client.get("/reports/teacher/salary/history").then((r) => r.data);
+export const myReportSalaryHistory = (params = {}) =>
+  client
+    .get("/reports/teacher/salary/history", { params: reportParams(params) })
+    .then((r) => r.data);
 
-export const myReportLeave = () =>
-  client.get("/reports/teacher/leave").then((r) => r.data);
+export const myReportLeave = (params = {}) =>
+  client
+    .get("/reports/teacher/leave", { params: reportParams(params) })
+    .then((r) => r.data);
 
-export const myReportTeaching = () =>
-  client.get("/reports/teacher/teaching").then((r) => r.data);
+export const myReportTeaching = (params = {}) =>
+  client
+    .get("/reports/teacher/teaching", { params: reportParams(params) })
+    .then((r) => r.data);
