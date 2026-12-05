@@ -123,6 +123,32 @@ export function initials(name) {
     .toUpperCase();
 }
 
+/**
+ * Pair a report's loaded data with the query object that produced it.
+ *
+ * Used with React's "adjust state during render" pattern:
+ *
+ *   const [settled, setSettled] = useState({ data: null, query: null });
+ *   if (data !== settled.data) setSettled(pairReportQuery(settled, data, query));
+ *   const dataMatchesQuery = reportQueryMatches(settled, query);
+ *
+ * The query is compared by object identity, not by a serialized key: reapplying
+ * unchanged filters still creates a fresh query object and a fresh request, so
+ * the guard must invalidate the moment that object exists — not only when the
+ * serialized filters change or when `loading` commits. `useApi` drops
+ * superseded responses, so whenever `data` changes identity it belongs to the
+ * query rendering alongside it.
+ */
+export function pairReportQuery(settled, data, query) {
+  if (data !== settled.data) return { data, query };
+  return settled;
+}
+
+/** True when the settled data was produced by exactly this query object. */
+export function reportQueryMatches(settled, query) {
+  return settled.query === query;
+}
+
 function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");

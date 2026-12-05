@@ -28,7 +28,7 @@ import {
   ReportSkeleton,
   StatusBadge,
 } from "./MyReportUI";
-import { dateShort, exportCsv, exportPdf, printPdf } from "./reportUtils";
+import { dateShort, exportCsv, exportPdf, pairReportQuery, printPdf, reportQueryMatches } from "./reportUtils";
 import ReportDrawer from "./ReportDrawer";
 import styles from "./MyReports.module.css";
 
@@ -56,20 +56,18 @@ export default function MyReportsLeave() {
     { clearOnError: true },
   );
 
-  // Pair the loaded data with the query that produced it. Between "Apply"
-  // committing new filters and the pending request resolving, `loading` has
-  // not updated yet, so the export menu could otherwise export the previous
-  // filters' rows under the new filter labels.
-  const queryKey = JSON.stringify(query);
-  const [loadedQueryKey, setLoadedQueryKey] = useState(null);
-  useEffect(() => {
-    if (data) setLoadedQueryKey(queryKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
-  const dataMatchesQuery = loadedQueryKey === queryKey;
+  // Pair the loaded data with the query that produced it (see
+  // pairReportQuery). Between "Apply" creating a new query object — even when
+  // the serialized filters are unchanged — and the matching response arriving,
+  // the export menu must not export the previous filters' rows under the new
+  // filter labels.
+  const [settled, setSettled] = useState({ data: null, query: null });
+  if (data !== settled.data) {
+    setSettled(pairReportQuery(settled, data, query));
+  }
+  const dataMatchesQuery = reportQueryMatches(settled, query);
 
-  const view = data && typeof data === "object" ? data : {};
-  const history = useMemo(
+  const view = data && typeof data === "object" ? data : {};  const history = useMemo(
     () => (Array.isArray(view.history) ? view.history : []),
     [view.history],
   );
@@ -215,9 +213,9 @@ export default function MyReportsLeave() {
         icon={ClipboardList}
         actions={<ExportMenu onPdf={handlePdf} onExcel={handleExcel} onPrint={handlePrint} disabled={exportBlocked} />}
       >
-        {loading && <ReportSkeleton kpis={6} />}
+        {!error && !showContent && <ReportSkeleton kpis={6} />}
 
-        {!loading && error && <ErrorState message={error} />}
+        {error && <ErrorState message={error} />}
 
         <div className={styles.toolbar}>
               <div className={styles.field}>

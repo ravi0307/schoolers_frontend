@@ -36,8 +36,10 @@ import {
   exportCsv,
   exportPdf,
   hoursToClock,
+  pairReportQuery,
   percent,
   printPdf,
+  reportQueryMatches,
   timeLabel,
 } from "./reportUtils";
 import styles from "./MyReports.module.css";
@@ -130,17 +132,16 @@ export default function MyReportsAttendance() {
     { clearOnError: true },
   );
 
-  // Pair the loaded data with the query that produced it. Between "Apply"
-  // committing the new filters and the pending request resolving, `loading`
-  // has not updated yet, so the new period label would otherwise paint with
-  // the previous period's rows and exports would stay enabled.
-  const queryKey = JSON.stringify(query);
-  const [loadedQueryKey, setLoadedQueryKey] = useState(null);
-  useEffect(() => {
-    if (data) setLoadedQueryKey(queryKey);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data]);
-  const dataMatchesQuery = loadedQueryKey === queryKey;
+  // Pair the loaded data with the query that produced it (see
+  // pairReportQuery). Between "Apply" creating a new query object — even when
+  // the serialized filters are unchanged — and the matching response arriving,
+  // the new period label must not paint with the previous period's rows and
+  // exports must stay disabled.
+  const [settled, setSettled] = useState({ data: null, query: null });
+  if (data !== settled.data) {
+    setSettled(pairReportQuery(settled, data, query));
+  }
+  const dataMatchesQuery = reportQueryMatches(settled, query);
 
   const summary = data && typeof data === "object" ? data : {};
   const days = useMemo(() => (Array.isArray(summary.days) ? summary.days : []), [summary.days]);
@@ -365,9 +366,9 @@ export default function MyReportsAttendance() {
           </div>
         </div>
 
-        {loading && <ReportSkeleton kpis={5} />}
+        {!error && !showContent && <ReportSkeleton kpis={5} />}
 
-        {!loading && error && <ErrorState message={error} />}
+        {error && <ErrorState message={error} />}
 
         {showContent && (
           <>
