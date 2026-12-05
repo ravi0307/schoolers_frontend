@@ -7,28 +7,37 @@
 
 const UNICODE_FONT_URL = "https://fonts.gstatic.com/s/notosanssc/v41/k3kCo84MPvpLmixcA63oeAL7Iqp5IZJF9bmaG9_FnYw.ttf";
 const FONT_FAMILY = "NotoSansSC";
+// Deadline for the optional font download (fetch + response body). If it
+// stalls, the cached request is cleared so a later attempt can retry, and the
+// in-progress PDF simply falls back to Helvetica.
+const FONT_FETCH_TIMEOUT_MS = 8000;
 
 let unicodeFontPromise = null;
 
 /**
  * Fetches and returns a Unicode font as an ArrayBuffer.
  * Shares in-flight requests and caches successful results.
- * 
+ *
  * @returns {Promise<ArrayBuffer>} The font data
  */
 export async function fetchUnicodeFont() {
   if (!unicodeFontPromise) {
-    unicodeFontPromise = fetch(UNICODE_FONT_URL)
-      .then((response) => {
+    unicodeFontPromise = (async () => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), FONT_FETCH_TIMEOUT_MS);
+      try {
+        const response = await fetch(UNICODE_FONT_URL, { signal: controller.signal });
         if (!response.ok) {
           throw new Error(`Failed to fetch font: ${response.status}`);
         }
-        return response.arrayBuffer();
-      })
-      .catch((error) => {
-        unicodeFontPromise = null;
-        throw error;
-      });
+        return await response.arrayBuffer();
+      } finally {
+        clearTimeout(timer);
+      }
+    })().catch((error) => {
+      unicodeFontPromise = null;
+      throw error;
+    });
   }
   return unicodeFontPromise;
 }

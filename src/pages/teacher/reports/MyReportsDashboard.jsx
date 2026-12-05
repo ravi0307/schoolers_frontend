@@ -60,6 +60,28 @@ const REPORT_ROUTES = {
   teaching: "/teacher/reports/teaching",
 };
 
+const PERIOD_MONTHS = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
+
+/**
+ * Scope a day list to a "Nov 2025" style reporting period. Returns null when
+ * the period cannot be parsed, so the caller never silently exports rows from
+ * outside the advertised period.
+ */
+function daysInPeriod(days, period) {
+  const match = /^([A-Za-z]{3})[a-z]*\s+(\d{4})$/.exec(String(period || "").trim());
+  if (!match) return null;
+  const month = PERIOD_MONTHS[match[1].toLowerCase()];
+  if (!month) return null;
+  const year = Number(match[2]);
+  return days.filter((day) => {
+    const m = /^(\d{4})-(\d{2})/.exec(String(day?.date || ""));
+    return Boolean(m) && Number(m[1]) === year && Number(m[2]) === month;
+  });
+}
+
 export default function MyReportsDashboard() {
   const navigate = useNavigate();
   const showToast = useToast();
@@ -132,8 +154,15 @@ export default function MyReportsDashboard() {
         { label: "Reporting period", value: row.period || "—" },
       ];
       if (row.action === "attendance") {
+        // The dashboard summary holds attendance from all months; scope the
+        // PDF to the reporting period the recent-report row advertises.
+        const periodDays = daysInPeriod(asArray(attendance.days), row.period);
+        if (!periodDays) {
+          showToast("Could not match this report to its period. Open the Attendance Report to download it.");
+          return;
+        }
         await exportPdf({
-          filename: "attendance-report.pdf",
+          filename: `attendance-report-${row.period || "period"}.pdf`,
           title: "My Attendance Report",
           subtitle: row.period,
           schoolName,
@@ -148,7 +177,7 @@ export default function MyReportsDashboard() {
                 { key: "check_out", label: "Check-out" },
                 { key: "hours", label: "Working hours" },
               ],
-              rows: asArray(attendance.days).map((day) => ({
+              rows: periodDays.map((day) => ({
                 date: dateShort(day.date),
                 status: day.status,
                 check_in: day.check_in || "—",
@@ -272,7 +301,7 @@ export default function MyReportsDashboard() {
               <Kpi
                 icon={Wallet}
                 label="Latest Salary"
-                value={hasSalary ? inr(latestSalary.net_salary ?? latestSalary.amount) : "—"}
+                value={hasSalary ? inr(latestSalary.net_salary ?? latestSalary.amount, { decimals: 2 }) : "—"}
                 meta={hasSalary ? monthLabel(latestSalary.month) : "No salary recorded"}
                 tone="purple"
               />
@@ -321,7 +350,7 @@ export default function MyReportsDashboard() {
                             {monthLabel(latestSalary.month)} (Latest)
                           </div>
                           <div className={styles.salaryNet}>
-                            {inr(latestSalary.net_salary ?? latestSalary.amount)}
+                            {inr(latestSalary.net_salary ?? latestSalary.amount, { decimals: 2 })}
                           </div>
                         </div>
                       </div>
@@ -332,19 +361,19 @@ export default function MyReportsDashboard() {
                       <div className={styles.factRow}>
                         <span className={styles.factLabel}>Gross Salary</span>
                         <span className={styles.factValue}>
-                          {salaryBreakdownKnown ? inr(latestSalary.gross_salary) : "Not recorded"}
+                          {salaryBreakdownKnown ? inr(latestSalary.gross_salary, { decimals: 2 }) : "Not recorded"}
                         </span>
                       </div>
                       <div className={styles.factRow}>
                         <span className={styles.factLabel}>Total Deductions</span>
                         <span className={styles.factValue}>
-                          {latestSalary.deductions != null ? inr(latestSalary.deductions) : "Not recorded"}
+                          {latestSalary.deductions != null ? inr(latestSalary.deductions, { decimals: 2 }) : "Not recorded"}
                         </span>
                       </div>
                       <div className={styles.factRow}>
                         <span className={styles.factLabel}>Net Salary</span>
                         <span className={styles.factValue}>
-                          {inr(latestSalary.net_salary ?? latestSalary.amount)}
+                          {inr(latestSalary.net_salary ?? latestSalary.amount, { decimals: 2 })}
                         </span>
                       </div>
                     </div>

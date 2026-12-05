@@ -56,6 +56,18 @@ export default function MyReportsLeave() {
     { clearOnError: true },
   );
 
+  // Pair the loaded data with the query that produced it. Between "Apply"
+  // committing new filters and the pending request resolving, `loading` has
+  // not updated yet, so the export menu could otherwise export the previous
+  // filters' rows under the new filter labels.
+  const queryKey = JSON.stringify(query);
+  const [loadedQueryKey, setLoadedQueryKey] = useState(null);
+  useEffect(() => {
+    if (data) setLoadedQueryKey(queryKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+  const dataMatchesQuery = loadedQueryKey === queryKey;
+
   const view = data && typeof data === "object" ? data : {};
   const history = useMemo(
     () => (Array.isArray(view.history) ? view.history : []),
@@ -176,7 +188,8 @@ export default function MyReportsLeave() {
     }
   };
 
-  const exportBlocked = Boolean(loading || error);
+  const exportBlocked = Boolean(loading || error || !dataMatchesQuery);
+  const showContent = !loading && !error && dataMatchesQuery;
 
   const applyFilters = () => {
     const next = {};
@@ -275,7 +288,7 @@ export default function MyReportsLeave() {
               </div>
             </div>
 
-            {!loading && !error && (
+            {showContent && (
               <>
                 <div className={`${styles.kpiGrid} ${styles.kpiGrid6}`}>
                   <Kpi

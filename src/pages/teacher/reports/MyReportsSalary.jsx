@@ -57,6 +57,13 @@ function valueOrDash(value, formatter) {
   return formatter ? formatter(value) : value;
 }
 
+function buildSalaryQuery(monthValue, yearValue) {
+  const params = {};
+  if (yearValue) params.year = yearValue;
+  if (monthValue) params.month = `${yearValue}-${String(Number(monthValue)).padStart(2, "0")}`;
+  return params;
+}
+
 export default function MyReportsSalary() {
   const showToast = useToast();
   const { schoolName } = useAuth().user || {};
@@ -66,14 +73,9 @@ export default function MyReportsSalary() {
   const [selected, setSelected] = useState(null);
   const [tab, setTab] = useState("breakdown");
 
-  const query = useMemo(() => {
-    const params = {};
-    if (year) params.year = year;
-    if (month) params.month = `${year}-${String(Number(month)).padStart(2, "0")}`;
-    return params;
-  }, [month, year]);
+  const query = useMemo(() => buildSalaryQuery(month, year), [month, year]);
 
-  const { data, loading, error } = useApi(
+  const { data, loading, error, refetch } = useApi(
     () => reportsApi.myReportSalaryHistory(query),
     [query],
     { clearOnError: true },
@@ -329,9 +331,16 @@ export default function MyReportsSalary() {
               type="button"
               className={styles.btn}
               onClick={() => {
+                const defaultYear = String(currentYear());
+                const queryUnchanged =
+                  JSON.stringify(buildSalaryQuery("", defaultYear)) === JSON.stringify(query);
                 setMonth("");
-                setYear(String(currentYear()));
+                setYear(defaultYear);
                 setPage(1);
+                // When the filters were already at their defaults the query
+                // does not change and no effect refires — retry the (possibly
+                // failed) request explicitly.
+                if (queryUnchanged) refetch().catch(() => {});
               }}
             >
               <RotateCcw size={15} /> Reset Filters

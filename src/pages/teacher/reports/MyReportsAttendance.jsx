@@ -80,6 +80,11 @@ function rangeBounds(range) {
 }
 
 function buildParams(draft) {
+  // A date-range preset fully defines the period. Sending month/year bounds
+  // alongside it makes the endpoint intersect both filters, so "Last month"
+  // selected in January would combine January's month with December's bounds
+  // and report an empty period.
+  if (draft.range) return { ...rangeBounds(draft.range) };
   const params = {};
   if (draft.month) {
     params.year = draft.year || currentYear();
@@ -87,14 +92,10 @@ function buildParams(draft) {
   } else if (draft.year) {
     params.year = draft.year;
   }
-  Object.assign(params, rangeBounds(draft.range));
   return params;
 }
 
 function periodLabel(draft) {
-  if (draft.month) {
-    return `${MONTHS[Number(draft.month) - 1]} ${draft.year || currentYear()}`;
-  }
   if (draft.range) {
     const labels = {
       "this-month": "This Month",
@@ -103,6 +104,9 @@ function periodLabel(draft) {
       "this-year": "This Year",
     };
     return labels[draft.range] || "Selected Period";
+  }
+  if (draft.month) {
+    return `${MONTHS[Number(draft.month) - 1]} ${draft.year || currentYear()}`;
   }
   return draft.year ? `Year ${draft.year}` : "All time";
 }
@@ -125,6 +129,18 @@ export default function MyReportsAttendance() {
     [query],
     { clearOnError: true },
   );
+
+  // Pair the loaded data with the query that produced it. Between "Apply"
+  // committing the new filters and the pending request resolving, `loading`
+  // has not updated yet, so the new period label would otherwise paint with
+  // the previous period's rows and exports would stay enabled.
+  const queryKey = JSON.stringify(query);
+  const [loadedQueryKey, setLoadedQueryKey] = useState(null);
+  useEffect(() => {
+    if (data) setLoadedQueryKey(queryKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+  const dataMatchesQuery = loadedQueryKey === queryKey;
 
   const summary = data && typeof data === "object" ? data : {};
   const days = useMemo(() => (Array.isArray(summary.days) ? summary.days : []), [summary.days]);
@@ -186,7 +202,10 @@ export default function MyReportsAttendance() {
     },
   ];
 
-  const exportBlocked = Boolean(loading || error);
+  // Export/print also block while the rendered data does not yet belong to the
+  // applied query (e.g. the open popover surviving a keyboard Apply).
+  const exportBlocked = Boolean(loading || error || !dataMatchesQuery);
+  const showContent = !loading && !error && dataMatchesQuery;
 
   const handlePdf = async () => {
     if (exportBlocked) return;
@@ -350,7 +369,7 @@ export default function MyReportsAttendance() {
 
         {!loading && error && <ErrorState message={error} />}
 
-        {!loading && !error && (
+        {showContent && (
           <>
             <div className={`${styles.kpiGrid} ${styles.kpiGrid5}`}>
               <Kpi icon={CalendarDays} label="Total Working Days" value={summary.total_working_days ?? 0} meta={activePeriod} tone="blue" />

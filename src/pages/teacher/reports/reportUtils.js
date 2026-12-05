@@ -153,38 +153,42 @@ export function exportCsv(filename, columns, rows) {
  * Build the shared PDF document for any report. Sections are
  * `{ heading, columns, rows }` with columns shaped `{ key, label }`.
  */
-async function buildPdfDoc({ title, subtitle, schoolName = "School", meta = [], sections = [] }) {
+async function buildPdfDoc({ title, subtitle, schoolName, meta = [], sections = [] }) {
   const [{ jsPDF }, { default: autoTable }] = await Promise.all([
     import("jspdf"),
     import("jspdf-autotable"),
   ]);
+  // A missing or blank school name (null, "" or undefined) falls back to a
+  // neutral label instead of rendering an empty header.
+  const school = typeof schoolName === "string" && schoolName.trim() ? schoolName.trim() : "School";
   const doc = new jsPDF({ unit: "pt", format: "a4", compress: true });
   const hasUnicode = await registerUnicodeFont(doc);
   const unicodeFont = getUnicodeFontFamily();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 44;
 
-  // If unicode font failed to register, replace ₹ with INR in all section rows
-  // so the built-in helvetica font renders correctly.
-  const effectiveSections = hasUnicode
-    ? sections
-    : sections.map((section) => ({
-        ...section,
-        rows: section.rows.map((row) => {
-          const newRow = {};
-          for (const [key, value] of Object.entries(row)) {
-            newRow[key] = typeof value === "string" ? value.replace(/₹/g, "INR ") : value;
-          }
-          return newRow;
-        }),
-      }));
+  // The optional Unicode font (NotoSansSC) does not contain U+20B9 (₹) and the
+  // built-in Helvetica never does, so every amount is rewritten with the text
+  // prefix "INR " — correct regardless of whether the font registered.
+  const stripRupee = (value) => (typeof value === "string" ? value.replace(/₹/g, "INR ") : value);
+  const effectiveMeta = meta.map((item) => ({ ...item, value: stripRupee(item.value) }));
+  const effectiveSections = sections.map((section) => ({
+    ...section,
+    rows: section.rows.map((row) => {
+      const newRow = {};
+      for (const [key, value] of Object.entries(row)) {
+        newRow[key] = stripRupee(value);
+      }
+      return newRow;
+    }),
+  }));
 
   doc.setFillColor(7, 28, 47);
   doc.rect(0, 0, pageWidth, 74, "F");
   doc.setTextColor(255, 255, 255);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.text(schoolName, margin, 32);
+  doc.text(school, margin, 32);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(10);
   doc.text(title, margin, 52);
@@ -199,7 +203,7 @@ async function buildPdfDoc({ title, subtitle, schoolName = "School", meta = [], 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   doc.setTextColor(83, 106, 119);
-  for (const item of meta) {
+  for (const item of effectiveMeta) {
     doc.text(`${item.label}: ${item.value ?? "—"}`, margin, y);
     y += 13;
   }
@@ -252,12 +256,19 @@ export async function exportPdf(options) {
 
 /** Open the same report in a print window (uses the browser's print dialog). */
 export async function printPdf(options) {
-  const doc = await buildPdfDoc(options);
-  const url = doc.output("bloburl");
-  const win = window.open(url, "_blank");
-  if (!win) {
-    URL.revokeObjectURL(url);
-    throw new Error("Print window was blocked");
+  // Open the viewer synchronously, during the click's transient activation.
+  // Building the document can wait on the optional font download; a window
+  // opened after that may be blocked as a non-user-initiated popup.
+  const win = window.open("", "_blank");
+  if (!win) throw new Error("Print window was blocked");
+  let url;
+  try {
+    const doc = await buildPdfDoc(options);
+    url = doc.output("bloburl");
+    win.location.href = url;
+  } catch (error) {
+    win.close();
+    throw error;
   }
   let revoked = false;
   const revoke = () => {

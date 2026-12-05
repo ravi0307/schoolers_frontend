@@ -3,8 +3,6 @@ import {
   ArrowUpDown,
   BookOpen,
   CalendarDays,
-  CalendarRange,
-  ChevronDown,
   Clock,
   Layers,
   Timer,
@@ -36,7 +34,6 @@ import {
 } from "./reportUtils";
 import styles from "./MyReports.module.css";
 
-const TERMS = ["Term I", "Term II", "Term III"];
 const DONUT_COLORS = [
   CHART_COLORS.teal,
   CHART_COLORS.blue,
@@ -45,18 +42,6 @@ const DONUT_COLORS = [
   CHART_COLORS.green,
   CHART_COLORS.red,
 ];
-
-function currentAcademicYear() {
-  const now = new Date();
-  const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  return `${start} – ${start + 1}`;
-}
-
-function academicYearOptions() {
-  const now = new Date();
-  const start = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  return [0, 1, 2, 3].map((offset) => `${start - offset} – ${start - offset + 1}`);
-}
 
 function sortAssignments(rows, sort) {
   const sorted = [...rows].sort((a, b) => {
@@ -73,21 +58,15 @@ function sortAssignments(rows, sort) {
 export default function MyReportsTeaching() {
   const showToast = useToast();
   const { schoolName } = useAuth().user || {};
-  const [academicYear, setAcademicYear] = useState(currentAcademicYear());
-  const [term, setTerm] = useState("Term II");
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState({ key: "class_name", dir: "asc" });
 
-  const query = useMemo(() => {
-    const params = {};
-    if (academicYear) params.academic_year = academicYear;
-    if (term) params.term = term;
-    return params;
-  }, [academicYear, term]);
-
+  // The teaching endpoint returns the current weekly timetable; it does not
+  // accept an academic-year/term scope, so no period parameters are sent and
+  // the UI labels the report as the current timetable.
   const { data, loading, error } = useApi(
-    () => reportsApi.myReportTeaching(query),
-    [query],
+    () => reportsApi.myReportTeaching(),
+    [],
     { clearOnError: true },
   );
 
@@ -141,8 +120,7 @@ export default function MyReportsTeaching() {
   const meta = [
     { label: "Teacher", value: identity.name || "—" },
     { label: "Employee ID", value: identity.employee_id || "—" },
-    { label: "Academic year", value: academicYear },
-    { label: "Term", value: term },
+    { label: "Timetable", value: "Current weekly template" },
     { label: "Weekly periods (filtered)", value: filteredTotalPeriods },
     { label: "Weekly hours (filtered)", value: hoursCompact(filteredTotalHours) },
   ];
@@ -168,7 +146,7 @@ export default function MyReportsTeaching() {
       await exportPdf({
         filename: "teaching-activity-report.pdf",
         title: "Teaching Activity & Workload",
-        subtitle: `${academicYear} · ${term}`,
+        subtitle: "Current weekly timetable",
         schoolName,
         meta,
         sections,
@@ -203,7 +181,7 @@ export default function MyReportsTeaching() {
       return;
     }
     try {
-      await printPdf({ title: "Teaching Activity & Workload", subtitle: `${academicYear} · ${term}`, schoolName, meta, sections });
+      await printPdf({ title: "Teaching Activity & Workload", subtitle: "Current weekly timetable", schoolName, meta, sections });
     } catch {
       showToast("Could not open the print window.");
     }
@@ -220,47 +198,12 @@ export default function MyReportsTeaching() {
     <TeacherShell>
       <ReportPage
         title="Teaching Activity & Workload Report"
-        subtitle="Your assigned classes, subjects and teaching workload for the selected period."
+        subtitle="Your current weekly timetable — assigned classes, subjects and teaching workload."
         icon={BarChart3}
         actions={
-          <div className={styles.headerFilters}>
-            <div className={styles.field}>
-              <label className={styles.fieldLabel} htmlFor="ta-year">Academic Year</label>
-              <div className={styles.selectWrap}>
-                <CalendarRange className={styles.selectIcon} size={15} />
-                <select
-                  id="ta-year"
-                  className={styles.select}
-                  value={academicYear}
-                  onChange={(event) => setAcademicYear(event.target.value)}
-                  title="Timetable is a current weekly template."
-                >
-                  {academicYearOptions().map((value) => (
-                    <option key={value} value={value}>{value}</option>
-                  ))}
-                </select>
-                <ChevronDown className={styles.selectChevron} size={15} />
-              </div>
-            </div>
-            <div className={styles.field}>
-              <label className={styles.fieldLabel} htmlFor="ta-term">Term</label>
-              <div className={styles.selectWrap}>
-                <CalendarDays className={styles.selectIcon} size={15} />
-                <select
-                  id="ta-term"
-                  className={styles.select}
-                  value={term}
-                  onChange={(event) => setTerm(event.target.value)}
-                  title="Timetable is a current weekly template."
-                >
-                  {TERMS.map((value) => (
-                    <option key={value} value={value}>{value}</option>
-                  ))}
-                </select>
-                <ChevronDown className={styles.selectChevron} size={15} />
-              </div>
-            </div>
-          </div>
+          <span className={`${styles.badge} ${styles.badgeTeal}`}>
+            <CalendarDays size={12} /> Current weekly timetable
+          </span>
         }
       >
         {loading && <ReportSkeleton kpis={5} />}
@@ -350,7 +293,7 @@ export default function MyReportsTeaching() {
                 <EmptyReport
                   icon={Layers}
                   title="No teaching assignments"
-                  description="Your timetable has no class or subject assignments for the selected period."
+                  description="Your timetable has no class or subject assignments."
                 />
               ) : filtered.length === 0 ? (
                 <EmptyReport
