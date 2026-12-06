@@ -1,0 +1,858 @@
+/* ==========================================================================
+   Unified My Profile — one visual system for every role.
+   The portal shell is dark navy; this module paints a white profile card on
+   top of it, with teal accents and a light tile/info vocabulary.
+   ========================================================================== */
+
+.page {
+  --pf-ink: #10293d;
+  --pf-ink-soft: #33536a;
+  --pf-muted: #566c7b;
+  --pf-line: #e3edf3;
+  --pf-line-strong: #d3e3ee;
+  --pf-teal: #0e8c8c;
+  --pf-teal-dark: #0a6f6f;
+  --pf-teal-soft: #e4f7f5;
+  --pf-surface-soft: #f6fbfd;
+  --pf-danger: #b23b3b;
+
+  width: 100%;
+  max-width: 74rem;
+  margin-inline: auto;
+  color: var(--pf-ink);
+}
+
+/* ---- Page scaffold ------------------------------------------------------ */
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 0.8rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--color-text-muted-on-dark);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+
+.backLink:hover {
+  color: var(--color-text-on-dark);
+}
+
+.backLink:focus-visible {
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/*
+ * The Parent portal paints its content area on a light surface, unlike every
+ * other portal's dark navy shell. The chrome above the card has to flip with
+ * it or the back link is invisible.
+ */
+.pageLight .backLink {
+  color: var(--pf-ink-soft);
+}
+
+.pageLight .backLink:hover {
+  color: var(--pf-ink);
+}
+
+.pageLight .backLink:focus-visible {
+  outline-color: var(--pf-teal);
+}
+
+.card {
+  overflow: hidden;
+  border-radius: 1.4rem;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgb(2 20 35 / 30%);
+}
+
+.stateCard {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  align-items: flex-start;
+  padding: 2rem;
+  border-radius: 1.4rem;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgb(2 20 35 / 30%);
+}
+
+/* ---- Identity hero ------------------------------------------------------ */
+
+.hero {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 2rem 2.25rem 1.6rem;
+}
+
+.identity {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 20rem;
+  align-items: center;
+  gap: 1.15rem;
+}
+
+.avatarButton {
+  position: relative;
+  display: block;
+  width: 5.5rem;
+  height: 5.5rem;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0e8c8c, #103a56);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.avatarButton:focus-visible {
+  outline: 3px solid var(--pf-teal);
+  outline-offset: 3px;
+}
+
+.avatarImage,
+.avatarInitials {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarInitials {
+  background-color: #0a6f6f;
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.avatarEdit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  width: 1.85rem;
+  height: 1.85rem;
+  place-items: center;
+  border: 1px solid var(--pf-line-strong);
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--pf-teal-dark);
+  box-shadow: 0 2px 8px rgb(8 33 51 / 18%);
+}
+
+.identityBody {
+  min-width: 0;
+}
+
+.name {
+  margin: 0;
+  color: var(--pf-ink);
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.badgeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-top: 0.45rem;
+}
+
+.roleBadge {
+  padding: 0.18rem 0.6rem;
+  border: 1px solid #bfe7e4;
+  border-radius: 999px;
+  background: var(--pf-teal-soft);
+  color: var(--pf-teal-dark);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accountId {
+  color: var(--pf-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.meta {
+  margin: 0.5rem 0 0;
+  color: var(--pf-muted);
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+/* ---- Tabs --------------------------------------------------------------- */
+
+.tabsWrap {
+  min-width: 0;
+  border-top: 1px solid var(--pf-line);
+}
+
+.tabList {
+  display: flex;
+  min-width: 0;
+  gap: 0.15rem;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid var(--pf-line);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.95rem 0.9rem 0.8rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--pf-muted);
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.tab:hover {
+  color: var(--pf-ink);
+}
+
+.tab:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--pf-teal);
+  outline-offset: -2px;
+}
+
+.tabActive,
+.tabActive:hover {
+  border-bottom-color: var(--pf-teal);
+  color: var(--pf-teal-dark);
+}
+
+.panel {
+  padding: 0 2.25rem 2.25rem;
+}
+
+/* ---- Summary tiles ------------------------------------------------------ */
+
+.tabBody {
+  min-width: 0;
+}
+
+.summaryGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  padding-top: 1.6rem;
+}
+
+.tile {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1rem 1.05rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 1rem;
+  background: var(--pf-surface-soft);
+}
+
+.tileIcon {
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.8rem;
+  background: var(--pf-teal-soft);
+  color: var(--pf-teal-dark);
+}
+
+.tileText {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.tileLabel {
+  color: var(--pf-muted);
+  font-size: 0.67rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tileValue {
+  margin-top: 0.15rem;
+  overflow: hidden;
+  color: var(--pf-ink);
+  font-size: 0.95rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Sections and info fields ------------------------------------------- */
+
+.section {
+  margin-top: 1.9rem;
+}
+
+.sectionHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.sectionHeading {
+  min-width: 0;
+}
+
+.sectionTitle {
+  margin: 0;
+  color: var(--pf-ink);
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.sectionHint {
+  margin: 0.25rem 0 0;
+  color: var(--pf-muted);
+  font-size: 0.83rem;
+}
+
+.infoGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.1rem 1.75rem;
+  margin: 0;
+}
+
+.infoField {
+  min-width: 0;
+}
+
+.infoFieldWide {
+  grid-column: 1 / -1;
+}
+
+.infoLabel {
+  color: var(--pf-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+.infoValue {
+  margin: 0.28rem 0 0;
+  color: var(--pf-ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.infoValueMuted {
+  color: var(--pf-muted);
+  font-weight: 500;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  margin: 1.25rem 0 0;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 0.85rem;
+  background: #f2f8fb;
+  color: var(--pf-ink-soft);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.notice svg {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--pf-teal-dark);
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.7rem;
+  border: 1px solid #c7ebe8;
+  border-radius: 999px;
+  background: var(--pf-teal-soft);
+  color: var(--pf-teal-dark);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.mutedNote {
+  margin: 0.3rem 0 0;
+  color: var(--pf-muted);
+  font-size: 0.86rem;
+}
+
+/* ---- Teaching assignments ----------------------------------------------- */
+
+.assignmentBlock {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.assignmentLabel {
+  margin: 0 0 0.45rem;
+  color: var(--pf-muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+}
+
+/* ---- Children ----------------------------------------------------------- */
+
+.childrenGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.childCard {
+  min-width: 0;
+  padding: 1.1rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 1rem;
+  background: var(--pf-surface-soft);
+}
+
+.childHead {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.childAvatar {
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: none;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background-color: #0a6f6f;
+  background-image: linear-gradient(135deg, #0e8c8c, #103a56);
+  color: #ffffff;
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+
+.childPhoto {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.childIdentity {
+  min-width: 0;
+}
+
+.childName {
+  margin: 0;
+  color: var(--pf-ink);
+  font-size: 0.95rem;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.childClass {
+  margin: 0.15rem 0 0;
+  color: var(--pf-muted);
+  font-size: 0.82rem;
+}
+
+.childMeta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0.9rem 0 0;
+}
+
+/* ---- Security ----------------------------------------------------------- */
+
+.securityGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  padding-top: 1.6rem;
+}
+
+.panelCard {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 1rem;
+}
+
+.panelTitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  color: var(--pf-ink);
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.panelTitle svg {
+  color: var(--pf-teal-dark);
+}
+
+.panelHint {
+  margin: 0.35rem 0 1.1rem;
+  color: var(--pf-muted);
+  font-size: 0.84rem;
+}
+
+.passwordForm {
+  min-width: 0;
+}
+
+.formError {
+  margin: 0.5rem 0 0;
+  color: var(--pf-danger);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.formActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 0.4rem;
+}
+
+.mfaRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: 1.1rem;
+  border-bottom: 1px solid var(--pf-line);
+}
+
+.mfaTitle {
+  margin: 0;
+  color: var(--pf-ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.mfaHint {
+  margin: 0.2rem 0 0;
+  color: var(--pf-muted);
+  font-size: 0.82rem;
+}
+
+.badgeMuted {
+  flex: none;
+  padding: 0.2rem 0.6rem;
+  border: 1px solid var(--pf-line-strong);
+  border-radius: 999px;
+  background: #eef4f7;
+  color: #3d5666;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.securityMeta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+  margin-top: 1.1rem;
+}
+
+/* ---- Dialogs ------------------------------------------------------------ */
+
+.modalHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.4rem 0.4rem;
+}
+
+.modalTitle {
+  margin: 0;
+  color: var(--pf-ink);
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.modalClose {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--pf-muted);
+  cursor: pointer;
+}
+
+.modalClose:hover {
+  background: var(--pf-surface-soft);
+  color: var(--pf-ink);
+}
+
+.modalBody {
+  padding: 0.5rem 1.4rem 1.2rem;
+}
+
+.modalNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0 0 1.1rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--pf-line);
+  border-radius: 0.8rem;
+  background: #f2f8fb;
+  color: var(--pf-ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.modalNotice svg {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--pf-teal-dark);
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 1rem;
+}
+
+.formSpan {
+  grid-column: 1 / -1;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--pf-line-strong);
+  border-radius: 0.7rem;
+  background: #ffffff;
+  color: var(--pf-ink);
+  font: inherit;
+  line-height: 1.3;
+}
+
+.dateInput {
+  padding-right: 2.75rem;
+}
+
+textarea.input {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.input:focus-visible {
+  border-color: var(--pf-teal);
+  outline: 3px solid color-mix(in srgb, var(--pf-teal) 28%, transparent);
+  outline-offset: 1px;
+}
+
+.modalFooter {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 1rem 1.4rem 1.4rem;
+  border-top: 1px solid var(--pf-line);
+}
+
+.modalFooterBetween {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.4rem 1.4rem;
+  border-top: 1px solid var(--pf-line);
+}
+
+.modalFooterActions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.avatarPreview {
+  display: flex;
+  justify-content: center;
+  padding: 0.6rem 0 1rem;
+}
+
+.avatarPreviewImage,
+.avatarPreviewInitials {
+  display: grid;
+  width: 8rem;
+  height: 8rem;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarPreviewInitials {
+  background-color: #0a6f6f;
+  background-image: linear-gradient(135deg, #0e8c8c, #103a56);
+  color: #ffffff;
+  font-size: 2.1rem;
+  font-weight: 800;
+}
+
+.avatarHint {
+  margin: 0 0 0.9rem;
+  color: var(--pf-muted);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+
+@media (max-width: 900px) {
+  .summaryGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .infoGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .infoFieldWide {
+    grid-column: 1 / -1;
+  }
+
+  .securityGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .hero {
+    align-items: flex-start;
+    padding: 1.4rem 1.25rem 1.1rem;
+  }
+
+  .avatarButton {
+    width: 4.5rem;
+    height: 4.5rem;
+  }
+
+  .name {
+    font-size: 1.35rem;
+  }
+
+  .headerActions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .headerActions > * {
+    flex: 1;
+  }
+
+  .panel {
+    padding: 0 1.25rem 1.6rem;
+  }
+
+  .tabList {
+    padding: 0 0.75rem;
+  }
+
+  .summaryGrid,
+  .infoGrid,
+  .formGrid,
+  .childMeta,
+  .securityMeta {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .infoFieldWide,
+  .formSpan {
+    grid-column: auto;
+  }
+
+  .modalFooterBetween {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .modalFooterActions {
+    justify-content: flex-end;
+  }
+}

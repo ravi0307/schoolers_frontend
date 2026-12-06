@@ -54,11 +54,8 @@ test("staff profile resolves under its own portal, not the fallback home", () =>
   const profile = source("src/pages/UserProfile.jsx");
   assert.match(profile, /staff:\s*StaffShell/, "UserProfile has no shell for staff");
   assert.match(profile, /staff:\s*"\/staff\/broadcast"/, "UserProfile has no home for staff");
-  assert.match(
-    profile,
-    /STAFF_LINKED_ROLES = new Set\(\[[^\]]*"staff"/,
-    "staff must stay in the staff-linked roles so its report mounts"
-  );
+  // The staff route renders the same unified profile page as every other role.
+  assert.match(profile, /<ProfilePage home=\{home\} \/>/, "UserProfile must render the shared profile page");
 });
 
 test("staff gallery reuses the school-wide gallery with per-item ownership", () => {

@@ -154,23 +154,14 @@ test("the reports client reads the self endpoint with no id in it", () => {
   assert.doesNotMatch(call, /staffId|staff_id/);
 });
 
-test("the summary is its own component so only staff-linked roles fetch it", () => {
+test("the self summary is only mounted by the staff report, never the profile", () => {
+  // The profile is now the same page for every role and shows identity only.
+  // Attendance and pay belong to the "My Report" portal page, so the profile
+  // must not fetch or mount the summary at all.
   const page = source("src/pages/UserProfile.jsx");
-  assert.match(page, /const STAFF_LINKED_ROLES = new Set\(\["admin", "subadmin", "teacher", "staff", "pilot"\]\)/);
-  // parent and master have no staff row, so the fetch must never run for them.
-  assert.doesNotMatch(page, /new Set\(\[[^\]]*"parent"/);
-  assert.doesNotMatch(page, /new Set\(\[[^\]]*"master"/);
-  // The role alone is not enough: an admin can exist before its staff row, so
-  // the linked record has to be present before the fetch is made.
-  assert.match(page, /const hasStaffRecord = Boolean\(data\?\.linked_person_id\)/);
-  // For staff, teacher and pilot, the attendance+salary now live under the
-  // "My Report" portal page rather than on the profile. The component and
-  // the staff-linked gate remain for admin so its own report still renders.
-  assert.doesNotMatch(
-    page,
-    /<StaffSelfSummary \/>\s*<\/div>\s*<\/Card>/,
-    "staff self-summary must not be mounted on the profile for non-admin staff-linked roles"
-  );
+  assert.doesNotMatch(page, /StaffSelfSummary/);
+  const report = source("src/pages/staff/StaffReport.jsx");
+  assert.match(report, /<StaffSelfSummary/, "the staff report must mount the summary");
 });
 
 test("an account with no linked staff row shows neither a summary nor its 403", () => {
