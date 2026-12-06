@@ -7,6 +7,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const app = read("src/App.jsx");
 const login = read("src/pages/Login.jsx");
 const profile = read("src/pages/UserProfile.jsx");
+const profileConfig = read("src/pages/profile/profileConfig.js");
 const webLayout = read("src/components/layout/WebLayout.jsx");
 const mobileLayout = read("src/components/layout/MobileLayout.jsx");
 const adminStaff = read("src/pages/admin/AdminStaff.jsx");
@@ -30,7 +31,7 @@ test("every role map lands a sub-admin on the admin portal home", () => {
   assert.match(login, /subadmin: "\/admin\/dashboard"/);
   assert.match(profile, /subadmin: "\/admin\/dashboard"/);
   // Label and shell: the Sub-Admin renders as itself inside AdminShell.
-  assert.match(profile, /subadmin: "Sub-Admin"/);
+  assert.match(profileConfig, /subadmin: "Sub-Admin"/);
   assert.match(profile, /subadmin: AdminShell/);
   // Profile lives under the admin portal prefix in both layouts.
   for (const layout of [webLayout, mobileLayout]) {
@@ -102,15 +103,13 @@ test("admin-equivalent display gates admit the sub-admin tier", () => {
   );
 });
 
-test("the profile staff summary mounts for a sub-admin session", () => {
-  // A Sub-Admin has a linked staff row exactly like an Admin, so the summary
-  // (attendance register, payslip) must mount for it — and never for a
-  // submaster, which has no staff record at all.
-  assert.match(
-    profile,
-    /STAFF_LINKED_ROLES = new Set\(\["admin", "subadmin", "teacher", "staff", "pilot"\]\)/
-  );
-  assert.doesNotMatch(profile, /STAFF_LINKED_ROLES = new Set\(\[[^\]]*"submaster"/);
+test("the profile page is shared with the sub-admin, not a separate one", () => {
+  // Sub-Admin and Admin both render the same unified profile page, so there is
+  // no role-specific summary or variant to drift out of sync.
+  assert.match(profile, /subadmin: AdminShell/);
+  assert.match(profile, /<ProfilePage home=\{home\} \/>/);
+  // Attendance and pay live on My Report, never on My Profile.
+  assert.doesNotMatch(profile, /StaffSelfSummary/);
 });
 
 test("there is no separate sub-admin portal to reach", () => {

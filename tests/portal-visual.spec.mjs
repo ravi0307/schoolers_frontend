@@ -32,6 +32,8 @@ const screens = [
   { role: "staff", path: "/staff/gallery" },
   { role: "staff", path: "/staff/report" },
   { role: "staff", path: "/staff/profile" },
+  { role: "admin", path: "/admin/profile" },
+  { role: "subadmin", path: "/admin/profile" },
   { role: "admin", path: "/admin/attendance" },
   { role: "teacher", path: "/teacher/dashboard" },
   { role: "teacher", path: "/teacher/classes" },
@@ -43,6 +45,9 @@ const screens = [
   { role: "teacher", path: "/teacher/broadcast" },
   { role: "teacher", path: "/teacher/gallery" },
   { role: "teacher", path: "/teacher/profile" },
+  { role: "pilot", path: "/pilot/profile" },
+  { role: "master", path: "/master/profile" },
+  { role: "submaster", path: "/master/profile" },
 ];
 
 function fixtureFor(role) {
@@ -78,7 +83,53 @@ async function installApiFixtures(context, role) {
       return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
     };
 
-    if (pathname.endsWith("/auth/me")) {
+    if (pathname.endsWith("/auth/me/profile")) {
+      const staffLike = ["teacher", "staff", "subadmin", "pilot"].includes(role);
+      const platform = role === "master" || role === "submaster";
+      const editable = role === "parent"
+        ? ["full_name", "phone", "address", "emergency_number"]
+        : staffLike
+          ? ["full_name", "phone", "date_of_birth", "gender", "marital_status", "present_address", "permanent_address", "emergency_number"]
+          : [];
+      body = {
+        user_id: role === "parent" ? 3 : 2,
+        username: `${role}-visual-test`,
+        role,
+        school_id: platform ? null : 1,
+        school_name: platform ? null : "Blue Horizon Academy",
+        school_logo_url: null,
+        email: `${role}@bluehorizon.test`,
+        display_name: role === "parent"
+          ? "Ravi Parent"
+          : role === "admin"
+            ? "Meera Nair"
+            : `Sam ${role}`,
+        avatar_url: null,
+        is_active: true,
+        account_status: "Active",
+        account_created_at: "2024-06-01T09:00:00",
+        joined_on: platform ? null : "2024-06-10T09:00:00",
+        phone: platform ? null : "9876543210",
+        date_of_birth: staffLike ? "1990-01-02" : null,
+        gender: staffLike ? "Male" : null,
+        marital_status: staffLike ? "Married" : null,
+        present_address: staffLike ? "1 Present Street" : null,
+        permanent_address: staffLike ? "2 Permanent Street" : null,
+        address: role === "parent" || role === "admin" ? "3 Family Lane" : null,
+        emergency_number: staffLike || role === "parent" ? "9876500000" : null,
+        designation: role === "teacher"
+          ? "Senior Teacher"
+          : role === "pilot"
+            ? "Pilot"
+            : role === "subadmin"
+              ? "Sub-Admin"
+              : role === "staff"
+                ? "Staff"
+                : null,
+        person_type: role === "pilot" ? "pilot" : staffLike ? "teacher" : null,
+        editable_fields: editable,
+      };
+    } else if (pathname.endsWith("/auth/me")) {
       body = {
         user_id: role === "parent" ? 3 : 2,
         role,

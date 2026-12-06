@@ -190,7 +190,10 @@ test("staff and parent screens use semantic shared page headers", () => {
       `${page} should render the shared page header`
     );
   }
-  assert.match(read("src/pages/UserProfile.jsx"), /<PageHeader\b/);
+  // The shared profile page renders its own identity header, so it still
+  // ships one semantic <h1> without the route duplicating it.
+  assert.match(read("src/pages/UserProfile.jsx"), /<ProfilePage\b/);
+  assert.match(read("src/pages/profile/ProfileHeader.jsx"), /<h1\b/);
 });
 
 test("Staff and Parent code has no inline styles, hard-coded colors, px values, overrides or emoji icons", () => {
