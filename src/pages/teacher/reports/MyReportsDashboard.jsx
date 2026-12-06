@@ -1,343 +1,592 @@
-import { useApi } from "../../../hooks/useApi";
-import * as reportsApi from "../../../api/reports";
+import { useMemo } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  Activity,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  CalendarDays,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Coins,
+  Download,
+  Eye,
+  Layers,
+  RotateCcw,
+  TrendingUp,
+  UserRoundCheck,
+  Users,
+  Wallet,
+} from "lucide-react";
 import TeacherShell from "../../../components/layout/TeacherShell";
-import { Spinner, ErrorBanner } from "../../../components/ui/Primitives";
-import Card from "../../../components/ui/Card";
-import PageHeader from "../../../components/ui/PageHeader";
-import DataTable from "../../../components/ui/DataTable";
-import { Activity, ArrowRight, CalendarDays, Wallet, ClipboardList, Trophy, Users, BookOpen, AlertCircle, CheckCircle2, XCircle, Clock, TrendingUp } from "lucide-react";
+import { useApi } from "../../../hooks/useApi";
+import { useAuth } from "../../../context/AuthContext";
+import * as reportsApi from "../../../api/reports";
+import { useToast } from "../../../context/ToastContext";
+import {
+  Kpi,
+  Panel,
+  ReportPage,
+  ReportSkeleton,
+  ErrorState,
+  EmptyReport,
+  StatusBadge,
+} from "./MyReportUI";
+import { AttendanceTrendChart, DonutChart, CHART_COLORS } from "./MyReportCharts";
+import {
+  dateShort,
+  exportPdf,
+  exportSalaryPayslip,
+  hoursCompact,
+  inr,
+  monthLabel,
+  percent,
+} from "./reportUtils";
 import styles from "./MyReports.module.css";
 
-/** Mini KPI card linking to a sub-report */
-function KpiCard({ icon: Icon, label, value, hint, to, tone = "teal" }) {
-  return (
-    <a href={to} className={styles.kpiCard} data-tone={tone}>
-      <span className={styles.kpiTop}>
-        <span className={styles.kpiIcon} data-tone={tone}>
-          <Icon size={19} aria-hidden="true" />
-        </span>
-        <span className={styles.kpiLabel}>{label}</span>
-      </span>
-      <span className={styles.kpiValue}>{value}</span>
-      <span className={styles.kpiHint}>
-        {hint}
-        <ArrowRight size={12} aria-hidden="true" />
-      </span>
-    </a>
-  );
+function asObject(value) {
+  return value && typeof value === "object" ? value : {};
 }
 
-/** Status badge for attendance */
-function AttendanceBadge({ status }) {
-  const map = {
-    Present: { cls: styles.badgePresent, label: "Present" },
-    Absent: { cls: styles.badgeAbsent, label: "Absent" },
-    "On leave": { cls: styles.badgeLeave, label: "On leave" },
-  };
-  const { cls, label } = map[status] || { cls: "", label: status };
-  return <span className={`${styles.badge} ${cls}`}>{label}</span>;
+function asArray(value) {
+  return Array.isArray(value) ? value : [];
 }
 
-/** Status badge for salary/leave */
-function StatusBadge({ status }) {
-  const map = {
-    Paid: { cls: styles.badgePaid, label: "Paid" },
-    Pending: { cls: styles.badgePending, label: "Pending" },
-    Approved: { cls: styles.badgeApproved, label: "Approved" },
-    Rejected: { cls: styles.badgeRejected, label: "Rejected" },
-  };
-  const { cls, label } = map[status] || { cls: "", label: status };
-  return <span className={`${styles.badge} ${cls}`}>{label}</span>;
-}
+const REPORT_ROUTES = {
+  attendance: "/teacher/reports/attendance",
+  salary: "/teacher/reports/salary",
+  leave: "/teacher/reports/leave",
+  teaching: "/teacher/reports/teaching",
+};
 
-/** Format date for display */
-function formatDate(dateStr) {
-  if (!dateStr) return "—";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" });
-}
+const PERIOD_MONTHS = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
 
-function formatMonth(ym) {
-  if (!ym) return "—";
-  const [y, m] = String(ym).split("-");
-  return new Date(Number(y), Number(m) - 1).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
-}
-
-function Panel({ title, subtitle, action, children, className = "" }) {
-  return (
-    <section className={`${styles.panel} ${className}`.trim()}>
-      <div className={styles.panelHead}>
-        <div className={styles.panelCopy}>
-          <h2 className={styles.panelTitle}>{title}</h2>
-          {subtitle && <p className={styles.panelSub}>{subtitle}</p>}
-        </div>
-        {action}
-      </div>
-      <div className={styles.panelBody}>{children}</div>
-    </section>
-  );
+/**
+ * Scope a day list to a "Nov 2025" style reporting period. Returns null when
+ * the period cannot be parsed, so the caller never silently exports rows from
+ * outside the advertised period.
+ */
+function daysInPeriod(days, period) {
+  const match = /^([A-Za-z]{3})[a-z]*\s+(\d{4})$/.exec(String(period || "").trim());
+  if (!match) return null;
+  const month = PERIOD_MONTHS[match[1].toLowerCase()];
+  if (!month) return null;
+  const year = Number(match[2]);
+  return days.filter((day) => {
+    const m = /^(\d{4})-(\d{2})/.exec(String(day?.date || ""));
+    return Boolean(m) && Number(m[1]) === year && Number(m[2]) === month;
+  });
 }
 
 export default function MyReportsDashboard() {
-  const { data, loading, error } = useApi(() => reportsApi.myReportDashboard());
+  const navigate = useNavigate();
+  const showToast = useToast();
+  const { schoolName } = useAuth().user || {};
+  const { data, loading, error, refetch } = useApi(() => reportsApi.myReportDashboard(), []);
 
-  if (loading) {
-    return <TeacherShell><div className="scr-title">My Reports Dashboard</div><Spinner /></TeacherShell>;
-  }
-  if (error) {
-    return <TeacherShell><div className="scr-title">My Reports Dashboard</div><ErrorBanner message={error} /></TeacherShell>;
-  }
-  if (!data) {
-    return <TeacherShell><div className="scr-title">My Reports Dashboard</div><p>No report data found.</p></TeacherShell>;
-  }
+  const view = useMemo(() => {
+    const source = asObject(data);
+    const attendance = asObject(source.attendance_summary);
+    const salary = asObject(source.salary_summary);
+    const leave = asObject(source.leave_summary);
+    const teaching = asObject(source.teaching_summary);
+    return {
+      identity: {
+        name: source.name || "Teacher",
+        employee_id: source.employee_id,
+        designation: source.designation || source.role_title,
+        department: source.department,
+        email: source.email,
+        phone: source.phone,
+      },
+      today: source.today,
+      attendance,
+      salary,
+      leave,
+      teaching,
+      recent: asArray(source.recent_reports),
+      latestSalary: asObject(salary.latest_salary),
+    };
+  }, [data]);
 
-  const { attendance_summary, salary_summary, leave_summary, teaching_summary, name, role_title, today } = data;
+  const { identity, attendance, leave, teaching, recent, latestSalary } = view;
+
+  const hasSalary = Boolean(latestSalary.month);
+  const salaryBreakdownKnown =
+    latestSalary.gross_salary !== null && latestSalary.gross_salary !== undefined;
+
+  const leaveDonut = [
+    { name: "Approved", value: Number(leave.approved_requests || 0), color: CHART_COLORS.green },
+    { name: "Pending", value: Number(leave.pending_requests || 0), color: CHART_COLORS.amber },
+    { name: "Rejected", value: Number(leave.rejected_requests || 0), color: CHART_COLORS.red },
+  ];
+  const leaveTotalRequests = leaveDonut.reduce((sum, item) => sum + item.value, 0);
+
+  const monthNow = useMemo(() => {
+    const now = new Date();
+    return monthLabel(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`);
+  }, []);
+
+  const downloadPayslip = async () => {
+    if (!hasSalary) return;
+    try {
+      await exportSalaryPayslip({
+        record: latestSalary,
+        staff: identity,
+        filename: `payslip-${latestSalary.month || "salary"}.pdf`,
+        schoolName,
+      });
+      showToast("Payslip downloaded.");
+    } catch {
+      showToast("Could not download the payslip. Please try again.");
+    }
+  };
+
+  const downloadRecent = async (row) => {
+    try {
+      const meta = [
+        { label: "Teacher", value: identity.name },
+        { label: "Employee ID", value: identity.employee_id || "—" },
+        { label: "Reporting period", value: row.period || "—" },
+      ];
+      if (row.action === "attendance") {
+        // The dashboard summary holds attendance from all months; scope the
+        // PDF to the reporting period the recent-report row advertises.
+        const periodDays = daysInPeriod(asArray(attendance.days), row.period);
+        if (!periodDays) {
+          showToast("Could not match this report to its period. Open the Attendance Report to download it.");
+          return;
+        }
+        await exportPdf({
+          filename: `attendance-report-${row.period || "period"}.pdf`,
+          title: "My Attendance Report",
+          subtitle: row.period,
+          schoolName,
+          meta,
+          sections: [
+            {
+              heading: "Attendance details",
+              columns: [
+                { key: "date", label: "Date" },
+                { key: "status", label: "Status" },
+                { key: "check_in", label: "Check-in" },
+                { key: "check_out", label: "Check-out" },
+                { key: "hours", label: "Working hours" },
+              ],
+              rows: periodDays.map((day) => ({
+                date: dateShort(day.date),
+                status: day.status,
+                check_in: day.check_in || "—",
+                check_out: day.check_out || "—",
+                hours: day.working_hours ?? "—",
+              })),
+            },
+          ],
+        });
+      } else if (row.action === "salary") {
+        await exportSalaryPayslip({ record: latestSalary, staff: identity, filename: "payslip.pdf", schoolName });
+      } else if (row.action === "leave") {
+        await exportPdf({
+          filename: "leave-report.pdf",
+          title: "My Leave Report",
+          subtitle: row.period,
+          schoolName,
+          meta,
+          sections: [
+            {
+              heading: "Leave history",
+              columns: [
+                { key: "type", label: "Leave type" },
+                { key: "from", label: "From" },
+                { key: "to", label: "To" },
+                { key: "days", label: "Days" },
+                { key: "status", label: "Status" },
+              ],
+              rows: asArray(leave.history).map((item) => ({
+                type: item.leave_type || "—",
+                from: dateShort(item.from_date),
+                to: dateShort(item.to_date),
+                days: item.days,
+                status: item.status,
+              })),
+            },
+          ],
+        });
+      } else if (row.action === "teaching") {
+        await exportPdf({
+          filename: "teaching-activity-report.pdf",
+          title: "Teaching Activity & Workload",
+          subtitle: row.period,
+          schoolName,
+          meta,
+          sections: [
+            {
+              heading: "Teaching assignments",
+              columns: [
+                { key: "class", label: "Class" },
+                { key: "subject", label: "Subject" },
+                { key: "periods", label: "Weekly periods" },
+                { key: "hours", label: "Scheduled hours" },
+              ],
+              rows: asArray(teaching.assignments).map((item) => ({
+                class: item.class_name,
+                subject: item.subject_name || "—",
+                periods: item.weekly_periods,
+                hours: item.scheduled_hours,
+              })),
+            },
+          ],
+        });
+      }
+      showToast("Report downloaded.");
+    } catch {
+      showToast("Could not export the report. Please try again.");
+    }
+  };
 
   return (
     <TeacherShell>
-      <PageHeader
+      <ReportPage
         title="My Reports Dashboard"
-        subtitle={`${name}${role_title ? ` — ${role_title}` : ""}`}
-        icon={<Activity size={22} aria-hidden="true" />}
-      />
+        subtitle="Overview of your personal records – attendance, salary, leave and teaching activity."
+        icon={Activity}
+        actions={
+          <span className={`${styles.btn} ${styles.btnGhost}`}>
+            <CalendarDays size={15} aria-hidden="true" />
+            As of {view.today ? dateShort(view.today) : monthNow}
+          </span>
+        }
+      >
+        {loading && <ReportSkeleton kpis={6} />}
 
-      <div className="scr-container">
-        {/* KPI strip */}
-        <div className={styles.kpiGrid}>
-          <KpiCard
-            icon={CalendarDays}
-            label="Attendance"
-            value={attendance_summary?.attendance_percentage != null ? `${attendance_summary.attendance_percentage}%` : "—"}
-            hint={`${attendance_summary?.present_days || 0} present / ${attendance_summary?.total_working_days || 0} days`}
-            to="/teacher/reports/attendance"
-            tone="blue"
-          />
-          <KpiCard
-            icon={Wallet}
-            label="Latest Salary"
-            value={salary_summary?.latest_salary?.amount != null ? `₹${salary_summary.latest_salary.amount.toLocaleString()}` : "—"}
-            hint={salary_summary?.latest_salary ? `Paid: ${formatDate(salary_summary.latest_salary.paid_on)}` : "No records"}
-            to="/teacher/reports/salary"
-            tone="green"
-          />
-          <KpiCard
-            icon={ClipboardList}
-            label="Leave Used"
-            value={leave_summary?.used_leave_days || 0}
-            hint={`${leave_summary?.pending_requests || 0} pending requests`}
-            to="/teacher/reports/leave"
-            tone="purple"
-          />
-          <KpiCard
-            icon={Trophy}
-            label="Teaching Load"
-            value={teaching_summary?.weekly_periods || 0}
-            hint={`${teaching_summary?.assigned_classes || 0} classes, ${teaching_summary?.assigned_subjects || 0} subjects`}
-            to="/teacher/reports/teaching"
-            tone="orange"
-          />
-        </div>
-
-        {/* Attendance summary panel */}
-        <Panel
-          title="Attendance Overview"
-          subtitle={`Period: ${attendance_summary?.total_working_days || 0} working days`}
-          action={<a href="/teacher/reports/attendance" className="scr-link">View full report →</a>}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-            <Card className={styles.kpiCard} data-tone="blue">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="blue"><CheckCircle2 size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Present</span>
-              </div>
-              <span className={styles.kpiValue}>{attendance_summary?.present_days || 0}</span>
-              <span className={styles.kpiHint} data-tone="blue">days</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="orange">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="orange"><XCircle size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Absent</span>
-              </div>
-              <span className={styles.kpiValue}>{attendance_summary?.absent_days || 0}</span>
-              <span className={styles.kpiHint} data-tone="orange">days</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="purple">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="purple"><Clock size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>On Leave</span>
-              </div>
-              <span className={styles.kpiValue}>{attendance_summary?.approved_leave_days || 0}</span>
-              <span className={styles.kpiHint} data-tone="purple">days</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="green">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="green"><TrendingUp size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Percentage</span>
-              </div>
-              <span className={styles.kpiValue}>{attendance_summary?.attendance_percentage != null ? `${attendance_summary.attendance_percentage}%` : "—"}</span>
-              <span className={styles.kpiHint} data-tone="green">attendance rate</span>
-            </Card>
-          </div>
-        </Panel>
-
-        {/* Salary summary panel */}
-        <Panel
-          title="Salary Summary"
-          subtitle={salary_summary?.total_paid != null ? `Total paid: ₹${salary_summary.total_paid.toLocaleString()}` : "No salary records"}
-          action={<a href="/teacher/reports/salary" className="scr-link">View full report →</a>}
-        >
-          {salary_summary?.latest_salary ? (
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-              <Card className={styles.kpiCard} data-tone="green">
-                <div className={styles.kpiTop}>
-                  <span className={styles.kpiIcon} data-tone="green"><Wallet size={19} aria-hidden="true" /></span>
-                  <span className={styles.kpiLabel}>Latest Salary</span>
-                </div>
-                <span className={styles.kpiValue}>₹{salary_summary.latest_salary.amount.toLocaleString()}</span>
-                <span className={styles.kpiHint} data-tone="green">
-                  <StatusBadge status={salary_summary.latest_salary.status} />
-                  {salary_summary.latest_salary.paid_on && ` · Paid ${formatDate(salary_summary.latest_salary.paid_on)}`}
-                </span>
-              </Card>
-              <Card className={styles.kpiCard} data-tone="blue">
-                <div className={styles.kpiTop}>
-                  <span className={styles.kpiIcon} data-tone="blue"><BookOpen size={19} aria-hidden="true" /></span>
-                  <span className={styles.kpiLabel}>Months on Record</span>
-                </div>
-                <span className={styles.kpiValue}>{salary_summary?.salary_history?.length || 0}</span>
-                <span className={styles.kpiHint} data-tone="blue">payment entries</span>
-              </Card>
-              {salary_summary?.outstanding_months > 0 && (
-                <Card className={styles.kpiCard} data-tone="orange">
-                  <div className={styles.kpiTop}>
-                    <span className={styles.kpiIcon} data-tone="orange"><AlertCircle size={19} aria-hidden="true" /></span>
-                    <span className={styles.kpiLabel}>Outstanding Months</span>
-                  </div>
-                  <span className={styles.kpiValue}>{salary_summary.outstanding_months}</span>
-                  <span className={styles.kpiHint} data-tone="orange">no payment recorded</span>
-                </Card>
-              )}
-            </div>
-          ) : (
-            <div className={styles.empty}><CalendarDays size={28} aria-hidden="true" /><span>No salary records yet</span></div>
-          )}
-        </Panel>
-
-        {/* Leave summary panel */}
-        <Panel
-          title="Leave Summary"
-          subtitle={`${leave_summary?.pending_requests || 0} pending, ${leave_summary?.approved_requests || 0} approved, ${leave_summary?.rejected_requests || 0} rejected`}
-          action={<a href="/teacher/reports/leave" className="scr-link">View full report →</a>}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-            <Card className={styles.kpiCard} data-tone="green">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="green"><CheckCircle2 size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Approved</span>
-              </div>
-              <span className={styles.kpiValue}>{leave_summary?.approved_requests || 0}</span>
-              <span className={styles.kpiHint} data-tone="green">requests</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="orange">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="orange"><Clock size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Pending</span>
-              </div>
-              <span className={styles.kpiValue}>{leave_summary?.pending_requests || 0}</span>
-              <span className={styles.kpiHint} data-tone="orange">requests</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="purple">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="purple"><XCircle size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Rejected</span>
-              </div>
-              <span className={styles.kpiValue}>{leave_summary?.rejected_requests || 0}</span>
-              <span className={styles.kpiHint} data-tone="purple">requests</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="blue">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="blue"><CalendarDays size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Days Used</span>
-              </div>
-              <span className={styles.kpiValue}>{leave_summary?.used_leave_days || 0}</span>
-              <span className={styles.kpiHint} data-tone="blue">leave days</span>
-            </Card>
-          </div>
-        </Panel>
-
-        {/* Teaching summary panel */}
-        <Panel
-          title="Teaching Activity"
-          subtitle={`${teaching_summary?.assigned_classes || 0} classes · ${teaching_summary?.assigned_subjects || 0} subjects`}
-          action={<a href="/teacher/reports/teaching" className="scr-link">View full report →</a>}
-        >
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: "0.75rem" }}>
-            <Card className={styles.kpiCard} data-tone="blue">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="blue"><Users size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Assigned Classes</span>
-              </div>
-              <span className={styles.kpiValue}>{teaching_summary?.assigned_classes || 0}</span>
-              <span className={styles.kpiHint} data-tone="blue">classes</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="green">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="green"><BookOpen size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Assigned Subjects</span>
-              </div>
-              <span className={styles.kpiValue}>{teaching_summary?.assigned_subjects || 0}</span>
-              <span className={styles.kpiHint} data-tone="green">subjects</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="purple">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="purple"><CalendarDays size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Weekly Periods</span>
-              </div>
-              <span className={styles.kpiValue}>{teaching_summary?.weekly_periods || 0}</span>
-              <span className={styles.kpiHint} data-tone="purple">periods</span>
-            </Card>
-            <Card className={styles.kpiCard} data-tone="orange">
-              <div className={styles.kpiTop}>
-                <span className={styles.kpiIcon} data-tone="orange"><Clock size={19} aria-hidden="true" /></span>
-                <span className={styles.kpiLabel}>Est. Hours/Week</span>
-              </div>
-              <span className={styles.kpiValue}>{teaching_summary?.estimated_hours_week?.toFixed(1) || "0.0"}</span>
-              <span className={styles.kpiHint} data-tone="orange">hours</span>
-            </Card>
-          </div>
-        </Panel>
-
-        {/* Recent daily attendance (last 7 days) */}
-        {(attendance_summary?.days?.length || 0) > 0 && (
-          <Panel title="Recent Attendance" subtitle={`Showing latest ${Math.min(7, attendance_summary.days.length)} days`}>
-            <div className={styles.tableWrap}>
-              <table className={styles.reportTable}>
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>Status</th>
-                    <th>Check-in</th>
-                    <th>Check-out</th>
-                    <th>Remarks</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {attendance_summary.days.slice(0, 7).map((d, i) => (
-                    <tr key={i}>
-                      <td>{formatDate(d.date)}</td>
-                      <td><AttendanceBadge status={d.status} /></td>
-                      <td>{d.check_in || "—"}</td>
-                      <td>{d.check_out || "—"}</td>
-                      <td>{d.remarks || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Panel>
+        {!loading && error && (
+          <ErrorState message={error || "Could not load your reports dashboard."} />
         )}
-      </div>
+
+        {!loading && !error && (
+          <>
+            <div className={`${styles.kpiGrid} ${styles.kpiGrid6}`}>
+              <Kpi
+                icon={CalendarDays}
+                label="Attendance Percentage"
+                value={percent(attendance.attendance_percentage)}
+                meta={`${attendance.present_days || 0} of ${attendance.total_working_days || 0} working days`}
+                tone="teal"
+              />
+              <Kpi
+                icon={CheckCircle2}
+                label="Present Days"
+                value={attendance.present_days ?? 0}
+                meta={`of ${attendance.total_working_days ?? 0} working days`}
+                tone="green"
+              />
+              <Kpi
+                icon={UserRoundCheck}
+                label="Absent Days"
+                value={attendance.absent_days ?? 0}
+                meta="Marked absent"
+                tone="red"
+              />
+              <Kpi
+                icon={CalendarDays}
+                label="Approved Leave Days"
+                value={attendance.approved_leave_days ?? 0}
+                meta="Paid / approved leave"
+                tone="amber"
+              />
+              <Kpi
+                icon={Wallet}
+                label="Latest Salary"
+                value={hasSalary ? inr(latestSalary.net_salary ?? latestSalary.amount, { decimals: 2 }) : "—"}
+                meta={hasSalary ? monthLabel(latestSalary.month) : "No salary recorded"}
+                tone="purple"
+              />
+              <Kpi
+                icon={BookOpen}
+                label="Teaching Periods"
+                value={teaching.weekly_periods ?? 0}
+                meta="per week"
+                tone="blue"
+              />
+            </div>
+
+            <div className={styles.panelGrid}>
+              <Panel
+                icon={TrendingUp}
+                title="Attendance Trend"
+                action={
+                  <Link to="/teacher/reports/attendance" className={styles.panelLink}>
+                    View Attendance Report <ArrowRight size={13} />
+                  </Link>
+                }
+              >
+                <div className={styles.chartBox}>
+                  <AttendanceTrendChart data={asArray(attendance.trend_data)} height={248} />
+                </div>
+              </Panel>
+
+              <Panel
+                icon={Coins}
+                title="Salary Overview"
+                action={
+                  <Link to="/teacher/reports/salary" className={styles.panelLink}>
+                    View Salary Report <ArrowRight size={13} />
+                  </Link>
+                }
+              >
+                {hasSalary ? (
+                  <>
+                    <div className={styles.salaryHighlight}>
+                      <div className={styles.salaryHighlightMain}>
+                        <span className={styles.salaryBadge}>
+                          <Coins size={18} />
+                        </span>
+                        <div>
+                          <div className={styles.salaryMonth}>
+                            {monthLabel(latestSalary.month)} (Latest)
+                          </div>
+                          <div className={styles.salaryNet}>
+                            {inr(latestSalary.net_salary ?? latestSalary.amount, { decimals: 2 })}
+                          </div>
+                        </div>
+                      </div>
+                      <StatusBadge status={latestSalary.status} />
+                    </div>
+
+                    <div className={styles.salaryFacts}>
+                      <div className={styles.factRow}>
+                        <span className={styles.factLabel}>Gross Salary</span>
+                        <span className={styles.factValue}>
+                          {salaryBreakdownKnown ? inr(latestSalary.gross_salary, { decimals: 2 }) : "Not recorded"}
+                        </span>
+                      </div>
+                      <div className={styles.factRow}>
+                        <span className={styles.factLabel}>Total Deductions</span>
+                        <span className={styles.factValue}>
+                          {latestSalary.deductions != null ? inr(latestSalary.deductions, { decimals: 2 }) : "Not recorded"}
+                        </span>
+                      </div>
+                      <div className={styles.factRow}>
+                        <span className={styles.factLabel}>Net Salary</span>
+                        <span className={styles.factValue}>
+                          {inr(latestSalary.net_salary ?? latestSalary.amount, { decimals: 2 })}
+                        </span>
+                      </div>
+                    </div>
+
+                    <button type="button" className={styles.downloadBar} onClick={downloadPayslip}>
+                      <Download size={16} />
+                      <span>Download Latest Payslip ({monthLabel(latestSalary.month)})</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  </>
+                ) : (
+                  <EmptyReport
+                    icon={Wallet}
+                    title="No salary recorded yet"
+                    description="Your salary and payslip will appear here once the school records a payment."
+                  />
+                )}
+              </Panel>
+            </div>
+
+            <div className={styles.panelGridEven}>
+              <Panel
+                icon={CalendarDays}
+                title="Leave Overview"
+                action={
+                  <Link to="/teacher/reports/leave" className={styles.panelLink}>
+                    View Leave Report <ArrowRight size={13} />
+                  </Link>
+                }
+              >
+                <div className={styles.donutSplit}>
+                  <DonutChart
+                    data={leaveDonut}
+                    height={190}
+                    centerValue={leaveTotalRequests}
+                    centerLabel="Requests"
+                  />
+                  <div className={styles.legend}>
+                    <div className={styles.legendRow}>
+                      <span className={styles.legendLabel}>
+                        <span className={styles.legendDot} style={{ background: CHART_COLORS.green }} />
+                        Approved Requests
+                      </span>
+                      <span className={styles.legendValue}>{leave.approved_requests ?? 0}</span>
+                    </div>
+                    <div className={styles.legendRow}>
+                      <span className={styles.legendLabel}>
+                        <span className={styles.legendDot} style={{ background: CHART_COLORS.amber }} />
+                        Pending Requests
+                      </span>
+                      <span className={styles.legendValue}>{leave.pending_requests ?? 0}</span>
+                    </div>
+                    <div className={styles.legendRow}>
+                      <span className={styles.legendLabel}>
+                        <span className={styles.legendDot} style={{ background: CHART_COLORS.red }} />
+                        Rejected Requests
+                      </span>
+                      <span className={styles.legendValue}>{leave.rejected_requests ?? 0}</span>
+                    </div>
+                    <div className={styles.legendRow}>
+                      <span className={styles.legendLabel}>
+                        <span className={styles.legendDot} style={{ background: CHART_COLORS.teal }} />
+                        Used Leave
+                      </span>
+                      <span className={styles.legendValue}>{leave.used_leave_days ?? 0} days</span>
+                    </div>
+                  </div>
+                </div>
+                <div className={styles.panelFoot}>
+                  <span>Leave allocation is managed by the school and is not shown here.</span>
+                </div>
+              </Panel>
+
+              <Panel
+                icon={Layers}
+                title="Teaching Activity Summary"
+                action={
+                  <Link to="/teacher/reports/teaching" className={styles.panelLink}>
+                    View Teaching Activity Report <ArrowRight size={13} />
+                  </Link>
+                }
+              >
+                <div className={styles.statStrip}>
+                  <div className={styles.statItem}>
+                    <span className={styles.statIcon}>
+                      <Users size={16} />
+                    </span>
+                    <span className={styles.statValue}>{teaching.assigned_classes ?? 0}</span>
+                    <span className={styles.statLabel}>Assigned Classes</span>
+                  </div>
+                  <div className={styles.statItem}>
+                    <span className={styles.statIcon}>
+                      <BookOpen size={16} />
+                    </span>
+                    <span className={styles.statValue}>{teaching.assigned_subjects ?? 0}</span>
+                    <span className={styles.statLabel}>Assigned Subjects</span>
+                  </div>
+                  <div className={styles.statItem}>
+                    <span className={styles.statIcon}>
+                      <Clock size={16} />
+                    </span>
+                    <span className={styles.statValue}>{teaching.weekly_periods ?? 0}</span>
+                    <span className={styles.statLabel}>Weekly Teaching Periods</span>
+                  </div>
+                  <div className={styles.statItem}>
+                    <span className={styles.statIcon}>
+                      <TrendingUp size={16} />
+                    </span>
+                    <span className={styles.statValue}>{hoursCompact(teaching.weekly_hours)}</span>
+                    <span className={styles.statLabel}>Est. Teaching Hours / Week</span>
+                  </div>
+                </div>
+              </Panel>
+            </div>
+
+            <div className={styles.panelGridWide}>
+              <section className={styles.tableCard}>
+                <header className={styles.tableHead}>
+                  <div className={styles.tableHeadMain}>
+                    <span className={styles.panelIcon}>
+                      <ClipboardList size={16} />
+                    </span>
+                    <div>
+                      <h2 className={styles.tableTitle}>Recent Reports</h2>
+                      <p className={styles.tableSub}>Based on the latest records in each report.</p>
+                    </div>
+                  </div>
+                </header>
+                {recent.length ? (
+                  <div className={styles.tableScroll}>
+                    <table className={styles.table}>
+                      <thead>
+                        <tr>
+                          <th>Report</th>
+                          <th>Period</th>
+                          <th>Generated Date</th>
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {recent.map((row) => (
+                          <tr key={row.action || row.report}>
+                            <td className={styles.cellStrong}>{row.report}</td>
+                            <td className={styles.cellMuted}>{row.period}</td>
+                            <td className={styles.cellMuted}>{dateShort(row.generated_date)}</td>
+                            <td>
+                              <div style={{ display: "flex", gap: "0.4rem" }}>
+                                <button
+                                  type="button"
+                                  className={`${styles.btn} ${styles.btnSm}`}
+                                  onClick={() => navigate(REPORT_ROUTES[row.action] || "/teacher/reports")}
+                                >
+                                  <Eye size={13} /> View
+                                </button>
+                                <button
+                                  type="button"
+                                  className={styles.btnIcon}
+                                  onClick={() => downloadRecent(row)}
+                                  aria-label={`Download ${row.report}`}
+                                  title="Download"
+                                >
+                                  <Download size={14} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <EmptyReport
+                    icon={ClipboardList}
+                    title="No reports available yet"
+                    description="Your attendance, salary, leave and teaching reports will appear here once records exist."
+                  />
+                )}
+              </section>
+
+              <Panel icon={Activity} title="Quick Actions">
+                <div style={{ display: "grid", gap: "0.55rem" }}>
+                  {[
+                    { to: "/teacher/reports/attendance", label: "View Attendance Report", icon: CalendarDays },
+                    { to: "/teacher/reports/salary", label: "View Salary & Payslip Report", icon: Wallet },
+                    { to: "/teacher/reports/leave", label: "View Leave Report", icon: ClipboardList },
+                    { to: "/teacher/reports/teaching", label: "View Teaching Activity Report", icon: BookOpen },
+                  ].map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link key={item.to} to={item.to} className={styles.downloadBar}>
+                        <Icon size={17} />
+                        <span>{item.label}</span>
+                        <ArrowUpRight size={15} />
+                      </Link>
+                    );
+                  })}
+                </div>
+              </Panel>
+            </div>
+
+            {!recent.length && !hasSalary && (
+              <div className={styles.panelFoot}>
+                <span>
+                  Reports refresh from the school&apos;s attendance, payroll, leave and timetable records.
+                </span>
+                <button type="button" className={styles.btnIcon} onClick={refetch} aria-label="Refresh reports">
+                  <RotateCcw size={14} />
+                </button>
+              </div>
+            )}
+          </>
+        )}
+      </ReportPage>
     </TeacherShell>
   );
 }
