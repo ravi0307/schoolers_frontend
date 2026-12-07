@@ -78,6 +78,7 @@ export default function MasterSchoolOnboard() {
       if (!isValidEmail(form.primary_email)) return "Enter a valid primary email address";
       if (form.alternative_contact && !isValidPhone(form.alternative_contact)) return "Enter a valid alternate contact number";
       if (form.alternative_email && !isValidEmail(form.alternative_email)) return "Enter a valid alternate email address";
+      if (!form.city.trim()) return "Enter a valid city";
       if (!states.length) {
         setLocationError("Select a country with states first");
         return "Select a valid state";
@@ -90,10 +91,21 @@ export default function MasterSchoolOnboard() {
     return null;
   }
 
+  function validateYear(yearStr) {
+    if (!yearStr) return true; // Year is optional
+    const year = parseInt(yearStr, 10);
+    return !isNaN(year) && year >= 1800 && year <= 2100;
+  }
+
   async function submit() {
     const err = validateStep();
     if (err) {
       toast(err);
+      return;
+    }
+    // Validate established year if provided
+    if (!validateYear(form.established_year)) {
+      toast("Established year must be between 1800 and 2100");
       return;
     }
     setSubmitting(true);
@@ -141,6 +153,13 @@ export default function MasterSchoolOnboard() {
       toast(err);
       return;
     }
+    if (step === 1) {
+      // Validate established year on step 1 before advancing to features
+      if (!validateYear(form.established_year)) {
+        toast("Established year must be between 1800 and 2100");
+        return;
+      }
+    }
     setStep((s) => s + 1);
   }
 
@@ -158,8 +177,9 @@ export default function MasterSchoolOnboard() {
             {step === 0 && (
               <div className="step-panel">
                 <div className="field">
-                  <label>School Name <span className="required">*</span></label>
+                  <label htmlFor="school-name">School Name <span className="required">*</span></label>
                   <input
+                    id="school-name"
                     value={form.name}
                     onChange={(e) => setForm({ ...form, name: e.target.value })}
                     required
@@ -167,8 +187,9 @@ export default function MasterSchoolOnboard() {
                   />
                 </div>
                 <div className="field">
-                  <label>Short Code</label>
+                  <label htmlFor="school-code">Short Code</label>
                   <input
+                    id="school-code"
                     value={form.code}
                     onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
                     maxLength={20}
@@ -178,8 +199,9 @@ export default function MasterSchoolOnboard() {
                 </div>
                 <div className="grid2">
                   <div className="field">
-                    <label>School Type</label>
+                    <label htmlFor="school-type">School Type</label>
                     <input
+                      id="school-type"
                       value={form.school_type}
                       onChange={(e) => setForm({ ...form, school_type: e.target.value })}
                       maxLength={40}
@@ -187,8 +209,9 @@ export default function MasterSchoolOnboard() {
                     />
                   </div>
                   <div className="field">
-                    <label>Category</label>
+                    <label htmlFor="school-category">Category</label>
                     <input
+                      id="school-category"
                       value={form.category}
                       onChange={(e) => setForm({ ...form, category: e.target.value })}
                       maxLength={40}
@@ -197,8 +220,9 @@ export default function MasterSchoolOnboard() {
                   </div>
                 </div>
                 <div className="field">
-                  <label>Established Year</label>
+                  <label htmlFor="established-year">Established Year</label>
                   <input
+                    id="established-year"
                     type="number"
                     value={form.established_year}
                     onChange={(e) => setForm({ ...form, established_year: e.target.value })}
@@ -209,8 +233,9 @@ export default function MasterSchoolOnboard() {
                 </div>
                 <div className="grid2">
                   <div className="field">
-                    <label>Admin First Name <span className="required">*</span></label>
+                    <label htmlFor="admin-first-name">Admin First Name <span className="required">*</span></label>
                     <input
+                      id="admin-first-name"
                       value={form.first_name}
                       onChange={(e) => setForm({ ...form, first_name: e.target.value })}
                       required
@@ -218,8 +243,9 @@ export default function MasterSchoolOnboard() {
                     />
                   </div>
                   <div className="field">
-                    <label>Admin Last Name <span className="required">*</span></label>
+                    <label htmlFor="admin-last-name">Admin Last Name <span className="required">*</span></label>
                     <input
+                      id="admin-last-name"
                       value={form.last_name}
                       onChange={(e) => setForm({ ...form, last_name: e.target.value })}
                       required
@@ -232,8 +258,9 @@ export default function MasterSchoolOnboard() {
             {step === 1 && (
               <div className="step-panel">
                 <div className="field">
-                  <label>Address <span className="required">*</span></label>
+                  <label htmlFor="address">Address <span className="required">*</span></label>
                   <textarea
+                    id="address"
                     value={form.address}
                     onChange={(e) => setForm({ ...form, address: e.target.value })}
                     required
@@ -243,8 +270,9 @@ export default function MasterSchoolOnboard() {
                 </div>
                 <div className="grid2">
                   <div className="field">
-                    <label>Pincode <span className="required">*</span></label>
+                    <label htmlFor="pincode">Pincode <span className="required">*</span></label>
                     <input
+                      id="pincode"
                       value={form.pincode}
                       onChange={(e) => setForm({ ...form, pincode: e.target.value })}
                       required
@@ -253,8 +281,9 @@ export default function MasterSchoolOnboard() {
                     />
                   </div>
                   <div className="field">
-                    <label>Country <span className="required">*</span></label>
+                    <label htmlFor="country">Country <span className="required">*</span></label>
                     <Select
+                      id="country"
                       value={form.country}
                       onChange={(e) => updateLocation("country", e.target.value)}
                       required
@@ -270,8 +299,9 @@ export default function MasterSchoolOnboard() {
                 {locationError && <p className="error-hint">{locationError}</p>}
                 <div className="grid2">
                   <div className="field">
-                    <label>State <span className="required">*</span></label>
+                    <label htmlFor="state">State <span className="required">*</span></label>
                     <Select
+                      id="state"
                       value={form.state}
                       onChange={(e) => updateLocation("state", e.target.value)}
                       disabled={!states.length}
@@ -285,8 +315,9 @@ export default function MasterSchoolOnboard() {
                     </Select>
                   </div>
                   <div className="field">
-                    <label>City <span className="required">*</span></label>
+                    <label htmlFor="city">City <span className="required">*</span></label>
                     <Select
+                      id="city"
                       value={form.city}
                       onChange={(e) => setForm({ ...form, city: e.target.value })}
                       disabled={!cities.length}
@@ -302,8 +333,9 @@ export default function MasterSchoolOnboard() {
                 </div>
                 <div className="grid2">
                   <div className="field">
-                    <label>Primary Contact <span className="required">*</span></label>
+                    <label htmlFor="primary-contact">Primary Contact <span className="required">*</span></label>
                     <input
+                      id="primary-contact"
                       type="tel"
                       value={form.primary_contact}
                       onChange={(e) => setForm({ ...form, primary_contact: e.target.value })}
@@ -313,8 +345,9 @@ export default function MasterSchoolOnboard() {
                     />
                   </div>
                   <div className="field">
-                    <label>Primary Email <span className="required">*</span></label>
+                    <label htmlFor="primary-email">Primary Email <span className="required">*</span></label>
                     <input
+                      id="primary-email"
                       type="email"
                       value={form.primary_email}
                       onChange={(e) => setForm({ ...form, primary_email: e.target.value })}
@@ -324,8 +357,9 @@ export default function MasterSchoolOnboard() {
                 </div>
                 <div className="grid2">
                   <div className="field">
-                    <label>Alternate Contact</label>
+                    <label htmlFor="alternate-contact">Alternate Contact</label>
                     <input
+                      id="alternate-contact"
                       type="tel"
                       value={form.alternative_contact}
                       onChange={(e) => setForm({ ...form, alternative_contact: e.target.value })}
@@ -334,8 +368,9 @@ export default function MasterSchoolOnboard() {
                     />
                   </div>
                   <div className="field">
-                    <label>Alternate Email</label>
+                    <label htmlFor="alternate-email">Alternate Email</label>
                     <input
+                      id="alternate-email"
                       type="email"
                       value={form.alternative_email}
                       onChange={(e) => setForm({ ...form, alternative_email: e.target.value })}
@@ -354,6 +389,7 @@ export default function MasterSchoolOnboard() {
                   {FEATURES.map((f) => (
                     <label key={f.key} className="feature-toggle">
                       <input
+                        id={`feature-${f.key}`}
                         type="checkbox"
                         checked={form[f.key]}
                         onChange={(e) => setForm({ ...form, [f.key]: e.target.checked })}
