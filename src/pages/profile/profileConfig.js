@@ -1,23 +1,11 @@
-import {
-  Baby,
-  Briefcase,
-  Building2,
-  GraduationCap,
-  KeyRound,
-  LayoutDashboard,
-  ShieldCheck,
-  User,
-  Users,
-} from "lucide-react";
-
 /**
  * One profile contract for every role.
  *
- * The page is shared; only the tab list and the label differ. Anything a role
- * does not own is simply absent from its tab list rather than rendered empty.
- * Wave 1 shows only sections the database can actually answer: Documents,
- * Activity/Login history and non-parent notification preferences wait for the
- * backend that will own them.
+ * The page is shared; the role decides which cards render and how the account
+ * is labelled. Anything a role does not own is simply absent rather than
+ * rendered empty. Wave 1 shows only sections the database can actually answer:
+ * Documents, Activity/Login history and non-parent notification preferences
+ * wait for the backend that will own them.
  */
 
 export const ROLE_LABEL = {
@@ -42,40 +30,6 @@ export const ROLE_ID_PREFIX = {
   pilot: "PIL",
   staff: "STF",
 };
-
-const TAB = {
-  overview: { id: "overview", label: "Overview", icon: LayoutDashboard },
-  personal: { id: "personal", label: "Personal", icon: User },
-  professional: { id: "professional", label: "Professional", icon: Briefcase },
-  contact: { id: "contact", label: "Contact", icon: Building2 },
-  children: { id: "children", label: "My Children", icon: Baby },
-  administrative: {
-    id: "administrative",
-    label: "Administrative",
-    icon: Building2,
-  },
-  permissions: { id: "permissions", label: "Role & Permissions", icon: ShieldCheck },
-  platform: { id: "platform", label: "Platform", icon: GraduationCap },
-  delegated: { id: "delegated", label: "Delegated Access", icon: Users },
-  role: { id: "role", label: "Role Info", icon: Briefcase },
-  security: { id: "security", label: "Account & Security", icon: KeyRound },
-};
-
-const TABS_BY_ROLE = {
-  teacher: ["overview", "personal", "professional", "security"],
-  staff: ["overview", "personal", "professional", "security"],
-  parent: ["overview", "personal", "contact", "children", "security"],
-  admin: ["overview", "personal", "administrative", "security"],
-  subadmin: ["overview", "personal", "permissions", "security"],
-  master: ["overview", "personal", "platform", "security"],
-  submaster: ["overview", "personal", "delegated", "security"],
-  pilot: ["overview", "personal", "role", "security"],
-};
-
-export function tabsForRole(role) {
-  const ids = TABS_BY_ROLE[role] || TABS_BY_ROLE.teacher;
-  return ids.map((id) => TAB[id]).filter(Boolean);
-}
 
 export function roleLabel(role) {
   return ROLE_LABEL[role] || "Account";
@@ -127,16 +81,3 @@ export function formatDate(value) {
     year: "numeric",
   });
 }
-
-/** Fields the server may let this role edit, in a stable display order. */
-export const EDITABLE_FIELD_ORDER = [
-  "full_name",
-  "phone",
-  "date_of_birth",
-  "gender",
-  "marital_status",
-  "present_address",
-  "permanent_address",
-  "address",
-  "emergency_number",
-];

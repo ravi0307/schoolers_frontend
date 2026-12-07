@@ -1990,36 +1990,46 @@ test("My Profile reads the caller's own record from a session-scoped endpoint", 
     /\.post\("\/auth\/me\/avatar"/,
     /\.delete\("\/auth\/me\/avatar"\)/,
   ]);
-  assertContains("src/pages/profile/ProfilePage.jsx", [
+  assertContains("src/pages/profile/ProfileWorkspace.jsx", [
     /profileApi\.getMyProfile\(\)/,
-    /<ProfileHeader/,
-    /<ProfileTabs/,
+    /<ProfileSummaryCard/,
+    /<PersonalInformationCard/,
   ]);
-  const header = source("src/pages/profile/ProfileHeader.jsx");
+  const summary = source("src/pages/profile/cards/ProfileSummaryCard.jsx");
   for (const field of ["display_name", "username", "email", "school_name"]) {
-    assert.match(header, new RegExp(`profile\\.${field}`), `${field} must be shown`);
+    assert.match(summary, new RegExp(`profile\\.${field}`), `${field} must be shown`);
   }
-  // Identity fields are display-only. The edit dialog is built only from the
+  // Identity fields are display-only. The edit drawer is built only from the
   // server's editable_fields list, so it cannot grow a role/email/school input.
-  const dialog = source("src/pages/profile/EditProfileDialog.jsx");
-  assert.match(dialog, /profile\.editable_fields/);
-  assert.match(dialog, /EDITABLE_FIELD_ORDER/);
+  const fieldConfig = source("src/pages/profile/profileFieldConfig.js");
+  assert.match(fieldConfig, /profile\?\.editable_fields/);
+  assert.match(fieldConfig, /export function editableFields/);
+  const drawer = source("src/pages/profile/cards/drawers/EditProfileDrawer.jsx");
+  assert.match(drawer, /editableFields\(profile, order\)/);
+  const editFields = source("src/pages/profile/cards/drawers/ProfileEditFields.jsx");
   for (const field of ["username", "email", "role", "school_id", "user_id"]) {
     assert.doesNotMatch(
-      dialog,
+      fieldConfig,
+      new RegExp(`^\\s{2}${field}:`, "m"),
+      `${field} must not have an editable field config`
+    );
+    assert.doesNotMatch(
+      editFields,
       new RegExp(`name="${field}"|value=\\{\\s*profile\\.${field}`),
       `${field} must not be an editable input`
     );
   }
 });
 
-test("the profile page changes the password through the security tab", () => {
-  assertContains("src/pages/profile/SecurityTab.jsx", [
+test("the profile page changes the password through the security drawer", () => {
+  assertContains("src/pages/profile/cards/drawers/ChangePasswordDrawer.jsx", [
     /authApi\.changePassword\(form\.currentPassword, form\.newPassword\)/,
     /autoComplete="current-password"/,
     /newPassword\.length < 8/,
     /newPassword !== confirmPassword/,
-    /Two-factor authentication/,
+  ]);
+  assertContains("src/pages/profile/cards/AccountSecurityCard.jsx", [
+    /Two-Factor Authentication/,
     /Not available/,
   ]);
   assertContains("src/components/ui/PasswordInput.jsx", [
@@ -2199,16 +2209,19 @@ test("Add Staff and Add Student pair fields into two-column rows without holes",
   assert.match(student, /\{styles\.ctaRow\}[\s\S]*?Cancel[\s\S]*?Add Student/);
 });
 
-test("the profile card keeps a responsive tile and info grid", () => {
-  const page = source("src/pages/profile/ProfilePage.jsx");
-  assert.match(page, /className=\{styles\.card\}/);
-  const css = source("src/pages/profile/Profile.module.css");
-  assert.match(css, /\.summaryGrid \{[^}]*grid-template-columns: repeat\(4, minmax\(0, 1fr\)\)/s);
-  assert.match(css, /\.infoGrid \{[^}]*grid-template-columns: repeat\(3, minmax\(0, 1fr\)\)/s);
-  assert.match(css, /\.tabList \{[^}]*overflow-x: auto/s);
-  assert.match(css, /@media \(max-width: 900px\) \{[\s\S]*\.summaryGrid \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(css, /@media \(max-width: 900px\) \{[\s\S]*\.infoGrid \{\s*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  assert.match(css, /@media \(max-width: 640px\) \{[\s\S]*\.summaryGrid,\s*\.infoGrid/s);
+test("the profile cards keep a responsive two-column grid", () => {
+  const page = source("src/pages/profile/ProfileWorkspace.jsx");
+  assert.match(page, /className=\{styles\.cardGrid\}/);
+  const css = source("src/pages/profile/cards/ProfileCards.module.css");
+  assert.match(css, /\.cardGrid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
+  assert.match(
+    css,
+    /@media \(max-width: 56\.25rem\) \{[\s\S]*\.cardGrid \{\s*grid-template-columns: minmax\(0, 1fr\)/
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 40rem\) \{[\s\S]*\.profileDrawer\.profileDrawer \{\s*width: 100vw/
+  );
   const summaryCss = source("src/components/profile/StaffSelfSummary.module.css");
   // The salary table keeps a min-width so its columns stay readable; the card
   // scrolls it internally rather than letting it widen the page.
@@ -2218,23 +2231,19 @@ test("the profile card keeps a responsive tile and info grid", () => {
   ]);
 });
 
-test("the profile card combines identity, tabs and the security panel", () => {
-  assertContains("src/pages/profile/ProfilePage.jsx", [
-    /<ProfileHeader/,
-    /<ProfileTabs/,
-    /<SecurityTab/,
-    /<EditProfileDialog/,
-    /<AvatarDialog/,
+test("the profile workspace combines identity, cards and the drawers", () => {
+  assertContains("src/pages/profile/ProfileWorkspace.jsx", [
+    /<ProfileSummaryCard/,
+    /<AccountSecurityCard/,
+    /<EditProfileDrawer/,
+    /<ChangePasswordDrawer/,
+    /<ProfilePhotoDrawer/,
   ]);
-  assertContains("src/pages/profile/ProfileHeader.jsx", [
-    /<h1/,
+  assertContains("src/pages/profile/cards/ProfileSummaryCard.jsx", [
+    /<h2/,
     /Edit Profile/,
     /Change Password/,
     /derivedAccountId/,
-  ]);
-  assertContains("src/pages/profile/ProfileTabs.jsx", [
-    /role="tablist"/,
-    /aria-selected=\{selected\}/,
   ]);
 });
 

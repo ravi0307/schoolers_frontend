@@ -113,6 +113,9 @@ export default function ProfilePhotoDrawer({ profile, onClose, onSaved }) {
         )}
       </div>
 
+      {/* The input is visually hidden, so keeping it in the tab order would
+          leave keyboard focus on an invisible control. The visible button
+          below opens the picker and carries the focus indicator. */}
       <input
         ref={inputRef}
         id="teacher-profile-photo"
@@ -120,7 +123,8 @@ export default function ProfilePhotoDrawer({ profile, onClose, onSaved }) {
         type="file"
         accept="image/jpeg,image/png,image/webp"
         onChange={chooseFile}
-        aria-describedby="teacher-profile-photo-hint"
+        tabIndex={-1}
+        aria-hidden="true"
       />
       <p id="teacher-profile-photo-hint" className={styles.photoHint}>
         Your photo is used only on your own profile and in the portal header.

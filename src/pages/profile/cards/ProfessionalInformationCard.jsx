@@ -35,13 +35,22 @@ function ChipList({ ids, names, emptyLabel }) {
 function TeachingAssignmentRows() {
   const {
     load = [],
+    classIds = [],
     responsibilities,
     loading,
     teachingLoadError,
     responsibilitiesError,
   } = useTeacherContext();
-  const { data: classes } = useApi(() => academicsApi.listClasses(), []);
-  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
+  const {
+    data: classes,
+    loading: classesLoading,
+    error: classesError,
+  } = useApi(() => academicsApi.listClasses(), []);
+  const {
+    data: subjects,
+    loading: subjectsLoading,
+    error: subjectsError,
+  } = useApi(() => academicsApi.listSubjects(), []);
 
   const classNames = useMemo(
     () => new Map((classes || []).map((row) => [String(row.class_id), row.name])),
@@ -52,22 +61,24 @@ function TeachingAssignmentRows() {
     [subjects]
   );
 
-  const classIds = unique([
-    ...load.map((row) => row.class_id),
-    ...(responsibilities.class_teacher_classes || []).map((row) => row.class_id),
-  ]);
+  // TeacherContext's classIds already unions the teaching load, class-teacher
+  // classes and subject responsibilities, so a class taught only as a subject
+  // still appears here.
   const subjectIds = unique([
     ...load.map((row) => row.subject_id),
     ...(responsibilities.subject_assignments || []).map((row) => row.subject_id),
   ]);
 
-  const unavailable = Boolean(teachingLoadError || responsibilitiesError);
-  const pending = loading && !unavailable;
+  const loadUnavailable = Boolean(teachingLoadError || responsibilitiesError);
+  const classUnavailable = loadUnavailable || Boolean(classesError);
+  const classPending = (loading || classesLoading) && !classUnavailable;
+  const subjectUnavailable = loadUnavailable || Boolean(subjectsError);
+  const subjectPending = (loading || subjectsLoading) && !subjectUnavailable;
 
-  const classValue = unavailable ? (
-    <span className={styles.mutedValue}>Could not load your assignments.</span>
-  ) : pending ? (
-    <span className={styles.mutedValue}>Loading assignments…</span>
+  const classValue = classUnavailable ? (
+    <span className={styles.mutedValue}>Could not load your class assignments.</span>
+  ) : classPending ? (
+    <span className={styles.mutedValue}>Loading class assignments…</span>
   ) : (
     <ChipList
       ids={classIds}
@@ -76,10 +87,10 @@ function TeachingAssignmentRows() {
     />
   );
 
-  const subjectValue = unavailable ? (
-    <span className={styles.mutedValue}>Could not load your assignments.</span>
-  ) : pending ? (
-    <span className={styles.mutedValue}>Loading assignments…</span>
+  const subjectValue = subjectUnavailable ? (
+    <span className={styles.mutedValue}>Could not load your subject assignments.</span>
+  ) : subjectPending ? (
+    <span className={styles.mutedValue}>Loading subject assignments…</span>
   ) : (
     <ChipList
       ids={subjectIds}
@@ -107,16 +118,19 @@ export default function ProfessionalInformationCard({
     <InfoCard icon={Briefcase} title="Professional Information" subtitle={subtitle}>
       <InfoList>
         <InfoRow
-          label="Employee ID"
+          label="Account ID"
           value={derivedAccountId(profile.user_id, profile.role)}
         />
         {profile.designation ? (
           <InfoRow label="Designation" value={profile.designation} />
         ) : null}
-        {profile.joined_on || profile.account_created_at ? (
+        {profile.joined_on ? (
+          <InfoRow label="Joining Date" value={formatDate(profile.joined_on)} />
+        ) : null}
+        {profile.account_created_at ? (
           <InfoRow
-            label="Joining Date"
-            value={formatDate(profile.joined_on || profile.account_created_at)}
+            label="Account Created"
+            value={formatDate(profile.account_created_at)}
           />
         ) : null}
         {personTypeLabel(profile.person_type) ? (

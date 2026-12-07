@@ -42,6 +42,17 @@ export default function DrawerShell({
     onClose();
   }
 
+  // A dirty form can still submit implicitly: a single input submits on Enter
+  // even when the footer has been replaced by the discard decision. Block that
+  // while the decision is open or a save is already in flight.
+  function handleSubmit(event) {
+    if (confirmingDiscard || saving) {
+      event.preventDefault();
+      return;
+    }
+    onSubmit?.(event);
+  }
+
   const footer = confirmingDiscard ? (
     <div className={`${styles.footerRow} ${styles.footerRowBetween}`}>
       <span className={styles.footerNote}>You have unsaved changes.</span>
@@ -83,7 +94,7 @@ export default function DrawerShell({
       panelClassName={styles.profileDrawer}
       footer={footer}
     >
-      <form id={formId} className={styles.drawerForm} onSubmit={onSubmit} noValidate>
+      <form id={formId} className={styles.drawerForm} onSubmit={handleSubmit} noValidate>
         {children}
         {error ? (
           <p className={styles.drawerError} role="alert">

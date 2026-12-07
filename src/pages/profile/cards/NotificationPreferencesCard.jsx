@@ -36,11 +36,10 @@ export default function NotificationPreferencesCard({ role }) {
           <span className={styles.emptyIcon} aria-hidden="true">
             <Bell size={22} />
           </span>
-          <p className={styles.emptyTitle}>Preferences aren't available yet</p>
+          <p className={styles.emptyTitle}>Preferences aren't available for this role yet</p>
           <p className={styles.emptyText}>
-            Notification settings are not supported by the school's current
-            configuration. You will still receive in-app notifications for school
-            updates.
+            Notification preference settings for your role aren't available yet.
+            You will still receive in-app notifications for school updates.
           </p>
         </div>
       )}

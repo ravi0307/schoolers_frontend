@@ -49,6 +49,7 @@ export default function EditProfileDrawer({
         fields={fields}
         form={formState.form}
         onChange={formState.setField}
+        disabled={formState.saving}
       />
     </DrawerShell>
   );

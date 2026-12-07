@@ -1,9 +1,9 @@
 /**
  * Field metadata shared by every profile edit surface.
  *
- * The teacher page's right-side drawers and the shared EditProfileDialog read
- * the same config, so a field cannot be labelled or validated differently
- * depending on where it is edited. Only fields the server advertises in
+ * Every right-side profile drawer reads the same config, so a field cannot be
+ * labelled or validated differently depending on where it is edited. Only
+ * fields the server advertises in
  * `editable_fields` are ever rendered; this file never grants edit rights.
  */
 
