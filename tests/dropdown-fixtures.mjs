@@ -240,6 +240,14 @@ function responseFor(pathname, request) {
   if (pathname.endsWith("/accounts/fees/deposit/preview") && method === "POST") return depositPreview(request);
   if (/\/website\/\d+$/.test(pathname)) return builderState();
   if (pathname.endsWith("/schools")) {
+    if (method === "POST") {
+      return {
+        school_id: 2,
+        name: "Review Academy",
+        code: "REVIEW01",
+        status: "Active",
+      };
+    }
     return [{
       school_id: 1,
       name: "Blue Horizon Academy",
@@ -262,12 +270,12 @@ function responseFor(pathname, request) {
       type: "General",
       message: "Welcome to the Schoolers platform.",
       status: "Sent",
-      sent_at: new Date().toISOString(),
+      sent_at: "2026-12-07T00:30:00.000Z",
     }];
   }
   if (/\/schools\/\d+$/.test(pathname)) {
     return {
-      school_id: 1,
+      school_id: Number(pathname.split("/").at(-1)),
       name: "Blue Horizon Academy",
       code: "BHAA01",
       school_type: "Co-educational",
@@ -313,7 +321,7 @@ export function fixtureFor(role) {
   };
 }
 
-export async function authenticate(context, role) {
+export async function authenticate(context, role, { delays = {} } = {}) {
   const writes = [];
   const user = fixtureFor(role);
 
@@ -324,6 +332,10 @@ export async function authenticate(context, role) {
 
   await context.route("**/api/v1/**", async (route) => {
     const request = route.request();
+    const requestPath = new URL(request.url()).pathname;
+    if (delays[requestPath]) {
+      await new Promise((resolve) => setTimeout(resolve, delays[requestPath]));
+    }
     if (!['GET', 'HEAD', 'OPTIONS'].includes(request.method())) {
       writes.push({ method: request.method(), url: request.url() });
     }
@@ -331,7 +343,7 @@ export async function authenticate(context, role) {
     await route.fulfill({
       status: 200,
       contentType: "application/json",
-      body: JSON.stringify(responseFor(new URL(request.url()).pathname, request)),
+      body: JSON.stringify(responseFor(requestPath, request)),
     });
   });
 

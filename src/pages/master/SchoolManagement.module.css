@@ -592,6 +592,7 @@
 
 .fileUpload {
   display: flex;
+  width: 100%;
   min-height: 88px;
   flex-direction: column;
   align-items: center;
@@ -603,7 +604,18 @@
   background: #edf5fa;
   color: var(--ink);
   cursor: pointer;
+  font: inherit;
   text-align: center;
+}
+
+.fileUpload:focus-visible {
+  outline: 3px solid var(--chalk-green-dark);
+  outline-offset: 2px;
+}
+
+.fileUpload:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
 }
 
 .fileUpload svg {

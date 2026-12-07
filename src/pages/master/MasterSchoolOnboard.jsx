@@ -63,6 +63,7 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
   const [submitting, setSubmitting] = useState(false);
   const [locationError, setLocationError] = useState("");
   const formRef = useRef(null);
+  const logoInputRef = useRef(null);
 
   const states = form.country ? Object.keys(LOCATION_DATA[form.country] || {}) : [];
   const cities = form.country && form.state
@@ -388,7 +389,7 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
                   </Select>
                 </div>
                 <div className={`field ${styles.fullRow}`}>
-                  <label htmlFor="school-logo">School Logo</label>
+                  <label>School Logo</label>
                   {logoFile ? (
                     <div className={styles.filePreview}>
                       <img src={logoPreview} alt="Selected school logo preview" />
@@ -403,13 +404,20 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
                       </button>
                     </div>
                   ) : (
-                    <label className={styles.fileUpload} htmlFor="school-logo">
+                    <button
+                      className={styles.fileUpload}
+                      type="button"
+                      aria-label="Upload school logo"
+                      onClick={() => logoInputRef.current?.click()}
+                      disabled={submitting}
+                    >
                       <CloudUpload size={23} aria-hidden="true" />
                       <strong>Upload Logo</strong>
                       <span>PNG or JPG up to 2 MB</span>
-                    </label>
+                    </button>
                   )}
                   <input
+                    ref={logoInputRef}
                     id="school-logo"
                     type="file"
                     accept="image/png,image/jpeg"

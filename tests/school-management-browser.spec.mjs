@@ -49,6 +49,11 @@ test("master school listing and details use the reference right-drawer flow", as
     await drawer.getByRole("button", { name: /Edit Details/ }).click();
     await expect(page.getByRole("heading", { name: "Edit School Details" })).toBeVisible();
     await expect(page.getByRole("textbox", { name: "School Name *" })).toHaveValue("Blue Horizon Academy");
+    await page.locator("#edit-school-country").fill("United States");
+    await page.locator("#edit-school-state").fill("Massachusetts");
+    await page.locator("#edit-school-city").fill("Cambridge");
+    await expect(page.locator("#edit-school-city")).toHaveValue("Cambridge");
+    page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Cancel" }).click();
     await expect(page.getByRole("heading", { name: "School Details" })).toBeVisible();
     await page.getByRole("button", { name: "Close drawer" }).click();
@@ -76,6 +81,12 @@ test("school onboarding advances through basic, address, admin, features, and re
     await page.getByRole("button", { name: /Add School/ }).click();
     await expect(page.getByRole("heading", { name: "Add New School" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "School onboarding steps" })).toBeVisible();
+    const uploadLogo = page.getByRole("button", { name: "Upload school logo" });
+    await uploadLogo.focus();
+    await expect(uploadLogo).toBeFocused();
+    const fileChooser = page.waitForEvent("filechooser");
+    await uploadLogo.press("Enter");
+    await fileChooser;
 
     await page.getByRole("textbox", { name: "School Name *" }).fill("Review Academy");
     await page.getByRole("textbox", { name: "School Code *" }).fill("REVIEW01");
@@ -110,7 +121,64 @@ test("school onboarding advances through basic, address, admin, features, and re
     await expect(page.getByText("Route", { exact: true })).toBeVisible();
 
     assertNoWrites(api, assert);
+    await page.getByRole("button", { name: "Create School" }).click();
+    await expect(page.getByRole("heading", { name: "School Details" })).toBeVisible();
+    await page.getByRole("button", { name: "Close drawer" }).click();
+    await expect(page).toHaveURL(/\/master\/schools$/);
+    await expect(page.getByRole("dialog", { name: "Add New School" })).toHaveCount(0);
+    assert.equal(api.writes.length, 1);
+    assert.equal(api.writes[0].method, "POST");
     assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("notification date filtering follows the displayed browser timezone", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1440, height: 900 },
+    timezoneId: "America/Los_Angeles",
+  });
+  const api = await authenticate(context, "master");
+  const page = await context.newPage();
+
+  try {
+    await page.goto(`${baseURL}/master/schools/1`, { waitUntil: "networkidle" });
+    const drawer = page.getByRole("dialog", { name: /School Details/ });
+    await drawer.getByRole("tab", { name: "Notification History" }).click();
+    await page.getByRole("textbox", { name: "Filter notifications by sent date" }).fill("2026-12-06");
+    await expect(drawer.getByText("Welcome to the Schoolers platform.")).toBeVisible();
+    await expect(drawer.getByText(/Dec 6, 2026/)).toBeVisible();
+
+    assertNoWrites(api, assert);
+  } finally {
+    await context.close();
+  }
+});
+
+test("school status drawer cannot be closed while its update is pending", async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const api = await authenticate(context, "master", {
+    delays: { "/api/v1/schools/1/status": 1500 },
+  });
+  const page = await context.newPage();
+
+  try {
+    await page.goto(`${baseURL}/master/schools/1`, { waitUntil: "networkidle" });
+    const detailDrawer = page.getByRole("dialog", { name: /School Details/ });
+    await detailDrawer.getByRole("button", { name: "Deactivate School" }).click();
+    const drawer = page.getByRole("dialog", { name: "Change School Status" });
+    await expect(drawer.getByRole("heading", { name: "Change School Status" })).toBeVisible();
+    const confirmButton = drawer.getByRole("button", { name: "Confirm Deactivate" });
+    await confirmButton.click();
+    await expect(drawer.getByRole("button", { name: "Updating…" })).toBeDisabled();
+    await expect(drawer.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    await expect(drawer.getByRole("button", { name: "Close drawer" })).toBeDisabled();
+    await expect(drawer.getByRole("heading", { name: "Change School Status" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "School Details" })).toBeVisible();
+    await expect.poll(() => api.writes.length).toBe(1);
+    assert.equal(api.writes.length, 1);
+    assert.equal(api.writes[0].method, "PATCH");
   } finally {
     await context.close();
   }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Building2,
   CalendarDays,
@@ -103,6 +103,7 @@ function schoolInitials(name = "") {
 }
 
 export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
+  const logoInputRef = useRef(null);
   const toast = useToast();
   const { data: school, loading, error, refetch } = useApi(
     () => schoolsApi.getSchool(schoolId),
@@ -171,7 +172,11 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
           .some((value) => String(value || "").toLocaleLowerCase().includes(query));
       const parsedSentDate = notification.sent_at ? new Date(notification.sent_at) : null;
       const sentDate = parsedSentDate && !Number.isNaN(parsedSentDate.getTime())
-        ? parsedSentDate.toISOString().slice(0, 10)
+        ? [
+            parsedSentDate.getFullYear(),
+            String(parsedSentDate.getMonth() + 1).padStart(2, "0"),
+            String(parsedSentDate.getDate()).padStart(2, "0"),
+          ].join("-")
         : "";
       return (
         matchesQuery &&
@@ -209,6 +214,7 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
   }
 
   function closeDrawer() {
+    if (statusSubmitting) return;
     if (drawerMode === "edit" && isEditDirty()) {
       if (!window.confirm("Discard your unsaved school changes?")) return;
     }
@@ -428,6 +434,7 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
       icon={panelIcon}
       panelClassName={styles.schoolDrawer}
       onClose={closeDrawer}
+      closeDisabled={statusSubmitting}
       footer={drawerMode === "edit" ? (
         <div className={styles.drawerFooter}>
           <button className="btn ghost" type="button" onClick={cancelEdit} disabled={savingDetails}>
@@ -449,7 +456,14 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
         </div>
       ) : drawerMode === "status" ? (
         <div className={styles.drawerFooter}>
-          <button className="btn ghost" type="button" onClick={() => setDrawerMode("view")}>Cancel</button>
+          <button
+            className="btn ghost"
+            type="button"
+            onClick={() => setDrawerMode("view")}
+            disabled={statusSubmitting}
+          >
+            Cancel
+          </button>
           <button
             className="btn primary"
             type="button"
@@ -778,48 +792,42 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
             </div>
             <div className="field">
               <label htmlFor="edit-school-city">City <span className="required">*</span></label>
-              <Select
+              <input
                 id="edit-school-city"
+                list="edit-school-city-options"
                 value={detailsForm.city}
                 onChange={(event) => updateLocation("city", event.target.value)}
                 required
-              >
-                {!cities.includes(detailsForm.city) && detailsForm.city && (
-                  <option value={detailsForm.city}>{detailsForm.city}</option>
-                )}
-                <option value="">Select city</option>
-                {cities.map((option) => <option key={option} value={option}>{option}</option>)}
-              </Select>
+              />
+              <datalist id="edit-school-city-options">
+                {cities.map((option) => <option key={option} value={option} />)}
+              </datalist>
             </div>
             <div className="field">
               <label htmlFor="edit-school-state">State <span className="required">*</span></label>
-              <Select
+              <input
                 id="edit-school-state"
+                list="edit-school-state-options"
                 value={detailsForm.state}
                 onChange={(event) => updateLocation("state", event.target.value)}
                 required
-              >
-                {!states.includes(detailsForm.state) && detailsForm.state && (
-                  <option value={detailsForm.state}>{detailsForm.state}</option>
-                )}
-                <option value="">Select state</option>
-                {states.map((option) => <option key={option} value={option}>{option}</option>)}
-              </Select>
+              />
+              <datalist id="edit-school-state-options">
+                {states.map((option) => <option key={option} value={option} />)}
+              </datalist>
             </div>
             <div className="field">
               <label htmlFor="edit-school-country">Country <span className="required">*</span></label>
-              <Select
+              <input
                 id="edit-school-country"
+                list="edit-school-country-options"
                 value={detailsForm.country}
                 onChange={(event) => updateLocation("country", event.target.value)}
                 required
-              >
-                {!countries.includes(detailsForm.country) && detailsForm.country && (
-                  <option value={detailsForm.country}>{detailsForm.country}</option>
-                )}
-                <option value="">Select country</option>
-                {countries.map((option) => <option key={option} value={option}>{option}</option>)}
-              </Select>
+              />
+              <datalist id="edit-school-country-options">
+                {countries.map((option) => <option key={option} value={option} />)}
+              </datalist>
             </div>
             <div className="field">
               <label htmlFor="edit-school-pincode">Pincode <span className="required">*</span></label>
@@ -882,16 +890,21 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
                     ) : schoolInitials(school.name)}
                   </span>
                   <span>{logoFile?.name || (school.logo_url && !logoRemoved ? "Current school logo" : "No logo uploaded")}</span>
-                  <label className="btn ghost sm" htmlFor="edit-school-logo">
+                  <button
+                    className="btn ghost sm"
+                    type="button"
+                    onClick={() => logoInputRef.current?.click()}
+                  >
                     <ImagePlus size={14} aria-hidden="true" /> Replace
-                    <input
-                      id="edit-school-logo"
-                      type="file"
-                      accept="image/png,image/jpeg"
-                      onChange={handleLogoChange}
-                      hidden
-                    />
-                  </label>
+                  </button>
+                  <input
+                    ref={logoInputRef}
+                    id="edit-school-logo"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={handleLogoChange}
+                    hidden
+                  />
                   {(school.logo_url || logoFile) && !logoRemoved && (
                     <button
                       className="btn ghost sm"

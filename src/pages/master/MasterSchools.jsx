@@ -315,7 +315,10 @@ export default function MasterSchools({ initialAddSchoolOpen = false }) {
       {addOpen && (
         <MasterSchoolOnboard
           onClose={closeAddSchool}
-          onCreated={() => refetch().catch(() => {})}
+          onCreated={() => {
+            setAddSchoolOpen(false);
+            refetch().catch(() => {});
+          }}
         />
       )}
       {schoolId && (
