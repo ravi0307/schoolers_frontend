@@ -3,7 +3,7 @@ import TeacherShell from "../components/layout/TeacherShell";
 import StaffShell from "../components/layout/StaffShell";
 import PilotShell from "../components/layout/PilotShell";
 import MasterShell from "../components/layout/MasterShell";
-import ProfilePage from "./profile/ProfilePage";
+import ProfileWorkspace from "./profile/ProfileWorkspace";
 import { useAuth } from "../context/AuthContext";
 
 /**
@@ -57,7 +57,7 @@ export default function UserProfile() {
 
   return (
     <Shell>
-      <ProfilePage home={home} />
+      <ProfileWorkspace home={home} />
     </Shell>
   );
 }

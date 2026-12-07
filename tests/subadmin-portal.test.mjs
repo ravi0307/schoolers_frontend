@@ -107,7 +107,7 @@ test("the profile page is shared with the sub-admin, not a separate one", () => 
   // Sub-Admin and Admin both render the same unified profile page, so there is
   // no role-specific summary or variant to drift out of sync.
   assert.match(profile, /subadmin: AdminShell/);
-  assert.match(profile, /<ProfilePage home=\{home\} \/>/);
+  assert.match(profile, /<ProfileWorkspace home=\{home\} \/>/);
   // Attendance and pay live on My Report, never on My Profile.
   assert.doesNotMatch(profile, /StaffSelfSummary/);
 });

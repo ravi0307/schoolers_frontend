@@ -40,6 +40,7 @@ import TeacherBroadcast from "./pages/teacher/TeacherBroadcast";
 import TeacherGallery from "./pages/teacher/TeacherGallery";
 import TeacherResources from "./pages/teacher/TeacherResources";
 import TeacherReport from "./pages/teacher/TeacherReport";
+import TeacherProfile from "./pages/teacher/profile/TeacherProfile";
 // My Reports redesign
 import MyReportsDashboard from "./pages/teacher/reports/MyReportsDashboard";
 import MyReportsAttendance from "./pages/teacher/reports/MyReportsAttendance";
@@ -213,7 +214,7 @@ export default function App() {
               <Route path="reports/salary" element={<MyReportsSalary />} />
               <Route path="reports/leave" element={<MyReportsLeave />} />
               <Route path="reports/teaching" element={<MyReportsTeaching />} />
-              <Route path="profile" element={<UserProfile />} />
+              <Route path="profile" element={<TeacherProfile />} />
               <Route path="*" element={<Navigate to="/teacher/dashboard" replace />} />
             </Route>
 

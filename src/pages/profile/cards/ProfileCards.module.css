@@ -1,0 +1,831 @@
+/* ==========================================================================
+   Teacher My Profile — card layout on the dark portal workspace.
+   Every colour is part of the existing Schoolers palette: pale-blue cards,
+   navy ink, teal accents. The right-side drawers reuse the shared SideDrawer
+   shell; this module only narrows its width and adds the slide-in motion.
+   ========================================================================== */
+
+.page {
+  --tpf-ink: #102b48;
+  --tpf-ink-soft: #33536a;
+  --tpf-muted: #566c7b;
+  --tpf-line: #dbe8f1;
+  --tpf-line-soft: #edf4f9;
+  --tpf-teal: #0e8c8c;
+  --tpf-teal-dark: #0a6f6f;
+  --tpf-teal-soft: #e2f5f4;
+  --tpf-surface: #ffffff;
+  --tpf-surface-soft: #f7fbfe;
+  --tpf-success-bg: #dff5e9;
+  --tpf-success: #176b49;
+  --tpf-danger: #b23b3b;
+
+  display: flex;
+  width: 100%;
+  max-width: 88rem;
+  flex-direction: column;
+  gap: 1rem;
+  margin-inline: auto;
+  color: var(--tpf-ink);
+}
+
+/* ---- Page header -------------------------------------------------------- */
+
+.pageHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.pageHeading {
+  min-width: 0;
+}
+
+.pageTitle {
+  margin: 0;
+  color: var(--color-text-on-dark);
+  font-size: 1.7rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.pageSubtitle {
+  margin: 0.35rem 0 0;
+  color: var(--color-text-muted-on-dark);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.backLink {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 32%);
+  border-radius: 0.65rem;
+  background: rgb(255 255 255 / 4%);
+  color: var(--color-text-on-dark);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.backLink:hover {
+  border-color: rgb(255 255 255 / 55%);
+  background: rgb(255 255 255 / 10%);
+}
+
+.backLink:focus-visible {
+  outline: 2px solid var(--color-focus-on-dark);
+  outline-offset: 2px;
+}
+
+/* The Parent Portal workspace is light, so the page chrome switches from the
+   dark-portal ink to the same dark ink used inside the cards. */
+.pageLight .pageTitle {
+  color: var(--tpf-ink);
+}
+
+.pageLight .pageSubtitle {
+  color: var(--tpf-muted);
+}
+
+.pageLight .backLink {
+  border-color: var(--tpf-line);
+  background: var(--tpf-surface);
+  color: var(--tpf-ink);
+}
+
+.pageLight .backLink:hover {
+  border-color: var(--tpf-teal);
+  background: var(--tpf-teal-soft);
+}
+
+.pageLight .backLink:focus-visible {
+  outline-color: var(--tpf-teal);
+}
+
+.stateCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 2rem;
+  border-radius: 1rem;
+  background: var(--tpf-surface);
+  box-shadow: var(--shadow-md);
+}
+
+/* ---- Profile summary ---------------------------------------------------- */
+
+.summary {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  padding: 1.15rem 1.4rem;
+  border: 1px solid var(--tpf-line);
+  border-radius: 1rem;
+  background: var(--tpf-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.summaryIdentity {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 22rem;
+  align-items: center;
+  gap: 1.1rem;
+}
+
+.avatarButton {
+  position: relative;
+  display: block;
+  width: 4.75rem;
+  height: 4.75rem;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--tpf-teal), #103a56);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.avatarButton:focus-visible {
+  outline: 3px solid var(--tpf-teal);
+  outline-offset: 3px;
+}
+
+.avatarImage,
+.avatarInitials {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.avatarInitials {
+  background-color: var(--tpf-teal-dark);
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.avatarEdit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  width: 1.75rem;
+  height: 1.75rem;
+  place-items: center;
+  border: 1px solid var(--tpf-line);
+  border-radius: 50%;
+  background: #ffffff;
+  color: var(--tpf-teal-dark);
+  box-shadow: 0 2px 8px rgb(8 33 51 / 18%);
+}
+
+.summaryBody {
+  min-width: 0;
+}
+
+.summaryNameRow {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+}
+
+.summaryName {
+  margin: 0;
+  color: var(--tpf-ink);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.roleBadge {
+  padding: 0.16rem 0.55rem;
+  border: 1px solid #bfe7e4;
+  border-radius: 999px;
+  background: var(--tpf-teal-soft);
+  color: var(--tpf-teal-dark);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.accountId {
+  color: var(--tpf-muted);
+  font-size: 0.74rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.08em;
+}
+
+.summaryMeta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  flex-wrap: wrap;
+  margin-top: 0.5rem;
+}
+
+.summaryMetaItem {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--tpf-muted);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.summaryMetaItem svg {
+  flex: none;
+  color: var(--tpf-teal-dark);
+}
+
+.summaryActions {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.24rem 0.66rem;
+  border-radius: 999px;
+  background: #eef4f7;
+  color: #3d5666;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.statusActive {
+  background: var(--tpf-success-bg);
+  color: var(--tpf-success);
+}
+
+.statusDot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---- Card grid ---------------------------------------------------------- */
+
+.cardGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--tpf-line);
+  border-radius: 1rem;
+  background: var(--tpf-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.cardWide {
+  grid-column: 1 / -1;
+}
+
+.cardHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.2rem;
+  border-bottom: 1px solid var(--tpf-line-soft);
+}
+
+.cardHeading {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  gap: 0.65rem;
+}
+
+.cardIcon {
+  display: grid;
+  width: 2.2rem;
+  height: 2.2rem;
+  flex: none;
+  place-items: center;
+  border-radius: 0.65rem;
+  background: var(--tpf-teal-soft);
+  color: var(--tpf-teal-dark);
+}
+
+.cardHeadingText {
+  min-width: 0;
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--tpf-ink);
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.cardSubtitle {
+  margin: 0.2rem 0 0;
+  color: var(--tpf-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.cardAction {
+  flex: none;
+}
+
+.cardEditButton.cardEditButton {
+  min-height: 2.2rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 0.55rem;
+  font-size: 0.8rem;
+}
+
+.cardBody {
+  padding: 0.2rem 1.2rem 0.75rem;
+}
+
+/* ---- Information rows --------------------------------------------------- */
+
+.infoList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+}
+
+.infoRow {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 0.75rem;
+  align-items: baseline;
+  padding: 0.62rem 0;
+  border-bottom: 1px solid var(--tpf-line-soft);
+}
+
+.infoRow:last-child {
+  border-bottom: 0;
+}
+
+.infoLabel {
+  color: var(--tpf-muted);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.infoValue {
+  margin: 0;
+  color: var(--tpf-ink);
+  font-size: 0.88rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.infoValueEmpty {
+  color: var(--tpf-muted);
+  font-weight: 500;
+}
+
+.mutedValue {
+  color: var(--tpf-muted);
+  font-weight: 500;
+}
+
+.masked {
+  letter-spacing: 0.14em;
+  font-weight: 800;
+}
+
+.badgeMuted {
+  display: inline-flex;
+  padding: 0.16rem 0.55rem;
+  border: 1px solid var(--tpf-line);
+  border-radius: 999px;
+  background: #eef4f7;
+  color: #3d5666;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.chipRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid #c7ebe8;
+  border-radius: 999px;
+  background: var(--tpf-teal-soft);
+  color: var(--tpf-teal-dark);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+/* ---- Honest empty states ------------------------------------------------ */
+
+.emptyState {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0.3rem;
+  padding: 1.3rem 1rem 1.15rem;
+  border: 1px dashed #cfe2ee;
+  border-radius: 0.85rem;
+  background: var(--tpf-surface-soft);
+  text-align: center;
+}
+
+.emptyIcon {
+  display: grid;
+  width: 2.8rem;
+  height: 2.8rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tpf-teal-soft);
+  color: var(--tpf-teal-dark);
+}
+
+.emptyTitle {
+  margin: 0.2rem 0 0;
+  color: var(--tpf-ink);
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.emptyText {
+  max-width: 26rem;
+  margin: 0;
+  color: var(--tpf-muted);
+  font-size: 0.8rem;
+  line-height: 1.5;
+}
+
+/* ---- Role-specific card content ----------------------------------------- */
+
+.mutedNote {
+  margin: 0.35rem 0 0.5rem;
+  color: var(--tpf-muted);
+  font-size: 0.82rem;
+  line-height: 1.5;
+}
+
+.cardNotice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  margin: 0.45rem 0 0.2rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--tpf-line);
+  border-radius: 0.7rem;
+  background: var(--tpf-surface-soft);
+  color: var(--tpf-ink-soft);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
+.cardNotice svg {
+  flex: none;
+  margin-top: 0.1rem;
+  color: var(--tpf-teal-dark);
+}
+
+.childList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  margin: 0.45rem 0 0.2rem;
+  padding: 0;
+  list-style: none;
+}
+
+.childItem {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--tpf-line);
+  border-radius: 0.75rem;
+  background: var(--tpf-surface-soft);
+}
+
+.childAvatar {
+  display: grid;
+  width: 2.3rem;
+  height: 2.3rem;
+  flex: none;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--tpf-teal-dark);
+  color: #ffffff;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.childBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.childName {
+  color: var(--tpf-ink);
+  font-size: 0.88rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.childMeta {
+  color: var(--tpf-muted);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
+.preferencePrompt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin: 0.45rem 0 0.3rem;
+}
+
+.preferenceText {
+  margin: 0;
+  color: var(--tpf-ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+.cardActionLink {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border: 1px solid var(--tpf-line);
+  border-radius: 0.6rem;
+  background: #ffffff;
+  color: var(--tpf-teal-dark);
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast);
+}
+
+.cardActionLink:hover {
+  border-color: var(--tpf-teal);
+  background: var(--tpf-teal-soft);
+}
+
+.cardActionLink:focus-visible {
+  outline: 2px solid var(--tpf-teal);
+  outline-offset: 2px;
+}
+
+/* ---- Drawer content ----------------------------------------------------- */
+
+.profileDrawer.profileDrawer {
+  width: min(35rem, 92vw);
+  min-width: 0;
+  animation: profileDrawerIn 220ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes profileDrawerIn {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.drawerForm {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.drawerNotice {
+  margin: 0 0 1.1rem;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--tpf-line);
+  border-radius: 0.8rem;
+  background: var(--tpf-surface-soft);
+  color: var(--tpf-ink-soft);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.formGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.15rem;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 0.6rem 0.75rem;
+  border: 1.5px solid var(--tpf-line);
+  border-radius: 0.7rem;
+  background: #ffffff;
+  color: var(--tpf-ink);
+  font: inherit;
+  line-height: 1.3;
+}
+
+textarea.input {
+  min-height: 5.5rem;
+  resize: vertical;
+}
+
+.input:focus-visible {
+  border-color: var(--tpf-teal);
+  outline: 3px solid color-mix(in srgb, var(--tpf-teal) 26%, transparent);
+  outline-offset: 1px;
+}
+
+.drawerError {
+  margin: 0.6rem 0 0;
+  color: var(--tpf-danger);
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.footerRow {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+}
+
+.footerRowBetween {
+  justify-content: space-between;
+}
+
+.footerNote {
+  color: var(--tpf-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.footerStart {
+  display: flex;
+  align-items: center;
+}
+
+.footerActions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-left: auto;
+}
+
+/* ---- Profile photo drawer ----------------------------------------------- */
+
+.photoPreviewWrap {
+  display: flex;
+  justify-content: center;
+  padding: 0.4rem 0 1rem;
+}
+
+.photoPreview,
+.photoPreviewInitials {
+  display: grid;
+  width: 8rem;
+  height: 8rem;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.photoPreviewInitials {
+  background-color: var(--tpf-teal-dark);
+  background-image: linear-gradient(135deg, var(--tpf-teal), #103a56);
+  color: #ffffff;
+  font-size: 2.1rem;
+  font-weight: 800;
+}
+
+.photoHint {
+  margin: 0 0 0.9rem;
+  color: var(--tpf-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.fileInput {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---- Responsive --------------------------------------------------------- */
+
+@media (max-width: 72rem) {
+  .summaryActions {
+    width: 100%;
+    justify-content: flex-end;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 64rem) {
+  .profileDrawer.profileDrawer {
+    width: min(80vw, 35rem);
+  }
+}
+
+@media (max-width: 56.25rem) {
+  .cardGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 40rem) {
+  .pageTitle {
+    font-size: 1.4rem;
+  }
+
+  .summary {
+    padding: 1rem;
+  }
+
+  .summaryActions {
+    justify-content: flex-start;
+  }
+
+  .cardHead,
+  .cardBody {
+    padding-inline: 1rem;
+  }
+
+  .profileDrawer.profileDrawer {
+    width: 100vw;
+    border-left: 0;
+    border-radius: 0;
+  }
+}
+
+@media (max-width: 34rem) {
+  .infoRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.18rem;
+  }
+
+  .footerRowBetween {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .footerActions {
+    justify-content: flex-end;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profileDrawer.profileDrawer {
+    animation: none;
+  }
+}
