@@ -1983,36 +1983,54 @@ test("attendance heatmap is included in the staff attendance tab", () => {
   assert.match(dialog, /<AttendanceHeatmap/);
 });
 
-test("the profile page shows the caller's own details read-only", () => {
-  // Details are shown, not edited: a name lives on the linked staff/parent
-  // row that whoever administers that record owns, and editing it here would
-  // fork two sources of truth. Only the password is editable.
-  assertContains("src/pages/UserProfile.jsx", [
-    /authApi\.me\(\)/,
-    /display_name/,
-    /data\?\.username/,
-    /data\?\.email/,
-    /data\?\.school_name/,
+test("My Profile reads the caller's own record from a session-scoped endpoint", () => {
+  assertContains("src/api/profile.js", [
+    /\.get\("\/auth\/me\/profile"\)/,
+    /\.patch\("\/auth\/me\/profile", fields\)/,
+    /\.post\("\/auth\/me\/avatar"/,
+    /\.delete\("\/auth\/me\/avatar"\)/,
   ]);
-  const page = source("src/pages/UserProfile.jsx");
-  // Every detail is rendered through DetailRow, and no input is bound to one.
-  // Matching only <input> matters: a DetailRow's `value` prop is read-only
-  // markup, so a naive search would flag it as an editable field.
-  for (const field of ["username", "email", "display_name", "school_name"]) {
+  assertContains("src/pages/profile/ProfileWorkspace.jsx", [
+    /profileApi\.getMyProfile\(\)/,
+    /<ProfileSummaryCard/,
+    /<PersonalInformationCard/,
+  ]);
+  const summary = source("src/pages/profile/cards/ProfileSummaryCard.jsx");
+  for (const field of ["display_name", "username", "email", "school_name"]) {
+    assert.match(summary, new RegExp(`profile\\.${field}`), `${field} must be shown`);
+  }
+  // Identity fields are display-only. The edit drawer is built only from the
+  // server's editable_fields list, so it cannot grow a role/email/school input.
+  const fieldConfig = source("src/pages/profile/profileFieldConfig.js");
+  assert.match(fieldConfig, /profile\?\.editable_fields/);
+  assert.match(fieldConfig, /export function editableFields/);
+  const drawer = source("src/pages/profile/cards/drawers/EditProfileDrawer.jsx");
+  assert.match(drawer, /editableFields\(profile, order\)/);
+  const editFields = source("src/pages/profile/cards/drawers/ProfileEditFields.jsx");
+  for (const field of ["username", "email", "role", "school_id", "user_id"]) {
     assert.doesNotMatch(
-      page,
-      new RegExp(`<input[^>]*value=\\{[^}]*${field}`),
+      fieldConfig,
+      new RegExp(`^\\s{2}${field}:`, "m"),
+      `${field} must not have an editable field config`
+    );
+    assert.doesNotMatch(
+      editFields,
+      new RegExp(`name="${field}"|value=\\{\\s*profile\\.${field}`),
       `${field} must not be an editable input`
     );
   }
 });
 
-test("the profile page changes only the password, and demands the current one", () => {
-  assertContains("src/pages/UserProfile.jsx", [
+test("the profile page changes the password through the security drawer", () => {
+  assertContains("src/pages/profile/cards/drawers/ChangePasswordDrawer.jsx", [
     /authApi\.changePassword\(form\.currentPassword, form\.newPassword\)/,
     /autoComplete="current-password"/,
     /newPassword\.length < 8/,
     /newPassword !== confirmPassword/,
+  ]);
+  assertContains("src/pages/profile/cards/AccountSecurityCard.jsx", [
+    /Two-Factor Authentication/,
+    /Not available/,
   ]);
   assertContains("src/components/ui/PasswordInput.jsx", [
     /visible \? "text" : "password"/,
@@ -2191,24 +2209,19 @@ test("Add Staff and Add Student pair fields into two-column rows without holes",
   assert.match(student, /\{styles\.ctaRow\}[\s\S]*?Cancel[\s\S]*?Add Student/);
 });
 
-test("the profile page lays its cards out in a grid, not one tall stack", () => {
-  // Four stacked cards on one page is a long scroll with nothing beside
-  // anything. Row 1 is the account beside the password form, row 2 is the
-  // attendance summary beside the pay summary, and a single-column fallback has
-  // to exist for a phone -- otherwise the grid overflows the viewport instead
-  // of stacking.
-  assertContains("src/pages/UserProfile.jsx", [/<div className="profile-grid">/]);
-  const css = source("src/styles/global.css");
-  assert.match(css, /\.profile-grid \{[^}]*display: grid/);
-  assert.match(css, /\.profile-grid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  // The cards fill the content width: a max-width cap left them narrower than
-  // the page title above them on a wide screen.
-  assert.match(css, /\.profile-grid \{[^}]*width: 100%/);
-  assert.doesNotMatch(css, /\.profile-grid \{[^}]*max-width/);
-  assert.match(css, /@media \(max-width: 860px\) \{\s*\.profile-grid, \.profile-summary \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-  // A grid item defaults to min-width:auto, so the salary table's min-width
-  // would widen the track and overflow the page instead of scrolling.
-  assert.match(css, /\.profile-grid > \* \{ min-width: 0; \}/);
+test("the profile cards keep a responsive two-column grid", () => {
+  const page = source("src/pages/profile/ProfileWorkspace.jsx");
+  assert.match(page, /className=\{styles\.cardGrid\}/);
+  const css = source("src/pages/profile/cards/ProfileCards.module.css");
+  assert.match(css, /\.cardGrid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
+  assert.match(
+    css,
+    /@media \(max-width: 56\.25rem\) \{[\s\S]*\.cardGrid \{\s*grid-template-columns: minmax\(0, 1fr\)/
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 40rem\) \{[\s\S]*\.profileDrawer\.profileDrawer \{\s*width: 100vw/
+  );
   const summaryCss = source("src/components/profile/StaffSelfSummary.module.css");
   // The salary table keeps a min-width so its columns stay readable; the card
   // scrolls it internally rather than letting it widen the page.
@@ -2218,22 +2231,20 @@ test("the profile page lays its cards out in a grid, not one tall stack", () => 
   ]);
 });
 
-test("the account and details are one card, with the password form beside it", () => {
-  // The identity header is a heading for the details list, not a separate
-  // card -- two cards stacked on the left column just adds a seam.
-  const page = source("src/pages/UserProfile.jsx");
-  assert.match(page, /<Card className="card white profile-account">/);
-  assertContains("src/pages/UserProfile.jsx", [/<div className="section-label">Your account<\/div>/]);
-  assert.match(page, /<div className="profile-identity">/);
-  assert.match(page, /<DescriptionList/);
-  assertContains("src/pages/UserProfile.jsx", [/<Card as="form" className="card white password-form"/]);
-  // Order is what places them: account then password, in the first grid row.
-  // `<PasswordForm />` rather than "password-form", which also matches the
-  // component's own definition further up the file.
-  assert.ok(
-    page.indexOf("profile-account") < page.indexOf("<PasswordForm />"),
-    "the account card must come before the password form in the markup"
-  );
+test("the profile workspace combines identity, cards and the drawers", () => {
+  assertContains("src/pages/profile/ProfileWorkspace.jsx", [
+    /<ProfileSummaryCard/,
+    /<AccountSecurityCard/,
+    /<EditProfileDrawer/,
+    /<ChangePasswordDrawer/,
+    /<ProfilePhotoDrawer/,
+  ]);
+  assertContains("src/pages/profile/cards/ProfileSummaryCard.jsx", [
+    /<h2/,
+    /Edit Profile/,
+    /Change Password/,
+    /derivedAccountId/,
+  ]);
 });
 
 test("attendance and pay are two separate sections side by side", () => {

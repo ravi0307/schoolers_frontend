@@ -16,6 +16,7 @@ export default function SideDrawer({
   icon,
   onClose,
   closeLabel = "Close drawer",
+  panelClassName = "",
   footer,
   children,
 }) {
@@ -87,7 +88,7 @@ export default function SideDrawer({
       <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />
       <aside
         ref={panelRef}
-        className={styles.panel}
+        className={`${styles.panel} ${panelClassName}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
