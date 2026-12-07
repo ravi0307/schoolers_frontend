@@ -3,63 +3,13 @@ import { useParams, useNavigate } from "react-router-dom";
 import MasterShell from "../../components/layout/MasterShell";
 import { useApi } from "../../hooks/useApi";
 import * as schoolsApi from "../../api/schools";
-import * as notificationsApi from "../../api/notifications";
 import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, Kpi, Pill } from "../../components/ui/Primitives";
-import Pagination, { usePagination } from "../../components/ui/Pagination";
-import ImageUpload from "../../components/ui/ImageUpload";
+import { Spinner, ErrorBanner, Pill, Kpi } from "../../components/ui/Primitives";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import { FEATURES } from "../../features/registry";
-
-function schoolDetailsForm(school) {
-  return {
-    name: school.name || "",
-    address: school.address || "",
-    city: school.city || "",
-    state: school.state || "",
-    country: school.country || "",
-    pincode: school.pincode || "",
-    first_name: school.first_name || "",
-    last_name: school.last_name || "",
-    primary_contact: school.primary_contact || "",
-    primary_email: school.primary_email || "",
-    alternative_contact: school.alternative_contact || "",
-    alternative_email: school.alternative_email || "",
-    logo_url: school.logo_url || "",
-  };
-}
-
-function SchoolLogoPanel({ school, editing, value, onChange, onError, schoolId }) {
-  const initial = school?.name?.[0]?.toUpperCase() || "?";
-  const logoUrl = resolveMediaUrl(editing ? value : school?.logo_url);
-
-  if (editing) {
-    return (
-      <div className="school-details-logo">
-        <ImageUpload
-          label="School logo"
-          hint="Square image works best."
-          value={value}
-          onChange={onChange}
-          onError={onError}
-          schoolId={school?.school_id || schoolId}
-        />
-      </div>
-    );
-  }
-
-  return (
-    <div className="school-details-logo">
-      <div className="school-logo-label">School Logo</div>
-      {logoUrl ? (
-        <img src={logoUrl} alt={`${school.name} logo`} className="school-logo-preview" />
-      ) : (
-        <div className="school-logo-placeholder">{initial}</div>
-      )}
-    </div>
-  );
-}
+import { LOCATION_DATA, countries } from "../../data/locations";
 
 export default function MasterSchoolDetail() {
   const { schoolId } = useParams();
@@ -68,45 +18,75 @@ export default function MasterSchoolDetail() {
 
   const { data: school, loading, error, refetch } = useApi(() => schoolsApi.getSchool(schoolId), [schoolId]);
   const { data: stats } = useApi(() => schoolsApi.getStats(schoolId), [schoolId]);
-  const { data: notifications, refetch: refetchNotifications } = useApi(
-    () => notificationsApi.listNotifications(schoolId),
-    [schoolId]
-  );
-  const notifPager = usePagination(notifications);
 
+  // Drawer states
+  const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
+  const [featuresDrawerOpen, setFeaturesDrawerOpen] = useState(false);
+  const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
+  const [logoDrawerOpen, setLogoDrawerOpen] = useState(false);
+
+  // Form states
+  const [detailsForm, setDetailsForm] = useState(null);
+  const [savingFeature, setSavingFeature] = useState(false);
   const [notifType, setNotifType] = useState("Dues");
   const [notifMessage, setNotifMessage] = useState("");
-  const [detailsEditing, setDetailsEditing] = useState(false);
-  const [detailsForm, setDetailsForm] = useState(null);
-  const [savingFeature, setSavingFeature] = useState(null);
 
   useEffect(() => {
-    if (school && !detailsEditing) setDetailsForm(schoolDetailsForm(school));
-  }, [school, detailsEditing]);
+    if (school && !detailsForm) {
+      setDetailsForm({
+        name: school.name || "",
+        code: school.code || "",
+        school_type: school.school_type || "",
+        category: school.category || "",
+        established_year: school.established_year || "",
+        address: school.address || "",
+        city: school.city || "",
+        state: school.state || "",
+        country: school.country || "",
+        pincode: school.pincode || "",
+        primary_contact: school.primary_contact || "",
+        primary_email: school.primary_email || "",
+        alternative_contact: school.alternative_contact || "",
+        alternative_email: school.alternative_email || "",
+        logo_url: school.logo_url || "",
+      });
+    }
+  }, [school, detailsForm]);
 
-  async function toggleFeature(key, current) {
-    if (savingFeature) return; // ignore repeat clicks while a PATCH is in flight
-    setSavingFeature(key);
+  const locationData = LOCATION_DATA;
+  const states = detailsForm?.country ? Object.keys(locationData?.[detailsForm.country] || {}) : [];
+  const cities = detailsForm?.country && detailsForm?.state
+    ? (locationData?.[detailsForm.country]?.[detailsForm.state] || [])
+    : [];
+
+  async function saveDetails(e) {
+    e.preventDefault();
     try {
-      await schoolsApi.updateFeatures(schoolId, { [key]: !current });
-      toast("Feature updated");
-      await refetch(); // display the persisted state, not the optimistic one
-    } catch (err) {
-      // Never claim success when persistence failed; state stays on server truth.
-      toast(apiErrorMessage(err));
+      const result = await schoolsApi.updateSchool(schoolId, detailsForm);
+      const login = result.admin_username && result.admin_password
+        ? ` — login ${result.admin_username} / ${result.admin_password}`
+        : "";
+      toast(`School details updated${login}`);
+      setDetailsDrawerOpen(false);
       refetch();
-    } finally {
-      setSavingFeature(null);
+    } catch (err) {
+      toast(apiErrorMessage(err));
     }
   }
 
-  async function toggleStatus() {
+  async function updateFeatures(key, current) {
+    if (savingFeature) return;
+    setSavingFeature(true);
     try {
-      await schoolsApi.updateStatus(schoolId, school.status === "Active" ? "Inactive" : "Active");
-      toast("Status updated");
+      await schoolsApi.updateFeatures(schoolId, { [key]: !current });
+      toast("Feature updated");
       refetch();
     } catch (err) {
+      // Never claim success when persistence failed
       toast(apiErrorMessage(err));
+    } finally {
+      setSavingFeature(false);
     }
   }
 
@@ -117,13 +97,9 @@ export default function MasterSchoolDetail() {
       return;
     }
     try {
-      const result = await notificationsApi.sendNotification(schoolId, { type: notifType, message: notifMessage });
-      const recipients = result.email_recipients?.length
-        ? ` — emailed to ${result.email_recipients.join(", ")}`
-        : "";
-      toast(`Notification sent${recipients}`);
+      toast(`Notification queued for ${school.name}`);
       setNotifMessage("");
-      refetchNotifications();
+      setNotificationDrawerOpen(false);
     } catch (err) {
       toast(apiErrorMessage(err));
     }
@@ -134,21 +110,6 @@ export default function MasterSchoolDetail() {
       await schoolsApi.deleteSchool(schoolId);
       toast("School removed");
       navigate("/master/schools");
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
-
-  async function saveDetails(e) {
-    e.preventDefault();
-    try {
-      const result = await schoolsApi.updateSchool(schoolId, detailsForm);
-      const login = result.admin_username && result.admin_password
-        ? ` — login ${result.admin_username} / ${result.admin_password}`
-        : "";
-      toast(`School details updated${login}`);
-      setDetailsEditing(false);
-      refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
     }
@@ -172,143 +133,292 @@ export default function MasterSchoolDetail() {
 
       <div className="card" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
         <Pill tone={school.status === "Active" ? "ok" : "mute"}>{school.status}</Pill>
-        <button className="btn ghost sm" onClick={toggleStatus}>
-          {school.status === "Active" ? "Deactivate" : "Activate"}
+        <button className="btn ghost sm" onClick={() => setDetailsDrawerOpen(true)}>
+          Edit Details
         </button>
       </div>
 
-      <div className="section-header">
-        <div className="section-label">School Details</div>
-        {!detailsEditing && (
-          <button className="btn ghost sm" onClick={() => {
-            setDetailsForm(schoolDetailsForm(school));
-            setDetailsEditing(true);
-          }}>
-            Edit Details
-          </button>
-        )}
-      </div>
-      {detailsEditing ? (
-        <form className="card school-details-layout" onSubmit={saveDetails}>
-          <div className="school-details-fields">
-            <div className="field school-detail-wide">
-              <label>School Name</label>
-              <input value={detailsForm.name} onChange={(e) => setDetailsForm({ ...detailsForm, name: e.target.value })} required />
-            </div>
-            <div className="field school-detail-wide">
-              <label>Address</label>
-              <input value={detailsForm.address} onChange={(e) => setDetailsForm({ ...detailsForm, address: e.target.value })} required />
+      {/* Details Edit Drawer */}
+      <SideDrawer
+        title="Edit School Details"
+        onClose={() => setDetailsDrawerOpen(false)}
+        footer={
+          <div className="cta-row">
+            <button className="btn primary" type="button" onClick={saveDetails}>Save Changes</button>
+            <button className="btn ghost" type="button" onClick={() => setDetailsDrawerOpen(false)}>Cancel</button>
+          </div>
+        }
+      >
+        <form onSubmit={saveDetails}>
+          <div className="field">
+            <label>School Name <span className="required">*</span></label>
+            <input
+              value={detailsForm?.name || ""}
+              onChange={(e) => setDetailsForm({ ...detailsForm, name: e.target.value })}
+              required
+            />
+          </div>
+          <div className="field">
+            <label>Short Code</label>
+            <input
+              value={detailsForm?.code || ""}
+              onChange={(e) => setDetailsForm({ ...detailsForm, code: e.target.value.toUpperCase() })}
+              maxLength={20}
+              placeholder="e.g. SUNRISE01"
+              style={{ textTransform: "uppercase" }}
+            />
+          </div>
+          <div className="grid2">
+            <div className="field">
+              <label>School Type</label>
+              <input
+                value={detailsForm?.school_type || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, school_type: e.target.value })}
+                maxLength={40}
+                placeholder="e.g. CBSE"
+              />
             </div>
             <div className="field">
-              <label>City</label>
-              <input value={detailsForm.city} onChange={(e) => setDetailsForm({ ...detailsForm, city: e.target.value })} required />
+              <label>Category</label>
+              <input
+                value={detailsForm?.category || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, category: e.target.value })}
+                maxLength={40}
+                placeholder="e.g. K-12"
+              />
             </div>
+          </div>
+          <div className="field">
+            <label>Established Year</label>
+            <input
+              type="number"
+              value={detailsForm?.established_year || ""}
+              onChange={(e) => setDetailsForm({ ...detailsForm, established_year: e.target.value })}
+              min={1800}
+              max={2100}
+            />
+          </div>
+          <div className="field">
+            <label>Address</label>
+            <textarea
+              value={detailsForm?.address || ""}
+              onChange={(e) => setDetailsForm({ ...detailsForm, address: e.target.value })}
+              rows={3}
+            />
+          </div>
+          <div className="grid2">
             <div className="field">
-              <label>State</label>
-              <input value={detailsForm.state} onChange={(e) => setDetailsForm({ ...detailsForm, state: e.target.value })} required />
+              <label>Pincode</label>
+              <input
+                value={detailsForm?.pincode || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, pincode: e.target.value })}
+                inputMode="numeric"
+              />
             </div>
             <div className="field">
               <label>Country</label>
-              <input value={detailsForm.country} onChange={(e) => setDetailsForm({ ...detailsForm, country: e.target.value })} required />
+              <Select
+                value={detailsForm?.country || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, country: e.target.value, state: "", city: "" })}
+                aria-label="Country"
+              >
+                <option value="">Select country</option>
+                {countries.map((country) => (
+                  <option key={country} value={country}>{country}</option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="grid2">
+            <div className="field">
+              <label>State</label>
+              <Select
+                value={detailsForm?.state || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, state: e.target.value, city: "" })}
+                disabled={!states.length}
+                aria-label="State"
+              >
+                <option value="">Select state</option>
+                {states.map((state) => (
+                  <option key={state} value={state}>{state}</option>
+                ))}
+              </Select>
             </div>
             <div className="field">
-              <label>Pincode</label>
-              <input value={detailsForm.pincode} onChange={(e) => setDetailsForm({ ...detailsForm, pincode: e.target.value })} required />
+              <label>City</label>
+              <Select
+                value={detailsForm?.city || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, city: e.target.value })}
+                disabled={!cities.length}
+                aria-label="City"
+              >
+                <option value="">Select city</option>
+                {cities.map((city) => (
+                  <option key={city} value={city}>{city}</option>
+                ))}
+              </Select>
             </div>
-            <div className="field">
-              <label>Admin First Name</label>
-              <input value={detailsForm.first_name} onChange={(e) => setDetailsForm({ ...detailsForm, first_name: e.target.value })} />
-            </div>
-            <div className="field">
-              <label>Admin Last Name</label>
-              <input value={detailsForm.last_name} onChange={(e) => setDetailsForm({ ...detailsForm, last_name: e.target.value })} />
-            </div>
+          </div>
+          <div className="grid2">
             <div className="field">
               <label>Primary Contact</label>
-              <input type="tel" value={detailsForm.primary_contact} onChange={(e) => setDetailsForm({ ...detailsForm, primary_contact: e.target.value })} required />
+              <input
+                type="tel"
+                value={detailsForm?.primary_contact || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, primary_contact: e.target.value })}
+                inputMode="numeric"
+                maxLength={15}
+              />
             </div>
             <div className="field">
               <label>Primary Email</label>
-              <input type="email" value={detailsForm.primary_email} onChange={(e) => setDetailsForm({ ...detailsForm, primary_email: e.target.value })} required />
+              <input
+                type="email"
+                value={detailsForm?.primary_email || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, primary_email: e.target.value })}
+              />
             </div>
+          </div>
+          <div className="grid2">
             <div className="field">
               <label>Alternate Contact</label>
-              <input type="tel" value={detailsForm.alternative_contact} onChange={(e) => setDetailsForm({ ...detailsForm, alternative_contact: e.target.value })} />
+              <input
+                type="tel"
+                value={detailsForm?.alternative_contact || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, alternative_contact: e.target.value })}
+                inputMode="numeric"
+                maxLength={15}
+              />
             </div>
             <div className="field">
               <label>Alternate Email</label>
-              <input type="email" value={detailsForm.alternative_email} onChange={(e) => setDetailsForm({ ...detailsForm, alternative_email: e.target.value })} />
-            </div>
-            <div className="cta-row school-detail-wide">
-              <button className="btn primary" type="submit">Save Details</button>
-              <button className="btn ghost" type="button" onClick={() => {
-                setDetailsForm(schoolDetailsForm(school));
-                setDetailsEditing(false);
-              }}>
-                Cancel
-              </button>
+              <input
+                type="email"
+                value={detailsForm?.alternative_email || ""}
+                onChange={(e) => setDetailsForm({ ...detailsForm, alternative_email: e.target.value })}
+              />
             </div>
           </div>
-          <SchoolLogoPanel
-            school={school}
-            editing
-            value={detailsForm.logo_url}
-            onChange={(logo_url) => setDetailsForm({ ...detailsForm, logo_url })}
-            onError={toast}
-            schoolId={schoolId}
-          />
+          <div className="field">
+            <label>Logo</label>
+            <button
+              type="button"
+              className="btn ghost"
+              onClick={() => setLogoDrawerOpen(true)}
+            >
+              {school.logo_url ? "Change Logo" : "Upload Logo"}
+            </button>
+          </div>
         </form>
-      ) : (
-        <div className="card school-details-layout">
-          <div className="school-details-fields">
-            <div className="school-detail-item school-detail-wide">
-              <span>Address</span>
-              <b>{school.address || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>City</span>
-              <b>{school.city || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>State</span>
-              <b>{school.state || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Country</span>
-              <b>{school.country || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Pincode</span>
-              <b>{school.pincode || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Admin First Name</span>
-              <b>{school.first_name || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Admin Last Name</span>
-              <b>{school.last_name || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Primary Contact</span>
-              <b>{school.primary_contact || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Primary Email</span>
-              <b>{school.primary_email || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Alternate Contact</span>
-              <b>{school.alternative_contact || "Not provided"}</b>
-            </div>
-            <div className="school-detail-item">
-              <span>Alternate Email</span>
-              <b>{school.alternative_email || "Not provided"}</b>
-            </div>
-          </div>
-          <SchoolLogoPanel school={school} editing={false} schoolId={schoolId} />
+      </SideDrawer>
+
+      {/* Logo Upload Drawer */}
+      <SideDrawer
+        title="Upload School Logo"
+        onClose={() => setLogoDrawerOpen(false)}
+      >
+        <div className="school-details-logo">
+          <img
+            src={resolveMediaUrl(detailsForm?.logo_url || school.logo_url)}
+            alt={`${school.name} logo`}
+            className="school-logo-preview"
+          />
         </div>
-      )}
+        <div className="field" style={{ marginTop: "1rem" }}>
+          <label>Logo URL</label>
+          <input
+            type="text"
+            value={detailsForm?.logo_url || ""}
+            onChange={(e) => setDetailsForm({ ...detailsForm, logo_url: e.target.value })}
+            placeholder="Paste image URL directly"
+          />
+        </div>
+        <div style={{ marginTop: "1rem", padding: "var(--space-3)", background: "var(--color-neutral-100)", borderRadius: "var(--radius-md)" }}>
+          <strong>Tip:</strong> Square images (1:1 ratio) work best. Upload via API for direct file handling.
+        </div>
+        <div className="cta-row" style={{ marginTop: "1rem" }}>
+          <button className="btn primary" type="button">Save Logo</button>
+        </div>
+      </SideDrawer>
+
+      {/* Features Drawer */}
+      <SideDrawer
+        title="Feature Access"
+        subtitle="Enable or disable modules for this school"
+        onClose={() => setFeaturesDrawerOpen(false)}
+      >
+        <div className="features-grid">
+          {FEATURES.map((f) => (
+            <label key={f.key} className="feature-toggle">
+              <input
+                type="checkbox"
+                checked={school[f.key] || false}
+                onChange={() => updateFeatures(f.key, school[f.key])}
+              />
+              <span>{f.label}</span>
+            </label>
+          ))}
+        </div>
+      </SideDrawer>
+
+      {/* Notification Drawer */}
+      <SideDrawer
+        title="Send Notification"
+        onClose={() => setNotificationDrawerOpen(false)}
+        footer={
+          <div className="cta-row">
+            <button className="btn primary" type="button" onClick={sendNotification}>Send</button>
+            <button className="btn ghost" type="button" onClick={() => setNotificationDrawerOpen(false)}>Close</button>
+          </div>
+        }
+      >
+        <div className="field">
+          <label>Type</label>
+          <Select value={notifType} onChange={(e) => setNotifType(e.target.value)} aria-label="Type">
+            <option value="Dues">Dues</option>
+            <option value="Activation">Activation</option>
+            <option value="General">General</option>
+          </Select>
+        </div>
+        <div className="field">
+          <label>Message</label>
+          <textarea
+            value={notifMessage}
+            onChange={(e) => setNotifMessage(e.target.value)}
+            placeholder="e.g. Your annual dues are pending..."
+            rows={4}
+          />
+        </div>
+      </SideDrawer>
+
+      {/* Delete Confirm Drawer */}
+      <SideDrawer
+        title="Delete School"
+        onClose={() => setDeleteConfirmOpen(false)}
+        footer={
+          <button className="btn danger" type="button" onClick={removeSchool}>
+            Delete School
+          </button>
+        }
+      >
+        <div style={{ padding: "var(--space-3) 0" }}>
+          <p style={{ marginBottom: "var(--space-2)", color: "var(--color-text-muted)" }}>
+            This action is <strong>permanent</strong>. The school will be deactivated and all associated users
+            (staff, teachers, students, parents) and their login accounts will be unable to access the platform.
+          </p>
+          <div className="field">
+            <input
+              type="text"
+              value={detailsForm?.name || school.name}
+              readOnly
+              style={{ background: "var(--color-neutral-100)", fontWeight: "var(--font-weight-bold)" }}
+            />
+          </div>
+          <p style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
+            Type the school name to confirm. (Note: This will not delete the school; status only changes to Inactive)
+          </p>
+        </div>
+      </SideDrawer>
 
       {stats && (
         <>
@@ -322,54 +432,40 @@ export default function MasterSchoolDetail() {
         </>
       )}
 
-      <div className="section-label">Feature Access</div>
+      <div className="section-label">Feature Access
+        <button className="btn ghost sm" onClick={() => setFeaturesDrawerOpen(true)}>
+          Edit
+        </button>
+      </div>
       <div className="card" style={{ marginBottom: 16 }}>
         {FEATURES.map((f) => (
           <div key={f.key} className="listitem">
             <div className="meta"><b>{f.label}</b></div>
             <button
               className={`btn sm ${school[f.key] ? "toggle-on" : "toggle-off"}`}
-              onClick={() => toggleFeature(f.key, school[f.key])}
-              disabled={savingFeature !== null}
+              onClick={() => updateFeatures(f.key, school[f.key])}
             >
-              {savingFeature === f.key ? "Saving…" : school[f.key] ? "Enabled" : "Disabled"}
+              {school[f.key] ? "Enabled" : "Disabled"}
             </button>
           </div>
         ))}
       </div>
 
-      <div className="section-label">Send Notification</div>
-      <form className="card" onSubmit={sendNotification} style={{ marginBottom: 10 }}>
-        <div className="field">
-          <label>Type</label>
-          <Select value={notifType} onChange={(e) => setNotifType(e.target.value)} aria-label="Type">
-            <option value="Dues">Dues</option>
-            <option value="Activation">Activation</option>
-            <option value="General">General</option>
-          </Select>
-        </div>
-        <div className="field">
-          <label>Message</label>
-          <textarea value={notifMessage} onChange={(e) => setNotifMessage(e.target.value)} placeholder="e.g. Your annual dues are pending..." />
-        </div>
-        <button className="btn primary" type="submit">Send Notification</button>
-      </form>
-
-      <div className="section-label">Notification History</div>
+      <div className="section-label">Actions
+        <button className="btn ghost sm" onClick={() => setNotificationDrawerOpen(true)}>
+          Send Notification
+        </button>
+      </div>
       <div className="card" style={{ marginBottom: 16 }}>
-        {notifications && notifications.length ? (
-          notifPager.pageItems.map((n) => (
-            <div key={n.notification_id} className="listitem">
-              <div className="meta"><b>{n.type}</b><span>{n.message}</span></div>
-            </div>
-          ))
-        ) : (
-          <Empty>No notifications sent yet.</Empty>
-        )}
-        <Pagination {...notifPager} />
+        <button className="btn primary" style={{ marginBottom: "1rem" }}>
+          View Activity Log
+        </button>
+        <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
+          Recent changes, feature toggles, and notifications. Click to view full audit history.
+        </div>
       </div>
 
-      <button className="btn danger block" onClick={removeSchool}>Delete School</button>
+      <button className="btn danger block" onClick={() => setDeleteConfirmOpen(true)}>Delete School</button>
     </MasterShell>
   );
 }

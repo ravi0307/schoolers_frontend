@@ -893,7 +893,6 @@ test("pagination caps every list at 25 records per page", () => {
     "src/pages/admin/AdminNotifications.jsx",
     "src/components/gallery/GalleryView.jsx",
     "src/pages/master/MasterSchools.jsx",
-    "src/pages/master/MasterSchoolDetail.jsx",
     "src/pages/teacher/TeacherAttendance.jsx",
     "src/pages/teacher/TeacherMarks.jsx",
     "src/pages/teacher/TeacherBroadcasts.jsx",
