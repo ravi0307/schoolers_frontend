@@ -1,65 +1,95 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import MasterShell from "../../components/layout/MasterShell";
+import { Check, CloudUpload, School } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
 import * as schoolsApi from "../../api/schools";
+import { uploadImage } from "../../api/uploads";
 import { apiErrorMessage } from "../../api/client";
 import { LOCATION_DATA, countries } from "../../data/locations";
 import { isValidPhone, isValidEmail } from "../../utils/validation";
-import PageHeader from "../../components/ui/PageHeader";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
-import Stepper from "../../components/ui/Stepper";
 import { FEATURES } from "../../features/registry";
+import styles from "./SchoolManagement.module.css";
 
 const STEPS = [
-  { key: "basics", title: "Basics", subtitle: "School identity & admin" },
-  { key: "address", title: "Address", subtitle: "Location & contact" },
-  { key: "features", title: "Features", subtitle: "Enable modules for this school" },
+  { title: "Basic Details", description: "School identity and logo" },
+  { title: "Address", description: "Location and address" },
+  { title: "Administrator", description: "Primary school contact" },
+  { title: "Feature Access", description: "Enabled school modules" },
+  { title: "Review & Create", description: "Confirm the information" },
 ];
 
-export default function MasterSchoolOnboard() {
+const INITIAL_FORM = {
+  name: "",
+  code: "",
+  school_type: "",
+  category: "",
+  established_year: "",
+  status: "Active",
+  address: "",
+  city: "",
+  state: "",
+  country: "India",
+  pincode: "",
+  first_name: "",
+  last_name: "",
+  primary_contact: "",
+  primary_email: "",
+  alternative_contact: "",
+  alternative_email: "",
+  route_enabled: false,
+  website_enabled: false,
+  library_enabled: false,
+  fees_enabled: false,
+  salary_enabled: false,
+  examinations_enabled: false,
+};
+
+function isValidYear(value) {
+  if (!value) return true;
+  const year = Number(value);
+  return Number.isInteger(year) && year >= 1800 && year <= 2100;
+}
+
+export default function MasterSchoolOnboard({ onClose, onCreated }) {
   const navigate = useNavigate();
   const toast = useToast();
   const [step, setStep] = useState(0);
-  const [locationData] = useState(LOCATION_DATA);
-  const [form, setForm] = useState({
-    // Basics
-    name: "",
-    code: "",
-    school_type: "",
-    category: "",
-    established_year: "",
-    first_name: "",
-    last_name: "",
-    // Address
-    address: "",
-    pincode: "",
-    country: "India",
-    state: "",
-    city: "",
-    primary_contact: "",
-    primary_email: "",
-    alternative_contact: "",
-    alternative_email: "",
-    // Features
-    route_enabled: false,
-    website_enabled: false,
-    library_enabled: false,
-    fees_enabled: false,
-    salary_enabled: false,
-    examinations_enabled: false,
-  });
+  const [furthestStep, setFurthestStep] = useState(0);
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [logoFile, setLogoFile] = useState(null);
+  const [logoPreview, setLogoPreview] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locationError, setLocationError] = useState("");
+  const formRef = useRef(null);
 
-  const states = locationData?.[form.country] ? Object.keys(locationData[form.country]) : [];
-  const cities = locationData?.[form.country]?.[form.state] || [];
+  const states = form.country ? Object.keys(LOCATION_DATA[form.country] || {}) : [];
+  const cities = form.country && form.state
+    ? LOCATION_DATA[form.country]?.[form.state] || []
+    : [];
+
+  useEffect(() => {
+    if (!logoFile) {
+      setLogoPreview("");
+      return undefined;
+    }
+    const preview = URL.createObjectURL(logoFile);
+    setLogoPreview(preview);
+    return () => URL.revokeObjectURL(preview);
+  }, [logoFile]);
+
+  function updateField(field, value) {
+    setForm((current) => ({ ...current, [field]: value }));
+  }
 
   function updateLocation(field, value) {
     if (field === "country") {
-      setForm({ ...form, country: value, state: "", city: "" });
+      setForm((current) => ({ ...current, country: value, state: "", city: "" }));
     } else if (field === "state") {
-      setForm({ ...form, state: value, city: "" });
+      setForm((current) => ({ ...current, state: value, city: "" }));
+    } else {
+      setForm((current) => ({ ...current, city: value }));
     }
     setLocationError("");
   }
@@ -67,64 +97,123 @@ export default function MasterSchoolOnboard() {
   function validateStep(stepToValidate = step) {
     if (stepToValidate === 0) {
       if (!form.name.trim()) return "Enter a school name";
-      if (!form.first_name.trim()) return "Enter admin first name";
-      if (!form.last_name.trim()) return "Enter admin last name";
-      if (!validateYear(form.established_year)) {
+      if (!/^[A-Za-z0-9_-]{2,20}$/.test(form.code.trim())) {
+        return "School code must be 2–20 letters, numbers, hyphens, or underscores";
+      }
+      if (!form.school_type.trim()) return "Enter a school type";
+      if (!form.category.trim()) return "Enter a school category";
+      if (!isValidYear(form.established_year)) {
         return "Established year must be an integer between 1800 and 2100";
       }
     }
     if (stepToValidate === 1) {
-      if (!form.address.trim()) return "Enter address";
-      if (!form.pincode.trim()) return "Enter pincode";
-      if (!form.primary_contact.trim()) return "Enter a primary contact number";
-      if (!isValidPhone(form.primary_contact)) return "Enter a valid primary contact number";
-      if (!form.primary_email.trim()) return "Enter a primary email address";
-      if (!isValidEmail(form.primary_email)) return "Enter a valid primary email address";
-      if (form.alternative_contact && !isValidPhone(form.alternative_contact)) return "Enter a valid alternate contact number";
-      if (form.alternative_email && !isValidEmail(form.alternative_email)) return "Enter a valid alternate email address";
-      if (!states.length || !states.includes(form.state)) {
-        setLocationError("Select a country with states first");
+      if (!form.address.trim()) return "Enter the school address";
+      if (!form.pincode.trim()) return "Enter a pincode";
+      if (!form.country) return "Select a country";
+      if (!states.includes(form.state)) {
+        setLocationError("Select a country and state from the available locations.");
         return "Select a valid state";
       }
-      if (!cities.length || !cities.includes(form.city)) {
-        setLocationError("Select a state with cities first");
+      if (!cities.includes(form.city)) {
+        setLocationError("Select a state and city from the available locations.");
         return "Select a valid city";
+      }
+    }
+    if (stepToValidate === 2) {
+      if (!form.first_name.trim()) return "Enter the administrator's first name";
+      if (!form.last_name.trim()) return "Enter the administrator's last name";
+      if (!form.primary_contact.trim() || !isValidPhone(form.primary_contact)) {
+        return "Enter a valid primary contact number";
+      }
+      if (!form.primary_email.trim() || !isValidEmail(form.primary_email)) {
+        return "Enter a valid primary email address";
+      }
+      if (form.alternative_contact && !isValidPhone(form.alternative_contact)) {
+        return "Enter a valid alternate contact number";
+      }
+      if (form.alternative_email && !isValidEmail(form.alternative_email)) {
+        return "Enter a valid alternate email address";
       }
     }
     return null;
   }
 
-  function validateYear(yearStr) {
-    if (!yearStr) return true; // Year is optional
-    const year = Number(yearStr);
-    return Number.isInteger(year) && year >= 1800 && year <= 2100;
-  }
-
-  async function submit() {
-    const validationError = validateStep(0) || validateStep(1);
+  function next() {
+    const validationError = validateStep();
     if (validationError) {
       toast(validationError);
       return;
     }
+    const nextStep = Math.min(step + 1, STEPS.length - 1);
+    setStep(nextStep);
+    setFurthestStep((furthest) => Math.max(furthest, nextStep));
+  }
+
+  function previous() {
+    setStep((current) => Math.max(current - 1, 0));
+  }
+
+  function closeDrawer() {
+    if (submitting) return;
+    const hasInput = Object.entries(form).some(([key, value]) => {
+      if (key === "country" || key === "status" || key.endsWith("_enabled")) return false;
+      return Boolean(value);
+    });
+    if (hasInput || logoFile) {
+      if (!window.confirm("Discard this school onboarding and its unsaved changes?")) return;
+    }
+    onClose?.();
+  }
+
+  function handleLogoChange(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowedTypes = ["image/jpeg", "image/png"];
+    if (!allowedTypes.includes(file.type)) {
+      toast("Choose a PNG or JPG logo.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast("School logo must be 2 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+    setLogoFile(file);
+    event.target.value = "";
+  }
+
+  async function submit(event) {
+    event?.preventDefault();
+    for (let index = 0; index < 3; index += 1) {
+      const validationError = validateStep(index);
+      if (validationError) {
+        setStep(index);
+        toast(validationError);
+        return;
+      }
+    }
+
     setSubmitting(true);
     try {
       const payload = {
         name: form.name.trim(),
-        code: form.code.trim().toUpperCase() || undefined,
-        school_type: form.school_type.trim() || undefined,
-        category: form.category.trim() || undefined,
-        established_year: form.established_year ? parseInt(form.established_year, 10) : undefined,
+        code: form.code.trim().toUpperCase(),
+        school_type: form.school_type.trim(),
+        category: form.category.trim(),
+        established_year: form.established_year ? Number(form.established_year) : undefined,
+        status: form.status,
         address: form.address.trim(),
-        pincode: form.pincode.trim(),
         city: form.city.trim(),
         state: form.state.trim(),
         country: form.country.trim(),
+        pincode: form.pincode.trim(),
+        first_name: form.first_name.trim(),
+        last_name: form.last_name.trim(),
         primary_contact: form.primary_contact.trim(),
         primary_email: form.primary_email.trim(),
         alternative_contact: form.alternative_contact.trim() || undefined,
         alternative_email: form.alternative_email.trim() || undefined,
-        first_name: form.first_name.trim(),
-        last_name: form.last_name.trim(),
         route_enabled: form.route_enabled,
         website_enabled: form.website_enabled,
         library_enabled: form.library_enabled,
@@ -133,10 +222,18 @@ export default function MasterSchoolOnboard() {
         examinations_enabled: form.examinations_enabled,
       };
       const school = await schoolsApi.createSchool(payload);
-      const login = school.admin_username && school.admin_password
-        ? ` — login ${school.admin_username} / ${school.admin_password}`
-        : "";
-      toast(`School created${login}`);
+      if (logoFile) {
+        try {
+          await uploadImage(logoFile, school.school_id);
+        } catch (uploadError) {
+          onCreated?.();
+          toast(`School created, but its logo could not be uploaded: ${apiErrorMessage(uploadError)}`);
+          navigate(`/master/schools/${school.school_id}`);
+          return;
+        }
+      }
+      onCreated?.();
+      toast("School created successfully");
       navigate(`/master/schools/${school.school_id}`);
     } catch (err) {
       toast(apiErrorMessage(err));
@@ -145,284 +242,368 @@ export default function MasterSchoolOnboard() {
     }
   }
 
-  function next() {
-    const err = validateStep();
-    if (err) {
-      toast(err);
-      return;
-    }
-    setStep((s) => s + 1);
-  }
-
-  function prev() {
-    setStep((s) => s - 1);
-  }
+  const featureNames = FEATURES
+    .filter((feature) => form[feature.key])
+    .map((feature) => feature.label);
 
   return (
-    <MasterShell>
-      <PageHeader title="Add School" subtitle="Onboard a new school in three steps" />
-      <div className="card" style={{ maxWidth: "52rem" }}>
-        <Stepper steps={STEPS} current={step} />
-        <form onSubmit={(e) => {
-          e.preventDefault();
-          if (step < STEPS.length - 1) {
-            next();
-          } else {
-            submit();
-          }
-        }}>
-          <div className="step-content" style={{ marginTop: "1.5rem" }}>
+    <SideDrawer
+      title="Add New School"
+      subtitle="Onboard a new school to the platform."
+      icon={<School size={21} aria-hidden="true" />}
+      panelClassName={styles.schoolDrawer}
+      onClose={closeDrawer}
+      footer={
+        <div className={styles.drawerFooter}>
+          {step > 0 && (
+            <button className="btn ghost" type="button" onClick={previous} disabled={submitting}>
+              ← Back
+            </button>
+          )}
+          <button className="btn ghost" type="button" onClick={closeDrawer} disabled={submitting}>
+            Cancel
+          </button>
+          {step < STEPS.length - 1 ? (
+            <button className="btn primary" type="button" onClick={next} disabled={submitting}>
+              Next: {STEPS[step + 1].title} →
+            </button>
+          ) : (
+            <button
+              className="btn primary"
+              type="button"
+              onClick={() => formRef.current?.requestSubmit()}
+              disabled={submitting}
+            >
+              {submitting ? "Creating…" : <><Check size={16} aria-hidden="true" /> Create School</>}
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className={styles.onboardLayout}>
+        <nav className={styles.stepNavigation} aria-label="School onboarding steps">
+          <ol>
+            {STEPS.map((item, index) => (
+              <li key={item.title}>
+                <button
+                  type="button"
+                  className={[
+                    styles.stepButton,
+                    step === index ? styles.stepButtonActive : "",
+                    step > index ? styles.stepButtonComplete : "",
+                  ].filter(Boolean).join(" ")}
+                  disabled={index > furthestStep || submitting}
+                  aria-current={step === index ? "step" : undefined}
+                  onClick={() => setStep(index)}
+                >
+                  <span className={styles.stepNumber}>
+                    {step > index ? <Check size={13} aria-hidden="true" /> : index + 1}
+                  </span>
+                  <span>{item.title}</span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </nav>
+
+        <main className={styles.onboardMain}>
+          <form id="school-onboard-form" ref={formRef} onSubmit={submit}>
+            <div className={styles.stepHeading}>
+              <h3>{step === 0 ? "Basic School Information" : STEPS[step].title}</h3>
+              <p>{step === 0 ? "Enter the key details of the school." : STEPS[step].description}</p>
+            </div>
+
             {step === 0 && (
-              <div className="step-panel">
+              <div className={styles.formGrid}>
                 <div className="field">
                   <label htmlFor="school-name">School Name <span className="required">*</span></label>
                   <input
                     id="school-name"
                     value={form.name}
-                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                    onChange={(event) => updateField("name", event.target.value)}
                     required
-                    placeholder="e.g. Sunrise International School"
+                    maxLength={150}
+                    autoComplete="organization"
+                    placeholder="Enter school name"
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="school-code">Short Code</label>
+                  <label htmlFor="school-code">School Code <span className="required">*</span></label>
                   <input
                     id="school-code"
                     value={form.code}
-                    onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                    onChange={(event) => updateField("code", event.target.value.toUpperCase())}
+                    required
+                    minLength={2}
                     maxLength={20}
-                    placeholder="e.g. SUNRISE01 (optional, unique when set)"
-                    style={{ textTransform: "uppercase" }}
+                    pattern="[A-Za-z0-9_-]{2,20}"
+                    autoComplete="off"
+                    placeholder="e.g. BHAA01"
                   />
                 </div>
-                <div className="grid2">
-                  <div className="field">
-                    <label htmlFor="school-type">School Type</label>
-                    <input
-                      id="school-type"
-                      value={form.school_type}
-                      onChange={(e) => setForm({ ...form, school_type: e.target.value })}
-                      maxLength={40}
-                      placeholder="e.g. CBSE, ICSE, State Board (optional)"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="school-category">Category</label>
-                    <input
-                      id="school-category"
-                      value={form.category}
-                      onChange={(e) => setForm({ ...form, category: e.target.value })}
-                      maxLength={40}
-                      placeholder="e.g. K-12, Preschool, College (optional)"
-                    />
-                  </div>
+                <div className="field">
+                  <label htmlFor="school-type">School Type <span className="required">*</span></label>
+                  <input
+                    id="school-type"
+                    value={form.school_type}
+                    onChange={(event) => updateField("school_type", event.target.value)}
+                    required
+                    maxLength={40}
+                    placeholder="e.g. Co-educational"
+                  />
                 </div>
                 <div className="field">
-                  <label htmlFor="established-year">Established Year</label>
+                  <label htmlFor="school-category">School Category <span className="required">*</span></label>
+                  <input
+                    id="school-category"
+                    value={form.category}
+                    onChange={(event) => updateField("category", event.target.value)}
+                    required
+                    maxLength={40}
+                    placeholder="e.g. Private"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="established-year">Establishment Year</label>
                   <input
                     id="established-year"
                     type="number"
-                    value={form.established_year}
-                    onChange={(e) => setForm({ ...form, established_year: e.target.value })}
                     min={1800}
                     max={2100}
-                    placeholder="e.g. 2005 (optional)"
+                    value={form.established_year}
+                    onChange={(event) => updateField("established_year", event.target.value)}
+                    placeholder="e.g. 2010"
                   />
                 </div>
-                <div className="grid2">
-                  <div className="field">
-                    <label htmlFor="admin-first-name">Admin First Name <span className="required">*</span></label>
-                    <input
-                      id="admin-first-name"
-                      value={form.first_name}
-                      onChange={(e) => setForm({ ...form, first_name: e.target.value })}
-                      required
-                      placeholder="e.g. Ravi"
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="admin-last-name">Admin Last Name <span className="required">*</span></label>
-                    <input
-                      id="admin-last-name"
-                      value={form.last_name}
-                      onChange={(e) => setForm({ ...form, last_name: e.target.value })}
-                      required
-                      placeholder="e.g. Kumar"
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-            {step === 1 && (
-              <div className="step-panel">
                 <div className="field">
-                  <label htmlFor="address">Address <span className="required">*</span></label>
-                  <textarea
-                    id="address"
-                    value={form.address}
-                    onChange={(e) => setForm({ ...form, address: e.target.value })}
+                  <label htmlFor="school-status">School Status <span className="required">*</span></label>
+                  <Select
+                    id="school-status"
+                    value={form.status}
+                    onChange={(event) => updateField("status", event.target.value)}
                     required
-                    rows={3}
-                    placeholder="Full street address"
+                  >
+                    <option value="Active">Active</option>
+                    <option value="Inactive">Inactive</option>
+                  </Select>
+                </div>
+                <div className={`field ${styles.fullRow}`}>
+                  <label htmlFor="school-logo">School Logo</label>
+                  {logoFile ? (
+                    <div className={styles.filePreview}>
+                      <img src={logoPreview} alt="Selected school logo preview" />
+                      <span>{logoFile.name} ({Math.ceil(logoFile.size / 1024)} KB)</span>
+                      <button
+                        className="btn ghost sm"
+                        type="button"
+                        onClick={() => setLogoFile(null)}
+                        disabled={submitting}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <label className={styles.fileUpload} htmlFor="school-logo">
+                      <CloudUpload size={23} aria-hidden="true" />
+                      <strong>Upload Logo</strong>
+                      <span>PNG or JPG up to 2 MB</span>
+                    </label>
+                  )}
+                  <input
+                    id="school-logo"
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={handleLogoChange}
+                    hidden
                   />
                 </div>
-                <div className="grid2">
-                  <div className="field">
-                    <label htmlFor="pincode">Pincode <span className="required">*</span></label>
-                    <input
-                      id="pincode"
-                      value={form.pincode}
-                      onChange={(e) => setForm({ ...form, pincode: e.target.value })}
-                      required
-                      inputMode="numeric"
-                      maxLength={12}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="country">Country <span className="required">*</span></label>
-                    <Select
-                      id="country"
-                      value={form.country}
-                      onChange={(e) => updateLocation("country", e.target.value)}
-                      required
-                      aria-label="Country"
-                    >
-                      <option value="">Select country</option>
-                      {countries.map((country) => (
-                        <option key={country} value={country}>{country}</option>
-                      ))}
-                    </Select>
-                  </div>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div className={styles.formGrid}>
+                <div className={`field ${styles.fullRow}`}>
+                  <label htmlFor="school-address">Address <span className="required">*</span></label>
+                  <input
+                    id="school-address"
+                    value={form.address}
+                    onChange={(event) => updateField("address", event.target.value)}
+                    required
+                    maxLength={255}
+                    autoComplete="street-address"
+                  />
                 </div>
-                {locationError && <p className="error-hint">{locationError}</p>}
-                <div className="grid2">
-                  <div className="field">
-                    <label htmlFor="state">State <span className="required">*</span></label>
-                    <Select
-                      id="state"
-                      value={form.state}
-                      onChange={(e) => updateLocation("state", e.target.value)}
-                      disabled={!states.length}
-                      required
-                      aria-label="State"
-                    >
-                      <option value="">Select state</option>
-                      {states.map((state) => (
-                        <option key={state} value={state}>{state}</option>
-                      ))}
-                    </Select>
-                  </div>
-                  <div className="field">
-                    <label htmlFor="city">City <span className="required">*</span></label>
-                    <Select
-                      id="city"
-                      value={form.city}
-                      onChange={(e) => {
-                        setForm({ ...form, city: e.target.value });
-                        setLocationError("");
-                      }}
-                      disabled={!cities.length}
-                      required
-                      aria-label="City"
-                    >
-                      <option value="">Select city</option>
-                      {cities.map((city) => (
-                        <option key={city} value={city}>{city}</option>
-                      ))}
-                    </Select>
-                  </div>
+                <div className="field">
+                  <label htmlFor="school-city">City <span className="required">*</span></label>
+                  <Select
+                    id="school-city"
+                    value={form.city}
+                    onChange={(event) => updateLocation("city", event.target.value)}
+                    required
+                    disabled={!cities.length}
+                  >
+                    <option value="">Select city</option>
+                    {cities.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </Select>
                 </div>
-                <div className="grid2">
-                  <div className="field">
-                    <label htmlFor="primary-contact">Primary Contact <span className="required">*</span></label>
-                    <input
-                      id="primary-contact"
-                      type="tel"
-                      value={form.primary_contact}
-                      onChange={(e) => setForm({ ...form, primary_contact: e.target.value })}
-                      required
-                      inputMode="numeric"
-                      maxLength={15}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="primary-email">Primary Email <span className="required">*</span></label>
-                    <input
-                      id="primary-email"
-                      type="email"
-                      value={form.primary_email}
-                      onChange={(e) => setForm({ ...form, primary_email: e.target.value })}
-                      required
-                    />
-                  </div>
+                <div className="field">
+                  <label htmlFor="school-state">State <span className="required">*</span></label>
+                  <Select
+                    id="school-state"
+                    value={form.state}
+                    onChange={(event) => updateLocation("state", event.target.value)}
+                    required
+                    disabled={!states.length}
+                  >
+                    <option value="">Select state</option>
+                    {states.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </Select>
                 </div>
-                <div className="grid2">
-                  <div className="field">
-                    <label htmlFor="alternate-contact">Alternate Contact</label>
-                    <input
-                      id="alternate-contact"
-                      type="tel"
-                      value={form.alternative_contact}
-                      onChange={(e) => setForm({ ...form, alternative_contact: e.target.value })}
-                      inputMode="numeric"
-                      maxLength={15}
-                    />
-                  </div>
-                  <div className="field">
-                    <label htmlFor="alternate-email">Alternate Email</label>
-                    <input
-                      id="alternate-email"
-                      type="email"
-                      value={form.alternative_email}
-                      onChange={(e) => setForm({ ...form, alternative_email: e.target.value })}
-                    />
-                  </div>
+                {locationError && <p className={`${styles.errorNote} ${styles.fullRow}`} role="alert">{locationError}</p>}
+                <div className="field">
+                  <label htmlFor="school-country">Country <span className="required">*</span></label>
+                  <Select
+                    id="school-country"
+                    value={form.country}
+                    onChange={(event) => updateLocation("country", event.target.value)}
+                    required
+                  >
+                    <option value="">Select country</option>
+                    {countries.map((option) => <option key={option} value={option}>{option}</option>)}
+                  </Select>
+                </div>
+                <div className="field">
+                  <label htmlFor="school-pincode">Pincode <span className="required">*</span></label>
+                  <input
+                    id="school-pincode"
+                    value={form.pincode}
+                    onChange={(event) => updateField("pincode", event.target.value)}
+                    required
+                    inputMode="numeric"
+                    maxLength={12}
+                    autoComplete="postal-code"
+                  />
                 </div>
               </div>
             )}
+
             {step === 2 && (
-              <div className="step-panel">
-                <p className="step-hint">
-                  Choose which modules this school can access. Features can be changed later
-                  from the school's details page.
-                </p>
-                <div className="features-grid">
-                  {FEATURES.map((f) => (
-                    <label key={f.key} className="feature-toggle">
-                      <input
-                        id={`feature-${f.key}`}
-                        type="checkbox"
-                        checked={form[f.key]}
-                        onChange={(e) => setForm({ ...form, [f.key]: e.target.checked })}
-                      />
-                      <span>{f.label}</span>
-                    </label>
-                  ))}
+              <div className={styles.formGrid}>
+                <div className="field">
+                  <label htmlFor="admin-first-name">Admin First Name <span className="required">*</span></label>
+                  <input
+                    id="admin-first-name"
+                    value={form.first_name}
+                    onChange={(event) => updateField("first_name", event.target.value)}
+                    required
+                    autoComplete="given-name"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="admin-last-name">Admin Last Name <span className="required">*</span></label>
+                  <input
+                    id="admin-last-name"
+                    value={form.last_name}
+                    onChange={(event) => updateField("last_name", event.target.value)}
+                    required
+                    autoComplete="family-name"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="primary-contact">Primary Contact <span className="required">*</span></label>
+                  <input
+                    id="primary-contact"
+                    type="tel"
+                    value={form.primary_contact}
+                    onChange={(event) => updateField("primary_contact", event.target.value)}
+                    required
+                    maxLength={15}
+                    autoComplete="tel"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="primary-email">Primary Email <span className="required">*</span></label>
+                  <input
+                    id="primary-email"
+                    type="email"
+                    value={form.primary_email}
+                    onChange={(event) => updateField("primary_email", event.target.value)}
+                    required
+                    autoComplete="email"
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="alternate-contact">Alternate Contact</label>
+                  <input
+                    id="alternate-contact"
+                    type="tel"
+                    value={form.alternative_contact}
+                    onChange={(event) => updateField("alternative_contact", event.target.value)}
+                    maxLength={15}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="alternate-email">Alternate Email</label>
+                  <input
+                    id="alternate-email"
+                    type="email"
+                    value={form.alternative_email}
+                    onChange={(event) => updateField("alternative_email", event.target.value)}
+                  />
                 </div>
               </div>
             )}
-          </div>
-          <div className="cta-row" style={{ marginTop: "1.5rem", borderTop: "var(--border-width-thin) solid var(--color-border)", paddingTop: "1rem" }}>
-            {step > 0 && (
-              <button className="btn ghost" type="button" onClick={prev} disabled={submitting}>
-                ← Back
-              </button>
+
+            {step === 3 && (
+              <div className={styles.featureList}>
+                {FEATURES.map((feature) => (
+                  <label className={styles.featureRow} key={feature.key}>
+                    <span className={styles.featureText}>
+                      <span className={styles.featureName}>{feature.label}</span>
+                      <span className={styles.featureDescription}>Enable {feature.label.toLowerCase()} for this school</span>
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={form[feature.key]}
+                      onChange={(event) => updateField(feature.key, event.target.checked)}
+                      aria-label={feature.label}
+                    />
+                  </label>
+                ))}
+              </div>
             )}
-            {step < STEPS.length - 1 ? (
-              <button className="btn primary" type="button" onClick={next} disabled={submitting}>
-                Next →
-              </button>
-            ) : (
-              <button className="btn primary" type="submit" disabled={submitting}>
-                {submitting ? "Creating…" : "Create School"}
-              </button>
+
+            {step === 4 && (
+              <div className={styles.reviewList}>
+                <section className={styles.reviewSection}>
+                  <h4>Basic School Information</h4>
+                  <p><strong>School:</strong> {form.name} ({form.code})</p>
+                  <p><strong>Type / Category:</strong> {form.school_type} / {form.category}</p>
+                  <p><strong>Establishment Year:</strong> {form.established_year || "Not provided"}</p>
+                  <p><strong>Status:</strong> {form.status}</p>
+                  <p><strong>Logo:</strong> {logoFile?.name || "Not provided"}</p>
+                </section>
+                <section className={styles.reviewSection}>
+                  <h4>School Address</h4>
+                  <p>{form.address}, {form.city}, {form.state}, {form.country} {form.pincode}</p>
+                </section>
+                <section className={styles.reviewSection}>
+                  <h4>Administrator</h4>
+                  <p>{form.first_name} {form.last_name}</p>
+                  <p>{form.primary_contact} · {form.primary_email}</p>
+                  {(form.alternative_contact || form.alternative_email) && (
+                    <p>{form.alternative_contact || "—"} · {form.alternative_email || "—"}</p>
+                  )}
+                </section>
+                <section className={styles.reviewSection}>
+                  <h4>Enabled Features</h4>
+                  <p>{featureNames.length ? featureNames.join(", ") : "No optional features selected"}</p>
+                </section>
+              </div>
             )}
-            <button className="btn ghost" type="button" onClick={() => navigate("/master/schools")} disabled={submitting}>
-              Cancel
-            </button>
-          </div>
-        </form>
+          </form>
+        </main>
       </div>
-    </MasterShell>
+    </SideDrawer>
   );
 }

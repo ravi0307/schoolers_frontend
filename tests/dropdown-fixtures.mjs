@@ -240,13 +240,39 @@ function responseFor(pathname, request) {
   if (pathname.endsWith("/accounts/fees/deposit/preview") && method === "POST") return depositPreview(request);
   if (/\/website\/\d+$/.test(pathname)) return builderState();
   if (pathname.endsWith("/schools")) {
-    return [{ school_id: 1, name: "Blue Horizon Academy", city: "Bengaluru", state: "Karnataka", status: "Active" }];
+    return [{
+      school_id: 1,
+      name: "Blue Horizon Academy",
+      code: "BHAA01",
+      city: "Bengaluru",
+      state: "Karnataka",
+      primary_contact: "+91 81050 96897",
+      status: "Active",
+      created_at: new Date().toISOString(),
+      logo_url: "",
+    }];
   }
-  if (/\/schools\/\d+\/stats$/.test(pathname)) return {};
+  if (/\/schools\/\d+\/stats$/.test(pathname)) {
+    return { teachers: 10, staff: 5, students: 53, parents: 1 };
+  }
+  if (/\/notifications\/school\/\d+$/.test(pathname)) {
+    return [{
+      notification_id: 1,
+      school_id: 1,
+      type: "General",
+      message: "Welcome to the Schoolers platform.",
+      status: "Sent",
+      sent_at: new Date().toISOString(),
+    }];
+  }
   if (/\/schools\/\d+$/.test(pathname)) {
     return {
       school_id: 1,
       name: "Blue Horizon Academy",
+      code: "BHAA01",
+      school_type: "Co-educational",
+      category: "Private",
+      established_year: 2010,
       address: "1 Academy Road",
       city: "Bengaluru",
       state: "Karnataka",
@@ -256,7 +282,14 @@ function responseFor(pathname, request) {
       last_name: "Admin",
       primary_contact: "9876543210",
       primary_email: "admin@example.test",
-      features: {},
+      alternative_contact: "9876500000",
+      alternative_email: "alt@example.test",
+      route_enabled: true,
+      website_enabled: true,
+      library_enabled: false,
+      fees_enabled: true,
+      salary_enabled: false,
+      examinations_enabled: true,
       status: "Active",
     };
   }

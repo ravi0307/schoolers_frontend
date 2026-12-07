@@ -328,10 +328,15 @@ test("master school location dropdowns keep dependent controls disabled until da
     try {
       await gotoRoute(session.page, baseURL, "/master/schools");
       await session.page.getByRole("button", { name: /Add School/ }).click();
+      await session.page.getByRole("textbox", { name: "School Name *" }).fill("Dropdown Test School");
+      await session.page.getByRole("textbox", { name: "School Code *" }).fill("DROPDOWN01");
+      await session.page.getByRole("textbox", { name: "School Type *" }).fill("Co-educational");
+      await session.page.getByRole("textbox", { name: "School Category *" }).fill("Private");
+      await session.page.getByRole("button", { name: /Next: Address/ }).click();
 
-      const country = session.page.getByRole("combobox", { name: "Country" });
-      const state = session.page.getByRole("combobox", { name: "State" });
-      const city = session.page.getByRole("combobox", { name: "City" });
+      const country = session.page.getByRole("combobox", { name: "Country *", exact: true });
+      const state = session.page.getByRole("combobox", { name: "State *", exact: true });
+      const city = session.page.getByRole("combobox", { name: "City *", exact: true });
       await expect(country).toBeVisible();
       await expect(state).toBeEnabled();
       await expect(city).toBeDisabled();

@@ -6,6 +6,7 @@ export default defineConfig({
     "portal-visual.spec.mjs",
     "login-browser.spec.mjs",
     "dropdown-browser.spec.mjs",
+    "school-management-browser.spec.mjs",
     "date-picker-browser.spec.mjs",
     "parent-leave-browser.spec.mjs",
     "parent-barter-browser.spec.mjs",
