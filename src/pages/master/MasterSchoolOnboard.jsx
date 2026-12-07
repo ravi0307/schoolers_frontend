@@ -6,7 +6,6 @@ import * as schoolsApi from "../../api/schools";
 import { apiErrorMessage } from "../../api/client";
 import { LOCATION_DATA, countries } from "../../data/locations";
 import { isValidPhone, isValidEmail } from "../../utils/validation";
-import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import Stepper from "../../components/ui/Stepper";
@@ -65,25 +64,29 @@ export default function MasterSchoolOnboard() {
     setLocationError("");
   }
 
-  function validateStep() {
-    if (step === 0) {
+  function validateStep(stepToValidate = step) {
+    if (stepToValidate === 0) {
       if (!form.name.trim()) return "Enter a school name";
       if (!form.first_name.trim()) return "Enter admin first name";
       if (!form.last_name.trim()) return "Enter admin last name";
+      if (!validateYear(form.established_year)) {
+        return "Established year must be an integer between 1800 and 2100";
+      }
     }
-    if (step === 1) {
+    if (stepToValidate === 1) {
       if (!form.address.trim()) return "Enter address";
       if (!form.pincode.trim()) return "Enter pincode";
+      if (!form.primary_contact.trim()) return "Enter a primary contact number";
       if (!isValidPhone(form.primary_contact)) return "Enter a valid primary contact number";
+      if (!form.primary_email.trim()) return "Enter a primary email address";
       if (!isValidEmail(form.primary_email)) return "Enter a valid primary email address";
       if (form.alternative_contact && !isValidPhone(form.alternative_contact)) return "Enter a valid alternate contact number";
       if (form.alternative_email && !isValidEmail(form.alternative_email)) return "Enter a valid alternate email address";
-      if (!form.city.trim()) return "Enter a valid city";
-      if (!states.length) {
+      if (!states.length || !states.includes(form.state)) {
         setLocationError("Select a country with states first");
         return "Select a valid state";
       }
-      if (!cities.length) {
+      if (!cities.length || !cities.includes(form.city)) {
         setLocationError("Select a state with cities first");
         return "Select a valid city";
       }
@@ -93,19 +96,14 @@ export default function MasterSchoolOnboard() {
 
   function validateYear(yearStr) {
     if (!yearStr) return true; // Year is optional
-    const year = parseInt(yearStr, 10);
-    return !isNaN(year) && year >= 1800 && year <= 2100;
+    const year = Number(yearStr);
+    return Number.isInteger(year) && year >= 1800 && year <= 2100;
   }
 
   async function submit() {
-    const err = validateStep();
-    if (err) {
-      toast(err);
-      return;
-    }
-    // Validate established year if provided
-    if (!validateYear(form.established_year)) {
-      toast("Established year must be between 1800 and 2100");
+    const validationError = validateStep(0) || validateStep(1);
+    if (validationError) {
+      toast(validationError);
       return;
     }
     setSubmitting(true);
@@ -153,13 +151,6 @@ export default function MasterSchoolOnboard() {
       toast(err);
       return;
     }
-    if (step === 1) {
-      // Validate established year on step 1 before advancing to features
-      if (!validateYear(form.established_year)) {
-        toast("Established year must be between 1800 and 2100");
-        return;
-      }
-    }
     setStep((s) => s + 1);
   }
 
@@ -172,7 +163,14 @@ export default function MasterSchoolOnboard() {
       <PageHeader title="Add School" subtitle="Onboard a new school in three steps" />
       <div className="card" style={{ maxWidth: "52rem" }}>
         <Stepper steps={STEPS} current={step} />
-        <form onSubmit={(e) => { e.preventDefault(); submit(); }}>
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (step < STEPS.length - 1) {
+            next();
+          } else {
+            submit();
+          }
+        }}>
           <div className="step-content" style={{ marginTop: "1.5rem" }}>
             {step === 0 && (
               <div className="step-panel">
@@ -319,7 +317,10 @@ export default function MasterSchoolOnboard() {
                     <Select
                       id="city"
                       value={form.city}
-                      onChange={(e) => setForm({ ...form, city: e.target.value })}
+                      onChange={(e) => {
+                        setForm({ ...form, city: e.target.value });
+                        setLocationError("");
+                      }}
                       disabled={!cities.length}
                       required
                       aria-label="City"

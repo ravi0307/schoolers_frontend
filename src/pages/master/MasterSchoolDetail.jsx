@@ -8,9 +8,29 @@ import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Pill, Kpi } from "../../components/ui/Primitives";
 import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
+import ImageUpload from "../../components/ui/ImageUpload";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import { FEATURES } from "../../features/registry";
 import { LOCATION_DATA, countries } from "../../data/locations";
+
+function getSchoolDetailsForm(school) {
+  return {
+    name: school?.name || "",
+    code: school?.code || "",
+    school_type: school?.school_type || "",
+    category: school?.category || "",
+    established_year: school?.established_year || "",
+    address: school?.address || "",
+    city: school?.city || "",
+    state: school?.state || "",
+    country: school?.country || "",
+    pincode: school?.pincode || "",
+    primary_contact: school?.primary_contact || "",
+    primary_email: school?.primary_email || "",
+    alternative_contact: school?.alternative_contact || "",
+    alternative_email: school?.alternative_email || "",
+  };
+}
 
 export default function MasterSchoolDetail() {
   const { schoolId } = useParams();
@@ -19,36 +39,16 @@ export default function MasterSchoolDetail() {
 
   const { data: school, loading, error, refetch } = useApi(() => schoolsApi.getSchool(schoolId), [schoolId]);
   const { data: stats } = useApi(() => schoolsApi.getStats(schoolId));
-  const { data: auditHistory } = useApi(() => schoolsApi.getAudit(schoolId), [schoolId]);
+  const {
+    data: auditHistory,
+    loading: auditLoading,
+    error: auditError,
+  } = useApi(() => schoolsApi.getAudit(schoolId), [schoolId]);
 
-  // Drawer states - only one drawer active at a time
   const [activeDrawer, setActiveDrawer] = useState(null);
-  const [detailsDrawerOpen, setDetailsDrawerOpen] = useState(false);
-  const [featuresDrawerOpen, setFeaturesDrawerOpen] = useState(false);
-  const [notificationDrawerOpen, setNotificationDrawerOpen] = useState(false);
-  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-  const [logoDrawerOpen, setLogoDrawerOpen] = useState(false);
-  const [auditDrawerOpen, setAuditDrawerOpen] = useState(false);
-
-  // Form states - detailsForm is always initialized fresh, not persisted across drawer opens
-  const [detailsForm, setDetailsForm] = useState({
-    name: school.name || "",
-    code: school.code || "",
-    school_type: school.school_type || "",
-    category: school.category || "",
-    established_year: school.established_year || "",
-    address: school.address || "",
-    city: school.city || "",
-    state: school.state || "",
-    country: school.country || "",
-    pincode: school.pincode || "",
-    primary_contact: school.primary_contact || "",
-    primary_email: school.primary_email || "",
-    alternative_contact: school.alternative_contact || "",
-    alternative_email: school.alternative_email || "",
-  });
-  // Separate draft for logo editor (does not affect detailsForm until Save Logo is clicked)
-  const [logoDraftUrl, setLogoDraftUrl] = useState(school.logo_url || "");
+  const [detailsForm, setDetailsForm] = useState(() => getSchoolDetailsForm(school));
+  const [logoDraftUrl, setLogoDraftUrl] = useState(school?.logo_url || "");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
 
   const [savingFeature, setSavingFeature] = useState(false);
   const [notifType, setNotifType] = useState("Dues");
@@ -57,32 +57,16 @@ export default function MasterSchoolDetail() {
   // Re-initialize when school data changes (e.g., navigating back to already-edited school)
   useEffect(() => {
     if (school) {
-      setDetailsForm({
-        name: school.name || "",
-        code: school.code || "",
-        school_type: school.school_type || "",
-        category: school.category || "",
-        established_year: school.established_year || "",
-        address: school.address || "",
-        city: school.city || "",
-        state: school.state || "",
-        country: school.country || "",
-        pincode: school.pincode || "",
-        primary_contact: school.primary_contact || "",
-        primary_email: school.primary_email || "",
-        alternative_contact: school.alternative_contact || "",
-        alternative_email: school.alternative_email || "",
-      });
+      setDetailsForm(getSchoolDetailsForm(school));
       setLogoDraftUrl(school.logo_url || "");
     }
   }, [school]);
 
   const locationData = LOCATION_DATA;
   const states = detailsForm?.country ? Object.keys(locationData?.[detailsForm.country] || {}) : [];
-  const cities = detailsForm?.country && detailsForm?.state && locationData?.[detailsForm.country]?.[detailsForm.state]
+  const cities = detailsForm?.country && detailsForm?.state
     ? (locationData?.[detailsForm.country]?.[detailsForm.state] || [])
     : [];
-  // Keep non-catalog locations editable (state/city values not in the locationData catalog)
 
   async function saveDetails(e) {
     e.preventDefault();
@@ -92,7 +76,7 @@ export default function MasterSchoolDetail() {
         ? ` — login ${result.admin_username} / ${result.admin_password}`
         : "";
       toast(`School details updated${login}`);
-      setDetailsDrawerOpen(false);
+      setActiveDrawer(null);
       refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
@@ -134,7 +118,7 @@ export default function MasterSchoolDetail() {
       await schoolsApi.updateSchool(schoolId, { logo_url: logoUrl });
       toast("Logo updated");
       setLogoDraftUrl(logoUrl);
-      setLogoDrawerOpen(false);
+      setActiveDrawer("details");
       refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
@@ -154,15 +138,14 @@ export default function MasterSchoolDetail() {
       });
       toast("Notification sent");
       setNotifMessage("");
-      setNotificationDrawerOpen(false);
+      setActiveDrawer(null);
     } catch (err) {
       toast(apiErrorMessage(err));
     }
   }
 
   async function confirmDelete() {
-    const typedName = detailsForm?.name || "";
-    if (typedName !== school.name) {
+    if (deleteConfirmation !== school.name) {
       toast(`Type "${school.name}" to confirm deletion`);
       return;
     }
@@ -175,22 +158,29 @@ export default function MasterSchoolDetail() {
     }
   }
 
-  // Open drawer helper that handles stacking (Logo from Details, etc.)
-  function openDrawer(drawerName) {
-    setActiveDrawer(drawerName);
+  function openDetailsDrawer() {
+    setDetailsForm(getSchoolDetailsForm(school));
+    setActiveDrawer("details");
   }
 
-  function closeActiveDrawer(backTo = null) {
-    if (backTo) {
-      setActiveDrawer(backTo);
-    } else {
-      setActiveDrawer(null);
-    }
+  function closeDetailsDrawer() {
+    setDetailsForm(getSchoolDetailsForm(school));
+    setActiveDrawer(null);
+  }
+
+  function closeLogoDrawer() {
+    setLogoDraftUrl(school.logo_url || "");
+    setActiveDrawer("details");
+  }
+
+  function openDeleteDrawer() {
+    setDeleteConfirmation("");
+    setActiveDrawer("delete");
   }
 
   if (loading) return <MasterShell><Spinner /></MasterShell>;
   if (error) return <MasterShell><ErrorBanner message={error} /></MasterShell>;
-  if (!school) return null;
+  if (!school) return <MasterShell><ErrorBanner message="School not found." /></MasterShell>;
 
   return (
     <MasterShell>
@@ -215,22 +205,19 @@ export default function MasterSchoolDetail() {
             Reactivate
           </button>
         )}
-        <button className="btn ghost sm" onClick={() => openDrawer("details")}>
+        <button className="btn ghost sm" onClick={openDetailsDrawer}>
           Edit Details
         </button>
       </div>
 
-      {/* Only mount active drawer */}
-      {detailsDrawerOpen && (
+      {activeDrawer === "details" && (
         <SideDrawer
           title="Edit School Details"
-          onClose={() => { setDetailsDrawerOpen(false); setLogoDrawerOpen(false); }}
+          onClose={closeDetailsDrawer}
           footer={
             <div className="cta-row">
-              <form id="details-form" onSubmit={saveDetails}>
-                <button className="btn primary" type="submit">Save Changes</button>
-              </form>
-              <button className="btn ghost" type="button" onClick={() => setDetailsDrawerOpen(false)}>Cancel</button>
+              <button className="btn primary" type="submit" form="details-form">Save Changes</button>
+              <button className="btn ghost" type="button" onClick={closeDetailsDrawer}>Cancel</button>
             </div>
           }
         >
@@ -325,33 +312,29 @@ export default function MasterSchoolDetail() {
             <div className="grid2">
               <div className="field">
                 <label htmlFor="state">State</label>
-                <Select
+                <input
                   id="state"
+                  list="school-state-options"
                   value={detailsForm?.state || ""}
                   onChange={(e) => setDetailsForm({ ...detailsForm, state: e.target.value, city: "" })}
-                  disabled={!states.length}
-                  aria-label="State"
-                >
-                  <option value="">Select state</option>
-                  {states.map((state) => (
-                    <option key={state} value={state}>{state}</option>
-                  ))}
-                </Select>
+                  placeholder="Enter or select a state"
+                />
+                <datalist id="school-state-options">
+                  {states.map((state) => <option key={state} value={state} />)}
+                </datalist>
               </div>
               <div className="field">
                 <label htmlFor="city">City</label>
-                <Select
+                <input
                   id="city"
+                  list="school-city-options"
                   value={detailsForm?.city || ""}
                   onChange={(e) => setDetailsForm({ ...detailsForm, city: e.target.value })}
-                  disabled={!cities.length}
-                  aria-label="City"
-                >
-                  <option value="">Select city</option>
-                  {cities.map((city) => (
-                    <option key={city} value={city}>{city}</option>
-                  ))}
-                </Select>
+                  placeholder="Enter or select a city"
+                />
+                <datalist id="school-city-options">
+                  {cities.map((city) => <option key={city} value={city} />)}
+                </datalist>
               </div>
             </div>
             <div className="grid2">
@@ -403,7 +386,10 @@ export default function MasterSchoolDetail() {
               <button
                 type="button"
                 className="btn ghost"
-                onClick={() => setLogoDrawerOpen(true)}
+                onClick={() => {
+                  setLogoDraftUrl(school.logo_url || "");
+                  setActiveDrawer("logo");
+                }}
               >
                 {school.logo_url ? "Change Logo" : "Upload Logo"}
               </button>
@@ -412,11 +398,11 @@ export default function MasterSchoolDetail() {
         </SideDrawer>
       )}
 
-      {featuresDrawerOpen && (
+      {activeDrawer === "features" && (
         <SideDrawer
           title="Feature Access"
           subtitle="Enable or disable modules for this school"
-          onClose={() => setFeaturesDrawerOpen(false)}
+          onClose={() => setActiveDrawer(null)}
         >
           <div className="features-grid">
             {FEATURES.map((f) => (
@@ -433,56 +419,60 @@ export default function MasterSchoolDetail() {
         </SideDrawer>
       )}
 
-      {notificationDrawerOpen && (
+      {activeDrawer === "notification" && (
         <SideDrawer
           title="Send Notification"
-          onClose={() => setNotificationDrawerOpen(false)}
+          onClose={() => setActiveDrawer(null)}
           footer={
             <div className="cta-row">
-              <button className="btn primary" type="button" onClick={sendNotification}>Send</button>
-              <button className="btn ghost" type="button" onClick={() => setNotificationDrawerOpen(false)}>Close</button>
+              <button className="btn primary" type="submit" form="notification-form">Send</button>
+              <button className="btn ghost" type="button" onClick={() => setActiveDrawer(null)}>Close</button>
             </div>
           }
         >
-          <div className="field">
-            <label htmlFor="notif-type">Type</label>
-            <Select id="notif-type" value={notifType} onChange={(e) => setNotifType(e.target.value)} aria-label="Type">
-              <option value="Dues">Dues</option>
-              <option value="Activation">Activation</option>
-              <option value="General">General</option>
-            </Select>
-          </div>
-          <div className="field">
-            <label htmlFor="notif-message">Message</label>
-            <textarea
-              id="notif-message"
-              value={notifMessage}
-              onChange={(e) => setNotifMessage(e.target.value)}
-              placeholder="e.g. Your annual dues are pending..."
-              rows={4}
-            />
-          </div>
+          <form id="notification-form" onSubmit={sendNotification}>
+            <div className="field">
+              <label htmlFor="notif-type">Type</label>
+              <Select id="notif-type" value={notifType} onChange={(e) => setNotifType(e.target.value)} aria-label="Type">
+                <option value="Dues">Dues</option>
+                <option value="Activation">Activation</option>
+                <option value="General">General</option>
+              </Select>
+            </div>
+            <div className="field">
+              <label htmlFor="notif-message">Message</label>
+              <textarea
+                id="notif-message"
+                value={notifMessage}
+                onChange={(e) => setNotifMessage(e.target.value)}
+                placeholder="e.g. Your annual dues are pending..."
+                rows={4}
+              />
+            </div>
+          </form>
         </SideDrawer>
       )}
 
-      {deleteConfirmOpen && (
+      {activeDrawer === "delete" && (
         <SideDrawer
           title="Delete School"
-          onClose={() => setDeleteConfirmOpen(false)}
+          onClose={() => setActiveDrawer(null)}
           footer={
             <button className="btn danger" type="button" onClick={confirmDelete}>Delete School</button>
           }
         >
           <div style={{ padding: "var(--space-3) 0" }}>
             <p style={{ marginBottom: "var(--space-2)", color: "var(--color-text-muted)" }}>
-              This action performs an <strong>irreversible soft deletion</strong>. The school will be excluded
-              from all lists and cannot be restored. This is a permanent operation.
+              This performs an <strong>irreversible soft deletion</strong>. The school will be removed
+              from school lists and cannot be restored.
             </p>
             <div className="field">
+              <label htmlFor="delete-school-confirmation">Type the school name to confirm</label>
               <input
+                id="delete-school-confirmation"
                 type="text"
-                value={detailsForm?.name || school.name}
-                onChange={(e) => setDetailsForm({ ...detailsForm, name: e.target.value })}
+                value={deleteConfirmation}
+                onChange={(e) => setDeleteConfirmation(e.target.value)}
                 style={{ fontWeight: "var(--font-weight-bold)" }}
                 placeholder={`Type "${school.name}" to confirm`}
               />
@@ -491,14 +481,14 @@ export default function MasterSchoolDetail() {
         </SideDrawer>
       )}
 
-      {logoDrawerOpen && (
+      {activeDrawer === "logo" && (
         <SideDrawer
           title="Upload School Logo"
-          onClose={() => setLogoDrawerOpen(false)}
+          onClose={closeLogoDrawer}
           footer={
             <div className="cta-row">
               <button className="btn primary" type="button" onClick={saveLogo}>Save Logo</button>
-              <button className="btn ghost" type="button" onClick={() => setLogoDrawerOpen(false)}>Cancel</button>
+              <button className="btn ghost" type="button" onClick={closeLogoDrawer}>Cancel</button>
             </div>
           }
         >
@@ -519,26 +509,33 @@ export default function MasterSchoolDetail() {
               placeholder="Paste image URL directly"
             />
           </div>
-          <div style={{ marginTop: "1rem", padding: "var(--space-3)", background: "var(--color-neutral-100)", borderRadius: "var(--radius-md)" }}>
-            <strong>Tip:</strong> Square images (1:1 ratio) work best. Upload via API for direct file handling.
-          </div>
+          <ImageUpload
+            label="Or choose an image file"
+            value={logoDraftUrl}
+            onChange={setLogoDraftUrl}
+            onError={(message) => toast(message)}
+            schoolId={schoolId}
+          />
+          <p style={{ marginTop: "1rem" }}>Square images (1:1 ratio) work best.</p>
         </SideDrawer>
       )}
 
-      {auditDrawerOpen && (
+      {activeDrawer === "audit" && (
         <SideDrawer
           title="Activity Log"
-          onClose={() => setAuditDrawerOpen(false)}
+          onClose={() => setActiveDrawer(null)}
           footer={
             <div className="cta-row">
-              <button className="btn ghost" type="button" onClick={() => setAuditDrawerOpen(false)}>Close</button>
+              <button className="btn ghost" type="button" onClick={() => setActiveDrawer(null)}>Close</button>
             </div>
           }
         >
-          {auditHistory?.length === 0 && (
+          {auditLoading && <Spinner />}
+          {auditError && <ErrorBanner message={auditError} />}
+          {!auditLoading && !auditError && auditHistory?.length === 0 && (
             <p>No activity recorded yet.</p>
           )}
-          {auditHistory?.length > 0 && (
+          {!auditLoading && !auditError && auditHistory?.length > 0 && (
             <div className="audit-log">
               {auditHistory.map((entry) => (
                 <div key={entry.audit_id} className="audit-entry">
@@ -572,7 +569,7 @@ export default function MasterSchoolDetail() {
       )}
 
       <div className="section-label">Feature Access
-        <button className="btn ghost sm" onClick={() => openDrawer("features")}>
+        <button className="btn ghost sm" onClick={() => setActiveDrawer("features")}>
           Edit
         </button>
       </div>
@@ -591,12 +588,12 @@ export default function MasterSchoolDetail() {
       </div>
 
       <div className="section-label">Actions
-        <button className="btn ghost sm" onClick={() => openDrawer("notification")}>
+        <button className="btn ghost sm" onClick={() => setActiveDrawer("notification")}>
           Send Notification
         </button>
       </div>
       <div className="card" style={{ marginBottom: 16 }}>
-        <button className="btn primary" style={{ marginBottom: "1rem" }} onClick={() => openDrawer("audit")}>
+        <button className="btn primary" style={{ marginBottom: "1rem" }} onClick={() => setActiveDrawer("audit")}>
           View Activity Log
         </button>
         <div style={{ fontSize: "var(--font-size-sm)", color: "var(--color-text-muted)" }}>
@@ -604,7 +601,7 @@ export default function MasterSchoolDetail() {
         </div>
       </div>
 
-      <button className="btn danger block" onClick={() => openDrawer("delete")}>Delete School</button>
+      <button className="btn danger block" onClick={openDeleteDrawer}>Delete School</button>
     </MasterShell>
   );
 }
