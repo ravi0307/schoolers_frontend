@@ -247,7 +247,7 @@ export default function ParentShell({ children }) {
   return (
     <ParentCommunicationContext.Provider value={communicationActions}>
     <WebLayout navItems={navItems} portalLabel="PARENT PORTAL" collapsible>
-      <div className={styles.portal}>
+      <div className={styles.portal} data-ui-surface="light">
         <header className={styles.topbar}>
           <div className={styles.topbarStart}>{childSelector}</div>
           <div className={styles.topbarEnd}>

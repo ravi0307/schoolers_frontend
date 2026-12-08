@@ -1,8 +1,20 @@
 import styles from "./Toast.module.css";
 
-export default function Toast({ children }) {
+const VARIANTS = {
+  info: styles.info,
+  success: styles.success,
+  warning: styles.warning,
+  danger: styles.danger,
+};
+
+export default function Toast({ children, variant = "info", className = "" }) {
   return (
-    <div className={`${styles.toast} toast`} role="status" aria-live="polite">
+    <div
+      className={[styles.toast, VARIANTS[variant] || VARIANTS.info, className, "toast"].filter(Boolean).join(" ")}
+      role={variant === "danger" ? "alert" : "status"}
+      aria-live={variant === "danger" ? "assertive" : "polite"}
+      aria-atomic="true"
+    >
       {children}
     </div>
   );

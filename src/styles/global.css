@@ -1,4 +1,5 @@
-/* App-wide resets and portal layout live in base.css and layout.css. */
+/* Legacy global compatibility styles. Move feature rules with their consumers;
+   new shared or page styles belong in component/page modules. */
 .media-viewer-fallback {
   align-items: center;
   background: var(--color-surface);
@@ -11,7 +12,8 @@
   text-align: center;
   width: min(70vw, 42rem);
 }
-/* Portal and mobile layout styles live in layout.css and the shell modules. */
+/* Contextual overrides for legacy global controls; retire after consumers
+   migrate to explicit light/dark surface variants. */
 .web-content .btn.ghost {
   color: var(--paper-light);
   border-color: var(--color-ghost-border-on-dark);
@@ -20,14 +22,16 @@
 .web-content .btn.ghost:hover { background: var(--color-ghost-hover-on-dark); }
 .web-content .card .btn.ghost,
 .web-content .card.white .btn.ghost,
-.web-content form.card .btn.ghost {
+.web-content form.card .btn.ghost,
+.web-content [data-ui-surface="light"] .btn.ghost {
   color: var(--ink);
   border-color: var(--line);
   background: transparent;
 }
 .web-content .card .btn.ghost:hover,
 .web-content .card.white .btn.ghost:hover,
-.web-content form.card .btn.ghost:hover {
+.web-content form.card .btn.ghost:hover,
+.web-content [data-ui-surface="light"] .btn.ghost:hover {
   background: var(--paper);
 }
 
@@ -88,7 +92,7 @@
   .school-detail-wide { grid-column: auto; }
 }
 
-/* ---- UI components ---- */
+/* ---- Shared legacy primitives: .card, .btn, and .field consumers ---- */
 .card {
   background: var(--paper); color: var(--color-text);
   --surface-text-muted: var(--color-text-muted);
@@ -203,7 +207,7 @@
 .data-table td:first-child { font-weight: 700; }
 .table-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
 .btn {
-  min-height: var(--control-height); font-weight: var(--font-weight-semibold); font-size: var(--font-size-button); line-height: var(--line-height-control); border: none; padding: 10px 16px;
+  min-height: var(--control-height-default); font-weight: var(--font-weight-semibold); font-size: var(--font-size-button); line-height: var(--line-height-control); border: none; padding: 10px 16px;
   border-radius: var(--radius-md); cursor: pointer; display: inline-flex; align-items: center; gap: 7px;
 }
 .btn.primary { background: var(--chalk-green); color: var(--paper-light); }
@@ -213,7 +217,8 @@
 .btn.ghost { background: transparent; border: 1.5px solid var(--line); color: var(--ink); }
 .btn.danger { border: 1.5px solid var(--red-pen); color: var(--red-pen); background: transparent; }
 .btn.block { width: 100%; justify-content: center; }
-.btn.sm { min-height: 2.25rem; padding: 6px 11px; font-size: var(--font-size-label); }
+.btn.sm { min-height: var(--control-height-compact); padding: 6px 11px; font-size: var(--font-size-label); }
+.btn.lg { min-height: var(--control-height-large); padding: 12px 20px; }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .web-content > .btn:not(.block),
 .web-content .card > .btn:not(.block),

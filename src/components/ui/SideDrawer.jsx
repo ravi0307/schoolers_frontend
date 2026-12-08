@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import styles from "./SideDrawer.module.css";
+import getFocusableElements from "./focusableElements";
 
 /**
  * Right-side drawer shell shared by the Parent Portal.
@@ -44,10 +45,8 @@ export default function SideDrawer({
         return;
       }
       if (event.key !== "Tab") return;
-      const focusable = panelRef.current?.querySelectorAll(
-        'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
-      );
-      if (!focusable?.length) return;
+      const focusable = getFocusableElements(panelRef.current);
+      if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (event.shiftKey && document.activeElement === first) {
@@ -98,6 +97,7 @@ export default function SideDrawer({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={subtitle ? subtitleId : undefined}
+        data-ui-surface="light"
       >
         <header className={styles.top}>
           <div className={styles.headingRow}>

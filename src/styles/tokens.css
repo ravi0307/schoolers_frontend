@@ -99,6 +99,7 @@
   --line-height-body: 1.55;
   --line-height-control: 1.35;
   --letter-spacing-label: 0.04em;
+  --letter-spacing-tight: -0.015em;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
@@ -133,7 +134,14 @@
   --content-padding: clamp(1rem, 3vw, 2.5rem);
   --table-min-width: 38.75rem;
   --filter-col-min: 10rem;
-  --control-height: 2.75rem;
+  --control-height-compact: 2.25rem;
+  --control-height-default: 2.75rem;
+  --control-height-large: 3rem;
+  --control-hit-target: var(--control-height-default);
+  --control-height: var(--control-height-default);
+
+  /* Standard media-query breakpoints: 480px, 640px, 768px, 1024px, 1280px.
+     CSS custom properties cannot be substituted into @media conditions. */
 
   /* Compatibility names used by the existing page stylesheet. */
   --paper: var(--color-surface);

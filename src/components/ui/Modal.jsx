@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import styles from "./Modal.module.css";
+import getFocusableElements from "./focusableElements";
 
 export default function Modal({
   onClose,
@@ -15,10 +16,7 @@ export default function Modal({
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
-    const focusable = () =>
-      Array.from(panelRef.current?.querySelectorAll(
-        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
-      ) || []);
+    const focusable = () => getFocusableElements(panelRef.current);
     const onKeyDown = (event) => {
       if (event.key === "Escape") closeRef.current();
       if (event.key !== "Tab") return;
@@ -55,6 +53,7 @@ export default function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        data-ui-surface="light"
       >
         {children}
       </section>

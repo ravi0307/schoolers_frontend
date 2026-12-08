@@ -192,8 +192,8 @@ test("calendar-only event days stay on the day the school recorded", () => {
 });
 
 test("shared Input puts label targets on the native input", () => {
-  assert.ok(inputComponent.includes("export default function Input({ id,"));
-  assert.match(inputComponent, /<input\s+id=\{id\}/);
+  assert.match(inputComponent, /export default function Input\(\{/);
+  assert.match(inputComponent, /<input\b[\s\S]*?\bid=\{id\}/);
   assert.ok(overview.includes('htmlFor="communication-search"'));
   assert.ok(overview.includes('id="communication-search"'));
   assert.ok(announcements.includes('htmlFor="announcement-search"'));
