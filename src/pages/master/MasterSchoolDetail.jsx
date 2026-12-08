@@ -159,9 +159,10 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
   const states = detailsForm.country
     ? Object.keys(LOCATION_DATA[detailsForm.country] || {})
     : [];
-  const cities = detailsForm.country && detailsForm.state
-    ? LOCATION_DATA[detailsForm.country]?.[detailsForm.state] || []
-    : [];
+  const rawCities = detailsForm.country && detailsForm.state
+    ? LOCATION_DATA[detailsForm.country]?.[detailsForm.state]
+    : undefined;
+  const cities = Array.isArray(rawCities) ? rawCities : [];
   const notificationRows = Array.isArray(notifications) ? notifications : EMPTY_NOTIFICATIONS;
   const filteredNotifications = useMemo(() => {
     const query = notificationQuery.trim().toLocaleLowerCase();
