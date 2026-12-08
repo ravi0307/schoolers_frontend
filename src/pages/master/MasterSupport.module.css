@@ -1,0 +1,282 @@
+/* ===== KPI cards ===== */
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.kpi {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.kpi:hover {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-sm);
+}
+
+.kpi:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.kpiActive {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface-raised));
+  box-shadow: inset 0 0 0 1px var(--color-primary);
+}
+
+.kpiIcon {
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-100);
+  color: var(--color-primary);
+}
+
+.kpiBody {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.kpiCount {
+  color: var(--color-text);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: 1.1;
+}
+
+.kpiLabel {
+  margin-top: 2px;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+}
+
+.warn .kpiIcon { background: var(--color-warning-surface); color: var(--color-warning); }
+.info .kpiIcon { background: var(--color-info-light); color: var(--color-info-dark); }
+.ok .kpiIcon { background: var(--color-success-light); color: var(--color-success-dark); }
+.mute .kpiIcon { background: var(--color-neutral-100); color: var(--color-text-muted); }
+
+/* ===== Listing card ===== */
+.card {
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  /* The table lives on a light card inside the dark `.web-content` shell.
+     Reset the inherited light-on-dark text and the shell's `--ink-soft`
+     override so headers and cells render dark on the light surface. */
+  color: var(--color-text);
+  --ink-soft: var(--color-text-muted);
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.cardCount {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* ===== Toolbar ===== */
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) repeat(3, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.searchCol,
+.filterCol {
+  min-width: 0;
+}
+
+.searchWrap {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--color-input-border);
+  border-radius: var(--radius-md);
+  background: var(--color-input-bg);
+  color: var(--color-text-muted);
+}
+
+.searchWrap:focus-within {
+  border-color: var(--color-focus);
+  outline: 3px solid color-mix(in srgb, var(--color-focus) 30%, transparent);
+  outline-offset: 1px;
+}
+
+.searchInput {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: var(--space-2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  outline: none;
+}
+
+.clearCol {
+  display: flex;
+  align-items: center;
+  padding-bottom: 1px;
+}
+
+/* ===== Table ===== */
+.tableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.table {
+  min-width: 720px;
+}
+
+.table tbody tr {
+  cursor: pointer;
+  transition: background-color 100ms ease;
+}
+
+.table tbody tr:hover td {
+  background: var(--color-row-hover);
+}
+
+.selectedRow td {
+  background: color-mix(in srgb, var(--color-accent) 24%, transparent);
+}
+
+.table tbody tr.selectedRow:hover td {
+  background: color-mix(in srgb, var(--color-accent) 32%, transparent);
+}
+
+.colSubject { width: 31%; }
+.colSchool { width: 21%; }
+.colId { width: 12%; white-space: nowrap; }
+.colUpdate { width: 18%; white-space: nowrap; }
+.colStatus { width: 13%; white-space: nowrap; }
+.colAction { width: 5%; white-space: nowrap; }
+
+.subjectButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  text-align: left;
+  cursor: pointer;
+}
+
+.subjectButton:hover {
+  color: var(--color-primary);
+  text-decoration: underline;
+}
+
+.subjectButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.statusButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.statusButton:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.viewButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* ===== Footer ===== */
+.footerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.range {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+}
+
+/* ===== Responsive ===== */
+@media (max-width: 64rem) {
+  .kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .searchCol {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 40rem) {
+  .kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .card {
+    padding: var(--space-3);
+  }
+}

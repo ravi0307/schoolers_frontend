@@ -28,6 +28,15 @@
   color: var(--color-text);
 }
 
+/* Compact variant for task drawers (e.g. Support Inbox) that should read as a
+   focused panel rather than a full workspace. Declared after .panel so it wins
+   at desktop widths; the small-screen media query below still makes it
+   full-width on phones. */
+.narrow {
+  width: min(35rem, 100vw);
+  min-width: 0;
+}
+
 .top {
   display: flex;
   flex: 0 0 auto;

@@ -7,7 +7,9 @@ import {
   SUPPORT_STATUSES,
   formatTicketTime,
   isResolved,
+  nextStatuses,
   statusTone,
+  ticketCounts,
   validateTicketDraft,
 } from "../src/utils/support.js";
 
@@ -54,6 +56,30 @@ test("the raise form refuses a blank ticket", () => {
   assert.match(validateTicketDraft({ subject: "x".repeat(121), body: "b" }), /120/);
 });
 
+test("status transitions and KPI buckets mirror the backend", () => {
+  assert.deepEqual(
+    [...nextStatuses("Open")].sort(),
+    ["In progress", "Assigned", "Completed", "Cancelled"].sort(),
+  );
+  // Completed/Cancelled reopen, but never jump straight to each other.
+  assert.deepEqual([...nextStatuses("Completed")].sort(), ["Open", "In progress"].sort());
+  assert.deepEqual([...nextStatuses("Cancelled")].sort(), ["Open", "In progress"].sort());
+
+  const counts = ticketCounts([
+    { status: "Open" },
+    { status: "Open" },
+    { status: "In progress" },
+    { status: "Assigned" },
+    { status: "Completed" },
+    { status: "Cancelled" },
+  ]);
+  assert.equal(counts.total, 6);
+  assert.equal(counts.open, 2);
+  assert.equal(counts.in_progress, 2);
+  assert.equal(counts.resolved, 1);
+  assert.equal(counts.closed, 1);
+});
+
 test("timestamps format and never throw on junk", () => {
   assert.equal(formatTicketTime(""), "");
   assert.equal(formatTicketTime("not-a-date"), "");
@@ -83,13 +109,45 @@ test("only the master screen can change a ticket's status", () => {
   assert.match(admin, /createTicket/);
   assert.match(admin, /SupportTicketPanel/);
   assert.doesNotMatch(admin, /canManageStatus/);
-  assert.match(master, /canManageStatus/);
-  assert.match(master, /setTicketStatus|SupportTicketPanel/);
+  assert.match(master, /SupportTicketDrawer/);
+  assert.match(master, /SupportStatusDrawer/);
+  // Master-like accounts do not raise tickets; creation stays with admin.
+  assert.doesNotMatch(master, /createTicket/);
 
   // The status control only appears when the panel says the caller may manage it.
   assert.match(panel, /canManageStatus/);
   assert.match(thread, /canManageStatus/);
   assert.match(thread, /SUPPORT_STATUSES/);
+});
+
+test("the master inbox keeps the listing mounted behind every drawer", () => {
+  const master = source("src/pages/master/MasterSupport.jsx");
+  const drawer = source("src/components/support/SupportTicketDrawer.jsx");
+
+  // One page owns the table; drawers are conditional siblings, so opening one
+  // never unmounts or resizes the listing.
+  assert.match(master, /usePagination/);
+  assert.match(master, /<table/);
+  assert.match(master, /drawer === "ticket"/);
+  assert.match(master, /drawer === "status"/);
+  // The ticket drawer holds Conversation/Details/Activity in one shell.
+  assert.match(drawer, /SupportConversation/);
+  assert.match(drawer, /SupportDetails/);
+  assert.match(drawer, /SupportActivity/);
+  assert.match(drawer, /SideDrawer/);
+  // The drawer owns its tablist and renders one panel per tab in the same
+  // shell, so the listing behind it never remounts.
+  assert.match(drawer, /role="tablist"/);
+  assert.match(drawer, /role="tabpanel"/);
+});
+
+test("the activity and status surfaces use the real endpoints", () => {
+  const api = source("src/api/support.js");
+  assert.match(api, /export function listTicketEvents/);
+  assert.match(api, /export function fetchTicketAttachment/);
+  assert.match(api, /\/support\/tickets\/\$\{ticketId\}\/events/);
+  // Status updates can carry an optional note.
+  assert.match(api, /note/);
 });
 
 test("the support routes and navigation are registered", () => {

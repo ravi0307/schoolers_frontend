@@ -18,6 +18,7 @@ export default function SideDrawer({
   onClose,
   closeLabel = "Close drawer",
   closeDisabled = false,
+  size = "default",
   panelClassName = "",
   footer,
   children,
@@ -92,7 +93,7 @@ export default function SideDrawer({
       />
       <aside
         ref={panelRef}
-        className={`${styles.panel} ${panelClassName}`.trim()}
+        className={`${styles.panel} ${styles[size] || ""} ${panelClassName}`.trim()}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
