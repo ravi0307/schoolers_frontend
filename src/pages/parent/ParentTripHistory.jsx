@@ -835,7 +835,6 @@ export default function ParentTripHistory() {
             </div>
             <Pagination
               {...pager}
-              className={styles.pager}
               label="trips"
               pageSizeOptions={PAGE_SIZE_OPTIONS}
               onPageSizeChange={setPageSize}

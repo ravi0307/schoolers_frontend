@@ -926,18 +926,16 @@ export default function ParentGallery() {
                 ))}
               </div>
               {items.length > 0 && (
-                <div className={styles.pagerCard}>
-                  <Pagination
-                    page={mediaPager.page}
-                    setPage={mediaPager.setPage}
-                    pageCount={mediaPager.pageCount}
-                    total={mediaPager.total}
-                    start={mediaPager.start}
-                    end={mediaPager.end}
-                    pageSize={PAGE_SIZE}
-                    label="items"
-                  />
-                </div>
+                <Pagination
+                  page={mediaPager.page}
+                  setPage={mediaPager.setPage}
+                  pageCount={mediaPager.pageCount}
+                  total={mediaPager.total}
+                  start={mediaPager.start}
+                  end={mediaPager.end}
+                  pageSize={PAGE_SIZE}
+                  label="items"
+                />
               )}
             </>
           )}
@@ -950,18 +948,16 @@ export default function ParentGallery() {
                 ))}
               </div>
               {albums.length > 0 && (
-                <div className={styles.pagerCard}>
-                  <Pagination
-                    page={albumPager.page}
-                    setPage={albumPager.setPage}
-                    pageCount={albumPager.pageCount}
-                    total={albumPager.total}
-                    start={albumPager.start}
-                    end={albumPager.end}
-                    pageSize={PAGE_SIZE}
-                    label="albums"
-                  />
-                </div>
+                <Pagination
+                  page={albumPager.page}
+                  setPage={albumPager.setPage}
+                  pageCount={albumPager.pageCount}
+                  total={albumPager.total}
+                  start={albumPager.start}
+                  end={albumPager.end}
+                  pageSize={PAGE_SIZE}
+                  label="albums"
+                />
               )}
             </>
           )}
@@ -1033,18 +1029,16 @@ export default function ParentGallery() {
               )}
 
               {(activities.length > 0 || activityPageCount > 1) && (
-                <div className={styles.pagerCard}>
-                  <Pagination
-                    page={activityPage}
-                    setPage={setActivityPage}
-                    pageCount={activityPageCount}
-                    total={activityResult?.total || 0}
-                    start={(activityPage - 1) * PAGE_SIZE}
-                    end={Math.min(activityPage * PAGE_SIZE, activityResult?.total || 0)}
-                    pageSize={PAGE_SIZE}
-                    label="activities"
-                  />
-                </div>
+                <Pagination
+                  page={activityPage}
+                  setPage={setActivityPage}
+                  pageCount={activityPageCount}
+                  total={activityResult?.total || 0}
+                  start={(activityPage - 1) * PAGE_SIZE}
+                  end={Math.min(activityPage * PAGE_SIZE, activityResult?.total || 0)}
+                  pageSize={PAGE_SIZE}
+                  label="activities"
+                />
               )}
             </>
           )}

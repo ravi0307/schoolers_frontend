@@ -39,7 +39,7 @@ test("students page header styles use tokens and hide the header on mobile", () 
 test("students page keeps existing pinned contracts intact", () => {
   assert.match(component, /usePagination\(/);
   assert.match(component, /pager\.pageItems\.map/);
-  assert.match(component, /Showing \{students\.length \? pager\.start \+ 1 : 0\}–\{pager\.end\} of \{pager\.total\} students/);
+  assert.match(component, /<Pagination[\s\S]*?total=\{pager\.total\}[\s\S]*?start=\{pager\.start\}[\s\S]*?end=\{pager\.end\}/);
   assert.match(component, /peopleApi\.listStudents/);
   assert.match(component, /academicsApi\.listClasses/);
   assert.match(component, /<Empty>No students match.<\/Empty>/);

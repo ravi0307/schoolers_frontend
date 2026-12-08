@@ -909,7 +909,8 @@ test("pagination caps every list at 25 records per page", () => {
     // current page; the two-argument contract remains unchanged.
     /export function usePagination\(items, pageSize = PAGE_SIZE(?:, resetKey)?\)/,
     /list\.slice\(start, start \+ pageSize\)/,
-    /Showing \{start \+ 1\}–\{end\} of \{total\}/,
+    /const firstItem = total \? start \+ 1 : 0/,
+    /Showing \$\{formatNumber\(firstItem\)\}–\$\{formatNumber\(end\)\} of \$\{formatNumber\(total\)\}/,
     /pageCount <= 1/,
   ]);
 
@@ -944,25 +945,21 @@ test("pagination caps every list at 25 records per page", () => {
     assertContains(file, [hook, /\.pageItems\.map\(/, /<Pagination \{\.\.\./]);
   }
 
-  // AdminStudents renders its own directory pager (10/20/50 rows, page numbers,
-  // "Showing … of … students") because the list exposes per-row attendance.
+  // AdminStudents uses the shared directory pager with its 10/20/50 row options.
   assertContains("src/pages/admin/AdminStudents.jsx", [
     /usePagination\(/,
     /pager\.pageItems\.map/,
-    /<option value=\{10\}>10<\/option>/,
-    /<option value=\{20\}>20<\/option>/,
-    /<option value=\{50\}>50<\/option>/,
-    /Showing \{students\.length \? pager\.start \+ 1 : 0\}–\{pager\.end\} of \{pager\.total\} students/,
+    /pageSizeOptions=\{\[10, 20, 50\]\}/,
+    /total=\{pager\.total\}/,
   ]);
 
-  // AdminLeave renders its own pager (page numbers + rows-per-page selector)
-  // for the Pending and History lists, but keeps the same 25-record ceiling.
+  // AdminLeave uses the shared pager for its independent Pending and History lists.
   assertContains("src/pages/admin/AdminLeave.jsx", [
     /usePagination\(/,
     /\.pageItems\.map\(/,
     /renderPagination\(pendingPager\)/,
     /renderPagination\(historyPager\)/,
-    /<option value="25">25<\/option>/,
+    /pageSizeOptions=\{\[5, 10, 25\]\}/,
   ]);
   assert.doesNotMatch(
     source("src/pages/admin/AdminLeave.jsx"),

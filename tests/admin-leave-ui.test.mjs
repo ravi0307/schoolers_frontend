@@ -4,6 +4,8 @@ import test from "node:test";
 
 const page = fs.readFileSync("src/pages/admin/AdminLeave.jsx", "utf8");
 const styles = fs.readFileSync("src/pages/admin/AdminLeave.module.css", "utf8");
+const sharedPagination = fs.readFileSync("src/components/ui/Pagination.jsx", "utf8");
+const sharedPaginationStyles = fs.readFileSync("src/styles/global.css", "utf8");
 
 test("leave page uses module CSS and accessible action names", () => {
   assert.match(page, /import styles from "\.\/AdminLeave\.module\.css"/);
@@ -182,17 +184,17 @@ test("leave history is a structured table showing decision remarks and reviewer"
 test("pagination uses page numbers for both sections", () => {
   assert.match(page, /usePagination\(pending, pageSize\)/);
   assert.match(page, /usePagination\(history, pageSize\)/);
-  assert.match(styles, /\.pagination\s*\{/);
-  assert.match(styles, /\.pagerBtn\s*\{/);
-  assert.match(styles, /\.pagerBtnActive\b/);
-  assert.match(page, /aria-label="Previous page"/);
-  assert.match(page, /aria-label="Next page"/);
+  assert.match(page, /import Pagination, \{ usePagination \}/);
+  assert.match(page, /<Pagination[\s\S]*?pageSizeOptions=\{\[5, 10, 25\]\}/);
+  assert.match(sharedPagination, /pager-num\$\{page === n/);
+  assert.match(sharedPagination, /aria-label="Previous page"/);
+  assert.match(sharedPagination, /aria-label="Next page"/);
 });
 
 test("pagination rows per page on one line", () => {
-  assert.match(styles, /\.pageSize\s*\{/);
-  assert.match(styles, /white-space:\s*nowrap/);
-  assert.match(page, /Rows per page/);
+  assert.match(sharedPaginationStyles, /\.pager-size\s*\{[^}]*display:\s*inline-flex/s);
+  assert.match(sharedPaginationStyles, /\.pager-size\s*\{[^}]*gap:/s);
+  assert.match(sharedPagination, /pageSizeLabel = "Rows per page"/);
 });
 
 test("section headings are visible against dark background", () => {
@@ -226,12 +228,10 @@ test("pending table uses fixed columns and keeps compact actions within its scro
   assert.match(styles, /\.pendingActionButtons\s*\{[^}]*flex-wrap:\s*nowrap/s);
 });
 
-test("pagination uses chevron icons and renders a single compact footer", () => {
-  assert.match(page, /ChevronLeft/);
-  assert.match(page, /ChevronRight/);
-  assert.match(styles, /\.pagerInfo\s*\{[^}]*white-space:\s*nowrap/s);
-  assert.match(styles, /\.pageSizeLabel\s*\{[^}]*white-space:\s*nowrap/s);
-  assert.match(styles, /\.pagerBtn\s*\{[^}]*width:\s*2\.25rem/s);
+test("pagination uses the shared compact footer and preserves readable disabled controls", () => {
+  assert.match(page, /<Pagination/);
+  assert.match(sharedPaginationStyles, /\.pager\s*\{/);
+  assert.match(sharedPaginationStyles, /\.pager \.btn:disabled\s*\{[^}]*opacity:\s*1/s);
 });
 
 test("history table removes duplicate role from the applicant cell", () => {

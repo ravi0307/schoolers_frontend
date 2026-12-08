@@ -24,6 +24,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Modal from "../../components/ui/Modal";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import Pagination from "../../components/ui/Pagination";
 import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
@@ -622,14 +623,19 @@ export default function AdminTripHistory() {
               </tbody>
             </table>
           </div>
-          <div className={styles.pagination}>
-            <span>Showing {currentRangeStart}–{currentRangeEnd} of {pageData.total}</span>
-            <div>
-              <button type="button" className={styles.pageButton} disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Previous</button>
-              <span>Page {page} of {totalPages || 1}</span>
-              <button type="button" className={styles.pageButton} disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>Next</button>
-            </div>
-          </div>
+          <Pagination
+            page={page}
+            setPage={setPage}
+            pageCount={Math.max(totalPages, 1)}
+            total={pageData.total}
+            start={pageData.total ? (page - 1) * pageSize : 0}
+            end={currentRangeEnd}
+            pageSize={pageSize}
+            disabled={loading}
+            label="trips"
+            summary={`Showing ${currentRangeStart}–${currentRangeEnd} of ${pageData.total} trips · Page ${page} of ${totalPages || 1}`}
+            alwaysShow
+          />
         </section>
       )}
 

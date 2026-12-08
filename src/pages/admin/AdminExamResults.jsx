@@ -28,6 +28,7 @@ import { useToast } from "../../context/ToastContext";
 import { useAuth } from "../../context/AuthContext";
 import PageHeader from "../../components/ui/PageHeader";
 import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
+import Pagination from "../../components/ui/Pagination";
 import * as academicsApi from "../../api/academics";
 import * as marksApi from "../../api/marks";
 import styles from "./AdminExamResults.module.css";
@@ -306,21 +307,6 @@ export default function AdminExamResults() {
     const incomplete = row.marks_obtained == null || row.percentage == null;
     return incomplete ? "incomplete" : "published";
   }, []);
-
-  // Page numbers: a sliding window of five with ellipses, matching the mockup.
-  const pageItems = useMemo(() => {
-    const total = results?.total_pages || 1;
-    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
-    const start = Math.min(Math.max(currentPage - 2, 1), total - 4);
-    const windowed = Array.from({ length: 5 }, (_, i) => start + i);
-    const items = [];
-    if (start > 1) items.push(1);
-    if (start > 2) items.push("ellipsis-left");
-    items.push(...windowed);
-    if (start + 4 < total - 1) items.push("ellipsis-right");
-    if (start + 4 < total) items.push(total);
-    return items;
-  }, [results, currentPage]);
 
   const classNameById = (id) => allClasses.find((cls) => String(cls.class_id) === String(id))?.name || "All Classes";
   const classLabel = classNameById(selectedClass);
@@ -611,61 +597,22 @@ export default function AdminExamResults() {
         </div>
 
         {/* Pagination */}
-        <div className={styles.pagination}>
-          <div className={styles.paginationInfo}>
-            Showing {((currentPage - 1) * pageSize) + 1}–{Math.min(currentPage * pageSize, results.total)} of {results.total} students
-          </div>
-          <div className={styles.paginationControls}>
-            <label className={styles.rowsPerPage}>
-              Rows per page
-              <select
-                value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setCurrentPage(1); }}
-                aria-label="Rows per page"
-              >
-                {PAGE_SIZE_OPTIONS.map((size) => (
-                  <option key={size} value={size}>{size}</option>
-                ))}
-              </select>
-            </label>
-
-            <div className={styles.pageNumbers}>
-              <button
-                onClick={() => setCurrentPage(Math.max(1, currentPage - 1))}
-                disabled={currentPage <= 1}
-                className={`${styles.paginationBtn} ${currentPage <= 1 ? styles.paginationBtnDisabled : ""}`}
-                aria-label="Previous page"
-              >
-                <ChevronLeft size={15} />
-              </button>
-
-              {pageItems.map((pageNum) =>
-                typeof pageNum === "number" ? (
-                  <button
-                    key={pageNum}
-                    onClick={() => setCurrentPage(pageNum)}
-                    className={`${styles.paginationBtn} ${currentPage === pageNum ? styles.paginationBtnActive : ""}`}
-                    aria-label={`Page ${pageNum}`}
-                    aria-current={currentPage === pageNum ? "page" : undefined}
-                  >
-                    {pageNum}
-                  </button>
-                ) : (
-                  <span key={pageNum} className={styles.paginationEllipsis}>…</span>
-                )
-              )}
-
-              <button
-                onClick={() => setCurrentPage(Math.min(results.total_pages, currentPage + 1))}
-                disabled={currentPage >= results.total_pages}
-                className={`${styles.paginationBtn} ${currentPage >= results.total_pages ? styles.paginationBtnDisabled : ""}`}
-                aria-label="Next page"
-              >
-                <ChevronRight size={15} />
-              </button>
-            </div>
-          </div>
-        </div>
+        <Pagination
+          page={currentPage}
+          setPage={setCurrentPage}
+          pageCount={Math.max(1, results.total_pages || 1)}
+          total={results.total}
+          start={(currentPage - 1) * pageSize}
+          end={Math.min(currentPage * pageSize, results.total)}
+          pageSize={pageSize}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+          label="students"
+          alwaysShow
+        />
       </div>
     );
   };

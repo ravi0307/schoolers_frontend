@@ -6,8 +6,6 @@ import {
   CalendarDays,
   Check,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   CircleHelp,
   Clock3,
   Download,
@@ -28,6 +26,7 @@ import * as academicsApi from "../../api/academics";
 import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
+import Pagination from "../../components/ui/Pagination";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 
@@ -1285,31 +1284,17 @@ export default function AdminPromotion() {
                       <p>No promotion batches match this filter.</p>
                     </div>
                   )}
-                  <div className={styles.pagerRow}>
-                    <span className={styles.pagerInfo}>
-                      Page {batchPage} of {batchPageCount}
-                    </span>
-                    <div className={styles.pagerButtons}>
-                      <button
-                        type="button"
-                        className={styles.pagerBtn}
-                        onClick={() => setBatchPage((page) => Math.max(1, page - 1))}
-                        disabled={batchPage <= 1}
-                        aria-label="Previous page"
-                      >
-                        <ChevronLeft size={16} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.pagerBtn}
-                        onClick={() => setBatchPage((page) => Math.min(batchPageCount, page + 1))}
-                        disabled={batchPage >= batchPageCount}
-                        aria-label="Next page"
-                      >
-                        <ChevronRight size={16} aria-hidden="true" />
-                      </button>
-                    </div>
-                  </div>
+                  <Pagination
+                    page={batchPage}
+                    setPage={setBatchPage}
+                    pageCount={batchPageCount}
+                    total={batchTotal}
+                    start={(batchPage - 1) * BATCH_PAGE_SIZE}
+                    end={Math.min(batchPage * BATCH_PAGE_SIZE, batchTotal)}
+                    pageSize={BATCH_PAGE_SIZE}
+                    summary={`Page ${batchPage} of ${batchPageCount}`}
+                    alwaysShow
+                  />
                 </div>
               </div>
             )}

@@ -547,7 +547,6 @@ export default function AdminSubjects() {
                 setPageSize(size);
                 pager.setPage(1);
               }}
-              className={styles.paginationFooter}
             />
           </div>
         </>

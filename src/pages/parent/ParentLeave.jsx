@@ -1464,7 +1464,6 @@ export default function ParentLeave() {
                   </table>
                 </div>
                 <Pagination {...pager}
-                  className={styles.pager}
                   label="requests"
                   pageSizeOptions={PAGE_SIZE_OPTIONS}
                   onPageSizeChange={setPageSize}

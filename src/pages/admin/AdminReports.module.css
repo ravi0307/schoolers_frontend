@@ -512,100 +512,6 @@
   outline-offset: 2px;
 }
 
-/* ---------- Pagination ---------- */
-
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding-top: var(--space-1);
-}
-
-.paginationSummary {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-meta);
-}
-
-.pageButtons {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.pageButton,
-.pageArrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.85rem;
-  height: 1.85rem;
-  padding: 0 var(--space-1);
-  border: 1px solid var(--color-neutral-200);
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-0);
-  color: var(--color-text-muted);
-  font: inherit;
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-semibold);
-  cursor: pointer;
-}
-
-.pageArrow svg {
-  width: 14px;
-  height: 14px;
-}
-
-.pageButton:hover:not(.currentPage),
-.pageArrow:hover:not(:disabled) {
-  border-color: var(--reports-accent);
-  color: var(--reports-accent);
-}
-
-.pageButton:focus-visible,
-.pageArrow:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.currentPage {
-  border-color: var(--reports-accent);
-  background: var(--reports-accent);
-  color: var(--color-neutral-0);
-}
-
-.pageArrow:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.pageEllipsis {
-  padding: 0 var(--space-1);
-  color: var(--color-text-subtle);
-  font-size: var(--font-size-meta);
-}
-
-.rowsControl {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-meta);
-  white-space: nowrap;
-}
-
-.rowsSelect {
-  min-height: 1.85rem;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-neutral-200);
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-0);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-meta);
-}
-
 /* ---------- Analytics ---------- */
 
 .analyticsGrid {
@@ -804,14 +710,6 @@
     width: 100%;
   }
 
-  .pagination {
-    justify-content: center;
-  }
-
-  .paginationSummary {
-    width: 100%;
-    text-align: center;
-  }
 }
 
 @media (max-width: 480px) {

@@ -941,49 +941,6 @@
   vertical-align: -0.1em;
 }
 
-/* ---- Pagination -------------------------------------------------- */
-.pagerRow {
-  align-items: center;
-  border-top: 1px solid var(--p-line-soft);
-  display: flex;
-  gap: var(--space-3);
-  justify-content: space-between;
-  padding: 0.7rem 1.1rem;
-}
-
-.pagerInfo {
-  color: var(--p-subtle);
-  font-size: var(--font-size-meta);
-}
-
-.pagerButtons {
-  display: flex;
-  gap: 0.35rem;
-}
-
-.pagerBtn {
-  align-items: center;
-  background: #fff;
-  border: 1px solid #d4e0e5;
-  border-radius: 7px;
-  color: var(--p-ink-soft);
-  cursor: pointer;
-  display: inline-flex;
-  height: 2rem;
-  justify-content: center;
-  width: 2rem;
-}
-
-.pagerBtn:hover:not(:disabled) {
-  border-color: var(--p-teal);
-  color: var(--p-teal);
-}
-
-.pagerBtn:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
 /* ---- Subject enrollment ------------------------------------------ */
 .destinationBanner {
   align-items: center;

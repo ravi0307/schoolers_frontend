@@ -5,8 +5,6 @@ import {
   Search,
   SlidersHorizontal,
   X,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ArrowUpDown,
   CalendarDays,
@@ -29,6 +27,7 @@ import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import Modal from "../../components/ui/Modal";
+import Pagination from "../../components/ui/Pagination";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminExaminations.module.css";
 
@@ -280,7 +279,6 @@ export default function AdminExaminations() {
     setCurrentPage((p) => Math.min(p, totalPages));
   }, [totalPages]);
 
-  const shownFrom = filteredExams.length === 0 ? 0 : (currentPage - 1) * itemsPerPage + 1;
   const shownTo = Math.min(currentPage * itemsPerPage, filteredExams.length);
   const hasActiveFilters = Object.values(filters).some((v) => v && v !== "all");
 
@@ -448,15 +446,6 @@ export default function AdminExaminations() {
       busyRef.current = false;
     }
   }, [confirm, toast, exams]);
-
-  const pages = useMemo(() => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
-    const list = [1, totalPages];
-    for (let p = currentPage - 1; p <= currentPage + 1; p += 1) {
-      if (p > 1 && p < totalPages) list.push(p);
-    }
-    return [...new Set(list)].sort((a, b) => a - b);
-  }, [totalPages, currentPage]);
 
   // Look up an examination by id so the portal can render the same menu items
   // without re-deriving them per row.
@@ -829,70 +818,22 @@ export default function AdminExaminations() {
                   )}
 
                   {/* ---- Pagination ---- */}
-                  <div className={styles.tableFooter} role="navigation" aria-label="Pagination">
-                    <span className={styles.footerInfo}>
-                      Showing {shownFrom}–{shownTo} of {filteredExams.length} examinations
-                    </span>
-                    <div className={styles.footerRight}>
-                      <div className={styles.rowsPerPage}>
-                        <label className={styles.rowsPerPageLabel} htmlFor="rowsPerPage">Rows per page</label>
-                        <div className={styles.selectWrapper}>
-                          <select
-                            id="rowsPerPage"
-                            className={styles.rowsPerPageSelect}
-                            value={itemsPerPage}
-                            onChange={(e) => {
-                              setItemsPerPage(Number(e.target.value));
-                              setCurrentPage(1);
-                            }}
-                          >
-                            {ITEMS_PER_PAGE_OPTIONS.map((opt) => (
-                              <option key={opt} value={opt}>{opt}</option>
-                            ))}
-                          </select>
-                          <ChevronDown className={styles.selectChevron} size={14} />
-                        </div>
-                      </div>
-                      <div className={styles.paginationControls}>
-                        <button
-                          type="button"
-                          className={styles.pageBtn}
-                          onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                          disabled={currentPage === 1}
-                          aria-label="Previous page"
-                        >
-                          <ChevronLeft size={16} />
-                        </button>
-                        {pages.map((page, idx) => {
-                          const prev = pages[idx - 1];
-                          const gap = prev && page - prev > 1;
-                          return (
-                            <span key={page} className={styles.pageItem}>
-                              {gap && <span className={styles.pageEllipsis}>…</span>}
-                              <button
-                                type="button"
-                                className={`${styles.pageBtn} ${page === currentPage ? styles.pageBtnActive : ""}`}
-                                onClick={() => setCurrentPage(page)}
-                                aria-label={`Page ${page}`}
-                                aria-current={page === currentPage ? "page" : undefined}
-                              >
-                                {page}
-                              </button>
-                            </span>
-                          );
-                        })}
-                        <button
-                          type="button"
-                          className={styles.pageBtn}
-                          onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                          disabled={currentPage === totalPages}
-                          aria-label="Next page"
-                        >
-                          <ChevronRight size={16} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  <Pagination
+                    page={currentPage}
+                    setPage={setCurrentPage}
+                    pageCount={totalPages}
+                    total={filteredExams.length}
+                    start={(currentPage - 1) * itemsPerPage}
+                    end={shownTo}
+                    pageSize={itemsPerPage}
+                    pageSizeOptions={ITEMS_PER_PAGE_OPTIONS}
+                    onPageSizeChange={(size) => {
+                      setItemsPerPage(size);
+                      setCurrentPage(1);
+                    }}
+                    label="examinations"
+                    alwaysShow
+                  />
                 </>
               )}
             </div>

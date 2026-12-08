@@ -134,9 +134,8 @@ test("pilot trips page renders summary tiles, filters, and a trip table that ope
   assert.match(styles, /\.stopStepper\s*\{/);
   assert.match(styles, /\.stats\s*\{[^}]*grid/s);
   assert.match(styles, /\.table\s*\{/);
-  assert.match(page, /<Pagination \{\.\.\.pager\} className=\{styles\.tripPager\} label="trips" \/>/);
-  assert.match(styles, /\.tripPager\s*\{/);
-  assert.match(styles, /\.tripPager :global\(\.pager-num\.is-active\)/);
+  assert.match(page, /<Pagination \{\.\.\.pager\} label="trips" \/>/);
+  assert.doesNotMatch(styles, /\.tripPager/);
   assert.doesNotMatch(page, /Refresh/);
 });
 

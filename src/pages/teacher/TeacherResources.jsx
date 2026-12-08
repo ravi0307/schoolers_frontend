@@ -7,8 +7,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   Download,
   Eye,
   FileImage,
@@ -36,6 +34,7 @@ import {
 } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
+import Pagination from "../../components/ui/Pagination";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { useTeacherContext } from "../../context/TeacherContext";
@@ -104,12 +103,6 @@ function visibilityInfo(item) {
 function sectionOf(className) {
   const match = String(className || "").match(/[-\s]([A-Za-z])$/);
   return match ? match[1].toUpperCase() : "";
-}
-
-function pageNumbers(page, pageCount) {
-  if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1);
-  const start = Math.max(1, Math.min(page - 2, pageCount - 4));
-  return Array.from({ length: 5 }, (_, index) => start + index);
 }
 
 function FileBadge({ item, large = false }) {
@@ -516,17 +509,21 @@ function ResourcesLibrary({ view, refresh, onOpen, classes, subjects, years }) {
         <div className={`${styles.resourceGrid} ${layout === "list" ? styles.listLayout : ""}`}>
           {pageItems.map((item) => <ResourceCard key={item.resource_id} item={item} onOpen={() => onOpen(item)} />)}
         </div>
-        <div className={styles.pagination}>
-          <span>Showing {start + 1}–{Math.min(start + pageItems.length, filtered.length)} of {filtered.length} resources</span>
-          <div className={styles.pager}>
-            <button type="button" disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page"><ChevronsLeft /></button>
-            <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label="Previous page"><ChevronLeft /></button>
-            {pageNumbers(safePage, pageCount).map((number) => <button key={number} type="button" className={number === safePage ? styles.pageActive : ""} aria-current={number === safePage ? "page" : undefined} onClick={() => setPage(number)}>{number}</button>)}
-            <button type="button" disabled={safePage >= pageCount} onClick={() => setPage(safePage + 1)} aria-label="Next page"><ChevronRight /></button>
-            <button type="button" disabled={safePage >= pageCount} onClick={() => setPage(pageCount)} aria-label="Last page"><ChevronsRight /></button>
-          </div>
-          <label className={styles.pageSize}>Items per page: <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}>{PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
-        </div>
+        <Pagination
+          page={safePage}
+          setPage={setPage}
+          pageCount={pageCount}
+          total={filtered.length}
+          start={start}
+          end={Math.min(start + pageItems.length, filtered.length)}
+          pageSize={pageSize}
+          pageSizeOptions={PAGE_SIZES}
+          onPageSizeChange={setPageSize}
+          pageSizeLabel="Items per page"
+          label="resources"
+          showFirstLast
+          alwaysShow
+        />
       </> : <Empty icon={<Folder />} title="No resources found" description="Try changing your search or filters, or upload a learning resource."><Link className={styles.primaryButton} to="/teacher/resources/upload">Upload Resource</Link></Empty>}
     </section>
   </>;

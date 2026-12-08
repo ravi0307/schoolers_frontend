@@ -490,14 +490,12 @@ export default function AdminSupport() {
                 </tbody>
               </table>
               {pager.total > 0 && (
-                <div className={styles.paginationFooter}>
-                  <Pagination
-                    {...pager}
-                    alwaysShow
-                    pageSizeOptions={PAGE_SIZE_OPTIONS}
-                    onPageSizeChange={setPageSize}
-                  />
-                </div>
+                <Pagination
+                  {...pager}
+                  alwaysShow
+                  pageSizeOptions={PAGE_SIZE_OPTIONS}
+                  onPageSizeChange={setPageSize}
+                />
               )}
             </div>
           </div>

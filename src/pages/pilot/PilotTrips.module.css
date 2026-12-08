@@ -363,50 +363,6 @@
 /* Footer pager                                                                */
 /* -------------------------------------------------------------------------- */
 
-.tripPager {
-  margin-top: var(--space-2);
-  padding: var(--space-3) 0 0;
-  border-top: 1px solid var(--line);
-}
-
-.tripPager :global(.pager-info) {
-  color: var(--color-text-muted);
-  font-size: 0.78rem;
-}
-
-.tripPager :global(.pager-controls) {
-  gap: 0.35rem;
-}
-
-.tripPager :global(.pager-num-wrap) {
-  gap: 0.35rem;
-}
-
-.tripPager :global(.pager-controls .btn) {
-  min-width: 2rem;
-  min-height: 2rem;
-  padding: 0;
-  justify-content: center;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-sm, 6px);
-  background: var(--paper-light);
-  color: var(--ink);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  line-height: 1;
-}
-
-.tripPager :global(.pager-controls .btn:hover:not(:disabled)) {
-  border-color: var(--chalk-green);
-  color: var(--chalk-green);
-}
-
-.tripPager :global(.pager-num.is-active) {
-  border-color: var(--chalk-green);
-  background: var(--chalk-green);
-  color: var(--paper-light);
-}
-
 /* -------------------------------------------------------------------------- */
 /* Drawer shell                                                                */
 /* -------------------------------------------------------------------------- */

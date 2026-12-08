@@ -1,12 +1,10 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   BookOpen,
   BookMarked,
   Calendar,
   CheckCircle2,
-  ChevronLeft,
-  ChevronRight,
   Download,
   Eye,
   EyeOff,
@@ -25,6 +23,7 @@ import {
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import PageHeader from "../../components/ui/PageHeader";
+import Pagination from "../../components/ui/Pagination";
 import Select from "../../components/ui/Select";
 import Modal from "../../components/ui/Modal";
 import { Spinner, ErrorBanner, ConfirmDialog } from "../../components/ui/Primitives";
@@ -860,16 +859,6 @@ export default function AdminMarksEntry() {
     }
   }
 
-  const pageButtons = useMemo(() => {
-    if (totalPages <= 7) {
-      return Array.from({ length: totalPages }, (_, i) => i + 1);
-    }
-    const pages = new Set([1, totalPages, page - 1, page, page + 1]);
-    return [...pages]
-      .filter((p) => p >= 1 && p <= totalPages)
-      .sort((a, b) => a - b);
-  }, [page, totalPages]);
-
   /* ---------------- Toolbar actions ---------------- */
   async function downloadTemplate() {
     if (!sessionId || busy) return;
@@ -1628,87 +1617,33 @@ export default function AdminMarksEntry() {
               </div>
 
               {/* Pagination */}
-              <div className={styles.pagination}>
-                <span className={styles.paginationInfo}>
-                  Showing {(page - 1) * perPage + 1}–
-                  {Math.min(page * perPage, students.length)} of {students.length}{" "}
-                  students
+              <div className={styles.legend} aria-label="Status legend">
+                <span className={`${styles.legendChip} ${styles.entered}`}>
+                  Entered: {summary.entered}
                 </span>
-
-                <div className={styles.legend} aria-label="Status legend">
-                  <span className={`${styles.legendChip} ${styles.entered}`}>
-                    Entered: {summary.entered}
-                  </span>
-                  <span className={`${styles.legendChip} ${styles.missing}`}>
-                    Missing: {summary.missing}
-                  </span>
-                  <span className={`${styles.legendChip} ${styles.absent}`}>
-                    Absent: {summary.absent}
-                  </span>
-                </div>
-
-                <div className={styles.paginationRight}>
-                  <label className={styles.rowsPerPage} htmlFor="marks-per-page">
-                    Rows per page
-                    <select
-                      id="marks-per-page"
-                      className={styles.rowsSelect}
-                      value={perPage}
-                      onChange={(e) => {
-                        setPerPage(Number(e.target.value));
-                        setPage(1);
-                      }}
-                    >
-                      {PER_PAGE_OPTIONS.map((n) => (
-                        <option key={n} value={n}>
-                          {n}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <div className={styles.pageControls}>
-                    <button
-                      type="button"
-                      className={styles.pageButton}
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={page === 1}
-                      aria-label="Previous page"
-                    >
-                      <ChevronLeft size={16} />
-                    </button>
-                    {pageButtons.map((p, i) => {
-                      const previous = pageButtons[i - 1];
-                      const gap = previous != null && p - previous > 1;
-                      return (
-                        <Fragment key={p}>
-                          {gap && <span className={styles.pageEllipsis}>…</span>}
-                          <button
-                            type="button"
-                            className={`${styles.pageButton} ${
-                              p === page ? styles.active : ""
-                            }`}
-                            onClick={() => setPage(p)}
-                            aria-label={`Page ${p}`}
-                            aria-current={p === page ? "page" : undefined}
-                          >
-                            {p}
-                          </button>
-                        </Fragment>
-                      );
-                    })}
-                    <button
-                      type="button"
-                      className={styles.pageButton}
-                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                      disabled={page === totalPages}
-                      aria-label="Next page"
-                    >
-                      <ChevronRight size={16} />
-                    </button>
-                  </div>
-                </div>
+                <span className={`${styles.legendChip} ${styles.missing}`}>
+                  Missing: {summary.missing}
+                </span>
+                <span className={`${styles.legendChip} ${styles.absent}`}>
+                  Absent: {summary.absent}
+                </span>
               </div>
+              <Pagination
+                page={page}
+                setPage={setPage}
+                pageCount={totalPages}
+                total={students.length}
+                start={(page - 1) * perPage}
+                end={Math.min(page * perPage, students.length)}
+                pageSize={perPage}
+                pageSizeOptions={PER_PAGE_OPTIONS}
+                onPageSizeChange={(size) => {
+                  setPerPage(size);
+                  setPage(1);
+                }}
+                label="students"
+                alwaysShow
+              />
             </>
           )}
         </section>

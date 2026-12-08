@@ -461,44 +461,6 @@
   outline-offset: 0.125rem;
 }
 
-.pager {
-  margin-top: var(--space-3);
-}
-
-/* The shared pager is styled for dark shells; re-anchor it to this light card. */
-.pager :global(button.btn.ghost) {
-  color: var(--color-primary);
-  border-color: var(--color-border);
-  background: var(--color-neutral-0);
-}
-
-.pager :global(button.btn.ghost:hover:not(:disabled)) {
-  background: var(--color-neutral-100);
-}
-
-.pager :global(button.btn.ghost:disabled) {
-  opacity: 1;
-  color: var(--color-text-muted);
-  background: var(--color-neutral-0);
-}
-
-.pager :global(button.btn.ghost.pager-num.is-active) {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-text-on-dark);
-}
-
-.pager :global(.pager-info),
-.pager :global(.pager-size),
-.pager :global(.pager-ellipsis) {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.pager :global(.pager button) {
-  min-height: 2.25rem;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Status pills                                                                */
 /* -------------------------------------------------------------------------- */

@@ -834,7 +834,7 @@ export default function PilotTrips() {
             {filtered.length === 0 ? (
               <Empty>No trips match these filters.</Empty>
             ) : (
-              <Pagination {...pager} className={styles.tripPager} label="trips" />
+              <Pagination {...pager} label="trips" />
             )}
           </>
         )}

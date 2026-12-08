@@ -502,12 +502,6 @@
   padding: 1.25rem;
 }
 
-.tableCard :global(.pager) {
-  margin: 0;
-  padding: 0.7rem 1rem;
-  border-top: 1px solid #e4edf3;
-}
-
 /* Detail drawer ---------------------------------------------------------- */
 
 .detail { color: #213d55; }

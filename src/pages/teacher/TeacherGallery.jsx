@@ -3,10 +3,7 @@ import { Link } from "react-router-dom";
 import {
   ArrowDownToLine,
   CalendarDays,
-  ChevronLeft,
   ChevronRight,
-  ChevronsLeft,
-  ChevronsRight,
   Eye,
   Filter,
   FolderOpen,
@@ -29,6 +26,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
+import Pagination from "../../components/ui/Pagination";
 import GalleryMedia from "../../components/gallery/GalleryMedia";
 import GalleryView from "../../components/gallery/GalleryView";
 import TeacherGalleryBatchUpload from "../../components/gallery/TeacherGalleryBatchUpload";
@@ -161,12 +159,6 @@ function useOverlayFocus(onClose) {
   }, []);
 
   return containerRef;
-}
-
-function pageNumbers(page, pageCount) {
-  if (pageCount <= 5) return Array.from({ length: pageCount }, (_, index) => index + 1);
-  const start = Math.max(1, Math.min(page - 2, pageCount - 4));
-  return Array.from({ length: 5 }, (_, index) => start + index);
 }
 
 function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
@@ -540,17 +532,21 @@ export default function TeacherGallery({ view = "gallery" }) {
                 })}</tbody>
               </table>
             </div>
-            <div className={styles.pagination}>
-              <span>Showing {albumStart + 1}–{Math.min(albumStart + albumPage.length, filteredAlbums.length)} of {filteredAlbums.length} albums</span>
-              <div className={styles.pager}>
-                <button type="button" disabled={safeAlbumPage <= 1} onClick={() => setPage(1)} aria-label="First page"><ChevronsLeft /></button>
-                <button type="button" disabled={safeAlbumPage <= 1} onClick={() => setPage(safeAlbumPage - 1)} aria-label="Previous page"><ChevronLeft /></button>
-                {pageNumbers(safeAlbumPage, albumPageCount).map((number) => <button key={number} type="button" className={number === safeAlbumPage ? styles.pageActive : ""} aria-current={number === safeAlbumPage ? "page" : undefined} onClick={() => setPage(number)}>{number}</button>)}
-                <button type="button" disabled={safeAlbumPage >= albumPageCount} onClick={() => setPage(safeAlbumPage + 1)} aria-label="Next page"><ChevronRight /></button>
-                <button type="button" disabled={safeAlbumPage >= albumPageCount} onClick={() => setPage(albumPageCount)} aria-label="Last page"><ChevronsRight /></button>
-              </div>
-              <label className={styles.pageSize}>Items per page: <select value={pageSize} onChange={(event) => setPageSize(Number(event.target.value))}>{PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}</select></label>
-            </div>
+            <Pagination
+              page={safeAlbumPage}
+              setPage={setPage}
+              pageCount={albumPageCount}
+              total={filteredAlbums.length}
+              start={albumStart}
+              end={Math.min(albumStart + albumPage.length, filteredAlbums.length)}
+              pageSize={pageSize}
+              pageSizeOptions={PAGE_SIZES}
+              onPageSizeChange={setPageSize}
+              pageSizeLabel="Items per page"
+              label="albums"
+              showFirstLast
+              alwaysShow
+            />
           </> : <Empty icon={<Images />} title="No albums found" description="Create an album to organize school event photos." />}
         </section>}
         {tab !== "mine" && <form className={styles.uploadPanel} onSubmit={uploadImages}>
@@ -653,16 +649,18 @@ export default function TeacherGallery({ view = "gallery" }) {
               </div>
             </article>;
           })}</div>
-          <div className={styles.pagination}>
-            <span>Showing {albumStart + 1}–{Math.min(albumStart + albumPage.length, filteredAlbums.length)} of {filteredAlbums.length} albums</span>
-            <div className={styles.pager}>
-              <button type="button" disabled={safeAlbumPage <= 1} onClick={() => setPage(1)} aria-label="First page"><ChevronsLeft /></button>
-              <button type="button" disabled={safeAlbumPage <= 1} onClick={() => setPage(safeAlbumPage - 1)} aria-label="Previous page"><ChevronLeft /></button>
-              {pageNumbers(safeAlbumPage, albumPageCount).map((number) => <button key={number} type="button" className={number === safeAlbumPage ? styles.pageActive : ""} aria-current={number === safeAlbumPage ? "page" : undefined} onClick={() => setPage(number)}>{number}</button>)}
-              <button type="button" disabled={safeAlbumPage >= albumPageCount} onClick={() => setPage(safeAlbumPage + 1)} aria-label="Next page"><ChevronRight /></button>
-              <button type="button" disabled={safeAlbumPage >= albumPageCount} onClick={() => setPage(albumPageCount)} aria-label="Last page"><ChevronsRight /></button>
-            </div>
-          </div>
+          <Pagination
+            page={safeAlbumPage}
+            setPage={setPage}
+            pageCount={albumPageCount}
+            total={filteredAlbums.length}
+            start={albumStart}
+            end={Math.min(albumStart + albumPage.length, filteredAlbums.length)}
+            pageSize={pageSize}
+            label="albums"
+            showFirstLast
+            alwaysShow
+          />
         </> : <Empty icon={<Images />} title="No albums found" description="Try changing your search or filters, or create a new album." />
       ) : (
         visibleImages.length ? <div className={styles.imageGrid}>{visibleImages.map(mediaCard)}</div> : <Empty icon={<Image />} title="No images found" description="Images you can access will appear here." />

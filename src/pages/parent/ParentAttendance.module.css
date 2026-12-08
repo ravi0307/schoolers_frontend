@@ -795,35 +795,6 @@
   color: var(--color-text-muted);
 }
 
-/* Shared pager inside a card module keeps light-surface contrast */
-.historyPager :global(button.btn.ghost) {
-  color: var(--color-primary);
-  border-color: var(--color-border);
-  background: var(--color-surface);
-}
-
-.historyPager :global(button.btn.ghost:hover:not(:disabled)) {
-  background: var(--color-neutral-100);
-}
-
-.historyPager :global(button.btn.ghost:disabled) {
-  opacity: 1;
-  color: var(--color-text-muted);
-  background: var(--color-surface);
-}
-
-.historyPager :global(button.btn.ghost.pager-num.is-active) {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-text-on-dark);
-}
-
-.historyPager :global(.pager-info),
-.historyPager :global(.pager-size),
-.historyPager :global(.pager-ellipsis) {
-  color: var(--color-text-muted);
-}
-
 /* Trend */
 .latestBadge {
   display: inline-flex;
