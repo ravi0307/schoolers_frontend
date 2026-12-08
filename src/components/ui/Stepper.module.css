@@ -92,7 +92,7 @@
 .active .marker {
   border-color: var(--color-primary);
   background: var(--color-primary);
-  color: var(--color-primary-contrast);
+  color: var(--color-text-on-dark);
 }
 
 .active .title {
@@ -103,7 +103,7 @@
 .complete .marker {
   border-color: var(--color-success);
   background: var(--color-success);
-  color: var(--color-success-contrast);
+  color: var(--color-neutral-0);
 }
 
 .complete .title {

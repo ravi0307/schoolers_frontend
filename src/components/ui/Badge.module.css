@@ -7,13 +7,13 @@
   font-weight: var(--font-weight-medium);
   border-radius: var(--radius-full);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--letter-spacing-label);
   line-height: 1;
 }
 
 .default {
   background: var(--color-primary);
-  color: var(--color-primary-foreground);
+  color: var(--color-text-on-dark);
 }
 
 .secondary {
@@ -22,7 +22,27 @@
 }
 
 .outline {
-  border: 1px solid var(--color-neutral-200);
-  color: var(--color-text-primary);
+  border: var(--border-width-thin) solid var(--color-border);
+  color: var(--color-text);
   background: transparent;
+}
+
+.success {
+  background: var(--color-success-light);
+  color: var(--color-success-dark);
+}
+
+.warning {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.danger {
+  background: var(--color-error-light);
+  color: var(--color-error-dark);
+}
+
+.info {
+  background: var(--color-info-light);
+  color: var(--color-info-dark);
 }

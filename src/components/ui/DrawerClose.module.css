@@ -1,15 +1,29 @@
 .close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   border: none;
   color: var(--color-text-muted);
-  font-size: var(--font-size-lg);
+  border-radius: var(--radius-md);
   cursor: pointer;
-  padding: 0;
-  line-height: 1;
-  min-width: 24px;
-  min-height: 24px;
+  min-width: var(--control-hit-target);
+  min-height: var(--control-hit-target);
+  padding: var(--space-2);
+  transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .close:hover {
-  color: var(--color-text-primary);
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+
+.close:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+
+.close:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
 }

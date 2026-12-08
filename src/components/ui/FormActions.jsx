@@ -1,5 +1,12 @@
 import styles from "./FormActions.module.css";
 
-export default function FormActions({ children, align = "end" }) {
-  return <div className={`${styles.actions} ${styles[align] || ""}`}>{children}</div>;
+export default function FormActions({ children, align = "end", className = "", ...props }) {
+  return (
+    <div
+      {...props}
+      className={[styles.actions, styles[align] || "", className].filter(Boolean).join(" ")}
+    >
+      {children}
+    </div>
+  );
 }

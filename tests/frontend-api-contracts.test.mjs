@@ -2123,7 +2123,8 @@ test("shared form grids and table scroll hosts shrink safely on narrow viewports
   const tokens = source("src/styles/tokens.css");
   assert.match(tokens, /--table-min-width:\s*38\.75rem/);
   assert.match(tokens, /--filter-col-min:\s*10rem/);
-  assert.match(tokens, /--control-height:\s*2\.75rem/);
+  assert.match(tokens, /--control-height-default:\s*2\.75rem/);
+  assert.match(tokens, /--control-height:\s*var\(--control-height-default\)/);
   assert.match(css, /\.grid2 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
   assert.match(css, /\.grid2 > \*, \.grid3 > \*, \.grid4 > \* \{ min-width: 0; \}/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.grid2, \.grid3, \.grid4 \{ grid-template-columns: minmax\(0, 1fr\); \}/);

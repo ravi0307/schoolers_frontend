@@ -4,3 +4,9 @@
 .hint, .error { font-size: var(--font-size-meta); line-height: var(--line-height-normal); margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
 .hint { color: var(--color-text-muted); }
 .error { color: var(--color-danger); }
+
+.field :global(input[aria-invalid="true"]),
+.field :global(select[aria-invalid="true"]),
+.field :global(textarea[aria-invalid="true"]) {
+  border-color: var(--color-danger);
+}
