@@ -710,12 +710,6 @@
   max-width: 30rem;
 }
 
-.pager {
-  padding: var(--space-3) var(--space-4);
-  border-top: var(--border-width-thin) solid var(--color-border);
-  background: var(--color-neutral-0);
-}
-
 /* ===== Add / Edit drawer ===== */
 .drawerBackdrop {
   position: fixed;

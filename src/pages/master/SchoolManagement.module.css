@@ -141,7 +141,7 @@
 .schoolTable th {
   background: var(--paper);
   color: var(--ink-soft);
-  font-size: 0.67rem;
+  font-size: 0.85rem;
   font-weight: 800;
   text-transform: uppercase;
 }

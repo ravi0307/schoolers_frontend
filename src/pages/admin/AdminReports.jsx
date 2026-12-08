@@ -2,8 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import {
   BarChart3,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Download,
   Eye,
   FileText,
@@ -22,6 +20,7 @@ import * as reportsApi from "../../api/reports";
 import { listAcademicYears, listClasses } from "../../api/academics";
 import Select from "../../components/ui/Select";
 import Tabs from "../../components/ui/Tabs";
+import SharedPagination from "../../components/ui/Pagination";
 import { formatCount, formatAmount, formatMonth, percentage, defaultYearOption, defaultDateRange, listQuery, hasValue, capitalize } from "../../utils/reporting";
 import SummaryCard from "../../components/reports/SummaryCard";
 import AttendanceTrendChart from "../../components/reports/AttendanceTrendChart";
@@ -120,22 +119,6 @@ function sortedClasses(rows) {
     if (byRank !== 0) return byRank;
     return String(a.class_name || "").localeCompare(String(b.class_name || ""));
   });
-}
-
-function pageWindow(current, total) {
-  if (total <= 7) return Array.from({ length: total }, (_, index) => index + 1);
-  const wanted = new Set([1, total, current, current - 1, current + 1]);
-  if (current <= 3) [2, 3, 4].forEach((page) => wanted.add(page));
-  if (current >= total - 2) [total - 1, total - 2, total - 3].forEach((page) => wanted.add(page));
-  const pages = [...wanted].filter((page) => page >= 1 && page <= total).sort((a, b) => a - b);
-  const output = [];
-  let previous = 0;
-  for (const page of pages) {
-    if (page - previous > 1) output.push(`gap-${page}`);
-    output.push(page);
-    previous = page;
-  }
-  return output;
 }
 
 function StudentTableRow({ student, onOpen, onDownload, selected, onToggle }) {
@@ -273,75 +256,23 @@ function StaffTableRow({ staff, onOpen, onDownload, selected, onToggle }) {
   );
 }
 
-function Pagination({
-  page,
-  pageSize,
-  total,
-  onPageChange,
-  onPageSizeChange,
-  label = "students",
-}) {
+function Pagination({ page, pageSize, total, onPageChange, onPageSizeChange, label = "students" }) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
-  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
-
   return (
-    <div className={styles.pagination} aria-label="Pagination">
-      <span className={styles.paginationSummary} aria-live="polite">
-        Showing {formatCount(from)} – {formatCount(to)} of {formatCount(total)} {label}
-      </span>
-
-      <div className={styles.pageButtons}>
-        <button
-          type="button"
-          className={styles.pageArrow}
-          onClick={() => onPageChange(page - 1)}
-          disabled={page <= 1}
-          aria-label="Previous page"
-        >
-          <ChevronLeft aria-hidden="true" />
-        </button>
-        {pageWindow(page, totalPages).map((entry) =>
-          typeof entry === "number" ? (
-            <button
-              key={entry}
-              type="button"
-              className={[styles.pageButton, entry === page ? styles.currentPage : ""].join(" ")}
-              onClick={() => onPageChange(entry)}
-              aria-label={`Page ${entry}`}
-              aria-current={entry === page ? "page" : undefined}
-            >
-              {entry}
-            </button>
-          ) : (
-            <span key={entry} className={styles.pageEllipsis} aria-hidden="true">…</span>
-          )
-        )}
-        <button
-          type="button"
-          className={styles.pageArrow}
-          onClick={() => onPageChange(page + 1)}
-          disabled={page >= totalPages}
-          aria-label="Next page"
-        >
-          <ChevronRight aria-hidden="true" />
-        </button>
-      </div>
-
-      <label className={styles.rowsControl}>
-        <span>Rows per page</span>
-        <select
-          value={pageSize}
-          onChange={(event) => onPageSizeChange(Number(event.target.value))}
-          className={styles.rowsSelect}
-          aria-label="Rows per page"
-        >
-          {[5, 10, 20, 50].map((size) => (
-            <option key={size} value={size}>{size}</option>
-          ))}
-        </select>
-      </label>
-    </div>
+    <SharedPagination
+      page={page}
+      setPage={onPageChange}
+      pageCount={totalPages}
+      total={total}
+      start={(page - 1) * pageSize}
+      end={Math.min(page * pageSize, total)}
+      pageSize={pageSize}
+      pageSizeOptions={[5, 10, 20, 50]}
+      onPageSizeChange={onPageSizeChange}
+      label={label}
+      formatNumber={formatCount}
+      alwaysShow
+    />
   );
 }
 

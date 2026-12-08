@@ -619,66 +619,6 @@
   color: var(--color-text-muted);
 }
 
-/* ===== Pagination footer ===== */
-.paginationFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 0;
-  background: var(--color-neutral-50);
-  border-top: 1px solid var(--color-neutral-200);
-  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
-  min-height: 3.5rem;
-  margin-top: 0;
-}
-
-/* The shared pager brings its own border/padding for cardless use; inside the
-   footer the footer supplies those, and every control gets a light surface so
-   the count, page size and page buttons read clearly. */
-.paginationFooter :global(.pager) {
-  width: 100%;
-  margin: 0;
-  padding: var(--space-3) var(--space-4);
-  border-top: 0;
-}
-
-.paginationFooter :global(.pager-info) {
-  color: var(--color-neutral-700);
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-semibold);
-}
-
-.paginationFooter :global(.pager-size) {
-  color: var(--color-neutral-700);
-}
-
-.paginationFooter :global(.pager-size select) {
-  border-color: var(--color-border);
-  background: var(--color-neutral-0);
-}
-
-.paginationFooter :global(.btn.ghost) {
-  background: var(--color-neutral-0);
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-
-.paginationFooter :global(.btn.ghost:hover:not(:disabled)) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.paginationFooter :global(.btn.ghost:disabled) {
-  opacity: 0.45;
-}
-
-.paginationFooter :global(.pager-num.is-active) {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-neutral-0);
-}
-
 /* ===== Ticket details panel (right column) ===== */
 .detailsCard {
   display: flex;
@@ -788,10 +728,6 @@
   .supportLayout {
     grid-template-columns: 1fr;
   }
-  .paginationFooter {
-    flex-wrap: wrap;
-    gap: var(--space-2);
-  }
 }
 
 @media (max-width: 48rem) {
@@ -808,10 +744,6 @@
   .filterRow .filterActions :global(.btn) {
     flex: 1 1 0;
     justify-content: center;
-  }
-  .paginationFooter {
-    flex-direction: column;
-    align-items: stretch;
   }
   .ticketTable {
     min-width: var(--table-min-width);
@@ -844,20 +776,5 @@
   }
   .filterRow .filterActions :global(.btn) {
     width: 100%;
-  }
-  .paginationFooter {
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-  }
-  .paginationFooter .pagerControls {
-    width: 100%;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--space-2);
-  }
-  .paginationFooter .pagerNav {
-    flex-wrap: wrap;
-    justify-content: center;
   }
 }

@@ -856,15 +856,6 @@
   background: var(--color-primary-light);
 }
 
-.pager {
-  padding-top: var(--space-2);
-}
-
-.pager :global(.btn:disabled) {
-  color: var(--color-text-muted);
-  opacity: 1;
-}
-
 .visuallyHidden {
   position: absolute;
   width: var(--space-1);

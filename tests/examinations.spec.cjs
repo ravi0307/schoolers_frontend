@@ -61,8 +61,8 @@ test('Examinations table exposes the full column set and pagination footer', asy
   await expect(firstRow.locator('[class*="statusPill"]')).toBeVisible();
   await expect(firstRow.locator('[class*="typeChip"]')).toBeVisible();
 
-  await expect(page.locator('[class*="footerInfo"]')).toContainText('examinations');
-  await expect(page.locator('#rowsPerPage')).toBeVisible();
+  await expect(page.locator('.pager-info')).toContainText('examinations');
+  await expect(page.getByLabel('Rows per page')).toBeVisible();
 });
 
 test('Filters apply and clear', async ({ page }) => {
@@ -103,7 +103,7 @@ test('Status filter narrows the table to drafts', async ({ page }) => {
     await expect(rows.nth(i).locator('[class*="statusPill"]')).toContainText('Draft');
   }
   if (draftCount > 0) {
-    await expect(page.locator('[class*="footerInfo"]')).toHaveText(`Showing 1–${expected} of ${draftCount} examinations`);
+    await expect(page.locator('.pager-info')).toHaveText(`Showing 1–${expected} of ${draftCount} examinations`);
   } else {
     await expect(page.locator('text=No examinations found')).toBeVisible();
   }

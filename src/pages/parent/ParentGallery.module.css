@@ -608,13 +608,6 @@
   gap: var(--space-4);
 }
 
-.pagerCard {
-  padding: var(--space-2) var(--space-4);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background: var(--color-neutral-0);
-}
-
 /* Child activities */
 .childBanner {
   display: flex;

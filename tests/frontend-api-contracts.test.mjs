@@ -23,6 +23,30 @@ test("shared Button keeps disabled actions visually distinct", () => {
   );
 });
 
+test("shared pager keeps enabled, active, and disabled button colors distinct", () => {
+  const styles = source("src/styles/global.css");
+  assert.match(styles, /data-ui-surface="light"\].*?color:\s*var\(--color-neutral-700\)/s);
+  assert.ok(styles.includes("not(.pager-num.is-active):disabled"));
+  assert.match(styles, /color:\s*var\(--color-neutral-600\)/);
+  assert.match(styles, /\.pager \.btn\.ghost\.pager-num\.is-active,[\s\S]*color: var\(--color-neutral-0\)/s);
+  assert.match(styles, /\.pager\s*\{[^}]*padding:\s*var\(--space-3\) var\(--space-1\) var\(--space-1\)/s);
+});
+
+test("Pagination exposes surface and navigation labels", () => {
+  const pagination = source("src/components/ui/Pagination.jsx");
+  assert.match(pagination, /navigationLabel = "Pagination"/);
+  assert.match(pagination, /surface = "light"/);
+  assert.match(pagination, /aria-label=\{navigationLabel\}/);
+  assert.match(pagination, /data-ui-surface=\{surface\}/);
+  assert.match(source("src/components/gallery/GalleryView.jsx"), /surface="dark"/);
+  assert.match(source("src/pages/admin/AdminLeave.jsx"), /"Pending leave requests pagination"/);
+  assert.match(source("src/pages/admin/AdminLeave.jsx"), /"Leave history pagination"/);
+});
+
+test("global metadata font remains smaller than labels", () => {
+  assert.match(source("src/styles/tokens.css"), /--font-size-meta:\s*0\.75rem;/);
+});
+
 test("FormField connects a single custom control through DOM and Fragment wrappers", () => {
   const field = source("src/components/ui/FormField.jsx");
   assert.match(field, /function countCustomControls\(children\)/);
@@ -909,7 +933,8 @@ test("pagination caps every list at 25 records per page", () => {
     // current page; the two-argument contract remains unchanged.
     /export function usePagination\(items, pageSize = PAGE_SIZE(?:, resetKey)?\)/,
     /list\.slice\(start, start \+ pageSize\)/,
-    /Showing \{start \+ 1\}–\{end\} of \{total\}/,
+    /const firstItem = total \? start \+ 1 : 0/,
+    /Showing \$\{formatNumber\(firstItem\)\}–\$\{formatNumber\(end\)\} of \$\{formatNumber\(total\)\}/,
     /pageCount <= 1/,
   ]);
 
@@ -944,25 +969,25 @@ test("pagination caps every list at 25 records per page", () => {
     assertContains(file, [hook, /\.pageItems\.map\(/, /<Pagination \{\.\.\./]);
   }
 
-  // AdminStudents renders its own directory pager (10/20/50 rows, page numbers,
-  // "Showing … of … students") because the list exposes per-row attendance.
+  // AdminStudents uses the shared directory pager with its 10/20/50 row options.
   assertContains("src/pages/admin/AdminStudents.jsx", [
     /usePagination\(/,
     /pager\.pageItems\.map/,
-    /<option value=\{10\}>10<\/option>/,
-    /<option value=\{20\}>20<\/option>/,
-    /<option value=\{50\}>50<\/option>/,
-    /Showing \{students\.length \? pager\.start \+ 1 : 0\}–\{pager\.end\} of \{pager\.total\} students/,
+    /pageSizeOptions=\{\[10, 20, 50\]\}/,
+    /total=\{pager\.total\}/,
+  ]);
+  assertContains("src/pages/admin/AdminClasses.jsx", [
+    /drawerStudentPager\.pageItems\.map/,
+    /drawerStudentPager\.start \+ idx \+ 1/,
   ]);
 
-  // AdminLeave renders its own pager (page numbers + rows-per-page selector)
-  // for the Pending and History lists, but keeps the same 25-record ceiling.
+  // AdminLeave uses the shared pager for its independent Pending and History lists.
   assertContains("src/pages/admin/AdminLeave.jsx", [
     /usePagination\(/,
     /\.pageItems\.map\(/,
-    /renderPagination\(pendingPager\)/,
-    /renderPagination\(historyPager\)/,
-    /<option value="25">25<\/option>/,
+    /renderPagination\(pendingPager,/,
+    /renderPagination\(historyPager,/,
+    /pageSizeOptions=\{\[5, 10, 25\]\}/,
   ]);
   assert.doesNotMatch(
     source("src/pages/admin/AdminLeave.jsx"),

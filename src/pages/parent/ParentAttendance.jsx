@@ -1164,7 +1164,6 @@ export default function ParentAttendance() {
                 </div>
 
                 <Pagination {...pager}
-                  className={styles.historyPager}
                   pageSizeOptions={PAGE_SIZE_OPTIONS}
                   onPageSizeChange={setPageSize}
                   alwaysShow

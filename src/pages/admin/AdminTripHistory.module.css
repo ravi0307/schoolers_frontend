@@ -17,7 +17,6 @@
 .applyButton,
 .clearButton,
 .detailsButton,
-.pageButton,
 .closeButton,
 .reopenAction {
   display: inline-flex;
@@ -40,13 +39,11 @@
 .refreshButton:hover,
 .clearButton:hover,
 .detailsButton:hover,
-.pageButton:not(:disabled):hover,
 .closeButton:hover {
   background: var(--color-row-hover);
 }
 
-.refreshButton:disabled,
-.pageButton:disabled {
+.refreshButton:disabled {
   cursor: wait;
   opacity: 0.55;
 }
@@ -55,7 +52,6 @@
 .applyButton:focus-visible,
 .clearButton:focus-visible,
 .detailsButton:focus-visible,
-.pageButton:focus-visible,
 .closeButton:focus-visible,
 .reopenAction:focus-visible,
 .sortButton:focus-visible,
@@ -173,8 +169,6 @@
 .filterHeading > div,
 .tableToolbar,
 .tableToolbar > div,
-.pagination,
-.pagination > div,
 .sectionHeading,
 .drawerHeader {
   display: flex;
@@ -509,22 +503,6 @@
   font: inherit;
   letter-spacing: inherit;
   text-transform: inherit;
-}
-
-.pagination {
-  padding: var(--space-3) var(--space-4);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.pagination > div {
-  justify-content: flex-end;
-}
-
-.pageButton {
-  min-height: 2rem;
-  padding: 0 var(--space-3);
-  font-size: var(--font-size-xs);
 }
 
 /* ---- Trip details drawer ----
@@ -1101,19 +1079,8 @@
     flex: 1 1 0;
   }
 
-  .tableToolbar,
-  .pagination {
+  .tableToolbar {
     padding: var(--space-3);
-  }
-
-  .pagination {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .pagination > div {
-    width: 100%;
-    justify-content: space-between;
   }
 
   .drawerHeader,

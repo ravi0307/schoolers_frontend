@@ -9,8 +9,6 @@ import {
   BookOpen,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   ChevronUp,
   CircleCheck,
   Clock,
@@ -57,6 +55,7 @@ import {
   X,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
+import SharedPagination from "../../components/ui/Pagination";
 import PublicSiteCanvas from "../../components/site/PublicSiteCanvas";
 import { SiteSection } from "../../components/site/SiteSection";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
@@ -1885,11 +1884,17 @@ function Segmented({ value, options, onChange }) {
 function Pagination({ page, pages, onChange }) {
   if (pages <= 1) return null;
   return (
-    <div className={styles.pagination}>
-      <button type="button" className="btn ghost sm" disabled={page <= 1} onClick={() => onChange(page - 1)}><ChevronLeft size={14} /> Previous</button>
-      <span>Page {page} of {pages}</span>
-      <button type="button" className="btn ghost sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>Next <ChevronRight size={14} /></button>
-    </div>
+    <SharedPagination
+      page={page}
+      setPage={onChange}
+      pageCount={pages}
+      total={pages}
+      start={page - 1}
+      end={page}
+      pageSize={1}
+      summary={`Page ${page} of ${pages}`}
+      alwaysShow
+    />
   );
 }
 

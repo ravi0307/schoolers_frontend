@@ -623,7 +623,7 @@ export default function PilotLeave() {
                     );
                   })}
                 </ul>
-                <Pagination {...pager} className={styles.pager} label="requests" />
+                <Pagination {...pager} label="requests" />
               </>
             ) : (
               <div className={styles.state}>

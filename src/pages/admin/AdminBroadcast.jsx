@@ -2,8 +2,6 @@ import { useMemo, useState } from "react";
 import {
   BellRing,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Filter,
   Inbox,
   Megaphone,
@@ -23,6 +21,7 @@ import * as academicsApi from "../../api/academics";
 import * as transportApi from "../../api/transport";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../../components/ui/Primitives";
+import Pagination from "../../components/ui/Pagination";
 import { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Modal from "../../components/ui/Modal";
@@ -472,34 +471,17 @@ export default function AdminBroadcast() {
                 : <Empty>{allBroadcasts.length ? "No broadcasts match the selected filters." : "No broadcasts to display yet."}</Empty>}
             </div>
             {visibleItems.length > 0 && (
-              <footer className={styles.pagination} aria-label="Broadcast pagination">
-                <span className={styles.paginationSummary}>
-                  Showing {pager.start + 1}–{pager.end} of {pager.total} broadcasts
-                </span>
-                {pager.pageCount > 1 && (
-                  <div className={styles.paginationControls}>
-                    <button
-                      className={styles.pageButton}
-                      type="button"
-                      aria-label="Previous page"
-                      disabled={pager.page <= 1}
-                      onClick={() => pager.setPage(pager.page - 1)}
-                    >
-                      <ChevronLeft size={16} /> Previous
-                    </button>
-                    <span className={styles.pageIndicator}>Page {pager.page} of {pager.pageCount}</span>
-                    <button
-                      className={styles.pageButton}
-                      type="button"
-                      aria-label="Next page"
-                      disabled={pager.page >= pager.pageCount}
-                      onClick={() => pager.setPage(pager.page + 1)}
-                    >
-                      Next <ChevronRight size={16} />
-                    </button>
-                  </div>
-                )}
-              </footer>
+              <Pagination
+                page={pager.page}
+                setPage={pager.setPage}
+                pageCount={pager.pageCount}
+                total={pager.total}
+                start={pager.start}
+                end={pager.end}
+                label="broadcasts"
+                summary={`Showing ${pager.start + 1}–${pager.end} of ${pager.total} broadcasts · Page ${pager.page} of ${pager.pageCount}`}
+                alwaysShow
+              />
             )}
           </section>
         )}

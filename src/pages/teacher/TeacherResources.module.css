@@ -172,15 +172,6 @@
 .listLayout .cardFooter { display: none; }
 .listLayout .cardActions { border: 0; }
 
-.pagination { display: flex; align-items: center; justify-content: space-between; gap: .7rem; flex-wrap: wrap; padding: .7rem .9rem; color: #536a80; font-size: .75rem; border-top: 1px solid #e3edf4; }
-.pager { display: flex; align-items: center; gap: .3rem; }
-.pager button { min-width: 32px; height: 32px; border: 1px solid #cedde8; border-radius: 7px; background: #fff; color: #24445c; cursor: pointer; display: grid; place-items: center; font: inherit; font-size: .75rem; }
-.pager button:disabled { opacity: .45; cursor: default; }
-.pager button svg { width: 15px; height: 15px; }
-.pager .pageActive { background: #078b98; border-color: #078b98; color: #fff; font-weight: 700; }
-.pageSize { display: flex; align-items: center; gap: .4rem; color: #536a80; font-size: .74rem; }
-.pageSize select { height: 32px; border: 1px solid #cedde8; border-radius: 7px; padding: 0 .4rem; background: #fff; color: #24445c; font: inherit; }
-
 /* Upload ---------------------------------------------------------------- */
 .uploadColumns { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, .8fr); align-items: start; gap: 1rem; }
 .uploadForm { padding: 1rem 1.1rem; border: 1px solid #d2e2ee; border-radius: 15px; background: #fff; box-shadow: 0 5px 15px #1f628412; }
@@ -333,7 +324,6 @@
   .filter select { max-width: none; width: 100%; }
   .librarySearchRow > * { flex: 1 1 100%; }
   .sortControl { justify-content: space-between; }
-  .pagination { align-items: flex-start; flex-direction: column; }
   .drawer { width: 100%; border-radius: 0; }
   .drawerActions > * { flex: 1 1 auto; }
   .infoRows div, .descriptionRow { grid-template-columns: 1fr; gap: .2rem; }

@@ -100,27 +100,41 @@ export default function Pagination({
   onPageSizeChange,
   alwaysShow = false,
   label = "",
+  pageSizeLabel = "Rows per page",
+  showFirstLast = false,
+  disabled = false,
+  summary,
+  formatNumber = (value) => value,
+  navigationLabel = "Pagination",
+  surface = "light",
 }) {
-  if (!total) return null;
+  if (!total && !alwaysShow && !summary) return null;
   if (!alwaysShow && (!pageSizeOptions || pageSizeOptions.length === 0) && (total <= pageSize || pageCount <= 1)) {
     return null;
   }
 
   const numbers = pageNumbers(page, pageCount);
+  const firstItem = total ? start + 1 : 0;
+  const rangeLabel = summary
+    ?? `Showing ${formatNumber(firstItem)}–${formatNumber(end)} of ${formatNumber(total)}${label ? ` ${label}` : ""}`;
 
   return (
-    <div className={`pager ${className}`.trim()}>
-      <span className="pager-info">
-        Showing {start + 1}–{end} of {total}{label ? ` ${label}` : ""}
-      </span>
+    <div
+      className={`pager ${className}`.trim()}
+      role="navigation"
+      aria-label={navigationLabel}
+      data-ui-surface={surface}
+    >
+      <span className="pager-info" aria-live="polite">{rangeLabel}</span>
       <div className="pager-controls">
         {pageSizeOptions?.length > 0 && onPageSizeChange && (
           <label className="pager-size">
-            <span>Rows per page</span>
+            <span>{pageSizeLabel}</span>
             <select
               value={pageSize}
+              disabled={disabled}
               onChange={(event) => onPageSizeChange(Number(event.target.value))}
-              aria-label="Rows per page"
+              aria-label={pageSizeLabel}
             >
               {pageSizeOptions.map((size) => (
                 <option key={size} value={size}>{size}</option>
@@ -128,10 +142,21 @@ export default function Pagination({
             </select>
           </label>
         )}
+        {showFirstLast && (
+          <button
+            type="button"
+            className="btn ghost sm pager-first"
+            disabled={disabled || page <= 1}
+            onClick={() => setPage(1)}
+            aria-label="First page"
+          >
+            «
+          </button>
+        )}
         <button
           type="button"
           className="btn ghost sm"
-          disabled={page <= 1}
+          disabled={disabled || page <= 1}
           onClick={() => setPage(page - 1)}
           aria-label="Previous page"
         >
@@ -145,6 +170,7 @@ export default function Pagination({
               <button
                 type="button"
                 className={`btn ghost sm pager-num${page === n ? " is-active" : ""}`}
+                disabled={disabled}
                 aria-current={page === n ? "page" : undefined}
                 onClick={() => setPage(n)}
               >
@@ -156,12 +182,23 @@ export default function Pagination({
         <button
           type="button"
           className="btn ghost sm"
-          disabled={page >= pageCount}
+          disabled={disabled || page >= pageCount}
           onClick={() => setPage(page + 1)}
           aria-label="Next page"
         >
           ›
         </button>
+        {showFirstLast && (
+          <button
+            type="button"
+            className="btn ghost sm pager-last"
+            disabled={disabled || page >= pageCount}
+            onClick={() => setPage(pageCount)}
+            aria-label="Last page"
+          >
+            »
+          </button>
+        )}
       </div>
     </div>
   );

@@ -88,7 +88,7 @@ test.describe("Class Management Browser Tests", () => {
         await expect(page.locator("table")).toBeVisible();
 
         // Verify pagination
-        await expect(page.locator("[class*='paginationFooter']")).toBeVisible();
+        await expect(page.getByRole("navigation", { name: "Pagination" })).toBeVisible();
 
         await page.screenshot({
           path: path.join(RESULTS_DIR, `classes-${vp.name}.png`),

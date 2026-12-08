@@ -375,24 +375,6 @@ a.statCard:hover {
   align-items: center;
 }
 
-/* The pager owns global button classes; restate the light-surface colours for
-   the parent shell, whose dark `.btn.ghost` defaults do not apply here. */
-.pagerCard :global(.btn.ghost) {
-  border-color: var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-}
-
-.pagerCard :global(.btn.ghost:hover) {
-  background: var(--color-neutral-100);
-}
-
-/* Disabled pager arrows must remain readable on the light card surface. */
-.pagerCard :global(.btn.btn.ghost:disabled) {
-  opacity: 1;
-  color: var(--color-text-muted);
-}
-
 .item {
   min-width: 0;
   overflow: hidden;

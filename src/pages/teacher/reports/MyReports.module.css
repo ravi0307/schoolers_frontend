@@ -908,63 +908,6 @@
 .badgeTeal { background: var(--mr-teal-soft); color: var(--mr-teal-dark); }
 .badgeMuted { background: #eef3f7; color: var(--mr-muted); }
 
-/* ---- Pagination ---------------------------------------------------------- */
-.pagination {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem;
-  flex-wrap: wrap;
-  margin-top: 0.85rem;
-}
-
-.pageInfo {
-  color: var(--mr-muted);
-  font-size: 0.76rem;
-}
-
-.pageBtns {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-
-.pageBtn {
-  display: inline-grid;
-  min-width: 1.9rem;
-  height: 1.9rem;
-  place-items: center;
-  padding: 0 0.45rem;
-  border: 1px solid var(--mr-line-strong);
-  border-radius: 8px;
-  background: #fff;
-  color: var(--mr-ink);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: 0.78rem;
-  font-weight: 650;
-}
-
-.pageBtn:hover:not(:disabled) {
-  border-color: var(--mr-teal);
-  color: var(--mr-teal);
-}
-
-.pageBtn:disabled {
-  cursor: not-allowed;
-  opacity: 0.45;
-}
-
-.pageBtnActive {
-  border-color: var(--mr-teal);
-  background: var(--mr-teal);
-  color: #fff;
-}
-
-.pageBtnActive:hover {
-  color: #fff;
-}
-
 /* ---- Empty / loading / error -------------------------------------------- */
 .skeletonWrap {
   display: flex;

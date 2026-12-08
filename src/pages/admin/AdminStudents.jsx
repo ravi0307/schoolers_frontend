@@ -5,7 +5,7 @@ import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
 import { useAuth } from "../../context/AuthContext";
 import { Spinner, ErrorBanner, Empty, Pill, initials } from "../../components/ui/Primitives";
-import { usePagination } from "../../components/ui/Pagination";
+import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
@@ -131,10 +131,6 @@ export default function AdminStudents() {
 
   const pager = usePagination(sorted, pageSize);
   const pageCount = pager.pageCount;
-  const pageNumbers = pageCount <= 7
-    ? Array.from({ length: pageCount }, (_, i) => i + 1)
-    : [...new Set([1, pageCount, pager.page - 1, pager.page, pager.page + 1].filter((n) => n >= 1 && n <= pageCount))].sort((a, b) => a - b);
-
   function setSortField(field) {
     setSortDir(sort === field && sortDir === "asc" ? "desc" : "asc");
     setSort(field);
@@ -479,62 +475,19 @@ export default function AdminStudents() {
               </table>
             </div>
 
-            <div className={styles.paginationRow}>
-              <div className={styles.paginationInfo}>
-                Showing {students.length ? pager.start + 1 : 0}–{pager.end} of {pager.total} students
-              </div>
-              <div className={styles.paginationControls}>
-                <label className={styles.pageSizeLabel}>Rows per page:</label>
-                <select
-                  value={pager.pageSize}
-                  onChange={(e) => { setPageSize(Number(e.target.value)); }}
-                  className={styles.pageSizeSelect}
-                  aria-label="Rows per page"
-                >
-                  <option value={10}>10</option>
-                  <option value={20}>20</option>
-                  <option value={50}>50</option>
-                </select>
-                <div className={styles.pageButtons}>
-                  <button
-                    type="button"
-                    className={styles.pageButton}
-                    disabled={pager.page <= 1}
-                    onClick={() => pager.setPage(pager.page - 1)}
-                    aria-label="Previous page"
-                  >
-                    ‹
-                  </button>
-                  {pageNumbers.map((n) => {
-                    const prev = pageNumbers[pageNumbers.indexOf(n) - 1];
-                    return (
-                      <span key={n} className="pager-num-wrap">
-                        {prev && n - prev > 1 && <span className={styles.pagerEllipsis}>…</span>}
-                        <button
-                          type="button"
-                          className={`${styles.pageButton} ${pager.page === n ? styles.pageButtonActive : ""}`}
-                          aria-current={pager.page === n ? "page" : undefined}
-                          onClick={() => pager.setPage(n)}
-                        >
-                          {n}
-                        </button>
-                      </span>
-                    );
-                  })}
-                  {pageCount > 1 && (
-                    <button
-                      type="button"
-                      className={styles.pageButton}
-                      disabled={pager.page >= pageCount}
-                      onClick={() => pager.setPage(pager.page + 1)}
-                      aria-label="Next page"
-                    >
-                      ›
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+            <Pagination
+              page={pager.page}
+              setPage={pager.setPage}
+              pageCount={pageCount}
+              total={pager.total}
+              start={pager.start}
+              end={pager.end}
+              pageSize={pager.pageSize}
+              pageSizeOptions={[10, 20, 50]}
+              onPageSizeChange={setPageSize}
+              label="students"
+              alwaysShow
+            />
           </>
         )}
       </div>

@@ -387,61 +387,6 @@
   text-align: center;
 }
 
-/* ===== Pagination Footer ===== */
-.paginationFooter {
-  margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-neutral-50);
-  border-top: 1px solid var(--color-neutral-200);
-}
-
-.paginationFooter :global(.pager) {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-  justify-content: space-between;
-  gap: var(--space-3);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.paginationFooter :global(.pager-info) {
-  color: var(--color-neutral-700);
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-semibold);
-}
-
-.paginationFooter :global(.pager-size) {
-  color: var(--color-neutral-700);
-}
-
-.paginationFooter :global(.pager-size select) {
-  border-color: var(--color-border);
-  background: var(--color-neutral-0);
-}
-
-.paginationFooter :global(.btn.ghost.sm) {
-  background: var(--color-neutral-0);
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-
-.paginationFooter :global(.btn.ghost.sm):hover:not(:disabled) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.paginationFooter :global(.btn.ghost.sm:disabled) {
-  opacity: 0.45;
-}
-
-.paginationFooter :global(.pager-num.is-active) {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-neutral-0);
-}
-
 /* ===== Modal ===== */
 .subjectModal {
   max-width: min(92vw, 56rem);

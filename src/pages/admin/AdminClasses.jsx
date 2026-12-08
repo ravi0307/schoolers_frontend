@@ -79,6 +79,7 @@ export default function AdminClasses() {
   const [drawerLoading, setDrawerLoading] = useState(false);
   const [drawerClass, setDrawerClass] = useState(null);
   const [drawerStudents, setDrawerStudents] = useState([]);
+  const drawerStudentPager = usePagination(drawerStudents, 10, drawerClassId);
   const [drawerSubjects, setDrawerSubjects] = useState([]);
 
   // Add / Edit class modal state
@@ -704,7 +705,7 @@ export default function AdminClasses() {
             )}
 
             {/* Pagination Footer */}
-            <Pagination {...pager} pageSize={10} pageSizeOptions={[5, 10, 20, 50]} onPageSizeChange={(size) => pager.setPage(1)} className={styles.paginationFooter} />
+            <Pagination {...pager} pageSize={10} pageSizeOptions={[5, 10, 20, 50]} onPageSizeChange={(size) => pager.setPage(1)} />
           </div>
         </>
       )}
@@ -923,9 +924,9 @@ export default function AdminClasses() {
                           </tr>
                         </thead>
                         <tbody>
-                          {(drawerStudents || []).map((student, idx) => (
+                          {drawerStudentPager.pageItems.map((student, idx) => (
                             <tr key={student.student_id} className={styles.drawerStudentRow}>
-                              <td className={styles.drawerTableTd}>{idx + 1}</td>
+                              <td className={styles.drawerTableTd}>{drawerStudentPager.start + idx + 1}</td>
                               <td className={styles.drawerTableTd}>
                                 <div className={styles.drawerStudentCell}>
                                   <div className={styles.drawerStudentAvatar}>{initials(student.name)}</div>
@@ -947,18 +948,7 @@ export default function AdminClasses() {
                         </tbody>
                       </table>
                     </div>
-                    <div className={styles.drawerPagination}>
-                      <span>Showing 1\u2013{Math.min(10, drawerStudents.length)} of {drawerStudents.length} students</span>
-                      <div className={styles.drawerPageControls}>
-                        <button className="btn ghost sm" disabled={true}>
-                          <ArrowRight size={14} rotate={180} aria-hidden="true" />
-                        </button>
-                        <button className="btn ghost sm pager-num is-active">1</button>
-                        <button className="btn ghost sm" disabled={true}>
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
+                    <Pagination {...drawerStudentPager} alwaysShow label="students" />
                   </div>
                 ) : drawerTab === "teacher" ? (
                   <div className={styles.drawerSection}>

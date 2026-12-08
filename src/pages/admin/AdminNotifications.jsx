@@ -211,9 +211,7 @@ export default function AdminNotifications() {
     const { pageCount } = p;
     if (!pageCount || pageCount <= 1) return null;
     return (
-      <div className={styles.notifPagination}>
-        <Pagination {...p} pageSizeOptions={[5, 10, 20, 50]} onPageSizeChange={setPageSize} />
-      </div>
+      <Pagination {...p} pageSizeOptions={[5, 10, 20, 50]} onPageSizeChange={setPageSize} />
     );
   };
 

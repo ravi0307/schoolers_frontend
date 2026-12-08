@@ -247,10 +247,10 @@ test("exam results page matches the reference layout and palette", async ({ page
   await expect(page.locator("table tbody tr").first().getByRole("button")).toHaveCount(2);
 
   // Pagination footer.
-  await expect(page.locator('[class*="paginationInfo"]')).toHaveText("Showing 1–10 of 134 students");
+  await expect(page.locator(".pager-info")).toHaveText("Showing 1–10 of 134 students");
   await expect(page.getByLabel("Rows per page")).toHaveValue("10");
-  await expect(page.getByRole("button", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(page.getByRole("button", { name: "Page 14" })).toBeVisible();
+  await expect(page.locator(".pager-num[aria-current='page']")).toHaveText("1");
+  await expect(page.locator(".pager-num").filter({ hasText: /^14$/ })).toBeVisible();
 
   // Compact rows like the mockup (36–42px), not the old 55px balloon.
   const rowBox = await page.locator("table tbody tr").first().boundingBox();
@@ -376,5 +376,5 @@ test("search, clear and rows-per-page stay in sync with the filters", async ({ p
   await expect(search).toHaveValue("");
 
   await page.getByLabel("Rows per page").selectOption("20");
-  await expect(page.locator('[class*="paginationInfo"]')).toHaveText("Showing 1–20 of 134 students");
+  await expect(page.locator(".pager-info")).toHaveText("Showing 1–20 of 134 students");
 });

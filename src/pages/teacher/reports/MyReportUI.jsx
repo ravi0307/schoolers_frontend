@@ -12,8 +12,6 @@ import {
   CalendarDays,
   CheckCircle2,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Clock,
   Download,
   FileSpreadsheet,
@@ -23,6 +21,7 @@ import {
   Search,
   XCircle,
 } from "lucide-react";
+import SharedPagination from "../../../components/ui/Pagination";
 import styles from "./MyReports.module.css";
 
 /* ---- Page scaffold ------------------------------------------------------- */
@@ -236,63 +235,18 @@ export function SearchBox({ value, onChange, placeholder = "Search..." }) {
 /* ---- Pagination ---------------------------------------------------------- */
 export function Pagination({ page, pageCount, total, pageSize, onPage }) {
   if (!total) return null;
-  const from = (page - 1) * pageSize + 1;
-  const to = Math.min(page * pageSize, total);
-  const pages = [];
-  for (let index = 1; index <= pageCount; index += 1) pages.push(index);
-  const visible = pages.filter(
-    (value) => value === 1 || value === pageCount || Math.abs(value - page) <= 1,
-  );
-
-  const rendered = [];
-  visible.forEach((value, index) => {
-    if (index > 0 && value - visible[index - 1] > 1) rendered.push("gap");
-    rendered.push(value);
-  });
-
   return (
-    <div className={styles.pagination}>
-      <span className={styles.pageInfo}>
-        Showing {from}–{to} of {total} records
-      </span>
-      <div className={styles.pageBtns}>
-        <button
-          type="button"
-          className={styles.pageBtn}
-          onClick={() => onPage(page - 1)}
-          disabled={page <= 1}
-          aria-label="Previous page"
-        >
-          <ChevronLeft size={15} aria-hidden="true" />
-        </button>
-        {rendered.map((item, index) =>
-          item === "gap" ? (
-            <span key={`gap-${index}`} className={styles.pageInfo}>
-              …
-            </span>
-          ) : (
-            <button
-              key={item}
-              type="button"
-              className={`${styles.pageBtn} ${item === page ? styles.pageBtnActive : ""}`.trim()}
-              onClick={() => onPage(item)}
-              aria-current={item === page ? "page" : undefined}
-            >
-              {item}
-            </button>
-          ),
-        )}
-        <button
-          type="button"
-          className={styles.pageBtn}
-          onClick={() => onPage(page + 1)}
-          disabled={page >= pageCount}
-          aria-label="Next page"
-        >
-          <ChevronRight size={15} aria-hidden="true" />
-        </button>
-      </div>
-    </div>
+    <SharedPagination
+      page={page}
+      setPage={onPage}
+      pageCount={pageCount}
+      total={total}
+      start={(page - 1) * pageSize}
+      end={Math.min(page * pageSize, total)}
+      pageSize={pageSize}
+      label="records"
+      alwaysShow
+    />
   );
 }
 

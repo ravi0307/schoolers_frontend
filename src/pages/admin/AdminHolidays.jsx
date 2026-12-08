@@ -829,7 +829,6 @@ export default function AdminHolidays() {
                   </div>
                 )}
                 <Pagination
-                  className={styles.pager}
                   {...pagination}
                   pageSizeOptions={[10, 20, 50]}
                   onPageSizeChange={setPageSize}
