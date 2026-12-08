@@ -76,6 +76,8 @@ test("saving is debounced per cell and Save Draft flushes pending writes", () =>
 test("pagination, selection and bulk actions cover the whole result set", () => {
   assert.match(page, /const PER_PAGE_OPTIONS = \[10, 25, 50, 100\]/);
   assert.match(page, /<Pagination[\s\S]*?total=\{students\.length\}[\s\S]*?pageSizeOptions=\{PER_PAGE_OPTIONS\}/);
+  assert.match(page, /start=\{\(page - 1\) \* perPage\}/);
+  assert.match(page, /end=\{Math\.min\(page \* perPage, students\.length\)\}/);
   assert.match(page, /bulkMarkAbsent/);
   // The summary reads the full roster, not the current page slice.
   assert.match(page, /const missing = students\.filter/);

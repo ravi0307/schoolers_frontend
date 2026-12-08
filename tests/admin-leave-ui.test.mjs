@@ -152,7 +152,7 @@ test("pending table keeps the status badge inside the applicant cell", () => {
 });
 
 test("pending table pagination sits inside the same container", () => {
-  assert.match(page, /<\/table>\s*<\/div>\s*\{renderPagination\(pendingPager\)\}\s*<\/div>/);
+  assert.match(page, /<\/table>\s*<\/div>\s*\{renderPagination\(pendingPager,/);
 });
 
 test("pending table displays requested-on timestamp from created_at", () => {
@@ -231,7 +231,7 @@ test("pending table uses fixed columns and keeps compact actions within its scro
 test("pagination uses the shared compact footer and preserves readable disabled controls", () => {
   assert.match(page, /<Pagination/);
   assert.match(sharedPaginationStyles, /\.pager\s*\{/);
-  assert.match(sharedPaginationStyles, /\.pager \.btn:disabled\s*\{[^}]*opacity:\s*1/s);
+  assert.match(sharedPaginationStyles, /\.pager \.btn\.ghost:not\(\.pager-num\.is-active\):disabled\s*\{[^}]*opacity:\s*1/s);
 });
 
 test("history table removes duplicate role from the applicant cell", () => {

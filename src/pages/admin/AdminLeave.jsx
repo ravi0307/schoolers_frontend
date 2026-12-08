@@ -264,7 +264,7 @@ export default function AdminLeave() {
   }
 
   // --- pagination renderer (page numbers + rows per page) ---
-  const renderPagination = (pager) => {
+  const renderPagination = (pager, navigationLabel) => {
     const { page, setPage, pageCount, total, start, end } = pager;
     if (!total) return null;
 
@@ -280,6 +280,7 @@ export default function AdminLeave() {
         pageSizeOptions={[5, 10, 25]}
         onPageSizeChange={setPageSize}
         alwaysShow
+        navigationLabel={navigationLabel}
       />
     );
   };
@@ -569,7 +570,7 @@ export default function AdminLeave() {
               </tbody>
             </table>
           </div>
-          {renderPagination(pendingPager)}
+          {renderPagination(pendingPager, "Pending leave requests pagination")}
         </div>
       </div>
 
@@ -665,7 +666,7 @@ export default function AdminLeave() {
               </tbody>
             </table>
           </div>
-          {renderPagination(historyPager)}
+          {renderPagination(historyPager, "Leave history pagination")}
         </div>
       </div>
 

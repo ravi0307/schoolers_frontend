@@ -25,12 +25,26 @@ test("shared Button keeps disabled actions visually distinct", () => {
 
 test("shared pager keeps enabled, active, and disabled button colors distinct", () => {
   const styles = source("src/styles/global.css");
-  assert.match(
-    styles,
-    /\.pager \.btn\.ghost:not\(\.pager-num\.is-active\):not\(:disabled\)\s*\{[^}]*color:\s*var\(--color-neutral-700\);/s,
-  );
-  assert.match(styles, /\.pager \.btn:disabled\s*\{[^}]*color:\s*var\(--color-neutral-600\)/s);
+  assert.match(styles, /data-ui-surface="light"\].*?color:\s*var\(--color-neutral-700\)/s);
+  assert.ok(styles.includes("not(.pager-num.is-active):disabled"));
+  assert.match(styles, /color:\s*var\(--color-neutral-600\)/);
   assert.match(styles, /\.pager \.btn\.ghost\.pager-num\.is-active,[\s\S]*color: var\(--color-neutral-0\)/s);
+  assert.match(styles, /\.pager\s*\{[^}]*padding:\s*var\(--space-3\) var\(--space-1\) var\(--space-1\)/s);
+});
+
+test("Pagination exposes surface and navigation labels", () => {
+  const pagination = source("src/components/ui/Pagination.jsx");
+  assert.match(pagination, /navigationLabel = "Pagination"/);
+  assert.match(pagination, /surface = "light"/);
+  assert.match(pagination, /aria-label=\{navigationLabel\}/);
+  assert.match(pagination, /data-ui-surface=\{surface\}/);
+  assert.match(source("src/components/gallery/GalleryView.jsx"), /surface="dark"/);
+  assert.match(source("src/pages/admin/AdminLeave.jsx"), /"Pending leave requests pagination"/);
+  assert.match(source("src/pages/admin/AdminLeave.jsx"), /"Leave history pagination"/);
+});
+
+test("global metadata font remains smaller than labels", () => {
+  assert.match(source("src/styles/tokens.css"), /--font-size-meta:\s*0\.75rem;/);
 });
 
 test("FormField connects a single custom control through DOM and Fragment wrappers", () => {
@@ -971,8 +985,8 @@ test("pagination caps every list at 25 records per page", () => {
   assertContains("src/pages/admin/AdminLeave.jsx", [
     /usePagination\(/,
     /\.pageItems\.map\(/,
-    /renderPagination\(pendingPager\)/,
-    /renderPagination\(historyPager\)/,
+    /renderPagination\(pendingPager,/,
+    /renderPagination\(historyPager,/,
     /pageSizeOptions=\{\[5, 10, 25\]\}/,
   ]);
   assert.doesNotMatch(

@@ -868,7 +868,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
               {pager.pageItems.map((card) => renderCard(card))}
             </div>
             {pager.pageCount > 1 && (
-              <Pagination {...pager} pageSizeOptions={PAGE_SIZE_OPTIONS} onPageSizeChange={setPageSize} />
+              <Pagination {...pager} surface="dark" pageSizeOptions={PAGE_SIZE_OPTIONS} onPageSizeChange={setPageSize} />
             )}
           </>
         ) : (

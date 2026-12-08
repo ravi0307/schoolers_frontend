@@ -105,6 +105,8 @@ export default function Pagination({
   disabled = false,
   summary,
   formatNumber = (value) => value,
+  navigationLabel = "Pagination",
+  surface = "light",
 }) {
   if (!total && !alwaysShow && !summary) return null;
   if (!alwaysShow && (!pageSizeOptions || pageSizeOptions.length === 0) && (total <= pageSize || pageCount <= 1)) {
@@ -117,7 +119,12 @@ export default function Pagination({
     ?? `Showing ${formatNumber(firstItem)}–${formatNumber(end)} of ${formatNumber(total)}${label ? ` ${label}` : ""}`;
 
   return (
-    <div className={`pager ${className}`.trim()} role="navigation" aria-label="Pagination">
+    <div
+      className={`pager ${className}`.trim()}
+      role="navigation"
+      aria-label={navigationLabel}
+      data-ui-surface={surface}
+    >
       <span className="pager-info" aria-live="polite">{rangeLabel}</span>
       <div className="pager-controls">
         {pageSizeOptions?.length > 0 && onPageSizeChange && (

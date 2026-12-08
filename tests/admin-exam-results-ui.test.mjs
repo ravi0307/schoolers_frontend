@@ -47,12 +47,6 @@ test("admin exam results page renders with correct styling elements", () => {
     "navArrow",
     "navArrows",
     "overallResult",
-    "pagination",
-    "paginationBtn",
-    "paginationBtnActive",
-    "paginationBtnDisabled",
-    "paginationControls",
-    "paginationInfo",
     "percentageCell",
     "remarksBox",
     "remarksLabel",
@@ -101,6 +95,13 @@ test("admin exam results page renders with correct styling elements", () => {
     if (!src.includes(pattern)) {
       throw new Error(`Missing bracket-notation class: ${className} (looked for: ${pattern})`);
     }
+  }
+
+  if (!src.includes("<Pagination")) {
+    throw new Error("Missing shared Pagination component");
+  }
+  if (/pagination(?:Info|Btn|Controls|Footer)/.test(src)) {
+    throw new Error("Exam results still references removed pagination CSS-module classes");
   }
   
   console.log("All structural elements verified!");
