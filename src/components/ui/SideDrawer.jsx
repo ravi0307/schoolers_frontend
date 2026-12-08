@@ -16,6 +16,7 @@ export default function SideDrawer({
   icon,
   onClose,
   closeLabel = "Close drawer",
+  closeDisabled = false,
   panelClassName = "",
   footer,
   children,
@@ -85,7 +86,11 @@ export default function SideDrawer({
 
   return (
     <>
-      <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />
+      <div
+        className={styles.backdrop}
+        onClick={closeDisabled ? undefined : onClose}
+        aria-hidden="true"
+      />
       <aside
         ref={panelRef}
         className={`${styles.panel} ${panelClassName}`.trim()}
@@ -108,6 +113,7 @@ export default function SideDrawer({
             className={styles.close}
             onClick={onClose}
             aria-label={closeLabel}
+            disabled={closeDisabled}
           >
             <X size={20} aria-hidden="true" />
           </button>

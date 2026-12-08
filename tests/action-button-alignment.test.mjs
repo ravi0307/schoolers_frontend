@@ -101,12 +101,12 @@ test("shared page header aligns actions right and stacks on narrow screens", () 
 test("create forms render directly below the page header", () => {
   // The primary action lives in the header, so its form must open just
   // beneath it instead of at the bottom of the page content.
+  // NOTE: MasterSchools opens onboarding in a right-side drawer instead of an inline form.
   for (const file of [
     "src/pages/admin/AdminBroadcast.jsx",
     "src/pages/teacher/TeacherBroadcast.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
-    "src/pages/master/MasterSchools.jsx",
   ]) {
     const src = read(file);
     assert.match(
@@ -115,6 +115,28 @@ test("create forms render directly below the page header", () => {
       `${file} should render its create form immediately below the page header`
     );
   }
+
+  // MasterSchools opens onboarding in a right-side drawer, with a route alias
+  // that preserves the same drawer for direct links.
+  const masterSchools = read("src/pages/master/MasterSchools.jsx");
+  assert.doesNotMatch(masterSchools, /formOpen/);
+  assert.match(masterSchools, /onClick=\{\(\) => setAddSchoolOpen\(true\)\}/);
+  assert.match(
+    masterSchools,
+    /\{addOpen && \([\s\S]*?<MasterSchoolOnboard[\s\S]*?onClose=\{closeAddSchool\}/
+  );
+  assert.match(
+    masterSchools,
+    /\{schoolId && \([\s\S]*?<MasterSchoolDetail[\s\S]*?schoolId=\{schoolId\}[\s\S]*?onClose=\{closeSchoolDetails\}/
+  );
+  assert.match(
+    read("src/App.jsx"),
+    /path="schools\/new" element=\{<MasterSchools initialAddSchoolOpen \/>}/
+  );
+  assert.match(
+    read("src/App.jsx"),
+    /path="schools\/:schoolId" element=\{<MasterSchools \/>}/
+  );
 
   // Student, Staff, and Subject open their create form in an overlay (a
   // drawer or a modal) driven from the same header action slot, so the form
@@ -169,14 +191,20 @@ test("header actions hide while their own form is open", () => {
   // Avoids showing the Add button twice (header plus an open form below it).
   // Student and Staff open an overlay instead, so there is no inline second
   // button and the header action can stay put.
+  // NOTE: MasterSchools opens onboarding in a drawer instead of an inline form.
   for (const file of [
     "src/pages/admin/AdminBroadcast.jsx",
     "src/pages/admin/AdminTeachers.jsx",
     "src/pages/admin/AdminClasses.jsx",
-    "src/pages/master/MasterSchools.jsx",
   ]) {
-    assert.match(read(file), /action=\{!formOpen && \(/, `${file} should hide its header action while the form is open`);
+    assert.match(
+      read(file),
+      /action=\{!formOpen && \(/,
+      `${file} should hide its header action while the form is open`
+    );
   }
+  // MasterSchools has no inline form - opens a right-side drawer
+  assert.doesNotMatch(read("src/pages/master/MasterSchools.jsx"), /formOpen/);
   assert.doesNotMatch(read("src/pages/admin/AdminStudents.jsx"), /action=\{!formOpen && \(/);
   assert.doesNotMatch(read("src/pages/admin/AdminStaff.jsx"), /action=\{!formOpen && \(/);
   assert.doesNotMatch(read("src/pages/admin/AdminSubjects.jsx"), /action=\{!formOpen && \(/);

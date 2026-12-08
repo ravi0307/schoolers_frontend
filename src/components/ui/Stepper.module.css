@@ -1,0 +1,126 @@
+/* -------------------------------------------------------------------------- */
+/* Horizontal stepper — matches Schoolers visual language                      */
+/* -------------------------------------------------------------------------- */
+
+.stepper {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.steps {
+  display: flex;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+}
+
+.step {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+
+.button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  padding: var(--space-3) var(--space-2);
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  cursor: default;
+  text-align: center;
+  transition: color var(--transition-fast);
+}
+
+.marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-1);
+  transition: all var(--transition-fast);
+}
+
+.labels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.title {
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subtitle {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.connector {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  right: -50%;
+  height: 2px;
+  background: var(--color-border);
+  z-index: 0;
+}
+
+.step:last-child .connector {
+  display: none;
+}
+
+/* Active step */
+.active .marker {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-primary-contrast);
+}
+
+.active .title {
+  color: var(--color-primary);
+}
+
+/* Completed step */
+.complete .marker {
+  border-color: var(--color-success);
+  background: var(--color-success);
+  color: var(--color-success-contrast);
+}
+
+.complete .title {
+  color: var(--color-text);
+}
+
+.complete .connector {
+  background: var(--color-success);
+}
+
+/* Responsive */
+@media (max-width: 48rem) {
+  .subtitle {
+    display: none;
+  }
+
+  .button {
+    padding: var(--space-2) var(--space-1);
+  }
+}

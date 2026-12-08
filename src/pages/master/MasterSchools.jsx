@@ -1,171 +1,333 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowDownUp,
+  CalendarDays,
+  Check,
+  Eye,
+  Plus,
+  School,
+  Search,
+  X,
+} from "lucide-react";
 import MasterShell from "../../components/layout/MasterShell";
 import { useApi } from "../../hooks/useApi";
 import * as schoolsApi from "../../api/schools";
-import { useToast } from "../../context/ToastContext";
+import { resolveMediaUrl } from "../../api/client";
 import { Spinner, ErrorBanner, Empty, Pill } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
-import Select from "../../components/ui/Select";
-import { apiErrorMessage } from "../../api/client";
-import { LOCATION_DATA, countries } from "../../data/locations";
-import { isValidPhone, isValidEmail } from "../../utils/validation";
+import MasterSchoolDetail from "./MasterSchoolDetail";
+import MasterSchoolOnboard from "./MasterSchoolOnboard";
+import styles from "./SchoolManagement.module.css";
 
-export default function MasterSchools() {
+const PAGE_SIZE = 4;
+const EMPTY_SCHOOLS = [];
+
+function createdDate(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+function formatDate(value) {
+  const date = createdDate(value);
+  if (!date) return "—";
+  return new Intl.DateTimeFormat(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+}
+
+function schoolInitials(name = "") {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] || "")
+    .join("")
+    .toUpperCase() || "?";
+}
+
+export default function MasterSchools({ initialAddSchoolOpen = false }) {
   const { data, loading, error, refetch } = useApi(() => schoolsApi.listSchools(), []);
-  const toast = useToast();
   const navigate = useNavigate();
-  const pager = usePagination(data);
-  const [formOpen, setFormOpen] = useState(false);
-  const [locationData, setLocationData] = useState(null);
-  const [form, setForm] = useState({
-    name: "", address: "", pincode: "", city: "", state: "", country: "India",
-    first_name: "", last_name: "",
-    primary_contact: "", primary_email: "", alternative_contact: "", alternative_email: "",
-  });
-  const states = locationData?.[form.country] ? Object.keys(locationData[form.country]) : [];
-  const cities = locationData?.[form.country]?.[form.state] || [];
+  const { schoolId } = useParams();
+  const [addSchoolOpen, setAddSchoolOpen] = useState(initialAddSchoolOpen);
+  const [query, setQuery] = useState("");
+  const [city, setCity] = useState("");
+  const [state, setState] = useState("");
+  const [status, setStatus] = useState("");
+  const [sortBy, setSortBy] = useState("name");
+  const [sortDirection, setSortDirection] = useState("asc");
 
-  function openForm() {
-    setLocationData(LOCATION_DATA);
-    setFormOpen(true);
+  const schools = Array.isArray(data) ? data : EMPTY_SCHOOLS;
+  const summary = useMemo(() => {
+    const now = Date.now();
+    const monthAgo = now - 30 * 24 * 60 * 60 * 1000;
+    return {
+      total: schools.length,
+      active: schools.filter((school) => school.status === "Active").length,
+      inactive: schools.filter((school) => school.status === "Inactive").length,
+      recent: schools.filter((school) => {
+        const date = createdDate(school.created_at);
+        return date && date.getTime() >= monthAgo && date.getTime() <= now;
+      }).length,
+    };
+  }, [schools]);
+
+  const cityOptions = useMemo(
+    () => [...new Set(schools.map((school) => school.city).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [schools],
+  );
+  const stateOptions = useMemo(
+    () => [...new Set(schools.map((school) => school.state).filter(Boolean))].sort((a, b) => a.localeCompare(b)),
+    [schools],
+  );
+
+  const filteredSchools = useMemo(() => {
+    const normalizedQuery = query.trim().toLocaleLowerCase();
+    const result = schools.filter((school) => {
+      const matchesQuery =
+        !normalizedQuery ||
+        [school.name, school.code].some((value) =>
+          String(value || "").toLocaleLowerCase().includes(normalizedQuery),
+        );
+      return (
+        matchesQuery &&
+        (!city || school.city === city) &&
+        (!state || school.state === state) &&
+        (!status || school.status === status)
+      );
+    });
+    result.sort((first, second) => {
+      const comparison =
+        sortBy === "created"
+          ? (createdDate(first.created_at)?.getTime() || 0) -
+            (createdDate(second.created_at)?.getTime() || 0)
+          : String(first.name || "").localeCompare(String(second.name || ""));
+      return sortDirection === "asc" ? comparison : -comparison;
+    });
+    return result;
+  }, [schools, query, city, state, status, sortBy, sortDirection]);
+  const resetKey = [query, city, state, status, sortBy, sortDirection].join("|");
+  const pager = usePagination(filteredSchools, PAGE_SIZE, resetKey);
+
+  function toggleSort(field) {
+    if (sortBy === field) {
+      setSortDirection((direction) => (direction === "asc" ? "desc" : "asc"));
+      return;
+    }
+    setSortBy(field);
+    setSortDirection(field === "name" ? "asc" : "desc");
   }
 
-  function updateLocation(field, value) {
-    if (field === "country") {
-      setForm({ ...form, country: value, state: "", city: "" });
-    } else {
-      setForm({ ...form, state: value, city: "" });
+  function closeAddSchool() {
+    setAddSchoolOpen(false);
+    if (initialAddSchoolOpen) {
+      navigate("/master/schools", { replace: true });
     }
   }
 
-  async function submit(e) {
-    e.preventDefault();
-    if (!form.name.trim()) {
-      toast("Enter a school name");
-      return;
-    }
-    if (!isValidPhone(form.primary_contact)) {
-      toast("Enter a valid primary contact number");
-      return;
-    }
-    if (!isValidEmail(form.primary_email)) {
-      toast("Enter a valid primary email address");
-      return;
-    }
-    if (form.alternative_contact && !isValidPhone(form.alternative_contact)) {
-      toast("Enter a valid alternate contact number");
-      return;
-    }
-    if (form.alternative_email && !isValidEmail(form.alternative_email)) {
-      toast("Enter a valid alternate email address");
-      return;
-    }
-    try {
-      const school = await schoolsApi.createSchool(form);
-      const login = school.admin_username && school.admin_password
-        ? ` — login ${school.admin_username} / ${school.admin_password}`
-        : "";
-      toast(`School added${login}`);
-      setFormOpen(false);
-      refetch();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
+  function closeSchoolDetails() {
+    navigate("/master/schools", { replace: true });
   }
+
+  const addOpen = addSchoolOpen && !schoolId;
 
   return (
     <MasterShell>
       <PageHeader
         title="Schools"
-        subtitle={data ? `${data.length} schools under management` : ""}
-        action={!formOpen && (
-          <button className="btn gold" type="button" onClick={openForm}>+ Add School</button>
-        )}
+        subtitle="Manage school onboarding, configuration and operational status."
+        action={
+          <button
+            className={`btn ${styles.addButton}`}
+            type="button"
+            onClick={() => setAddSchoolOpen(true)}
+            data-drawer-return-focus
+          >
+            <Plus size={16} aria-hidden="true" />
+            Add School
+          </button>
+        }
       />
-      {formOpen && (
-        <form className="card white" onSubmit={submit} style={{ marginTop: 10 }}>
-          <div className="field"><label>School name</label><input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required /></div>
-          <div className="field"><label>Address</label><input value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} required /></div>
-          <div className="grid2">
-            <div className="field"><label>Admin first name</label><input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} placeholder="e.g. Ravi" required /></div>
-            <div className="field"><label>Admin last name</label><input value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} placeholder="e.g. Kumar" required /></div>
-          </div>
-          <div className="grid2">
-            <div className="field"><label>Pincode</label><input value={form.pincode} onChange={(e) => setForm({ ...form, pincode: e.target.value })} required /></div>
-            <div className="field">
-              <label>Country</label>
-              <Select value={form.country} onChange={(e) => updateLocation("country", e.target.value)} required aria-label="Country">
-                <option value="">Select country</option>
-                {countries.map((country) => <option key={country} value={country}>{country}</option>)}
-              </Select>
-            </div>
-          </div>
-          <div className="grid2">
-            <div className="field">
-              <label>State</label>
-              <Select value={form.state} onChange={(e) => updateLocation("state", e.target.value)} disabled={!states.length} required aria-label="State">
-                <option value="">Select state</option>
-                {states.map((state) => <option key={state} value={state}>{state}</option>)}
-              </Select>
-            </div>
-            <div className="field">
-              <label>City</label>
-              <Select value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} disabled={!cities.length} required aria-label="City">
-                <option value="">Select city</option>
-                {cities.map((city) => <option key={city} value={city}>{city}</option>)}
-              </Select>
-            </div>
-          </div>
-          <div className="grid2">
-            <div className="field">
-              <label>Primary Contact</label>
-              <input type="tel" value={form.primary_contact} onChange={(e) => setForm({ ...form, primary_contact: e.target.value })} required inputMode="numeric" maxLength={15} />
-            </div>
-            <div className="field">
-              <label>Primary Email</label>
-              <input type="email" value={form.primary_email} onChange={(e) => setForm({ ...form, primary_email: e.target.value })} required />
-            </div>
-          </div>
-          <div className="grid2">
-            <div className="field">
-              <label>Alternate Contact</label>
-              <input type="tel" value={form.alternative_contact} onChange={(e) => setForm({ ...form, alternative_contact: e.target.value })} inputMode="numeric" maxLength={15} />
-            </div>
-            <div className="field">
-              <label>Alternate Email</label>
-              <input type="email" value={form.alternative_email} onChange={(e) => setForm({ ...form, alternative_email: e.target.value })} />
-            </div>
-          </div>
-          <div className="cta-row">
-            <button className="btn primary" type="submit">Add School</button>
-            <button className="btn ghost" type="button" onClick={() => setFormOpen(false)}>Cancel</button>
-          </div>
-        </form>
-      )}
+
       {loading && <Spinner />}
       <ErrorBanner message={error} />
+
       {!loading && !error && (
-        <div className="card">
-          {data && data.length ? (
-            pager.pageItems.map((s) => (
-              <div key={s.school_id} className="listitem" onClick={() => navigate(`/master/schools/${s.school_id}`)} style={{ cursor: "pointer" }}>
-                <div className={`avatar ${s.status === "Active" ? "g" : "r"}`}>{s.name[0]}</div>
-                <div className="meta">
-                  <b>{s.name}</b>
-                  <span>{s.city}, {s.state}</span>
+        <>
+          <div className={styles.summaryGrid} aria-label="School summary">
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryIcon}><School size={19} aria-hidden="true" /></span>
+              <span className={styles.summaryText}>
+                <strong className={styles.summaryNumber}>{summary.total}</strong>
+                <span className={styles.summaryLabel}>Total Schools</span>
+              </span>
+            </div>
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryIcon}><Check size={19} aria-hidden="true" /></span>
+              <span className={styles.summaryText}>
+                <strong className={styles.summaryNumber}>{summary.active}</strong>
+                <span className={styles.summaryLabel}>Active Schools</span>
+              </span>
+            </div>
+            <div className={`${styles.summaryCard} ${styles.summaryCardInactive}`}>
+              <span className={styles.summaryIcon}><X size={19} aria-hidden="true" /></span>
+              <span className={styles.summaryText}>
+                <strong className={styles.summaryNumber}>{summary.inactive}</strong>
+                <span className={styles.summaryLabel}>Inactive Schools</span>
+              </span>
+            </div>
+            <div className={styles.summaryCard}>
+              <span className={styles.summaryIcon}><CalendarDays size={19} aria-hidden="true" /></span>
+              <span className={styles.summaryText}>
+                <strong className={styles.summaryNumber}>{summary.recent}</strong>
+                <span className={styles.summaryLabel}>Recently Added (Last 30 Days)</span>
+              </span>
+            </div>
+          </div>
+
+          <section className={`card ${styles.tableCard}`} aria-label="Schools list">
+            <div className={styles.filters}>
+              <label className={styles.search}>
+                <Search className={styles.searchIcon} size={16} aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Search by school name or code"
+                  placeholder="Search by school name or code..."
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </label>
+              <select
+                className={styles.filterSelect}
+                aria-label="Filter by city"
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+              >
+                <option value="">All Cities</option>
+                {cityOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+              <select
+                className={styles.filterSelect}
+                aria-label="Filter by state"
+                value={state}
+                onChange={(event) => setState(event.target.value)}
+              >
+                <option value="">All States</option>
+                {stateOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+              <select
+                className={styles.filterSelect}
+                aria-label="Filter by status"
+                value={status}
+                onChange={(event) => setStatus(event.target.value)}
+              >
+                <option value="">All Status</option>
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+
+            {filteredSchools.length > 0 ? (
+              <>
+                <div className={styles.tableScroll}>
+                  <table className={styles.schoolTable}>
+                    <thead>
+                      <tr>
+                        <th aria-sort={sortBy === "name" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                          <button className={styles.sortButton} type="button" onClick={() => toggleSort("name")}>
+                            School <ArrowDownUp size={12} aria-hidden="true" />
+                          </button>
+                        </th>
+                        <th>Code</th>
+                        <th>City</th>
+                        <th>State</th>
+                        <th>Primary Contact</th>
+                        <th>Status</th>
+                        <th aria-sort={sortBy === "created" ? (sortDirection === "asc" ? "ascending" : "descending") : "none"}>
+                          <button className={styles.sortButton} type="button" onClick={() => toggleSort("created")}>
+                            Created On <ArrowDownUp size={12} aria-hidden="true" />
+                          </button>
+                        </th>
+                        <th>Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {pager.pageItems.map((school) => (
+                        <tr key={school.school_id}>
+                          <td>
+                            <span className={styles.schoolNameCell}>
+                              <span className={styles.schoolAvatar} aria-hidden="true">
+                                {school.logo_url ? (
+                                  <img src={resolveMediaUrl(school.logo_url)} alt="" />
+                                ) : schoolInitials(school.name)}
+                              </span>
+                              <strong>{school.name}</strong>
+                            </span>
+                          </td>
+                          <td>{school.code || "—"}</td>
+                          <td>{school.city || "—"}</td>
+                          <td>{school.state || "—"}</td>
+                          <td>{school.primary_contact || "—"}</td>
+                          <td>
+                            <Pill tone={school.status === "Active" ? "ok" : "warn"}>
+                              {school.status || "Unknown"}
+                            </Pill>
+                          </td>
+                          <td>{formatDate(school.created_at)}</td>
+                          <td>
+                            <button
+                              className={styles.rowAction}
+                              type="button"
+                              aria-label={`View ${school.name} details`}
+                              title={`View ${school.name} details`}
+                              onClick={() => navigate(`/master/schools/${school.school_id}`)}
+                            >
+                              <Eye size={16} aria-hidden="true" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <Pill tone={s.status === "Active" ? "ok" : "mute"}>{s.status}</Pill>
+                <div className={styles.tableFooter}>
+                  <Pagination {...pager} />
+                </div>
+              </>
+            ) : (
+              <div className={styles.emptyRows}>
+                {schools.length ? (
+                  <Empty>No schools match the selected search or filters.</Empty>
+                ) : (
+                  <Empty>No schools yet.</Empty>
+                )}
               </div>
-            ))
-          ) : (
-            <Empty>No schools yet.</Empty>
-          )}
-          <Pagination {...pager} />
-        </div>
+            )}
+          </section>
+        </>
       )}
 
+      {addOpen && (
+        <MasterSchoolOnboard
+          onClose={closeAddSchool}
+          onCreated={() => {
+            setAddSchoolOpen(false);
+            refetch().catch(() => {});
+          }}
+        />
+      )}
+      {schoolId && (
+        <MasterSchoolDetail
+          schoolId={schoolId}
+          onClose={closeSchoolDetails}
+          onUpdated={() => refetch().catch(() => {})}
+        />
+      )}
     </MasterShell>
   );
 }

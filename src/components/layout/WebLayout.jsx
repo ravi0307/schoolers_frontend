@@ -318,7 +318,6 @@ export default function WebLayout({
       </>
     );
     const shared = {
-      key: item.to,
       to: item.to,
       onClick: closeDrawer,
       "aria-label": navAriaLabel(item),
@@ -331,6 +330,7 @@ export default function WebLayout({
       const active = tabLinkActive(item);
       return (
         <Link
+          key={item.to}
           {...shared}
           aria-current={active ? "page" : undefined}
           className={`${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${active ? ` ${styles.navLinkActive} active` : ""}`}
@@ -341,6 +341,7 @@ export default function WebLayout({
     }
     return (
       <NavLink
+        key={item.to}
         {...shared}
         end={item.end}
         className={({ isActive }) =>
