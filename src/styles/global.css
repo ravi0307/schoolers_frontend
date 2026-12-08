@@ -1376,6 +1376,9 @@ select option:disabled,
   min-height: var(--control-height-compact);
   min-width: var(--control-height-compact);
 }
+.pager .btn.ghost:not(.pager-num.is-active):not(:disabled) {
+  color: var(--color-neutral-700);
+}
 .pager .btn:disabled {
   color: var(--color-neutral-600);
   cursor: not-allowed;

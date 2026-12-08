@@ -23,6 +23,16 @@ test("shared Button keeps disabled actions visually distinct", () => {
   );
 });
 
+test("shared pager keeps enabled, active, and disabled button colors distinct", () => {
+  const styles = source("src/styles/global.css");
+  assert.match(
+    styles,
+    /\.pager \.btn\.ghost:not\(\.pager-num\.is-active\):not\(:disabled\)\s*\{[^}]*color:\s*var\(--color-neutral-700\);/s,
+  );
+  assert.match(styles, /\.pager \.btn:disabled\s*\{[^}]*color:\s*var\(--color-neutral-600\)/s);
+  assert.match(styles, /\.pager \.btn\.ghost\.pager-num\.is-active,[\s\S]*color: var\(--color-neutral-0\)/s);
+});
+
 test("FormField connects a single custom control through DOM and Fragment wrappers", () => {
   const field = source("src/components/ui/FormField.jsx");
   assert.match(field, /function countCustomControls\(children\)/);
@@ -951,6 +961,10 @@ test("pagination caps every list at 25 records per page", () => {
     /pager\.pageItems\.map/,
     /pageSizeOptions=\{\[10, 20, 50\]\}/,
     /total=\{pager\.total\}/,
+  ]);
+  assertContains("src/pages/admin/AdminClasses.jsx", [
+    /drawerStudentPager\.pageItems\.map/,
+    /drawerStudentPager\.start \+ idx \+ 1/,
   ]);
 
   // AdminLeave uses the shared pager for its independent Pending and History lists.

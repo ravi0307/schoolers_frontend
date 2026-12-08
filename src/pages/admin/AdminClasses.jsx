@@ -926,7 +926,7 @@ export default function AdminClasses() {
                         <tbody>
                           {drawerStudentPager.pageItems.map((student, idx) => (
                             <tr key={student.student_id} className={styles.drawerStudentRow}>
-                              <td className={styles.drawerTableTd}>{idx + 1}</td>
+                              <td className={styles.drawerTableTd}>{drawerStudentPager.start + idx + 1}</td>
                               <td className={styles.drawerTableTd}>
                                 <div className={styles.drawerStudentCell}>
                                   <div className={styles.drawerStudentAvatar}>{initials(student.name)}</div>
