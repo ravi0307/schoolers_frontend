@@ -5,6 +5,7 @@ export default defineConfig({
   testMatch: [
     "portal-visual.spec.mjs",
     "login-browser.spec.mjs",
+    "form-field-browser.spec.mjs",
     "dropdown-browser.spec.mjs",
     "school-management-browser.spec.mjs",
     "date-picker-browser.spec.mjs",
