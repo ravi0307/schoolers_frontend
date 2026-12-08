@@ -42,7 +42,7 @@ export default function ProfileSummaryCard({
   const canEdit = (profile.editable_fields || []).length > 0;
 
   return (
-    <section className={styles.summary}>
+    <section className={styles.summary} data-ui-surface="light">
       <div className={styles.summaryIdentity}>
         <button
           type="button"

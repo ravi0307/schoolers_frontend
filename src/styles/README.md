@@ -29,8 +29,8 @@ styles. Component and page modules stay colocated with their JSX.
   supports the same control sizes.
 - `Card` supports `default`, `raised`, and `muted` surfaces with `none`, `sm`,
   `md`, and `lg` padding.
-- `FormField` connects direct or wrapped controls to hint/error text and
-  forwards required and invalid semantics without changing nested layouts.
+- `FormField` connects a single eligible control, including one nested in DOM
+  or Fragment wrappers, to its label and hint/error text.
 - Use `--control-height-compact` (36px), `--control-height-default` (44px),
   and `--control-height-large` (48px). The legacy `--control-height` aliases
   the default size. Icon-only controls should retain a 44px hit target unless

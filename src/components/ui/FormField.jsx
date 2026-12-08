@@ -9,8 +9,31 @@ function countNativeControls(children) {
     if (!isValidElement(child)) return;
     if (typeof child.type === "string" && NATIVE_CONTROLS.has(child.type)) {
       count += 1;
-    } else {
+    } else if (child.type === Fragment || typeof child.type === "string") {
       count += countNativeControls(child.props.children);
+    }
+  });
+  return count;
+}
+
+function countCustomControls(children) {
+  let count = 0;
+  Children.forEach(children, (child) => {
+    if (!isValidElement(child)) return;
+    if (child.type === Fragment || typeof child.type === "string") {
+      count += countCustomControls(child.props.children);
+    } else if (
+      child.props.id != null
+      || child.props.name != null
+      || child.props["aria-label"] != null
+      || child.props.value !== undefined
+      || child.props.defaultValue !== undefined
+      || child.props.checked !== undefined
+      || child.props.defaultChecked !== undefined
+      || typeof child.props.onChange === "function"
+      || child.props.children !== undefined
+    ) {
+      count += 1;
     }
   });
   return count;
@@ -20,10 +43,11 @@ function findControlId(children) {
   let controlId;
   Children.forEach(children, (child) => {
     if (controlId || !isValidElement(child)) return;
-    if (
-      (typeof child.type === "string" && NATIVE_CONTROLS.has(child.type))
-      || (typeof child.type !== "string" && child.props.id)
-    ) {
+    if (typeof child.type === "string" && NATIVE_CONTROLS.has(child.type)) {
+      controlId = child.props.id;
+      return;
+    }
+    if (child.type !== Fragment && typeof child.type !== "string") {
       controlId = child.props.id;
       return;
     }
@@ -88,11 +112,19 @@ export default function FormField({
 }) {
   const generatedId = useId();
   const nativeControlCount = countNativeControls(children);
+  const customControlCount = countCustomControls(children);
   const topLevelChildren = Children.toArray(children);
-  const canAssignCustomId = topLevelChildren.length === 1
+  const directCustomControl = topLevelChildren.length === 1
     && isValidElement(topLevelChildren[0])
     && typeof topLevelChildren[0].type !== "string"
     && topLevelChildren[0].type !== Fragment;
+  const wrappedCustomControl = topLevelChildren.length > 0
+    && topLevelChildren.every((child) =>
+      isValidElement(child) && (child.type === Fragment || typeof child.type === "string")
+    )
+    && nativeControlCount === 0
+    && customControlCount === 1;
+  const canAssignCustomId = directCustomControl || wrappedCustomControl;
   const controlId = id
     ?? findControlId(children)
     ?? ((nativeControlCount === 1 || canAssignCustomId) ? generatedId : undefined);

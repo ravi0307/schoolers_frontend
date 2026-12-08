@@ -10,7 +10,7 @@ export default function InfoCard({
   className = "",
 }) {
   return (
-    <section className={`${styles.card} ${className}`.trim()}>
+    <section className={`${styles.card} ${className}`.trim()} data-ui-surface="light">
       <header className={styles.cardHead}>
         <div className={styles.cardHeading}>
           {Icon ? (

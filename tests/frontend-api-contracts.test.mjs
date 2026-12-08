@@ -16,6 +16,34 @@ function assertContains(file, patterns) {
   }
 }
 
+test("shared Button keeps disabled actions visually distinct", () => {
+  assert.match(
+    source("src/components/ui/Button.module.css"),
+    /\.button:disabled\s*\{[^}]*cursor:\s*not-allowed;[^}]*opacity:\s*0\.6;/s,
+  );
+});
+
+test("FormField connects a single custom control through DOM and Fragment wrappers", () => {
+  const field = source("src/components/ui/FormField.jsx");
+  assert.match(field, /function countCustomControls\(children\)/);
+  assert.match(field, /child\.type === Fragment \|\| typeof child\.type === "string"/);
+  assert.match(field, /const wrappedCustomControl =[\s\S]*nativeControlCount === 0[\s\S]*customControlCount === 1/);
+  assert.match(field, /const directCustomControl = topLevelChildren\.length === 1/);
+  assert.match(field, /const canAssignCustomId = directCustomControl \|\| wrappedCustomControl/);
+  assert.match(field, /customControl && canAssignCustomId/);
+});
+
+test("profile InfoCards identify their light UI surface", () => {
+  assert.match(
+    source("src/pages/profile/cards/InfoCard.jsx"),
+    /<section[^>]*data-ui-surface="light"/,
+  );
+  assert.match(
+    source("src/pages/profile/cards/ProfileSummaryCard.jsx"),
+    /<section[^>]*data-ui-surface="light"/,
+  );
+});
+
 function tokenColor(styles, name) {
   const value = styles.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
   assert.ok(value, `missing hex color token ${name}`);

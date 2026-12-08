@@ -307,3 +307,15 @@ test("barter and notifications render at desktop and mobile widths without JS er
 
   expect(errors).toEqual([]);
 });
+
+test("shared action buttons retain a visible disabled treatment", async ({ page }) => {
+  await installApiFixtures(page);
+  await page.goto("/parent/barter");
+
+  const createListing = page.getByRole("button", { name: "Create Listing" }).first();
+  await createListing.evaluate((button) => {
+    button.disabled = true;
+  });
+  await expect(createListing).toBeDisabled();
+  await expect.poll(() => createListing.evaluate((button) => getComputedStyle(button).opacity)).toBe("0.6");
+});
