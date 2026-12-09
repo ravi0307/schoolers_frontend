@@ -26,6 +26,7 @@ export default function SideDrawer({
   const closeRef = useRef(null);
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
+  const closeDisabledRef = useRef(closeDisabled);
   const generatedId = useId();
   const titleId = `${generatedId}-title`;
   const subtitleId = `${generatedId}-subtitle`;
@@ -35,6 +36,10 @@ export default function SideDrawer({
   }, [onClose]);
 
   useEffect(() => {
+    closeDisabledRef.current = closeDisabled;
+  }, [closeDisabled]);
+
+  useEffect(() => {
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
@@ -42,7 +47,9 @@ export default function SideDrawer({
 
     const onKeyDown = (event) => {
       if (event.key === "Escape") {
-        onCloseRef.current();
+        // Escape must respect the same busy lock as the close button and the
+        // backdrop, or a pending save could outlive the drawer it started in.
+        if (!closeDisabledRef.current) onCloseRef.current();
         return;
       }
       if (event.key !== "Tab") return;

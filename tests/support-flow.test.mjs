@@ -179,3 +179,64 @@ test("a failed detail load is surfaced, not swallowed", () => {
   assert.match(panel, /ErrorBanner/);
   assert.match(panel, /message=\{error\}/);
 });
+
+test("attachment downloads never navigate to the link", () => {
+  const api = source("src/api/support.js");
+  const attachment = source("src/components/support/SupportAttachment.jsx");
+
+  // A same-origin SVG opened as a document could run script with the operator's
+  // session. Every attachment is fetched (credential-free outside our own
+  // support route) and saved as a Blob instead.
+  assert.doesNotMatch(attachment, /window\.open/);
+  assert.match(api, /credentials: "omit"/);
+  assert.match(api, /protocol !== "http:" && parsed\.protocol !== "https:"/);
+  assert.match(api, /unsupportedAttachmentError/);
+});
+
+test("Escape honours the drawer's busy lock", () => {
+  const drawer = source("src/components/ui/SideDrawer.jsx");
+  // The keydown listener is installed once, so it must read the latest
+  // closeDisabled through a ref rather than a captured prop.
+  assert.match(drawer, /closeDisabledRef/);
+  assert.match(drawer, /if \(!closeDisabledRef\.current\) onCloseRef\.current\(\)/);
+});
+
+test("a stale status save cannot close a replacement drawer", () => {
+  const drawer = source("src/components/support/SupportStatusDrawer.jsx");
+  assert.match(drawer, /alive = useRef\(true\)/);
+  assert.match(drawer, /currentTicketId/);
+  assert.match(drawer, /currentTicketId\.current !== submittedFor/);
+});
+
+test("the ticket listing stays mounted while it refreshes", () => {
+  const master = source("src/pages/master/MasterSupport.jsx");
+  assert.match(master, /const hasLoaded = Array\.isArray\(data\)/);
+  assert.match(master, /\{hasLoaded && \(/);
+  assert.match(master, /loading && !hasLoaded/);
+  // A failed refresh is recorded by useApi; the caller must consume the
+  // rejection rather than leave it unhandled.
+  assert.match(master, /refreshQueue/);
+  assert.match(master, /refetch\(\)\.catch\(\(\) => \{\}\)/);
+  // Light surface so the ghost View/Clear controls stay readable on the card.
+  assert.match(master, /data-ui-surface="light"/);
+  // KPI buttons announce their counts, not just the bucket name.
+  assert.match(master, /Filter by \$\{bucket\.label\} \(\$\{counts\[bucket\.key\] \?\? 0\} tickets\)/);
+});
+
+test("a sent reply refreshes independently of its detail reload", () => {
+  const drawer = source("src/components/support/SupportTicketDrawer.jsx");
+  // The POST clears the draft and notifies the inbox before the detail GET.
+  assert.match(drawer, /onChanged\?\.\(\);/);
+  assert.match(drawer, /refetch\(\)\.catch\(\(err\) =>/);
+  // Uploads hold the reply back, including when the uploader is unmounted by a
+  // tab switch.
+  assert.match(drawer, /onUploadStateChange=\{handleUploadStateChange\}/);
+  assert.match(drawer, /submitBlocked/);
+  const upload = source("src/components/ui/DocumentUpload.jsx");
+  assert.match(upload, /onUploadStateChange\?\.\(true\)/);
+  assert.match(upload, /onUploadStateChange\?\.\(false\)/);
+  assert.match(upload, /docsRef\.current/);
+  // An oversized draft scrolls inside the composer instead of hiding Send.
+  const css = source("src/components/support/SupportTicketDrawer.module.css");
+  assert.match(css, /\.composer \{[\s\S]*max-height: min\(48vh, 22rem\)[\s\S]*overflow-y: auto/);
+});

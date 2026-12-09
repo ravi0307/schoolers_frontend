@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { LifeBuoy, Send } from "lucide-react";
 import { useApi } from "../../hooks/useApi";
 import * as supportApi from "../../api/support";
@@ -43,6 +43,10 @@ export default function SupportTicketDrawer({
   const [reply, setReply] = useState("");
   const [attachments, setAttachments] = useState([]);
   const [busy, setBusy] = useState(false);
+  // Upload state lives here, not in DocumentUpload: the uploader unmounts when
+  // the operator switches tabs, but a slow file must still hold the reply back.
+  const pendingUploads = useRef(0);
+  const [uploading, setUploading] = useState(false);
 
   const dirty = Boolean(reply.trim()) || attachments.length > 0;
 
@@ -50,24 +54,39 @@ export default function SupportTicketDrawer({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
+  function handleUploadStateChange(active) {
+    pendingUploads.current = Math.max(
+      0,
+      pendingUploads.current + (active ? 1 : -1),
+    );
+    setUploading(pendingUploads.current > 0);
+  }
+
+  const submitBlocked = busy || uploading;
+
   async function sendReply(event) {
     event.preventDefault();
     const body = reply.trim();
-    if (!body || busy) return;
+    if (!body || submitBlocked) return;
     setBusy(true);
     try {
       await supportApi.addTicketMessage(ticketId, { body, attachments });
-      toast("Reply sent");
-      setReply("");
-      setAttachments([]);
-      await refetch();
-      onChanged?.();
     } catch (err) {
+      // The POST itself failed, so keep the draft and let the operator retry.
       toast(apiErrorMessage(err));
-      // Keep the text so the operator can correct and retry.
-    } finally {
       setBusy(false);
+      return;
     }
+    // The reply is saved: clear the draft and refresh the queue independently
+    // of the detail reload below.
+    toast("Reply sent");
+    setReply("");
+    setAttachments([]);
+    setBusy(false);
+    onChanged?.();
+    refetch().catch((err) => {
+      toast(`Reply sent, but the conversation could not refresh: ${apiErrorMessage(err)}`);
+    });
   }
 
   const statusPill = ticket ? (
@@ -102,11 +121,18 @@ export default function SupportTicketDrawer({
         onChange={setAttachments}
         schoolId={ticket.school_id}
         onError={(message) => toast(message)}
+        onUploadStateChange={handleUploadStateChange}
+        disabled={busy}
       />
       <div className={styles.composerActions}>
-        <button className="btn primary" type="submit" disabled={busy || !reply.trim()}>
+        <button
+          className="btn primary"
+          type="submit"
+          disabled={submitBlocked || !reply.trim()}
+          title={uploading ? "Waiting for uploads to finish" : undefined}
+        >
           <Send size={15} aria-hidden="true" />
-          {busy ? "Sending…" : "Send Reply"}
+          {busy ? "Sending…" : uploading ? "Uploading…" : "Send Reply"}
         </button>
       </div>
     </form>

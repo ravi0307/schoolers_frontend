@@ -44,9 +44,11 @@ export function setTicketStatus(ticketId, status, note) {
  *
  * Attachment links are handed out as authenticated support routes, so a plain
  * <a href> would arrive without the bearer token. Only a same-origin URL on a
- * support attachment route is fetched with the authenticated client; anything
- * else is fetched without credentials so the operator's token never reaches an
- * external host.
+ * support attachment route is fetched with the authenticated client. Every
+ * other HTTP(S) link is fetched without credentials and returned as a Blob, so
+ * the operator's token never reaches another host and the response is never
+ * navigated to as a document (a same-origin SVG could otherwise run script on
+ * this app's origin).
  */
 export function isSupportAttachmentUrl(url) {
   const raw = String(url || "");
@@ -67,6 +69,12 @@ export function isSupportAttachmentUrl(url) {
   }
 }
 
+function unsupportedAttachmentError() {
+  const err = new Error("This attachment link cannot be downloaded");
+  err.response = { status: 400 };
+  return err;
+}
+
 export function fetchTicketAttachment(url) {
   const raw = String(url || "");
   if (isSupportAttachmentUrl(raw)) {
@@ -74,8 +82,18 @@ export function fetchTicketAttachment(url) {
     const path = parsed.pathname.replace(/^\/api\/v1/, "") + parsed.search;
     return client.get(path, { responseType: "blob" }).then((r) => r.data);
   }
+  let href;
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("Unsupported attachment link");
+    }
+    href = parsed.href;
+  } catch {
+    return Promise.reject(unsupportedAttachmentError());
+  }
   // External or legacy link: fetch without the API client (no bearer token).
-  return fetch(raw, { credentials: "omit" }).then(async (response) => {
+  return fetch(href, { credentials: "omit" }).then(async (response) => {
     if (!response.ok) {
       const err = new Error(`Request failed with status ${response.status}`);
       err.response = { status: response.status };

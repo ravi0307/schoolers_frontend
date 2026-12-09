@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   CheckCircle2,
   CircleDot,
@@ -62,6 +62,12 @@ export default function MasterSupport() {
   const { data: schools } = useApi(() => schoolsApi.listSchools(), []);
 
   const tickets = Array.isArray(data) ? data : EMPTY;
+  const hasLoaded = Array.isArray(data);
+  // useApi records a failed load in `error`; swallow the promise rejection here
+  // so a manual or post-mutation refresh does not surface as an unhandled one.
+  const refreshQueue = useCallback(() => {
+    refetch().catch(() => {});
+  }, [refetch]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
@@ -166,7 +172,7 @@ export default function MasterSupport() {
           <button
             className="btn primary sm"
             type="button"
-            onClick={() => refetch()}
+            onClick={refreshQueue}
             disabled={loading}
             aria-label="Refresh tickets"
             title="Refresh"
@@ -197,7 +203,7 @@ export default function MasterSupport() {
                 );
               }}
               aria-pressed={active}
-              aria-label={`Filter by ${bucket.label}`}
+              aria-label={`Filter by ${bucket.label} (${counts[bucket.key] ?? 0} tickets)`}
             >
               <span className={styles.kpiIcon} aria-hidden="true">
                 <Icon size={18} />
@@ -212,7 +218,7 @@ export default function MasterSupport() {
       </div>
 
       {/* Ticket listing card */}
-      <section className={styles.card} aria-label="Tickets">
+      <section className={styles.card} aria-label="Tickets" data-ui-surface="light">
         <div className={styles.cardHead}>
           <h2 className={styles.cardTitle}>Tickets</h2>
           <span className={styles.cardCount}>
@@ -289,11 +295,14 @@ export default function MasterSupport() {
           )}
         </div>
 
-        {loading && <Spinner label="Loading tickets…" />}
+        {loading && !hasLoaded && <Spinner label="Loading tickets…" />}
         <ErrorBanner message={error} />
 
-        {!loading && !error && (
+        {hasLoaded && (
           <>
+            {loading && (
+              <span className={styles.refreshing} role="status">Refreshing…</span>
+            )}
             <div className={styles.tableWrap}>
               <table className={`${styles.table} data-table`}>
                 <thead>
@@ -389,9 +398,10 @@ export default function MasterSupport() {
 
       {drawer === "ticket" && selectedId != null && (
         <SupportTicketDrawer
+          key={`ticket-${selectedId}`}
           ticketId={selectedId}
           onClose={requestClose}
-          onChanged={() => refetch()}
+          onChanged={refreshQueue}
           onOpenStatus={(id) => {
             if (!confirmDiscard()) return;
             setSelectedId(id);
@@ -403,10 +413,11 @@ export default function MasterSupport() {
 
       {drawer === "status" && selectedId != null && (
         <SupportStatusDrawer
+          key={`status-${selectedId}`}
           ticketId={selectedId}
           onClose={requestClose}
           onDone={finishStatus}
-          onChanged={() => refetch()}
+          onChanged={refreshQueue}
           onDirtyChange={setDirty}
         />
       )}

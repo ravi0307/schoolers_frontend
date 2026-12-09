@@ -129,8 +129,14 @@
 .composer {
   display: flex;
   width: 100%;
+  /* The drawer footer cannot shrink, so an unbounded composer (many draft
+     attachments on a phone) would push Send Reply past the clipped edge.
+     Bound it and let its contents scroll instead. */
+  max-height: min(48vh, 22rem);
   flex-direction: column;
   gap: var(--space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .composerHead {

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { useApi } from "../../hooks/useApi";
 import * as supportApi from "../../api/support";
@@ -24,6 +24,13 @@ export default function SupportStatusDrawer({ ticketId, onClose, onDone, onChang
   const [nextStatus, setNextStatus] = useState("");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
+  // A PATCH can settle after this drawer is gone or has been pointed at another
+  // ticket. Ignore that completion so it cannot close the replacement drawer or
+  // discard a draft that belongs to it.
+  const alive = useRef(true);
+  const currentTicketId = useRef(ticketId);
+  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => { currentTicketId.current = ticketId; }, [ticketId]);
 
   const options = ticket ? nextStatuses(ticket.status) : [];
   const dirty = Boolean(nextStatus) || Boolean(note.trim());
@@ -36,16 +43,19 @@ export default function SupportStatusDrawer({ ticketId, onClose, onDone, onChang
     event.preventDefault();
     if (busy || !nextStatus) return;
     setBusy(true);
+    const submittedFor = ticketId;
     try {
       await supportApi.setTicketStatus(ticketId, nextStatus, note.trim() || undefined);
+      if (!alive.current || currentTicketId.current !== submittedFor) return;
       toast(`Ticket moved to ${nextStatus}`);
       onChanged?.();
       // A successful update is not "unsaved work", so bypass the discard guard.
       (onDone || onClose)?.();
     } catch (err) {
+      if (!alive.current || currentTicketId.current !== submittedFor) return;
       toast(apiErrorMessage(err));
     } finally {
-      setBusy(false);
+      if (alive.current) setBusy(false);
     }
   }
 

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import { uploadDocument } from "../../api/uploads";
 import { resolveMediaUrl, apiErrorMessage } from "../../api/client";
@@ -9,31 +9,42 @@ export default function DocumentUpload({
   onChange,
   schoolId,
   onError,
+  onUploadStateChange,
   hint,
   variant = "default",
   buttonLabel = "Upload document",
+  disabled = false,
 }) {
   const inputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const docs = Array.isArray(value) ? value : [];
+  // Read the latest list when an upload finishes, so a value cleared while the
+  // request was in flight is not silently replaced by its stale snapshot.
+  const docsRef = useRef(docs);
+  useEffect(() => {
+    docsRef.current = docs;
+  });
   const isDropzone = variant === "dropzone";
+  const locked = uploading || disabled;
 
   async function uploadFiles(files) {
     const list = [...(files || [])];
-    if (!list.length) return;
+    if (!list.length || disabled) return;
     setUploading(true);
+    onUploadStateChange?.(true);
     try {
       const urls = [];
       for (const file of list) {
         const { url } = await uploadDocument(file, schoolId);
         urls.push(url);
       }
-      onChange([...docs, ...urls]);
+      onChange([...docsRef.current, ...urls]);
     } catch (err) {
       onError?.(apiErrorMessage(err));
     } finally {
       setUploading(false);
+      onUploadStateChange?.(false);
       if (inputRef.current) inputRef.current.value = "";
     }
   }
@@ -46,7 +57,7 @@ export default function DocumentUpload({
     if (!isDropzone) return;
     event.preventDefault();
     setDragging(false);
-    uploadFiles(event.dataTransfer?.files);
+    if (!disabled) uploadFiles(event.dataTransfer?.files);
   }
 
   function remove(index) {
@@ -62,7 +73,12 @@ export default function DocumentUpload({
             <a href={resolveMediaUrl(doc)} target="_blank" rel="noreferrer" className="document-upload-name">
               {name}
             </a>
-            <button className="btn ghost sm" type="button" onClick={() => remove(index)}>
+            <button
+              className="btn ghost sm"
+              type="button"
+              onClick={() => remove(index)}
+              disabled={locked}
+            >
               Remove
             </button>
           </div>
@@ -77,7 +93,7 @@ export default function DocumentUpload({
       type="file"
       accept=".pdf,.doc,.docx,image/jpeg,image/png"
       onChange={handleFileChange}
-      disabled={uploading}
+      disabled={locked}
       multiple
       hidden
     />

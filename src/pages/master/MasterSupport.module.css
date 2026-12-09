@@ -167,6 +167,15 @@
   overflow-x: auto;
 }
 
+/* Background refetch: the loaded table stays mounted, so this replaces the
+   full-page spinner and keeps scroll position and focus intact. */
+.refreshing {
+  display: block;
+  margin-bottom: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-meta);
+}
+
 .table {
   min-width: 720px;
 }
