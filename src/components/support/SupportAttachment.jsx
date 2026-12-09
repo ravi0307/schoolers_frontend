@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Download, FileText, Image as ImageIcon, Loader2 } from "lucide-react";
-import { fetchTicketAttachment } from "../../api/support";
+import { fetchTicketAttachment, isSupportAttachmentUrl } from "../../api/support";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./SupportAttachment.module.css";
 
@@ -26,6 +26,12 @@ export default function SupportAttachment({ url, onError }) {
 
   async function download() {
     if (busy) return;
+    if (!isSupportAttachmentUrl(url)) {
+      // External or legacy link: open it directly so no bearer token is sent
+      // to a host that is not our authenticated support endpoint.
+      window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
     setBusy(true);
     try {
       const blob = await fetchTicketAttachment(url);

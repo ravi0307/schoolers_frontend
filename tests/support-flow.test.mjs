@@ -164,7 +164,7 @@ test("opening a ticket loads its detail from the shared client", () => {
   // and the auth header — the path that broke when the gateway mislabelled a
   // decoded body as gzip and the browser reported a Network Error.
   assert.ok(
-    api.includes('import client from "./client"'),
+    api.includes('from "./client"') && api.includes("import client"),
     "support API must use the shared client"
   );
   assert.ok(

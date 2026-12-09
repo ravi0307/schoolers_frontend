@@ -1,4 +1,4 @@
-import client from "./client";
+import client, { BASE_URL } from "./client";
 
 /**
  * Contact Support (issue tickets).
@@ -43,10 +43,44 @@ export function setTicketStatus(ticketId, status, note) {
  * Fetch one ticket attachment as a Blob.
  *
  * Attachment links are handed out as authenticated support routes, so a plain
- * <a href> would arrive without the bearer token. The caller turns the Blob
- * into an object URL and downloads it.
+ * <a href> would arrive without the bearer token. Only a same-origin URL on a
+ * support attachment route is fetched with the authenticated client; anything
+ * else is fetched without credentials so the operator's token never reaches an
+ * external host.
  */
+export function isSupportAttachmentUrl(url) {
+  const raw = String(url || "");
+  if (!raw) return false;
+  try {
+    const parsed = new URL(raw, window.location.origin);
+    const apiOrigin = new URL(BASE_URL, window.location.origin).origin;
+    // Relative URLs are served on the page origin (Vite proxy in dev, same
+    // domain in production); absolute URLs must match the API origin.
+    const trustedOrigin =
+      parsed.origin === window.location.origin || parsed.origin === apiOrigin;
+    return (
+      trustedOrigin &&
+      /^\/api\/v1\/support\/tickets\/\d+\/attachments\/[^/?#]+$/.test(parsed.pathname)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function fetchTicketAttachment(url) {
-  const path = String(url || "").replace(/^\/api\/v1/, "");
-  return client.get(path, { responseType: "blob" }).then((r) => r.data);
+  const raw = String(url || "");
+  if (isSupportAttachmentUrl(raw)) {
+    const parsed = new URL(raw, window.location.origin);
+    const path = parsed.pathname.replace(/^\/api\/v1/, "") + parsed.search;
+    return client.get(path, { responseType: "blob" }).then((r) => r.data);
+  }
+  // External or legacy link: fetch without the API client (no bearer token).
+  return fetch(raw, { credentials: "omit" }).then(async (response) => {
+    if (!response.ok) {
+      const err = new Error(`Request failed with status ${response.status}`);
+      err.response = { status: response.status };
+      throw err;
+    }
+    return response.blob();
+  });
 }
