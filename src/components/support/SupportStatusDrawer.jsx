@@ -29,7 +29,15 @@ export default function SupportStatusDrawer({ ticketId, onClose, onDone, onChang
   // discard a draft that belongs to it.
   const alive = useRef(true);
   const currentTicketId = useRef(ticketId);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    // Strict Mode replays an effect's cleanup on mount, so the setup must mark
+    // the drawer alive again; otherwise every completion is ignored and the
+    // drawer stays busy forever.
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
   useEffect(() => { currentTicketId.current = ticketId; }, [ticketId]);
 
   const options = ticket ? nextStatuses(ticket.status) : [];

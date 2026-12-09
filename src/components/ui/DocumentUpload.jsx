@@ -10,6 +10,7 @@ export default function DocumentUpload({
   schoolId,
   onError,
   onUploadStateChange,
+  onUploadComplete,
   hint,
   variant = "default",
   buttonLabel = "Upload document",
@@ -39,7 +40,14 @@ export default function DocumentUpload({
         const { url } = await uploadDocument(file, schoolId);
         urls.push(url);
       }
-      onChange([...docsRef.current, ...urls]);
+      if (onUploadComplete) {
+        // Report only this batch. A caller that owns the draft can append
+        // functionally, so this uploader's stale list (captured before a tab
+        // switch) can never replace files added by a newer uploader.
+        onUploadComplete(urls);
+      } else {
+        onChange([...docsRef.current, ...urls]);
+      }
     } catch (err) {
       onError?.(apiErrorMessage(err));
     } finally {

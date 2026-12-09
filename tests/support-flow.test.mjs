@@ -206,6 +206,10 @@ test("a stale status save cannot close a replacement drawer", () => {
   assert.match(drawer, /alive = useRef\(true\)/);
   assert.match(drawer, /currentTicketId/);
   assert.match(drawer, /currentTicketId\.current !== submittedFor/);
+  // Strict Mode replays the mount cleanup, so setup must mark it alive again
+  // or every completion (success and failure) is discarded.
+  assert.match(drawer, /alive\.current = true;/);
+  assert.match(drawer, /alive\.current = false;/);
 });
 
 test("the ticket listing stays mounted while it refreshes", () => {
@@ -232,6 +236,9 @@ test("a sent reply refreshes independently of its detail reload", () => {
   // tab switch.
   assert.match(drawer, /onUploadStateChange=\{handleUploadStateChange\}/);
   assert.match(drawer, /submitBlocked/);
+  // A pending upload also counts as unsaved work, so closing the drawer asks
+  // before abandoning a file whose upload is still in flight.
+  assert.match(drawer, /attachments\.length > 0 \|\| uploading/);
   const upload = source("src/components/ui/DocumentUpload.jsx");
   assert.match(upload, /onUploadStateChange\?\.\(true\)/);
   assert.match(upload, /onUploadStateChange\?\.\(false\)/);
@@ -239,4 +246,26 @@ test("a sent reply refreshes independently of its detail reload", () => {
   // An oversized draft scrolls inside the composer instead of hiding Send.
   const css = source("src/components/support/SupportTicketDrawer.module.css");
   assert.match(css, /\.composer \{[\s\S]*max-height: min\(48vh, 22rem\)[\s\S]*overflow-y: auto/);
+});
+
+test("uploads completing out of order keep every batch", () => {
+  const upload = source("src/components/ui/DocumentUpload.jsx");
+  // Completion reports only the new URLs; other consumers keep the legacy
+  // onChange contract.
+  assert.match(upload, /onUploadComplete\(urls\)/);
+  assert.match(upload, /onChange\(\[\.\.\.docsRef\.current, \.\.\.urls\]\)/);
+  const drawer = source("src/components/support/SupportTicketDrawer.jsx");
+  // The drawer appends functionally against the live draft, so a slow uploader
+  // that unmounted during a tab switch cannot overwrite a newer list.
+  assert.match(drawer, /setAttachments\(\(current\) => \[\.\.\.current, \.\.\.urls\]\)/);
+  assert.match(drawer, /onUploadComplete=\{handleUploadComplete\}/);
+});
+
+test("an external host that blocks cross-origin reads gets explicit copy", () => {
+  const api = source("src/api/support.js");
+  // The Blob path is kept (no bearer token, no navigation), but a CORS refusal
+  // is reported as a download limitation rather than "Failed to fetch".
+  assert.match(api, /externalAttachmentError/);
+  assert.match(api, /doesn't allow in-app downloads/);
+  assert.match(api, /credentials: "omit"/);
 });

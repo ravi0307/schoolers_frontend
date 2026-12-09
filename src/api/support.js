@@ -75,6 +75,18 @@ function unsupportedAttachmentError() {
   return err;
 }
 
+/**
+ * A cross-origin file host that does not send CORS headers cannot be read into
+ * a Blob. Say so plainly instead of surfacing the browser's "Failed to fetch".
+ */
+function externalAttachmentError() {
+  const err = new Error(
+    "This file is hosted on an external site that doesn't allow in-app downloads. Open the link directly in your browser instead.",
+  );
+  err.response = { status: 0 };
+  return err;
+}
+
 export function fetchTicketAttachment(url) {
   const raw = String(url || "");
   if (isSupportAttachmentUrl(raw)) {
@@ -93,12 +105,19 @@ export function fetchTicketAttachment(url) {
     return Promise.reject(unsupportedAttachmentError());
   }
   // External or legacy link: fetch without the API client (no bearer token).
-  return fetch(href, { credentials: "omit" }).then(async (response) => {
-    if (!response.ok) {
-      const err = new Error(`Request failed with status ${response.status}`);
-      err.response = { status: response.status };
-      throw err;
-    }
-    return response.blob();
-  });
+  return fetch(href, { credentials: "omit" }).then(
+    async (response) => {
+      if (!response.ok) {
+        const err = new Error(`Request failed with status ${response.status}`);
+        err.response = { status: response.status };
+        throw err;
+      }
+      return response.blob();
+    },
+    () => {
+      // A network error here means the host refused a cross-origin read, not
+      // that the file is gone: it may still open by direct navigation.
+      throw externalAttachmentError();
+    },
+  );
 }

@@ -48,7 +48,10 @@ export default function SupportTicketDrawer({
   const pendingUploads = useRef(0);
   const [uploading, setUploading] = useState(false);
 
-  const dirty = Boolean(reply.trim()) || attachments.length > 0;
+  // A pending upload is unsaved work too: if the first file is still in flight
+  // and there is no reply text yet, closing the drawer would silently abandon
+  // it. Including `uploading` makes the existing discard prompt cover this.
+  const dirty = Boolean(reply.trim()) || attachments.length > 0 || uploading;
 
   useEffect(() => {
     onDirtyChange?.(dirty);
@@ -60,6 +63,13 @@ export default function SupportTicketDrawer({
       pendingUploads.current + (active ? 1 : -1),
     );
     setUploading(pendingUploads.current > 0);
+  }
+
+  function handleUploadComplete(urls) {
+    if (!urls?.length) return;
+    // Append against the current draft, not the list this uploader saw when it
+    // mounted, so batches completing out of order all survive.
+    setAttachments((current) => [...current, ...urls]);
   }
 
   const submitBlocked = busy || uploading;
@@ -122,6 +132,7 @@ export default function SupportTicketDrawer({
         schoolId={ticket.school_id}
         onError={(message) => toast(message)}
         onUploadStateChange={handleUploadStateChange}
+        onUploadComplete={handleUploadComplete}
         disabled={busy}
       />
       <div className={styles.composerActions}>
