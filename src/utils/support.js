@@ -91,6 +91,25 @@ export function validateTicketDraft(draft = {}) {
   return null;
 }
 
+/** The backend rejects a reply carrying more attachments than this. */
+export const MAX_REPLY_ATTACHMENTS = 10;
+
+/**
+ * Free attachment slots on a reply draft.
+ *
+ * `reserved` counts files inside uploads that are still in flight: their slots
+ * are already spoken for even though no URL exists yet, so a second batch
+ * started after a tab switch cannot push the combined payload past the limit.
+ */
+export function remainingAttachmentSlots(
+  attachments = [],
+  reserved = 0,
+  limit = MAX_REPLY_ATTACHMENTS,
+) {
+  const count = Array.isArray(attachments) ? attachments.length : 0;
+  return Math.max(0, limit - count - reserved);
+}
+
 /** Human-readable timestamp for a message or a ticket row. */
 export function formatTicketTime(value) {
   if (!value) return "";

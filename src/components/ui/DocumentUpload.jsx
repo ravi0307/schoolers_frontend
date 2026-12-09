@@ -11,6 +11,7 @@ export default function DocumentUpload({
   onError,
   onUploadStateChange,
   onUploadComplete,
+  maxFiles,
   hint,
   variant = "default",
   buttonLabel = "Upload document",
@@ -32,8 +33,21 @@ export default function DocumentUpload({
   async function uploadFiles(files) {
     const list = [...(files || [])];
     if (!list.length || disabled) return;
+    // Reject an oversized selection before any request is made, so nothing is
+    // silently dropped mid-upload later.
+    if (maxFiles != null && list.length > maxFiles) {
+      onError?.(
+        maxFiles > 0
+          ? `You can attach ${maxFiles} more ${maxFiles === 1 ? "file" : "files"} to this reply.`
+          : "This reply already has the maximum number of attachments.",
+      );
+      if (inputRef.current) inputRef.current.value = "";
+      return;
+    }
     setUploading(true);
-    onUploadStateChange?.(true);
+    // The caller learns the batch size so it can reserve the right number of
+    // attachment slots while these files are in flight.
+    onUploadStateChange?.(true, list.length);
     try {
       const urls = [];
       for (const file of list) {
@@ -52,7 +66,7 @@ export default function DocumentUpload({
       onError?.(apiErrorMessage(err));
     } finally {
       setUploading(false);
-      onUploadStateChange?.(false);
+      onUploadStateChange?.(false, list.length);
       if (inputRef.current) inputRef.current.value = "";
     }
   }

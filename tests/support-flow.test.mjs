@@ -4,10 +4,12 @@ import path from "node:path";
 import test from "node:test";
 
 import {
+  MAX_REPLY_ATTACHMENTS,
   SUPPORT_STATUSES,
   formatTicketTime,
   isResolved,
   nextStatuses,
+  remainingAttachmentSlots,
   statusTone,
   ticketCounts,
   validateTicketDraft,
@@ -240,8 +242,8 @@ test("a sent reply refreshes independently of its detail reload", () => {
   // before abandoning a file whose upload is still in flight.
   assert.match(drawer, /attachments\.length > 0 \|\| uploading/);
   const upload = source("src/components/ui/DocumentUpload.jsx");
-  assert.match(upload, /onUploadStateChange\?\.\(true\)/);
-  assert.match(upload, /onUploadStateChange\?\.\(false\)/);
+  assert.match(upload, /onUploadStateChange\?\.\(true, list\.length\)/);
+  assert.match(upload, /onUploadStateChange\?\.\(false, list\.length\)/);
   assert.match(upload, /docsRef\.current/);
   // An oversized draft scrolls inside the composer instead of hiding Send.
   const css = source("src/components/support/SupportTicketDrawer.module.css");
@@ -259,6 +261,23 @@ test("uploads completing out of order keep every batch", () => {
   // that unmounted during a tab switch cannot overwrite a newer list.
   assert.match(drawer, /setAttachments\(\(current\) => \[\.\.\.current, \.\.\.urls\]\)/);
   assert.match(drawer, /onUploadComplete=\{handleUploadComplete\}/);
+  // In-flight batches reserve their slots, and an oversized selection is
+  // rejected before uploading rather than silently dropped later.
+  assert.match(upload, /list\.length > maxFiles/);
+  assert.match(drawer, /maxFiles=\{remainingSlots\}/);
+  assert.match(drawer, /attachments\.length > MAX_REPLY_ATTACHMENTS/);
+});
+
+test("attachment slots account for files still in flight", () => {
+  // Pure behaviour: the backend caps a reply at ten attachments, and a batch
+  // that is still uploading must hold its slots even before any URL exists.
+  assert.equal(remainingAttachmentSlots([], 0), 10);
+  assert.equal(remainingAttachmentSlots(new Array(7).fill("u"), 0), 3);
+  // A six-file batch is in flight: a second batch may take only four.
+  assert.equal(remainingAttachmentSlots(new Array(2).fill("u"), 6), 2);
+  assert.equal(remainingAttachmentSlots(new Array(10).fill("u"), 0), 0);
+  // Never negative, whatever the caller passes.
+  assert.equal(remainingAttachmentSlots(new Array(9).fill("u"), 4), 0);
 });
 
 test("an external host that blocks cross-origin reads gets explicit copy", () => {

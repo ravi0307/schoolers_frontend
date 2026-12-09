@@ -10,7 +10,7 @@ import SideDrawer from "../ui/SideDrawer";
 import SupportConversation from "./SupportConversation";
 import SupportDetails from "./SupportDetails";
 import SupportActivity from "./SupportActivity";
-import { formatTicketTime, statusTone } from "../../utils/support";
+import { formatTicketTime, statusTone, MAX_REPLY_ATTACHMENTS, remainingAttachmentSlots } from "../../utils/support";
 import styles from "./SupportTicketDrawer.module.css";
 
 const TABS = [
@@ -45,8 +45,12 @@ export default function SupportTicketDrawer({
   const [busy, setBusy] = useState(false);
   // Upload state lives here, not in DocumentUpload: the uploader unmounts when
   // the operator switches tabs, but a slow file must still hold the reply back.
-  const pendingUploads = useRef(0);
+  const pendingBatches = useRef(0);
   const [uploading, setUploading] = useState(false);
+  // Files whose uploads are still in flight. Their slots are reserved so a
+  // second batch started after a tab switch cannot push the combined payload
+  // past the backend's attachment limit.
+  const [reservedFiles, setReservedFiles] = useState(0);
 
   // A pending upload is unsaved work too: if the first file is still in flight
   // and there is no reply text yet, closing the drawer would silently abandon
@@ -57,12 +61,15 @@ export default function SupportTicketDrawer({
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  function handleUploadStateChange(active) {
-    pendingUploads.current = Math.max(
+  function handleUploadStateChange(active, count = 0) {
+    pendingBatches.current = Math.max(
       0,
-      pendingUploads.current + (active ? 1 : -1),
+      pendingBatches.current + (active ? 1 : -1),
     );
-    setUploading(pendingUploads.current > 0);
+    setUploading(pendingBatches.current > 0);
+    setReservedFiles((current) =>
+      Math.max(0, current + (active ? count : -count)),
+    );
   }
 
   function handleUploadComplete(urls) {
@@ -74,10 +81,17 @@ export default function SupportTicketDrawer({
 
   const submitBlocked = busy || uploading;
 
+  const remainingSlots = remainingAttachmentSlots(attachments, reservedFiles);
+
   async function sendReply(event) {
     event.preventDefault();
     const body = reply.trim();
     if (!body || submitBlocked) return;
+    if (attachments.length > MAX_REPLY_ATTACHMENTS) {
+      // Never trim silently: the operator decides what to drop.
+      toast(`A reply can carry at most ${MAX_REPLY_ATTACHMENTS} attachments. Remove some files first.`);
+      return;
+    }
     setBusy(true);
     try {
       await supportApi.addTicketMessage(ticketId, { body, attachments });
@@ -133,6 +147,8 @@ export default function SupportTicketDrawer({
         onError={(message) => toast(message)}
         onUploadStateChange={handleUploadStateChange}
         onUploadComplete={handleUploadComplete}
+        maxFiles={remainingSlots}
+        hint={`Up to ${MAX_REPLY_ATTACHMENTS} attachments per reply.`}
         disabled={busy}
       />
       <div className={styles.composerActions}>
