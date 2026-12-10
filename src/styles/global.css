@@ -796,6 +796,8 @@ select option:disabled,
 .listitem .meta { flex: 1; min-width: 0; }
 .listitem .meta b { display: block; font-size: var(--font-size-body); line-height: var(--line-height-normal); overflow-wrap: anywhere; }
 .listitem .meta span { display: block; font-size: var(--font-size-meta); line-height: var(--line-height-normal); color: var(--ink-soft); overflow-wrap: anywhere; }
+.listitem .meta .caption-text,
+.listitem .meta .broadcast-meta { font-size: var(--font-size-xs); line-height: var(--line-height-tight); color: var(--ink-soft); }
 .avatar {
   width: 40px; height: 40px; border-radius: 50%; background: var(--ruled-blue);
   color: var(--color-neutral-0); display: flex; align-items: center; justify-content: center;
