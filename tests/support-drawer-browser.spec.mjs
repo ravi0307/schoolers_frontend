@@ -182,11 +182,12 @@ test("a status save completes even after Strict Mode's effect replay", async ({ 
   // drawer closes itself instead of staying stuck on "Updating…".
   await expect(dialog).toBeHidden();
   expect(calls.statusPatches).toEqual([{ status: "In progress" }]);
-  // The queue updated with the change; verify by checking ticket 101's status pill.
+  // The queue updated with the change; verify by checking ticket 101's status pill
+  // displays "In progress" (not just visibility, which would pass with stale "Open").
   await expect(
     page.getByRole("button", { name: "Update status of ticket 101" })
       .locator("span.pill")
-  ).toBeVisible();
+  ).toHaveText("In progress");
   await expect(page.getByText("Ticket moved to In progress")).toBeVisible();
 });
 
