@@ -89,9 +89,13 @@ The collapse preference persists in `localStorage` under
 `aria-label` and a tooltip revealed on hover or keyboard focus; press Escape
 to dismiss the tooltip while keeping focus on its trigger. Nested groups open
 as a fixed flyout with the parent link's `aria-controls` pointing to the flyout
-ID; the flyout receives focus on open and returns focus to the trigger on close
-or Escape. Below 1024px the same sidebar becomes a modal drawer with a
-backdrop and close control.
+ID; the flyout receives focus on open and remains focused while open. When a
+user navigates through a flyout link to a different route, focus moves to
+`#main-content` on the destination page—not back to the trigger. Pressing
+Escape dismisses the flyout and returns focus to the trigger link, preserving
+the tab order. On the same-route click (e.g., opening a query-prefixed tab),
+focus stays on the destination element instead. Below 1024px the same sidebar
+becomes a modal drawer with a backdrop and close control.
 
 ## Shared controls
 

@@ -348,10 +348,13 @@ export default function WebLayout({
       </>
     );
     const tooltipLabel = navAriaLabel(item) || item.label;
+    // Only set flyout navigation intent when this link will change the pathname,
+    // preventing stale state from affecting unrelated navigation.
+    const willNavigateAway = location.pathname !== item.to.split("?")[0];
     const shared = {
       to: item.to,
       onClick: () => {
-        if (fromFlyout) flyoutNavigationRef.current = true;
+        if (fromFlyout && willNavigateAway) flyoutNavigationRef.current = true;
         closeDrawer();
       },
       "aria-label": navAriaLabel(item),
