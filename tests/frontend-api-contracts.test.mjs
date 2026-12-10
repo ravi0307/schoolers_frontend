@@ -43,9 +43,17 @@ test("Pagination exposes surface and navigation labels", () => {
   assert.match(source("src/pages/admin/AdminLeave.jsx"), /"Leave history pagination"/);
 });
 
-test("global metadata font is larger than labels", () => {
-  assert.match(source("src/styles/tokens.css"), /--font-size-meta:\s*0\.90rem;/);
-  assert.match(source("src/styles/tokens.css"), /--font-size-label:\s*0\.8125rem;/);
+test("global metadata font is smaller than labels", () => {
+  const tokens = source("src/styles/tokens.css");
+  const metaMatch = tokens.match(/--font-size-meta:\s*([\d.]+)rem;/);
+  const labelMatch = tokens.match(/--font-size-label:\s*([\d.]+)rem;/);
+  assert.ok(metaMatch, "--font-size-meta not found");
+  assert.ok(labelMatch, "--font-size-label not found");
+  const metaValue = parseFloat(metaMatch[1]);
+  const labelValue = parseFloat(labelMatch[1]);
+  assert.ok(metaValue < labelValue, `metadata (${metaValue}rem) should be smaller than label (${labelValue}rem)`);
+  assert.match(tokens, /--font-size-meta:\s*0\.75rem;/);
+  assert.match(tokens, /--font-size-label:\s*0\.8125rem;/);
 });
 
 test("FormField connects a single custom control through DOM and Fragment wrappers", () => {
