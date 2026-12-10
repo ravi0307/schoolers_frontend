@@ -57,6 +57,13 @@ export default function AdminStudents() {
   const [editStudent, setEditStudent] = useState(null);
   const [rowMenu, setRowMenu] = useState(null);
   const rowMenuRef = useRef(null);
+  // Stable focus target for the student drawers. Opening a drawer from the
+  // row menu unmounts the focused menu item before the shared shell can
+  // record a useful return target, so the page hands the shell the row's
+  // More actions trigger instead. Direct icon clicks refresh it too, and a
+  // disconnected target (row removed by a refresh) falls back to the shell's
+  // page-level fallback.
+  const drawerReturnFocusRef = useRef(null);
 
   const [classes, setClasses] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -182,6 +189,9 @@ export default function AdminStudents() {
 
   const toggleRowMenu = useCallback((event, student) => {
     event.stopPropagation();
+    // The menu items unmount when a drawer opens, so remember the trigger
+    // button as the drawer's return-focus target.
+    drawerReturnFocusRef.current = event.currentTarget;
     const rect = event.currentTarget.getBoundingClientRect();
     setRowMenu((current) => {
       if (current?.student.student_id === student.student_id) return null;
@@ -261,7 +271,12 @@ export default function AdminStudents() {
         title="Student Management"
         subtitle="Manage student records, admissions, class assignments and attendance."
         action={
-          <button className="btn gold" type="button" onClick={handleOpenAdd}>
+          <button
+            className="btn gold"
+            type="button"
+            ref={drawerReturnFocusRef}
+            onClick={handleOpenAdd}
+          >
             + Add Student
           </button>
         }
@@ -443,10 +458,10 @@ export default function AdminStudents() {
                         </td>
                         <td className={styles.actionsCell}>
                           <div className={styles.actionGroup}>
-                            <button type="button" className={styles.iconButton} aria-label={`View student ${s.name}`} title="View student" onClick={() => handleOpenView(s)}>
+                            <button type="button" className={styles.iconButton} aria-label={`View student ${s.name}`} title="View student" onClick={(event) => { drawerReturnFocusRef.current = event.currentTarget; handleOpenView(s); }}>
                               👁
                             </button>
-                            <button type="button" className={styles.iconButton} aria-label={`Edit student ${s.name}`} title="Edit student" onClick={() => handleOpenEdit(s)}>
+                            <button type="button" className={styles.iconButton} aria-label={`Edit student ${s.name}`} title="Edit student" onClick={(event) => { drawerReturnFocusRef.current = event.currentTarget; handleOpenEdit(s); }}>
                               ✎
                             </button>
                             <button
@@ -523,17 +538,20 @@ export default function AdminStudents() {
         onClose={handleCloseView}
         onEdit={handleOpenEdit}
         open={openView}
+        returnFocusRef={drawerReturnFocusRef}
       />
       <StudentEditDrawer
         student={editStudent}
         onClose={handleCloseEdit}
         onSaved={handleSaved}
         open={openEdit}
+        returnFocusRef={drawerReturnFocusRef}
       />
       <StudentAddDrawer
         onClose={handleCloseAdd}
         onSaved={handleSaved}
         open={openAdd}
+        returnFocusRef={drawerReturnFocusRef}
       />
     </AdminShell>
   );

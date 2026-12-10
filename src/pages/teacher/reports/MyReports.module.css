@@ -989,6 +989,17 @@
 /* The shell, backdrop and focus handling come from the shared SideDrawer.
    `.drawerTheme` (above) carries this module's palette onto that panel; only
    the content styles and the compact action row live here. */
+
+/* Stacks the report sections (identity card, meta grid, KPI grid, tabs,
+   tables) inside the shell's scroll area, carrying over the vertical rhythm
+   of the pre-shell drawer body. */
+.drawerBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
 .drawerActions {
   display: flex;
   gap: 0.55rem;

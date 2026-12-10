@@ -27,6 +27,7 @@ export default function SideDrawer({
   panelClassName = "",
   headerClassName = "",
   bodyClassName = "",
+  returnFocusRef,
   footer,
   actions,
   headerExtra,
@@ -62,14 +63,23 @@ export default function SideDrawer({
         return;
       }
       if (event.key !== "Tab") return;
-      const focusable = getFocusableElements(panelRef.current);
+      // The date picker portals its open calendar to document.body. While that
+      // dialog is open it becomes the Tab scope, so Tab and Shift+Tab cycle
+      // inside it instead of reaching the background page through the portal.
+      const active = document.activeElement;
+      const calendar = active instanceof Element
+        ? active.closest("[data-date-calendar]")
+        : null;
+      const scope = calendar || panelRef.current;
+      const focusable = getFocusableElements(scope);
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
+      // A missing activeElement (focus on body) is pulled back into the scope.
+      if (event.shiftKey && (active === first || !scope.contains(active))) {
         event.preventDefault();
         last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
+      } else if (!event.shiftKey && (active === last || !scope.contains(active))) {
         event.preventDefault();
         first.focus();
       }
@@ -79,13 +89,20 @@ export default function SideDrawer({
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
+      // An explicit return target (for example the row-menu trigger that
+      // opened this drawer after the menu item itself unmounted) wins when it
+      // is still connected. Otherwise fall back to whatever held focus on
+      // open, then the page heading.
+      const explicit = returnFocusRef?.current;
       const fallback = document.querySelector(
         "[data-drawer-return-focus], main h1",
       );
       const target =
-        previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected
-          ? previouslyFocused
-          : fallback;
+        explicit instanceof HTMLElement && explicit.isConnected
+          ? explicit
+          : previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected
+            ? previouslyFocused
+            : fallback;
       if (target instanceof HTMLElement) {
         if (!target.hasAttribute("tabindex")) {
           target.setAttribute("tabindex", "-1");

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
@@ -9,7 +9,7 @@ import DatePicker from "../../components/ui/DatePicker";
 import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentAddDrawer.module.css";
 
-export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
+export default function StudentAddDrawer({ onClose, onSaved, open = false, returnFocusRef }) {
   const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [formErrors, setFormErrors] = useState({});
@@ -48,14 +48,30 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
     onClose();
   }, [isDirty, onClose]);
 
+  // The discard prompt is the active modal while it is open: it takes focus on
+  // entry, the shell's close control and backdrop are disabled so Escape and
+  // the backdrop cannot fight it, and the form is made inert so keyboard users
+  // cannot activate the obscured Save button. Choosing Keep editing restores
+  // focus to the control that opened the prompt.
+  const keepEditingRef = useRef(null);
+  const discardReturnFocusRef = useRef(null);
+
   useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") handleClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, handleClose]);
+    if (!confirmDiscard) return undefined;
+    discardReturnFocusRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    keepEditingRef.current?.focus();
+    return undefined;
+  }, [confirmDiscard]);
+
+  const dismissDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    const previous = discardReturnFocusRef.current;
+    discardReturnFocusRef.current = null;
+    previous?.focus();
+  }, []);
 
   const validate = useCallback(() => {
     const errors = {};
@@ -150,9 +166,15 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
       onClose={handleClose}
       closeLabel="Close add drawer"
       size="wide"
+      closeDisabled={confirmDiscard}
       bodyClassName={styles.drawerBody}
+      returnFocusRef={returnFocusRef}
     >
-          <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} noValidate>
+          <form
+            onSubmit={(e) => { e.preventDefault(); handleSave(); }}
+            noValidate
+            inert={confirmDiscard || undefined}
+          >
             <div className={styles.formGrid}>
               <div className={styles.field}>
                 <label>Full name</label>
@@ -297,7 +319,12 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
               <h3 id="discard-add-title" className={styles.confirmTitle}>Discard this new student?</h3>
               <p className={styles.confirmText}>The details you entered have not been saved.</p>
               <div className={styles.confirmActions}>
-                <button type="button" className={styles.cancelButton} onClick={() => setConfirmDiscard(false)}>
+                <button
+                  type="button"
+                  ref={keepEditingRef}
+                  className={styles.cancelButton}
+                  onClick={dismissDiscard}
+                >
                   Keep editing
                 </button>
                 <button
