@@ -18,6 +18,7 @@ import {
   ConfirmDialog,
 } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
+import SideDrawer from "../../components/ui/SideDrawer";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
@@ -725,27 +726,18 @@ export default function AdminClasses() {
 
       {/* Class Details Drawer */}
       {drawerOpen && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-          <div
-            className={`${styles.drawerPanel} ${drawerLoading ? styles.drawerLoading : ""}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="drawer-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={styles.drawerHeader}>
-              <div className={styles.drawerHeaderContent}>
-                <div className={styles.drawerBadgeWrap}>
-                  <span className={styles.drawerBadge}>
-                    {drawerClass?.is_active !== false ? "Active" : "Inactive"}
-                  </span>
-                </div>
-                <div className={styles.drawerHeaderActions}>
+        <SideDrawer
+          title="Class Details"
+          onClose={closeDrawer}
+          closeLabel="Close class details"
+          headerExtra={(
+            <div className={styles.drawerHeaderContent}>
+              <div className={styles.drawerBadgeWrap}>
+                <span className={styles.drawerBadge}>
+                  {drawerClass?.is_active !== false ? "Active" : "Inactive"}
+                </span>
+              </div>
+              <div className={styles.drawerHeaderActions}>
                   <button
                     className="btn ghost sm"
                     type="button"
@@ -777,8 +769,9 @@ export default function AdminClasses() {
                   </button>
                 </div>
               </div>
-            </div>
-
+          )}
+          bodyHeader={(
+            <>
             <div className={styles.drawerBody}>
               <div className={styles.drawerAvatarWrap}>
                 <div className={styles.drawerAvatar}>
@@ -786,7 +779,7 @@ export default function AdminClasses() {
                 </div>
               </div>
               <div className={styles.drawerInfo}>
-                <h2 id="drawer-title" className={styles.drawerName}>
+                <h2 className={styles.drawerName}>
                   {drawerClass?.name || "Loading\u2026"}
                 </h2>
                 <div className={styles.drawerClassId}>
@@ -855,7 +848,9 @@ export default function AdminClasses() {
                   Teacher
                 </button>
               </div>
-
+            </>
+          )}
+        >
               <div className={styles.drawerContent}>
                 {drawerLoading ? (
                   <div className={styles.drawerLoadingState}>
@@ -1027,8 +1022,7 @@ export default function AdminClasses() {
                   </div>
                 )}
               </div>
-            </div>
-          </>
+        </SideDrawer>
       )}
     </AdminShell>
   );

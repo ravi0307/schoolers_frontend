@@ -251,14 +251,6 @@
 
 /* Drawer ---------------------------------------------------------------- */
 .overlay { position: fixed; inset: 0; z-index: 1200; display: flex; justify-content: flex-end; background: #071c2f99; backdrop-filter: blur(1px); }
-.drawer { display: flex; flex-direction: column; width: min(620px, 96vw); height: 100%; background: #fff; border-radius: 20px 0 0 20px; box-shadow: -10px 0 35px #061a2b35; }
-.drawerExpanded { width: min(820px, 98vw); }
-.drawerHead { display: flex; justify-content: space-between; align-items: center; padding: 1rem 1.2rem; border-bottom: 1px solid #e4edf4; }
-.drawerHead h2 { margin: 0; font-size: var(--font-size-xl); }
-.closeButton { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 8px; background: transparent; color: #28465d; cursor: pointer; }
-.closeButton:hover { background: #f0f6fa; }
-.closeButton svg { width: 20px; height: 20px; }
-.drawerBody { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.2rem; }
 .drawerIdentity { display: flex; align-items: center; gap: .7rem; margin-bottom: .85rem; }
 .drawerIdentity > div:nth-child(2) { flex: 1; min-width: 0; }
 .drawerIdentity b, .drawerIdentity small { display: block; overflow-wrap: anywhere; }
@@ -293,7 +285,6 @@
 .infoRows dd { margin: 0; color: #172b45; }
 .editForm { display: grid; gap: .7rem; margin-top: .8rem; }
 .editForm label { display: grid; gap: .3rem; font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); }
-.drawerActions { display: flex; gap: .5rem; flex-wrap: wrap; padding: .85rem 1.1rem; border-top: 1px solid #e4edf4; background: #fff; }
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
@@ -324,8 +315,6 @@
   .filter select { max-width: none; width: 100%; }
   .librarySearchRow > * { flex: 1 1 100%; }
   .sortControl { justify-content: space-between; }
-  .drawer { width: 100%; border-radius: 0; }
-  .drawerActions > * { flex: 1 1 auto; }
   .infoRows div, .descriptionRow { grid-template-columns: 1fr; gap: .2rem; }
   .inlineProgress { width: 100%; }
 }

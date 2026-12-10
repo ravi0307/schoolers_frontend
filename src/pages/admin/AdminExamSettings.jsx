@@ -26,6 +26,7 @@ import * as schoolsApi from "../../api/schools";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import Tabs from "../../components/ui/Tabs";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminExamSettings.module.css";
 
@@ -697,15 +698,11 @@ export default function AdminExamSettings() {
 
                   {/* Create/Edit Type Drawer */}
                   {drawerType && (
-                    <div className={styles.drawerOverlay} onClick={closeTypeDrawer}>
-                      <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-                        <div className={styles.drawerHeader}>
-                          <h3>{drawerType === "create" ? "Add Examination Type" : "Edit Examination Type"}</h3>
-                          <button className={styles.drawerClose} onClick={closeTypeDrawer}>
-                            ✕
-                          </button>
-                        </div>
-                        <div className={styles.drawerContent}>
+                    <SideDrawer
+                      title={drawerType === "create" ? "Add Examination Type" : "Edit Examination Type"}
+                      onClose={closeTypeDrawer}
+                      closeLabel="Close examination type drawer"
+                    >
                           <form
                             className={styles.drawerForm}
                             onSubmit={drawerType === "create" ? handleCreateType : handleUpdateType}
@@ -750,9 +747,7 @@ export default function AdminExamSettings() {
                               </button>
                             </div>
                           </form>
-                        </div>
-                      </div>
-                    </div>
+                    </SideDrawer>
                   )}
                 </div>
               </section>
@@ -1000,15 +995,11 @@ export default function AdminExamSettings() {
 
         {/* Create Scale Drawer */}
         {drawerScale && (
-          <div className={styles.drawerOverlay} onClick={closeScaleDrawer}>
-            <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-              <div className={styles.drawerHeader}>
-                <h3>Add Grade Scale</h3>
-                <button className={styles.drawerClose} onClick={closeScaleDrawer}>
-                  ✕
-                </button>
-              </div>
-              <div className={styles.drawerContent}>
+          <SideDrawer
+            title="Add Grade Scale"
+            onClose={closeScaleDrawer}
+            closeLabel="Close grade scale drawer"
+          >
                 <form className={styles.drawerForm} onSubmit={handleCreateScale}>
                   <div className={styles.field}>
                     <label className={styles.fieldLabel}>Scale Name</label>
@@ -1030,22 +1021,16 @@ export default function AdminExamSettings() {
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>
-          </div>
+          </SideDrawer>
         )}
 
         {/* Create/Edit Level Drawer */}
         {drawerLevel.open && drawerLevel.scaleId && (
-          <div className={styles.drawerOverlay} onClick={closeLevelDrawer}>
-            <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-              <div className={styles.drawerHeader}>
-                <h3>{editingLevel ? "Edit Grade Level" : "Add Grade Level"}</h3>
-                <button className={styles.drawerClose} onClick={closeLevelDrawer}>
-                  ✕
-                </button>
-              </div>
-              <div className={styles.drawerContent}>
+          <SideDrawer
+            title={editingLevel ? "Edit Grade Level" : "Add Grade Level"}
+            onClose={closeLevelDrawer}
+            closeLabel="Close grade level drawer"
+          >
                 <form
                   className={styles.drawerForm}
                   onSubmit={editingLevel ? handleUpdateLevel : handleCreateLevel}
@@ -1168,9 +1153,7 @@ export default function AdminExamSettings() {
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>
-          </div>
+          </SideDrawer>
         )}
 
         {/* Delete Confirmation Dialog */}

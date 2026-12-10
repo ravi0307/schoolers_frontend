@@ -37,6 +37,12 @@
   min-width: 0;
 }
 
+/* Compact variant for read-only notification-style details. */
+.compact {
+  width: min(26rem, 100vw);
+  min-width: 0;
+}
+
 /* Wide variant for long forms (student create/edit) and dense reports. */
 .wide {
   width: min(52rem, 100vw);
@@ -63,6 +69,14 @@
 
 .headerExtra {
   min-width: 0;
+}
+
+/* Pinned strip under the header (e.g. tabs) that stays put while the body
+   scrolls. Consumers own its inner padding and dividers. */
+.bodyHeader {
+  flex: 0 0 auto;
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+  background: var(--color-neutral-0);
 }
 
 .heading {

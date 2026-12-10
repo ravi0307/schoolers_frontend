@@ -30,6 +30,7 @@ import Pagination from "../../components/ui/Pagination";
 import GalleryMedia from "../../components/gallery/GalleryMedia";
 import GalleryView from "../../components/gallery/GalleryView";
 import TeacherGalleryBatchUpload from "../../components/gallery/TeacherGalleryBatchUpload";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
@@ -177,7 +178,6 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
   const canManage = album
     ? record && (Number(record.created_by) === userId || user?.role === "admin")
     : media && Number(media.uploader_user_id) === userId;
-  const overlayRef = useOverlayFocus(onClose);
   const firstEditFieldRef = useRef(null);
   useEffect(() => {
     if (editing) firstEditFieldRef.current?.focus();
@@ -223,9 +223,19 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
     } catch (err) { setError(apiErrorMessage(err)); }
   }
 
-  return <div className={styles.overlay} role="presentation" ref={overlayRef} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <aside className={styles.drawer} role="dialog" aria-modal="true" aria-label={album ? "Album details" : "Gallery details"} tabIndex={-1}>
-      <header className={styles.drawerHeader}><h2>{album ? "Album Details" : "Gallery Details"}</h2><button type="button" aria-label="Close" onClick={onClose}><X /></button></header>
+  return <SideDrawer
+    title={album ? "Album Details" : "Gallery Details"}
+    onClose={onClose}
+    closeLabel="Close"
+    footer={(
+      <>
+        {!album && <button className={styles.primaryButton} type="button" onClick={download}><ArrowDownToLine /> Download</button>}
+        {canManage && !editing && <button className={styles.secondaryButton} type="button" onClick={() => setEditing(true)}><Pencil /> {album ? "Edit Album" : "Edit Details"}</button>}
+        {canManage && <button className={styles.dangerButton} type="button" disabled={saving} onClick={remove}><Trash2 /> Delete</button>}
+        {!album && media.album_id && <button className={styles.secondaryButton} type="button" onClick={() => { onClose(); onViewAlbum(media.album_id); }}><Images /> View Album</button>}
+      </>
+    )}
+  >
       <div className={styles.drawerContent}>
         <div className={styles.drawerPreview}>
           {album
@@ -253,14 +263,7 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
         </>}
         {error && !editing && <ErrorBanner message={error} />}
       </div>
-      <footer className={styles.drawerActions}>
-        {!album && <button className={styles.primaryButton} type="button" onClick={download}><ArrowDownToLine /> Download</button>}
-        {canManage && !editing && <button className={styles.secondaryButton} type="button" onClick={() => setEditing(true)}><Pencil /> {album ? "Edit Album" : "Edit Details"}</button>}
-        {canManage && <button className={styles.dangerButton} type="button" disabled={saving} onClick={remove}><Trash2 /> Delete</button>}
-        {!album && media.album_id && <button className={styles.secondaryButton} type="button" onClick={() => { onClose(); onViewAlbum(media.album_id); }}><Images /> View Album</button>}
-      </footer>
-    </aside>
-  </div>;
+  </SideDrawer>;
 }
 
 function AlbumCreate({ categories, onClose, onCreated }) {

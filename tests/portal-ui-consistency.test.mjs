@@ -275,6 +275,12 @@ test("right-side drawers share one shell instead of cloning backdrop and focus l
     "src/components/support/SupportStatusDrawer.jsx",
     "src/components/support/SupportTicketDrawer.jsx",
     "src/pages/profile/cards/drawers/DrawerShell.jsx",
+    "src/pages/admin/AdminNotifications.jsx",
+    "src/pages/admin/AdminClasses.jsx",
+    "src/pages/admin/AdminExamSettings.jsx",
+    "src/pages/admin/AdminTripHistory.jsx",
+    "src/pages/teacher/TeacherGallery.jsx",
+    "src/pages/teacher/TeacherResources.jsx",
   ];
   for (const file of consumers) {
     const source = read(file);

@@ -22,6 +22,7 @@ import { useApi } from "../../hooks/useApi";
 import * as transportApi from "../../api/transport";
 import PageHeader from "../../components/ui/PageHeader";
 import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
 import Pagination from "../../components/ui/Pagination";
@@ -640,17 +641,13 @@ export default function AdminTripHistory() {
       )}
 
       {selectedTrip && (
-        <Modal
+        <SideDrawer
+          title="Trip Details"
           onClose={() => setSelectedTrip(null)}
-          titleId="trip-details-title"
-          panelClassName={styles.detailDrawer}
-          overlayClassName={styles.drawerOverlay}
+          closeLabel="Close trip details"
+          size="compact"
+          panelClassName={styles.detailDrawerTheme}
         >
-          <header className={styles.drawerHeader}>
-            <h2 id="trip-details-title">Trip Details</h2>
-            <button type="button" className={styles.closeButton} onClick={() => setSelectedTrip(null)} aria-label="Close trip details"><X size={20} /></button>
-          </header>
-          <div className={styles.drawerBody}>
             <TripDetails
               trip={selectedTrip}
               onReopen={(details) => {
@@ -659,8 +656,7 @@ export default function AdminTripHistory() {
                 setReopenError("");
               }}
             />
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
 
       {reopenTrip && (

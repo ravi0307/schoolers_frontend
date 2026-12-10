@@ -326,10 +326,13 @@ test("admin trip history exposes paginated summaries and detailed recorded activ
   assert.match(page, /aria-label="Trip summary"/);
   assert.match(page, /Student Activity \(\{students\.length\}\)/);
   assert.match(page, /Journey Events \(\{events\.length\}\)/);
-  assert.match(styles, /\.drawerOverlay \.detailDrawer\s*\{[^}]*width:\s*min\(26rem,\s*100vw\)/s);
-  assert.match(styles, /\.drawerOverlay \.detailDrawer\s*\{[^}]*height:\s*100dvh/s);
+  assert.ok(page.includes('import SideDrawer from "../../components/ui/SideDrawer"'));
+  assert.match(page, /<SideDrawer[\s\S]*?title="Trip Details"/s);
+  assert.match(page, /panelClassName=\{styles\.detailDrawerTheme\}/);
+  assert.match(styles, /\.detailDrawerTheme \.detailFacts\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
   assert.match(styles, /\.detailTab\[aria-selected="true"\]/);
-  assert.match(styles, /\.drawerOverlay\.drawerOverlay\s*\{[^}]*position:\s*fixed/s);
+  assert.doesNotMatch(styles, /\.drawerOverlay/);
+  assert.doesNotMatch(styles, /\.detailDrawer\s*\{/);
   assert.match(styles, /\.routeTimeline\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /\.studentTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /@media \(max-width:\s*40rem\)[\s\S]*?\.filterForm\s*\{[^}]*display:\s*none/s);
