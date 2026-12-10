@@ -42,7 +42,7 @@
   color: var(--color-text-muted-on-dark);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  line-height: 1;
+  line-height: var(--line-height-tight);
   padding: 0.4rem 0.7rem;
   white-space: nowrap;
 }

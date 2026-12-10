@@ -71,16 +71,16 @@
 .kpiText > span {
   overflow: hidden;
   color: #4b6a7e;
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .kpiText strong {
   color: #0f2545;
-  font-size: 1.65rem;
-  line-height: 1.05;
+  font-size: var(--font-size-2xl);
+  line-height: var(--line-height-none);
 }
 
 /* Tabs ------------------------------------------------------------------- */
@@ -103,8 +103,8 @@
   background: transparent;
   color: #587184;
   font: inherit;
-  font-size: 0.83rem;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -113,7 +113,7 @@
 .tabs button.activeTab { border-color: #0a8394; color: #0b6b7d; }
 .tabs button svg { color: currentColor; }
 
-.tabCount { color: #647e90; font-weight: 650; }
+.tabCount { color: #647e90; font-weight: var(--font-weight-semibold); }
 .tabs button.activeTab .tabCount { color: #0b6b7d; }
 
 /* Filters ---------------------------------------------------------------- */
@@ -151,7 +151,7 @@
   background: #fff;
   color: #12324d;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .selectField {
@@ -163,7 +163,7 @@
   background: #fff;
   color: #12324d;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
   cursor: pointer;
 }
 
@@ -204,7 +204,7 @@
   background: transparent;
   color: #12324d;
   font: inherit;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .resetButton {
@@ -218,8 +218,8 @@
   background: #fff;
   color: #076a7b;
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -245,7 +245,7 @@
   border-collapse: separate;
   border-spacing: 0;
   color: #173450;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .table thead th {
@@ -253,8 +253,8 @@
   border-bottom: 1px solid #e2ecf2;
   background: #eff5f9;
   color: #26445c;
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-align: left;
   white-space: nowrap;
 }
@@ -282,7 +282,7 @@
   background: transparent;
   color: inherit;
   font: inherit;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -331,8 +331,8 @@
 .rowCopy strong {
   overflow: hidden;
   color: #12314c;
-  font-size: 0.8rem;
-  font-weight: 760;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -340,7 +340,7 @@
 .rowCopy > span {
   overflow: hidden;
   color: #5c7789;
-  font-size: 0.71rem;
+  font-size: var(--font-size-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -354,8 +354,8 @@
   border-radius: 999px;
   background: #e7f4ff;
   color: #12568a;
-  font-size: 0.7rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -370,21 +370,21 @@
   border-radius: 6px;
   background: #f1f5f8;
   color: #607a8c;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   cursor: help;
 }
 
 .dateCell {
   color: #2b4a60;
-  font-size: 0.74rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
   white-space: nowrap;
 }
 
 .dateCell span {
   display: block;
   color: #5f7a8c;
-  font-size: 0.69rem;
+  font-size: var(--font-size-xs);
 }
 
 .statusPill {
@@ -392,8 +392,8 @@
   align-items: center;
   padding: 0.24rem 0.6rem;
   border-radius: 7px;
-  font-size: 0.69rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -409,8 +409,8 @@
   border-radius: 999px;
   background: #eef2f6;
   color: #4d6475;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -443,8 +443,8 @@
   background: #fff;
   color: #0a6f80;
   font: inherit;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -487,7 +487,7 @@
   background: transparent;
   color: #1a3a52;
   font: inherit;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
   text-align: left;
   cursor: pointer;
 }
@@ -534,8 +534,8 @@
 .detailHeroCopy h3 {
   margin: 0;
   color: #102b48;
-  font-size: 1.18rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-control);
   overflow-wrap: anywhere;
 }
 
@@ -552,7 +552,7 @@
   align-items: center;
   gap: 0.3rem;
   color: #5f7a8c;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .messageCard {
@@ -566,14 +566,14 @@
 .messageCard h4 {
   margin: 0 0 0.5rem;
   color: #25455e;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .messageCard p {
   margin: 0;
   color: #23445d;
-  font-size: 0.85rem;
-  line-height: 1.6;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -595,16 +595,16 @@
 .metaCard > span {
   display: block;
   color: #6a8496;
-  font-size: 0.65rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .metaCard strong {
   display: block;
   margin-top: 0.2rem;
   color: #173a55;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   overflow-wrap: anywhere;
 }
 
@@ -612,7 +612,7 @@
   display: block;
   margin-top: 0.1rem;
   color: #617d8f;
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .detailSection {
@@ -633,7 +633,7 @@
 .sectionHeading h4 {
   margin: 0;
   color: #25455e;
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .downloadAll {
@@ -646,8 +646,8 @@
   background: #fff;
   color: #076a7b;
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -691,12 +691,12 @@
 .fileCopy strong {
   overflow: hidden;
   color: #173a55;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.fileCopy small { color: #6a8496; font-size: 0.66rem; }
+.fileCopy small { color: #6a8496; font-size: var(--font-size-xs); }
 
 .fileDownload {
   display: grid;
@@ -734,18 +734,18 @@
 
 .audienceCard > span {
   color: #6a8496;
-  font-size: 0.63rem;
-  font-weight: 650;
+  font-size: var(--font-size-3xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .audienceCard strong {
   color: #173a55;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   overflow-wrap: anywhere;
 }
 
-.audienceCard small { color: #6a8496; font-size: 0.64rem; }
+.audienceCard small { color: #6a8496; font-size: var(--font-size-xs); }
 .audienceCard[data-muted="true"] { background: #f7fafc; }
 .audienceCard[data-muted="true"] strong { color: #7b93a4; }
 
@@ -754,8 +754,8 @@
   border-radius: 6px;
   background: #f1f5f8;
   color: #607a8c;
-  font-size: 0.64rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .deliveryGrid {
@@ -782,14 +782,14 @@
 
 .deliveryGrid span {
   color: #6a8496;
-  font-size: 0.62rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .deliveryGrid strong {
   color: #7b93a4;
-  font-size: 1.1rem;
-  line-height: 1;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
 }
 
 .deliveryNote {
@@ -798,8 +798,8 @@
   border-radius: 8px;
   background: #f6fafc;
   color: #607a8c;
-  font-size: 0.7rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 /* Responsive ------------------------------------------------------------- */

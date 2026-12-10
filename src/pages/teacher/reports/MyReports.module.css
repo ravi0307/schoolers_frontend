@@ -54,8 +54,8 @@
   align-items: center;
   gap: 0.35rem;
   color: var(--mr-soft);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
 }
 
 .crumbLink {
@@ -76,7 +76,7 @@
 
 .crumbCurrent {
   color: var(--mr-ink);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 
 /* ---- Page heading -------------------------------------------------------- */
@@ -113,17 +113,17 @@
 .headerTitle {
   margin: 0;
   color: var(--mr-navy);
-  font-size: clamp(1.35rem, 1.2rem + 0.55vw, 1.7rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
 }
 
 .headerSub {
   margin: 0.25rem 0 0;
   color: var(--mr-muted);
-  font-size: 0.83rem;
-  line-height: 1.4;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-control);
 }
 
 .headerActions {
@@ -154,8 +154,8 @@
   color: var(--mr-ink);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease,
     transform 0.15s ease;
@@ -191,7 +191,7 @@
 .btnSm {
   min-height: 2rem;
   padding: 0.3rem 0.65rem;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
 }
 
 .btnIcon {
@@ -245,8 +245,8 @@
   color: var(--mr-ink);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   text-align: left;
 }
 
@@ -277,8 +277,8 @@
 
 .fieldLabel {
   color: var(--mr-ink);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .fieldGrow {
@@ -307,8 +307,8 @@
   color: var(--mr-ink);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 550;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
   appearance: none;
 }
 
@@ -390,17 +390,17 @@
 
 .kpiLabel {
   color: var(--mr-muted);
-  font-size: 0.74rem;
-  font-weight: 650;
-  line-height: 1.25;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
 }
 
 .kpiValue {
   color: var(--mr-navy);
-  font-size: clamp(1.25rem, 1.1rem + 0.4vw, 1.55rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
 }
 
 .kpiMeta {
@@ -408,8 +408,8 @@
   align-items: center;
   gap: 0.25rem;
   color: var(--mr-soft);
-  font-size: 0.71rem;
-  font-weight: 550;
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-medium);
 }
 
 .kpiTrend {
@@ -422,8 +422,8 @@
   border-radius: 999px;
   background: var(--mr-green-soft);
   color: var(--mr-green);
-  font-size: 0.66rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .kpi[data-tone="green"] .kpiIcon { background: var(--mr-green-soft); color: var(--mr-green); }
@@ -502,15 +502,15 @@
 .panelTitle {
   margin: 0;
   color: var(--mr-navy);
-  font-size: 1rem;
-  font-weight: 750;
-  letter-spacing: -0.01em;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .panelSub {
   margin: 0.1rem 0 0;
   color: var(--mr-soft);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .panelLink {
@@ -518,8 +518,8 @@
   align-items: center;
   gap: 0.2rem;
   color: var(--mr-teal);
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   text-decoration: none;
   white-space: nowrap;
 }
@@ -547,7 +547,7 @@
   padding-top: 0.6rem;
   border-top: 1px dashed var(--mr-line);
   color: var(--mr-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
 }
 
 /* ---- Legends ------------------------------------------------------------- */
@@ -562,7 +562,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  font-size: 0.79rem;
+  font-size: var(--font-size-xs);
 }
 
 .legendLabel {
@@ -571,7 +571,7 @@
   align-items: center;
   gap: 0.45rem;
   color: var(--mr-muted);
-  font-weight: 550;
+  font-weight: var(--font-weight-medium);
 }
 
 .legendDot {
@@ -583,7 +583,7 @@
 
 .legendValue {
   color: var(--mr-navy);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -622,21 +622,21 @@
   border-radius: 999px;
   background: #d7f5ee;
   color: var(--mr-teal);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .salaryMonth {
   color: var(--mr-muted);
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .salaryNet {
   color: var(--mr-navy);
-  font-size: 1.45rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
 }
 
 .salaryStatus {
@@ -647,8 +647,8 @@
   border-radius: 999px;
   background: var(--mr-green-soft);
   color: var(--mr-green);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .salaryFacts {
@@ -663,17 +663,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.6rem;
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .factLabel {
   color: var(--mr-muted);
-  font-weight: 550;
+  font-weight: var(--font-weight-medium);
 }
 
 .factValue {
   color: var(--mr-navy);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .downloadBar {
@@ -688,8 +688,8 @@
   color: var(--mr-ink);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 650;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   text-align: left;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -739,16 +739,16 @@
 
 .statValue {
   color: var(--mr-navy);
-  font-size: 1.2rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .statLabel {
   color: var(--mr-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
 }
 
 /* ---- Table --------------------------------------------------------------- */
@@ -782,14 +782,14 @@
 .tableTitle {
   margin: 0;
   color: var(--mr-navy);
-  font-size: 1rem;
-  font-weight: 750;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
 }
 
 .tableSub {
   margin: 0.1rem 0 0;
   color: var(--mr-soft);
-  font-size: 0.73rem;
+  font-size: var(--font-size-xs);
 }
 
 .tableScroll {
@@ -800,7 +800,7 @@
 .table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .table thead th {
@@ -808,8 +808,8 @@
   border: 0;
   background: #e9f3fb;
   color: #415d72;
-  font-size: 0.75rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-align: left;
   white-space: nowrap;
 }
@@ -845,7 +845,7 @@
 }
 
 .cellMuted { color: var(--mr-muted); }
-.cellStrong { color: var(--mr-navy); font-weight: 700; }
+.cellStrong { color: var(--mr-navy); font-weight: var(--font-weight-bold); }
 .numCell { text-align: right; font-variant-numeric: tabular-nums; }
 .centerCell { text-align: center; }
 
@@ -856,7 +856,7 @@
 .totalRow td {
   background: #eaf7f5 !important;
   color: var(--mr-navy);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 /* ---- Search box ---------------------------------------------------------- */
@@ -881,7 +881,7 @@
   background: #fff;
   color: var(--mr-ink);
   font-family: inherit;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .searchInput:focus {
@@ -896,8 +896,8 @@
   gap: 0.28rem;
   padding: 0.16rem 0.55rem;
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -960,16 +960,16 @@
 .emptyTitle {
   margin: 0.2rem 0 0;
   color: var(--mr-navy);
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .emptyDesc {
   margin: 0;
   max-width: 22rem;
   color: var(--mr-muted);
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-snug);
 }
 
 .errorState {
@@ -981,8 +981,8 @@
   border-radius: 12px;
   background: #fef4f4;
   color: #b23a3a;
-  font-size: 0.84rem;
-  font-weight: 550;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 /* ---- Detail drawer ------------------------------------------------------- */
@@ -1045,15 +1045,15 @@
 .drawerTitle {
   margin: 0;
   color: var(--mr-navy);
-  font-size: 1.12rem;
-  font-weight: 800;
-  letter-spacing: -0.015em;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .drawerSub {
   margin: 0.15rem 0 0;
   color: var(--mr-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .drawerClose {
@@ -1092,7 +1092,7 @@
 
 .drawerActions .btn {
   min-height: 2.3rem;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .drawerIdentity {
@@ -1118,14 +1118,14 @@
 
 .drawerIdentityName {
   color: var(--mr-navy);
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .drawerIdentityMeta {
   color: var(--mr-muted);
-  font-size: 0.75rem;
-  line-height: 1.5;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
 }
 
 .drawerMetaGrid {
@@ -1146,14 +1146,14 @@
 
 .drawerMetaLabel {
   color: var(--mr-soft);
-  font-size: 0.68rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .drawerMetaValue {
   color: var(--mr-ink);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .drawerKpis {
@@ -1175,14 +1175,14 @@
 
 .drawerKpiLabel {
   color: var(--mr-muted);
-  font-size: 0.68rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .drawerKpiValue {
   color: var(--mr-navy);
-  font-size: 0.95rem;
-  font-weight: 800;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-extrabold);
   white-space: nowrap;
 }
 
@@ -1201,8 +1201,8 @@
   color: var(--mr-muted);
   cursor: pointer;
   font-family: inherit;
-  font-size: 0.82rem;
-  font-weight: 650;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
 }
 
 .tab:hover {
@@ -1212,28 +1212,28 @@
 .tabActive {
   border-bottom-color: var(--mr-teal);
   color: var(--mr-teal-dark);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 
 .breakdownTitle {
   margin: 0.2rem 0 0.6rem;
   color: var(--mr-navy);
-  font-size: 1rem;
-  font-weight: 750;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
 }
 
 .breakdownTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .breakdownTable th {
   padding: 0.55rem 0.7rem;
   background: #e9f3fb;
   color: #415d72;
-  font-size: 0.74rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-align: left;
 }
 
@@ -1255,25 +1255,25 @@
 .groupEarnings td {
   background: #e8f7f4;
   color: var(--mr-teal-dark);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .groupDeductions td {
   background: #fdeeee;
   color: #b23a3a;
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .groupNet td {
   background: #e7f8ef;
   color: #177a4b;
-  font-weight: 800;
-  font-size: 0.88rem;
+  font-weight: var(--font-weight-extrabold);
+  font-size: var(--font-size-sm);
 }
 
 .subtotal td {
   border-top: 1px solid #dbe9f2;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
   color: var(--mr-navy);
 }
 
@@ -1293,7 +1293,7 @@
   gap: 0.7rem;
   padding: 0.6rem 0.85rem;
   border-bottom: 1px solid #eef4f8;
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .payslipRow:last-child {
@@ -1302,12 +1302,12 @@
 
 .payslipRowLabel {
   color: var(--mr-muted);
-  font-weight: 550;
+  font-weight: var(--font-weight-medium);
 }
 
 .payslipRowValue {
   color: var(--mr-navy);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   text-align: right;
 }
 
@@ -1317,8 +1317,8 @@
   border-radius: 10px;
   background: #f8fbfd;
   color: var(--mr-muted);
-  font-size: 0.76rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 @media (max-width: 1180px) {
@@ -1360,7 +1360,7 @@
   .kpiGrid5,
   .kpiGrid6 { grid-template-columns: minmax(0, 1fr); }
   .drawerKpis { grid-template-columns: minmax(0, 1fr); }
-  .headerTitle { font-size: 1.25rem; }
+  .headerTitle { font-size: var(--font-size-xl); }
   .panel, .tableCard { padding: 0.85rem 0.85rem 1rem; }
 }
 

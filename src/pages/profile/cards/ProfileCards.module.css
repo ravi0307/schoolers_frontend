@@ -46,17 +46,17 @@
 .pageTitle {
   margin: 0;
   color: var(--color-text-on-dark);
-  font-size: 1.7rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.15;
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
 }
 
 .pageSubtitle {
   margin: 0.35rem 0 0;
   color: var(--color-text-muted-on-dark);
-  font-size: 0.88rem;
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
 }
 
 .backLink {
@@ -69,8 +69,8 @@
   border-radius: 0.65rem;
   background: rgb(255 255 255 / 4%);
   color: var(--color-text-on-dark);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   text-decoration: none;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
@@ -174,9 +174,9 @@
 
 .avatarInitials {
   background-color: var(--tpf-teal-dark);
-  font-size: 1.5rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .avatarEdit {
@@ -208,10 +208,10 @@
 .summaryName {
   margin: 0;
   color: var(--tpf-ink);
-  font-size: 1.35rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
 }
 
@@ -221,18 +221,18 @@
   border-radius: 999px;
   background: var(--tpf-teal-soft);
   color: var(--tpf-teal-dark);
-  font-size: 0.66rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
 .accountId {
   color: var(--tpf-muted);
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--letter-spacing-wide);
 }
 
 .summaryMeta {
@@ -249,7 +249,7 @@
   align-items: center;
   gap: 0.35rem;
   color: var(--tpf-muted);
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
   overflow-wrap: anywhere;
 }
 
@@ -274,8 +274,8 @@
   border-radius: 999px;
   background: #eef4f7;
   color: #3d5666;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -349,16 +349,16 @@
 .cardTitle {
   margin: 0;
   color: var(--tpf-ink);
-  font-size: 1rem;
-  font-weight: 800;
-  line-height: 1.3;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-compact);
 }
 
 .cardSubtitle {
   margin: 0.2rem 0 0;
   color: var(--tpf-muted);
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 .cardAction {
@@ -369,7 +369,7 @@
   min-height: 2.2rem;
   padding: 0.3rem 0.7rem;
   border-radius: 0.55rem;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .cardBody {
@@ -399,31 +399,31 @@
 
 .infoLabel {
   color: var(--tpf-muted);
-  font-size: 0.8rem;
-  font-weight: 500;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 .infoValue {
   margin: 0;
   color: var(--tpf-ink);
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
 .infoValueEmpty {
   color: var(--tpf-muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .mutedValue {
   color: var(--tpf-muted);
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .masked {
-  letter-spacing: 0.14em;
-  font-weight: 800;
+  letter-spacing: var(--letter-spacing-wider);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .badgeMuted {
@@ -433,8 +433,8 @@
   border-radius: 999px;
   background: #eef4f7;
   color: #3d5666;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .chipRow {
@@ -451,8 +451,8 @@
   border-radius: 999px;
   background: var(--tpf-teal-soft);
   color: var(--tpf-teal-dark);
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 /* ---- Honest empty states ------------------------------------------------ */
@@ -483,16 +483,16 @@
 .emptyTitle {
   margin: 0.2rem 0 0;
   color: var(--tpf-ink);
-  font-size: 0.92rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .emptyText {
   max-width: 26rem;
   margin: 0;
   color: var(--tpf-muted);
-  font-size: 0.8rem;
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
 }
 
 /* ---- Role-specific card content ----------------------------------------- */
@@ -500,8 +500,8 @@
 .mutedNote {
   margin: 0.35rem 0 0.5rem;
   color: var(--tpf-muted);
-  font-size: 0.82rem;
-  line-height: 1.5;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-normal);
 }
 
 .cardNotice {
@@ -514,8 +514,8 @@
   border-radius: 0.7rem;
   background: var(--tpf-surface-soft);
   color: var(--tpf-ink-soft);
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 .cardNotice svg {
@@ -552,8 +552,8 @@
   border-radius: 50%;
   background: var(--tpf-teal-dark);
   color: #ffffff;
-  font-size: 0.82rem;
-  font-weight: 800;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .childBody {
@@ -564,15 +564,15 @@
 
 .childName {
   color: var(--tpf-ink);
-  font-size: 0.88rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   overflow-wrap: anywhere;
 }
 
 .childMeta {
   color: var(--tpf-muted);
-  font-size: 0.76rem;
-  line-height: 1.4;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
 }
 
 .preferencePrompt {
@@ -585,8 +585,8 @@
 .preferenceText {
   margin: 0;
   color: var(--tpf-ink-soft);
-  font-size: 0.84rem;
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-normal);
 }
 
 .cardActionLink {
@@ -599,8 +599,8 @@
   border-radius: 0.6rem;
   background: #ffffff;
   color: var(--tpf-teal-dark);
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
   transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
@@ -645,8 +645,8 @@
   border-radius: 0.8rem;
   background: var(--tpf-surface-soft);
   color: var(--tpf-ink-soft);
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-snug);
 }
 
 .formGrid {
@@ -665,7 +665,7 @@
   background: #ffffff;
   color: var(--tpf-ink);
   font: inherit;
-  line-height: 1.3;
+  line-height: var(--line-height-compact);
 }
 
 textarea.input {
@@ -682,8 +682,8 @@ textarea.input {
 .drawerError {
   margin: 0.6rem 0 0;
   color: var(--tpf-danger);
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .footerRow {
@@ -700,8 +700,8 @@ textarea.input {
 
 .footerNote {
   color: var(--tpf-muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .footerStart {
@@ -738,15 +738,15 @@ textarea.input {
   background-color: var(--tpf-teal-dark);
   background-image: linear-gradient(135deg, var(--tpf-teal), #103a56);
   color: #ffffff;
-  font-size: 2.1rem;
-  font-weight: 800;
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .photoHint {
   margin: 0 0 0.9rem;
   color: var(--tpf-muted);
-  font-size: 0.82rem;
-  line-height: 1.45;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-snug);
 }
 
 .fileInput {
@@ -785,7 +785,7 @@ textarea.input {
 
 @media (max-width: 40rem) {
   .pageTitle {
-    font-size: 1.4rem;
+    font-size: var(--font-size-2xl);
   }
 
   .summary {

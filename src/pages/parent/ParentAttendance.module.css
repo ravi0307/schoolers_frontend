@@ -366,7 +366,7 @@
 .calendarDayNumber {
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  line-height: 1;
+  line-height: var(--line-height-tight);
 }
 
 .calendarDayIcon {

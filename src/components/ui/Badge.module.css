@@ -8,7 +8,7 @@
   border-radius: var(--radius-full);
   text-transform: uppercase;
   letter-spacing: var(--letter-spacing-label);
-  line-height: 1;
+  line-height: var(--line-height-tight);
 }
 
 .default {

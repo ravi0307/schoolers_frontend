@@ -41,7 +41,6 @@ const tooltipStyle = {
   borderRadius: 10,
   boxShadow: "0 10px 28px rgba(13, 42, 66, 0.12)",
   padding: "8px 12px",
-  fontSize: 12,
   color: "#1c3a52",
 };
 
@@ -53,7 +52,6 @@ function EmptyChart({ children }) {
         minHeight: 160,
         placeItems: "center",
         color: "#7a8ea0",
-        fontSize: 13,
         textAlign: "center",
         padding: "1rem",
       }}
@@ -90,9 +88,9 @@ export function AttendanceTrendChart({ data = [], height = 230, domain = [80, 10
             </linearGradient>
           </defs>
           <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="#e6eef3" />
-          <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#6b8091" }} axisLine={false} tickLine={false} dy={8} />
+          <XAxis dataKey="label" tick={{ fill: "#6b8091" }} axisLine={false} tickLine={false} dy={8} />
           <YAxis
-            tick={{ fontSize: 11, fill: "#6b8091" }}
+            tick={{ fill: "#6b8091" }}
             axisLine={false}
             tickLine={false}
             domain={[low || domain[0], high || domain[1]]}
@@ -165,7 +163,7 @@ export function DailyAttendanceChart({ days = [], height = 210 }) {
           <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="#e6eef3" />
           <XAxis
             dataKey="label"
-            tick={{ fontSize: 11, fill: "#6b8091" }}
+            tick={{ fill: "#6b8091" }}
             axisLine={false}
             tickLine={false}
             dy={8}
@@ -174,7 +172,7 @@ export function DailyAttendanceChart({ days = [], height = 210 }) {
           <YAxis
             domain={[0, 100]}
             ticks={[0, 20, 40, 60, 80, 100]}
-            tick={{ fontSize: 11, fill: "#6b8091" }}
+            tick={{ fill: "#6b8091" }}
             axisLine={false}
             tickLine={false}
             tickFormatter={(value) => `${value}%`}
@@ -209,8 +207,8 @@ export function WeekdayBarChart({ data = [], height = 220 }) {
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 18, right: 12, left: -18, bottom: 0 }}>
           <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="#e6eef3" />
-          <XAxis dataKey="day" tick={{ fontSize: 11, fill: "#6b8091" }} axisLine={false} tickLine={false} dy={6} />
-          <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: "#6b8091" }} axisLine={false} tickLine={false} />
+          <XAxis dataKey="day" tick={{ fill: "#6b8091" }} axisLine={false} tickLine={false} dy={6} />
+          <YAxis allowDecimals={false} tick={{ fill: "#6b8091" }} axisLine={false} tickLine={false} />
           <Tooltip
             cursor={{ fill: "rgba(14,140,140,0.06)" }}
             contentStyle={tooltipStyle}
@@ -274,11 +272,11 @@ export function DonutChart({
             textAlign: "center",
           }}
         >
-          <span style={{ color: "#122f4b", fontSize: 20, fontWeight: 800, lineHeight: 1.1 }}>
+          <span className="card-title" style={{ color: "#122f4b" }}>
             {centerValue ?? total}
           </span>
           {centerLabel && (
-            <span style={{ color: "#6b8091", fontSize: 11, marginTop: 2 }}>{centerLabel}</span>
+            <span className="caption-text" style={{ color: "#6b8091", marginTop: 2 }}>{centerLabel}</span>
           )}
         </div>
       )}

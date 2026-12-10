@@ -15,11 +15,11 @@
 }
 
 /* The admin shell renders light-on-dark text; this page is light. */
-.pageShell :global(.scr-title) { color: var(--color-text); font-size: 26px; }
+.pageShell :global(.scr-title) { color: var(--color-text); font-size: var(--font-size-2xl); }
 .pageShell :global(.scr-sub) {
   margin-bottom: 0;
   color: var(--color-text-muted);
-  font-size: 13.5px;
+  font-size: var(--font-size-label);
 }
 
 .headerWrap > header { margin-bottom: 0; }
@@ -36,7 +36,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
   margin-bottom: 2px;
 }
@@ -47,14 +47,14 @@
   gap: 4px;
   color: var(--color-neutral-700);
   text-decoration: none;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .breadcrumbLink:hover { color: var(--color-primary); }
 
 .breadcrumbSep { color: var(--color-neutral-500); flex: none; }
 
-.breadcrumbCurrent { color: var(--color-text-muted); font-weight: 500; }
+.breadcrumbCurrent { color: var(--color-text-muted); font-weight: var(--font-weight-medium); }
 
 /* Header actions */
 .dateChip {
@@ -62,8 +62,8 @@
   align-items: center;
   gap: 7px;
   margin-right: 4px;
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
   color: var(--color-neutral-700);
   white-space: nowrap;
 }
@@ -78,8 +78,8 @@
   border-radius: 8px;
   background: #fff;
   color: var(--color-neutral-700);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   cursor: pointer;
   transition: all var(--transition-fast);
@@ -116,8 +116,8 @@
 }
 
 .examLabel {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text);
   white-space: nowrap;
 }
@@ -132,7 +132,7 @@
   border-radius: 8px;
   background: #fff;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   cursor: pointer;
 }
 
@@ -150,8 +150,8 @@
   border-radius: var(--radius-full);
   background: #e7f7ec;
   color: #15803d;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -163,12 +163,12 @@
 }
 
 .examMeta {
-  font-size: 13px;
+  font-size: var(--font-size-label);
   color: var(--color-text-muted);
   white-space: nowrap;
 }
 
-.examMeta strong { color: var(--color-text); font-weight: 600; }
+.examMeta strong { color: var(--color-text); font-weight: var(--font-weight-semibold); }
 
 /* KPI grid */
 .kpiGrid {
@@ -222,23 +222,23 @@
 
 .kpiValue {
   margin: 0 0 1px;
-  font-size: 26px;
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
   color: var(--color-text);
 }
 
 .kpiLabel {
   margin: 0 0 2px;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text);
 }
 
 .kpiSubtitle {
   margin: 0;
-  font-size: 11px;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
   color: var(--color-text-muted);
 }
 
@@ -274,8 +274,8 @@
 }
 
 .filterLabel {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   color: var(--color-text);
 }
 
@@ -298,7 +298,7 @@
   border-radius: 8px;
   background: #fff;
   color: var(--color-text);
-  font-size: 13px;
+  font-size: var(--font-size-label);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -336,8 +336,8 @@
   border-radius: 8px;
   background: var(--color-primary);
   color: #fff;
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: background var(--transition-fast);
 }
@@ -354,8 +354,8 @@
   border-radius: 8px;
   background: #fff;
   color: var(--color-neutral-700);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: all var(--transition-fast);
 }
@@ -404,8 +404,8 @@
 
 .tableTitle {
   margin: 0;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text);
 }
 
@@ -414,8 +414,8 @@
   border-radius: var(--radius-full);
   background: var(--color-neutral-100);
   color: var(--color-neutral-700);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -431,9 +431,9 @@
   border-bottom: 1px solid #e2ebef;
   background: #fff;
   color: var(--color-text-muted);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
@@ -449,7 +449,7 @@
 .tableCard tbody td {
   padding: 6px 14px;
   border-bottom: 1px solid #eef3f5;
-  font-size: 12.5px;
+  font-size: var(--font-size-label);
   color: var(--color-text);
   vertical-align: middle;
 }
@@ -465,9 +465,9 @@
 .tableCard tbody tr.rowSelected { background: #e8f4fb; }
 .tableCard tbody tr.rowSelected:hover { background: #e2f0fa; }
 
-.studentCell { font-weight: 600; }
+.studentCell { font-weight: var(--font-weight-semibold); }
 
-.percentageCell { font-weight: 600; }
+.percentageCell { font-weight: var(--font-weight-semibold); }
 
 /* Grade pills */
 .gradePill {
@@ -477,9 +477,9 @@
   min-width: 38px;
   padding: 2px 9px;
   border-radius: var(--radius-full);
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.4;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-control);
 }
 
 .gradeAPlus { background: #dcfce7; color: #15803d; }
@@ -499,9 +499,9 @@
   gap: 4px;
   padding: 2px 9px;
   border-radius: var(--radius-full);
-  font-size: 10.5px;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
   white-space: nowrap;
 }
 
@@ -584,8 +584,8 @@
 
 .drawerTitle {
   margin: 0;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text);
 }
 
@@ -632,22 +632,22 @@
   border-radius: 50%;
   background: var(--color-primary);
   color: #fff;
-  font-size: 16px;
-  font-weight: 700;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
 }
 
 .studentInfo { flex: 1; min-width: 0; }
 
 .studentName {
   margin: 2px 0;
-  font-size: 17px;
-  font-weight: 700;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text);
 }
 
 .studentId {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: var(--font-size-xs);
   color: var(--color-text-muted);
 }
 
@@ -663,8 +663,8 @@
   border-radius: var(--radius-full);
   background: #e0f2fe;
   color: #0369a1;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .navArrows {
@@ -712,8 +712,8 @@
   border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--color-text-muted);
-  font-size: 12.5px;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: color var(--transition-fast), border-color var(--transition-fast);
 }
@@ -732,14 +732,14 @@
 
 .panelTitle {
   margin: 0 0 10px;
-  font-size: 14px;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text);
 }
 
 .mutedText {
   margin: 8px 0;
-  font-size: 13px;
+  font-size: var(--font-size-label);
   color: var(--color-text-muted);
 }
 
@@ -752,16 +752,16 @@
 .subjectTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: var(--font-size-label);
 }
 
 .subjectTable th {
   padding: 8px 8px 10px;
   border-bottom: 1px solid #e2ebef;
   color: var(--color-text-muted);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
   text-align: left;
   text-transform: uppercase;
 }
@@ -774,7 +774,7 @@
 
 .subjectTable tr:last-child td { border-bottom: none; }
 
-.subjectName { font-weight: 600; }
+.subjectName { font-weight: var(--font-weight-semibold); }
 
 .marksCell { color: var(--color-text); }
 
@@ -797,8 +797,8 @@
 .overallIcon { color: #16a34a; }
 
 .resultLabel {
-  font-size: 13.5px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   color: #166534;
 }
 
@@ -816,15 +816,15 @@
 }
 
 .detailLabel {
-  font-size: 10px;
-  letter-spacing: 0.03em;
+  font-size: var(--font-size-xs);
+  letter-spacing: var(--letter-spacing-label);
   color: #4b7a5e;
   text-transform: uppercase;
 }
 
 .detailValue {
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text);
 }
 
@@ -846,15 +846,15 @@
   align-items: center;
   gap: 7px;
   margin-bottom: 8px;
-  font-size: 12.5px;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   color: var(--color-text);
 }
 
 .remarksText {
   margin: 0;
-  font-size: 12.5px;
-  line-height: 1.6;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-body);
   color: var(--color-text-muted);
 }
 
@@ -878,8 +878,8 @@
   border-radius: 8px;
   background: #fff;
   color: var(--color-neutral-700);
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
   cursor: pointer;
   transition: all var(--transition-fast);

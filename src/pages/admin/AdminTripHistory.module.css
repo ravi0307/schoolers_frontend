@@ -114,7 +114,7 @@
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-extrabold);
   line-height: var(--line-height-tight);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .metricIcon {
@@ -125,7 +125,7 @@
   height: 3rem;
   flex: 0 0 3rem;
   border-radius: var(--radius-md);
-  line-height: 1;
+  line-height: var(--line-height-tight);
 }
 
 .totalMetric,
@@ -370,9 +370,9 @@
 
 .tripTable th {
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-bold);
-  letter-spacing: 0.05em;
+  letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
   white-space: nowrap;
 }
@@ -425,7 +425,7 @@
   min-width: 15rem;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs) !important;
-  line-height: 1.45;
+  line-height: var(--line-height-snug);
 }
 
 .activitySummary span {
@@ -444,9 +444,9 @@
   justify-content: center;
   padding: 0.15rem 0.55rem;
   border-radius: var(--radius-full);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-bold);
-  line-height: 1.2;
+  line-height: var(--line-height-tight);
   white-space: nowrap;
 }
 
@@ -777,7 +777,7 @@
   border: 2px solid currentColor;
   border-radius: 50%;
   background: var(--color-surface);
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
   font-weight: var(--font-weight-bold);
 }
 
@@ -807,8 +807,8 @@
 
 .routeTimeline small {
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
-  line-height: 1.35;
+  font-size: var(--font-size-2xs);
+  line-height: var(--line-height-control);
 }
 
 .studentGroup {
@@ -1047,7 +1047,7 @@
   }
 
   .summaryCard strong {
-    font-size: 1.15rem;
+    font-size: var(--font-size-xl);
   }
 
   .filtersCard {
@@ -1167,7 +1167,7 @@
 
 .detailRouteTitle span {
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
 }
 
 .detailFacts {
@@ -1188,12 +1188,12 @@
 }
 
 .detailFacts > div > span {
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
 }
 
 .detailFacts strong {
   text-align: right;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
 }
 
 .durationLine {
@@ -1201,7 +1201,7 @@
   justify-content: space-between;
   padding-top: var(--space-2);
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
 }
 
 .durationLine strong {
@@ -1256,18 +1256,18 @@
 .routeTimeline strong {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: 0.6875rem;
-  line-height: 1.2;
+  font-size: var(--font-size-2xs);
+  line-height: var(--line-height-tight);
 }
 
 .routeTimeline small {
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
 }
 
 .timelineNote {
   margin: var(--space-2) 0 0;
   color: var(--color-text-muted);
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
 }
 
 .detailTabs {
@@ -1287,7 +1287,7 @@
   color: var(--color-text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -1303,7 +1303,7 @@
   gap: var(--space-2);
   margin-bottom: var(--space-2);
   color: var(--color-text-muted);
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
 }
 
 .studentTable {
@@ -1315,7 +1315,7 @@
 .studentTable td {
   padding: var(--space-2) 0.25rem;
   overflow-wrap: anywhere;
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
 }
 
 .studentTable th:nth-child(1) { width: 31%; }
@@ -1331,14 +1331,14 @@
 .activityBadge {
   min-height: 1.25rem;
   padding: 0.1rem 0.35rem;
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
 }
 
 .activityTime {
   display: block;
   margin-top: 0.125rem;
   color: var(--color-text-muted);
-  font-size: 0.5625rem;
+  font-size: var(--font-size-3xs);
   white-space: nowrap;
 }
 
@@ -1347,11 +1347,11 @@
 }
 
 .eventList strong {
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
 }
 
 .eventList small {
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
 }
 
 @media (max-width: 56rem) {

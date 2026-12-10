@@ -320,7 +320,7 @@
   align-items: center;
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  line-height: 1;
+  line-height: var(--line-height-tight);
   padding: 2px 8px;
   border-radius: var(--radius-full);
   border: 1px solid;

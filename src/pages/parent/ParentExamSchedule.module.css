@@ -805,7 +805,7 @@
 
 .calendarMore {
   color: var(--color-text-muted);
-  font-size: 0.625rem;
+  font-size: var(--font-size-3xs);
   font-weight: var(--font-weight-bold);
 }
 
@@ -924,7 +924,7 @@
   color: var(--color-primary-dark);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-extrabold);
-  letter-spacing: 0.02em;
+  letter-spacing: var(--letter-spacing-label);
   flex-shrink: 0;
 }
 

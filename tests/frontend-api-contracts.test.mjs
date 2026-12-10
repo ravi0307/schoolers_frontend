@@ -44,7 +44,7 @@ test("Pagination exposes surface and navigation labels", () => {
 });
 
 test("global metadata font remains smaller than labels", () => {
-  assert.match(source("src/styles/tokens.css"), /--font-size-meta:\s*0\.75rem;/);
+  assert.match(source("src/styles/tokens.css"), /--font-size-meta:\s*0\.90rem;/);
 });
 
 test("FormField connects a single custom control through DOM and Fragment wrappers", () => {

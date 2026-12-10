@@ -120,19 +120,19 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: var(--line-height-tight);
 }
 
 .statText b {
   color: var(--ink);
-  font-size: 1.1rem;
+  font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
 }
 
 .statText span {
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -277,9 +277,9 @@
   border-bottom: 1px solid var(--line);
   background: #f7f9fb;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
-  letter-spacing: 0.06em;
+  letter-spacing: var(--letter-spacing-wide);
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
@@ -402,9 +402,9 @@
 .drawerTitle {
   margin: 0;
   color: var(--ink);
-  font-size: 1.18rem;
+  font-size: var(--font-size-xl);
   font-weight: var(--font-weight-bold);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .drawerClose {
@@ -491,7 +491,7 @@
 .tripIdentityText b {
   overflow: hidden;
   color: var(--ink);
-  font-size: 0.95rem;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -568,16 +568,16 @@
 
 .timingLabel {
   color: var(--color-text-muted);
-  font-size: 0.74rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-medium, 500);
-  line-height: 1.2;
+  line-height: var(--line-height-tight);
 }
 
 .timingValue {
   color: var(--ink);
-  font-size: 0.85rem;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
-  line-height: 1.3;
+  line-height: var(--line-height-compact);
   white-space: nowrap;
 }
 
@@ -719,16 +719,16 @@
 
 .stopName {
   color: var(--ink);
-  font-size: 0.9rem;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.35;
+  line-height: var(--line-height-control);
   overflow-wrap: anywhere;
 }
 
 .stopMeta {
   color: var(--color-text-muted);
-  font-size: 0.78rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
 }
 
 .stopCount {
@@ -742,7 +742,7 @@
   border-radius: var(--radius-full);
   background: #eef2f6;
   color: #4a5f6d;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
 }
 
@@ -754,10 +754,10 @@
   display: block;
   margin: 0 0 var(--space-3);
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
-  letter-spacing: 0.05em;
-  line-height: 1.45;
+  letter-spacing: var(--letter-spacing-wide);
+  line-height: var(--line-height-snug);
   text-transform: uppercase;
   overflow-wrap: anywhere;
 }
@@ -928,7 +928,7 @@
   }
 
   .timingValue {
-    font-size: 0.8rem;
+    font-size: var(--font-size-sm);
   }
 }
 
