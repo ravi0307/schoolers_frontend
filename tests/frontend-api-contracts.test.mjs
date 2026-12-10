@@ -1397,7 +1397,10 @@ test("admin sidebar renders labelled sections and grouped links, not bare headin
   assert.match(layout, /item\.items/);
   assert.match(layout, /role="group" aria-label=\{entry\.section\}/);
   assert.match(layout, /<p className=\{styles\.navSectionLabel\}>\{entry\.section\}<\/p>/);
-  assert.match(layout, /aria-expanded=\{compact \? flyout\?\.label === item\.label : expanded\}/);
+  // Group open state: compact mode uses flyout label, expanded mode uses openGroups
+  assert.match(layout, /const groupOpen = compact \? flyout\?\.label === item\.label : expanded/);
+  assert.match(layout, /aria-expanded=\{groupOpen\}/);
+  assert.match(layout, /aria-controls=\{groupOpen \? \(compact \? flyoutId : groupId\) : undefined\}/);
   assert.doesNotMatch(layout, /sidebar-group|item\.group/);
   assert.doesNotMatch(source("src/styles/layout.css"), /sidebar-group/);
 });
