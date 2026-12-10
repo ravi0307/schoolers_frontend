@@ -25,8 +25,8 @@ All typography is driven by tokens in `tokens.css` and semantic role classes in
   `--font-family-monospace` (`--font-sans` and `--font-family-mono` remain as
   compatibility aliases).
 - **Sizes:** `--font-size-3xs` (10px), `--font-size-2xs` (11px),
-  `--font-size-xs` (12px), `--font-size-label`/`--font-size-table` (13px),
-  `--font-size-sm`/`--font-size-button`/`--font-size-meta` (14px), `--font-size-body` (15px), `--font-size-base`/`--font-size-md` (16px),
+  `--font-size-xs`/`--font-size-meta` (12px), `--font-size-label`/`--font-size-table` (13px),
+  `--font-size-sm`/`--font-size-button` (14px), `--font-size-body` (15px), `--font-size-base`/`--font-size-md` (16px),
   `--font-size-card-title` (17px), `--font-size-lg` (18px), then the responsive
   heading clamps `--font-size-xl` through `--font-size-4xl`, plus the role
   clamps `--font-size-page-title` and `--font-size-section-title`.
