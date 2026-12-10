@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Pill } from "../ui/Primitives";
 import DocumentUpload from "../ui/DocumentUpload";
-import { resolveMediaUrl } from "../../api/client";
+import SupportAttachment from "./SupportAttachment";
 import { SUPPORT_STATUSES, formatTicketTime, statusTone, isResolved } from "../../utils/support";
 import Select from "../ui/Select";
 
@@ -18,6 +18,7 @@ export default function SupportTicketThread({
   canManageStatus = false,
   onReply,
   onStatusChange,
+  onError = console.error,
 }) {
   const [reply, setReply] = useState("");
   const [attachments, setAttachments] = useState([]);
@@ -104,14 +105,11 @@ export default function SupportTicketThread({
             {message.attachments?.length ? (
               <div className="support-message-attachments">
                 {message.attachments.map((url, index) => (
-                  <a
+                  <SupportAttachment
                     key={`${url}-${index}`}
-                    href={resolveMediaUrl(url)}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    {url.split("/").pop() || "Attachment"}
-                  </a>
+                    url={url}
+                    onError={onError}
+                  />
                 ))}
               </div>
             ) : null}

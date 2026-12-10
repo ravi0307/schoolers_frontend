@@ -58,6 +58,7 @@ export default function SupportTicketPanel({
           canManageStatus={canManageStatus}
           onReply={reply}
           onStatusChange={changeStatus}
+          onError={(message) => toast(message)}
         />
       )}
     </>

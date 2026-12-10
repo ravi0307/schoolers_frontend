@@ -14,6 +14,47 @@ export const SUPPORT_STATUSES = [
   "Cancelled",
 ];
 
+/**
+ * Allowed status moves, mirrored from the backend repository.
+ *
+ * A reply never changes status; a status change is a deliberate transition.
+ * Completed/Cancelled may be reopened but do not move straight between each
+ * other. The server validates this again, so the UI is a convenience, not the
+ * guard.
+ */
+export const ALLOWED_TRANSITIONS = {
+  Open: ["In progress", "Assigned", "Completed", "Cancelled"],
+  "In progress": ["Open", "Assigned", "Completed", "Cancelled"],
+  Assigned: ["Open", "In progress", "Completed", "Cancelled"],
+  Completed: ["Open", "In progress"],
+  Cancelled: ["Open", "In progress"],
+};
+
+/** Statuses the current status may move to, in workflow order. */
+export function nextStatuses(status) {
+  return ALLOWED_TRANSITIONS[status] || [];
+}
+
+/** KPI buckets shown above the inbox, mapped onto the real status values. */
+export const STATUS_BUCKETS = [
+  { key: "total", label: "Total Tickets", statuses: null, tone: "info" },
+  { key: "open", label: "Open", statuses: ["Open"], tone: "warn" },
+  { key: "in_progress", label: "In Progress", statuses: ["In progress", "Assigned"], tone: "info" },
+  { key: "resolved", label: "Resolved", statuses: ["Completed"], tone: "ok" },
+  { key: "closed", label: "Closed", statuses: ["Cancelled"], tone: "mute" },
+];
+
+/** Count tickets in each KPI bucket from the authorized queue. */
+export function ticketCounts(tickets = []) {
+  const list = Array.isArray(tickets) ? tickets : [];
+  return STATUS_BUCKETS.reduce((acc, bucket) => {
+    acc[bucket.key] = bucket.statuses
+      ? list.filter((ticket) => bucket.statuses.includes(ticket.status)).length
+      : list.length;
+    return acc;
+  }, {});
+}
+
 /** Pill colour for a status; unknown values fall back to a neutral tone. */
 export function statusTone(status) {
   switch (status) {
@@ -48,6 +89,25 @@ export function validateTicketDraft(draft = {}) {
   if (subject.length > 120) return "Keep the subject under 120 characters";
   if (!body) return "Describe what went wrong";
   return null;
+}
+
+/** The backend rejects a reply carrying more attachments than this. */
+export const MAX_REPLY_ATTACHMENTS = 10;
+
+/**
+ * Free attachment slots on a reply draft.
+ *
+ * `reserved` counts files inside uploads that are still in flight: their slots
+ * are already spoken for even though no URL exists yet, so a second batch
+ * started after a tab switch cannot push the combined payload past the limit.
+ */
+export function remainingAttachmentSlots(
+  attachments = [],
+  reserved = 0,
+  limit = MAX_REPLY_ATTACHMENTS,
+) {
+  const count = Array.isArray(attachments) ? attachments.length : 0;
+  return Math.max(0, limit - count - reserved);
 }
 
 /** Human-readable timestamp for a message or a ticket row. */

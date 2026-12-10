@@ -364,7 +364,7 @@
 
 .kpiLabel {
   color: var(--td-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-meta);
   font-weight: 750;
   line-height: 1.2;
 }

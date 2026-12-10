@@ -132,10 +132,13 @@ test("the Master Users nav entry sits between Schools and System Health", () => 
 });
 
 test("the support inbox keeps status management for the whole master portal", () => {
-  // MasterSupport passes canManageStatus unconditionally — a Sub-Master in
-  // the shared inbox moves ticket status exactly like a Master (the backend
-  // require_role("master") guard admits both).
+  // Both Master and Sub-Master open the status drawer from the shared inbox;
+  // the backend require_role("master") guard admits both and scopes a
+  // Sub-Master to the schools they created. There is no role gate on the page.
   const masterSupport = read("src/pages/master/MasterSupport.jsx");
-  assert.match(masterSupport, /canManageStatus(=|\s)/);
+  assert.match(masterSupport, /SupportStatusDrawer/);
+  assert.match(masterSupport, /openStatus/);
   assert.doesNotMatch(masterSupport, /canManageStatus=\{user\?\.role ===/);
+  // Master-like accounts work the queue; they do not raise tickets.
+  assert.doesNotMatch(masterSupport, /createTicket/);
 });
