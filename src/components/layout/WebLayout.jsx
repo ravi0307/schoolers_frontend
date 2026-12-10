@@ -104,6 +104,10 @@ export default function WebLayout({
   const sidebarRef = useRef(null);
   const flyoutRef = useRef(null);
   const flyoutTriggerRef = useRef(null);
+  // Set when a link inside the desktop flyout is activated, so the route
+  // change can move focus into the destination page instead of leaving it on
+  // a node that is about to be unmounted with the flyout.
+  const flyoutNavigationRef = useRef(false);
   const navRef = useRef(navItems);
   navRef.current = navItems;
   const [schoolLogoFailed, setSchoolLogoFailed] = useState(false);
@@ -128,6 +132,13 @@ export default function WebLayout({
     setDrawerOpen(false);
     setFlyout(null);
     setTooltip(null);
+    if (!flyoutNavigationRef.current) return;
+    flyoutNavigationRef.current = false;
+    // The focused flyout link is unmounted by this effect, which would drop
+    // focus to the document. Continue keyboard navigation at the new page's
+    // main landmark instead. preventScroll keeps the route's own scroll
+    // restoration intact.
+    document.getElementById("main-content")?.focus({ preventScroll: true });
   }, [location.pathname]);
 
   useEffect(() => {
@@ -221,6 +232,18 @@ export default function WebLayout({
     flyoutRef.current?.querySelector("a")?.focus();
   }, [flyout]);
 
+  // A standalone rail tooltip can cover page content while the pointer or
+  // keyboard focus stays on its trigger. Escape dismisses it without moving
+  // focus, so the trigger keeps its place in the tab order.
+  useEffect(() => {
+    if (!tooltip) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setTooltip(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [tooltip]);
+
   if (parentShellMounted) return children ?? <Outlet />;
 
   // School branding sits above the portal label for every role scoped to a
@@ -284,9 +307,14 @@ export default function WebLayout({
 
   function renderBadge(item) {
     if (item.badge == null || item.badge === "") return null;
+    // The collapsed rail has room for a corner chip, not a full-width count.
+    // Cap the visible digits but leave the exact number in the accessible
+    // name so assistive technology still announces it.
+    const count = Number(item.badge);
+    const clipped = compact && Number.isFinite(count) && count > 99;
     return (
       <span className={styles.navBadge} aria-label={`${item.badge} unread`}>
-        {item.badge}
+        {clipped ? "99+" : item.badge}
       </span>
     );
   }
@@ -311,7 +339,7 @@ export default function WebLayout({
     return location.pathname === path && activeTab === new URLSearchParams(query).get("tab");
   }
 
-  function renderLink(item, { child = false } = {}) {
+  function renderLink(item, { child = false, fromFlyout = false } = {}) {
     const children = (
       <>
         <item.icon className={styles.navIcon} aria-hidden="true" />
@@ -319,13 +347,17 @@ export default function WebLayout({
         {renderBadge(item)}
       </>
     );
+    const tooltipLabel = navAriaLabel(item) || item.label;
     const shared = {
       to: item.to,
-      onClick: closeDrawer,
+      onClick: () => {
+        if (fromFlyout) flyoutNavigationRef.current = true;
+        closeDrawer();
+      },
       "aria-label": navAriaLabel(item),
-      onMouseEnter: (event) => showTooltip(event, item.label),
+      onMouseEnter: (event) => showTooltip(event, tooltipLabel),
       onMouseLeave: hideTooltip,
-      onFocus: (event) => showTooltip(event, item.label),
+      onFocus: (event) => showTooltip(event, tooltipLabel),
       onBlur: hideTooltip,
     };
     if (item.to.includes("?")) {
@@ -362,6 +394,8 @@ export default function WebLayout({
     const activeChild = isChildActive(item, location.pathname);
     const expanded = !!openGroups[item.label];
     const groupId = groupIdFor(item.label);
+    const flyoutId = `${groupId}-flyout`;
+    const groupOpen = compact ? flyout?.label === item.label : expanded;
     return (
       <div key={item.label} className={styles.navGroup}>
         <button
@@ -370,13 +404,16 @@ export default function WebLayout({
           className={`${styles.navLink} ${styles.navGroupToggle}${
             activeChild ? ` ${styles.navGroupActive}` : ""
           }`}
-          aria-expanded={compact ? flyout?.label === item.label : expanded}
-          aria-controls={compact ? undefined : groupId}
-          aria-haspopup={compact ? "true" : undefined}
+          aria-expanded={groupOpen}
+          aria-controls={groupOpen ? (compact ? flyoutId : groupId) : undefined}
           aria-label={navAriaLabel(item)}
-          onMouseEnter={(event) => showTooltip(event, item.label)}
+          onMouseEnter={(event) =>
+            showTooltip(event, navAriaLabel(item) || item.label)
+          }
           onMouseLeave={hideTooltip}
-          onFocus={(event) => showTooltip(event, item.label)}
+          onFocus={(event) =>
+            showTooltip(event, navAriaLabel(item) || item.label)
+          }
           onBlur={hideTooltip}
           onClick={(event) => toggleGroup(item, event)}
         >
@@ -568,13 +605,16 @@ export default function WebLayout({
         {compact && flyout && (
           <div
             ref={flyoutRef}
+            id={`${groupIdFor(flyout.label)}-flyout`}
             className={styles.flyout}
             style={{ top: `${flyout.top}px`, left: `${flyout.left}px` }}
             role="group"
             aria-label={flyout.label}
           >
             <p className={styles.flyoutTitle}>{flyout.label}</p>
-            {flyout.items.map((child) => renderLink(child, { child: true }))}
+            {flyout.items.map((child) =>
+              renderLink(child, { child: true, fromFlyout: true }),
+            )}
           </div>
         )}
         <main id="main-content" tabIndex={-1} className={`${styles.content} web-content`}>

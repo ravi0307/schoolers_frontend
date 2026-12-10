@@ -409,9 +409,23 @@
 }
 
 .sidebarCollapsed .navLink {
+  position: relative;
   justify-content: center;
   gap: 0;
   padding-inline: 0;
+}
+
+/* The rail only has room for the icon, so the unread count becomes a small
+   corner chip instead of a second flex item that competes for the row. */
+.sidebarCollapsed .navBadge {
+  position: absolute;
+  top: 0.3rem;
+  left: calc(50% + 0.35rem);
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  font-size: 0.625rem;
+  box-shadow: 0 0 0 2px var(--sidebar-bg);
 }
 
 /* The rail carries the icon alone, so it needs more visual weight than a

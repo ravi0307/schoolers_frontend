@@ -86,8 +86,11 @@ Sidebar geometry and theme come from `tokens.css`:
 
 The collapse preference persists in `localStorage` under
 `schoolers.sidebar.collapsed`. Collapsed rail items keep their labels through
-`aria-label` and a keyboard-focusable tooltip, and nested groups open as a
-fixed flyout. Below 1024px the same sidebar becomes a modal drawer with a
+`aria-label` and a tooltip revealed on hover or keyboard focus; press Escape
+to dismiss the tooltip while keeping focus on its trigger. Nested groups open
+as a fixed flyout with the parent link's `aria-controls` pointing to the flyout
+ID; the flyout receives focus on open and returns focus to the trigger on close
+or Escape. Below 1024px the same sidebar becomes a modal drawer with a
 backdrop and close control.
 
 ## Shared controls
