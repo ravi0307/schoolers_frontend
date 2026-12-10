@@ -59,7 +59,7 @@
   color: var(--color-text);
   font-size: var(--font-size-xl);
   font-weight: var(--font-weight-extrabold);
-  line-height: 1.1;
+  line-height: var(--line-height-tight);
 }
 
 .kpiLabel {

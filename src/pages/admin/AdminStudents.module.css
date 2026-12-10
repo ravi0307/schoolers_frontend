@@ -23,7 +23,7 @@
   width: 3.5rem;
   height: 3.5rem;
   border-radius: var(--radius-md);
-  font-size: 1.5rem;
+  font-size: var(--font-size-2xl);
 }
 
 .cardIcon.total { background: var(--color-surface-raised); color: var(--color-primary); }
@@ -42,7 +42,7 @@
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--letter-spacing-label);
   white-space: nowrap;
 }
 
@@ -83,7 +83,7 @@
   font-weight: var(--font-weight-semibold);
   color: var(--color-text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--letter-spacing-wide);
 }
 
 .filterInput {
@@ -192,13 +192,13 @@
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--letter-spacing-label);
   text-align: left;
   text-transform: uppercase;
   white-space: normal;
   overflow: hidden;
   text-overflow: ellipsis;
-  line-height: 1.25;
+  line-height: var(--line-height-tight);
 }
 
 .directoryTable tbody td {
@@ -349,7 +349,7 @@
   background: var(--color-neutral-50);
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  line-height: 1;
+  line-height: var(--line-height-tight);
   cursor: pointer;
 }
 
@@ -417,7 +417,7 @@
   .cardIcon {
     width: 2.75rem;
     height: 2.75rem;
-    font-size: 1.25rem;
+    font-size: var(--font-size-xl);
   }
 
   .directoryTable thead th,

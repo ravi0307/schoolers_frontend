@@ -70,16 +70,16 @@
 .kpiText > span {
   overflow: hidden;
   color: #4b6a7e;
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .kpiText strong {
   color: #0f2545;
-  font-size: 1.7rem;
-  line-height: 1.05;
+  font-size: var(--font-size-3xl);
+  line-height: var(--line-height-none);
 }
 
 /* Tabs + mark-all -------------------------------------------------------- */
@@ -109,8 +109,8 @@
   background: transparent;
   color: #587184;
   font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -118,7 +118,7 @@
 .tabs button:hover { color: #0a7183; }
 .tabs button.activeTab { border-color: #0a8394; color: #0b6b7d; }
 
-.tabCount { color: #647e90; font-weight: 650; }
+.tabCount { color: #647e90; font-weight: var(--font-weight-semibold); }
 .tabs button.activeTab .tabCount { color: #0b6b7d; }
 
 .tabDot {
@@ -142,8 +142,8 @@
   background: #fff;
   color: #076a7b;
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -186,7 +186,7 @@
   background: #fff;
   color: #12324d;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .selectField {
@@ -198,7 +198,7 @@
   background: #fff;
   color: #12324d;
   font: inherit;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
   cursor: pointer;
 }
 
@@ -240,7 +240,7 @@
   background: transparent;
   color: #12324d;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .resetButton {
@@ -254,8 +254,8 @@
   background: #fff;
   color: #076a7b;
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -282,8 +282,8 @@
   border-bottom: 1px solid #e1ecf3;
   background: #f2fafc;
   color: #0c5f70;
-  font-size: 0.76rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .bulkBar > span { margin-right: 0.15rem; }
@@ -298,8 +298,8 @@
   background: #fff;
   color: #076a7b;
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -314,7 +314,7 @@
   border-collapse: separate;
   border-spacing: 0;
   color: #173450;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .table thead th {
@@ -322,8 +322,8 @@
   border-bottom: 1px solid #e2ecf2;
   background: #eff5f9;
   color: #26445c;
-  font-size: 0.72rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-align: left;
   white-space: nowrap;
 }
@@ -400,8 +400,8 @@
 .rowCopy strong {
   overflow: hidden;
   color: #12314c;
-  font-size: 0.8rem;
-  font-weight: 760;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -409,7 +409,7 @@
 .rowCopy > span {
   overflow: hidden;
   color: #5c7789;
-  font-size: 0.71rem;
+  font-size: var(--font-size-2xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -421,8 +421,8 @@
   border-radius: 999px;
   background: #eef2f6;
   color: #4d6475;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -438,23 +438,23 @@
 
 .dateCell {
   color: #2b4a60;
-  font-size: 0.74rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
   white-space: nowrap;
 }
 
 .dateCell span {
   display: block;
   color: #5f7a8c;
-  font-size: 0.69rem;
+  font-size: var(--font-size-xs);
 }
 
 .statusCell {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  font-size: 0.74rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
 
@@ -474,8 +474,8 @@
   display: inline-flex;
   padding: 0.22rem 0.55rem;
   border-radius: 7px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -488,7 +488,7 @@
   align-items: center;
   gap: 0.35rem;
   color: #496478;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
@@ -513,8 +513,8 @@
   background: #fff;
   color: #0a6f80;
   font: inherit;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -558,7 +558,7 @@
   background: transparent;
   color: #1a3a52;
   font: inherit;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
   text-align: left;
   cursor: pointer;
 }
@@ -609,8 +609,8 @@
 .detailHeroCopy h3 {
   margin: 0;
   color: #102b48;
-  font-size: 1.18rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xl);
+  line-height: var(--line-height-control);
   overflow-wrap: anywhere;
 }
 
@@ -628,8 +628,8 @@
   gap: 0.3rem;
   padding: 0.22rem 0.5rem;
   border-radius: 7px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .detailStatus[data-read="true"] { background: #e5f7e9; color: #16803c; }
@@ -641,7 +641,7 @@
   gap: 0.35rem;
   margin: 0.9rem 0 0;
   color: #5f7a8c;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
 }
 
 .messageCard {
@@ -655,14 +655,14 @@
 .messageCard h4 {
   margin: 0 0 0.5rem;
   color: #25455e;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .messageCard p {
   margin: 0;
   color: #23445d;
-  font-size: 0.86rem;
-  line-height: 1.6;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-body);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
@@ -684,8 +684,8 @@
 .infoCard > span {
   display: block;
   color: #6a8496;
-  font-size: 0.65rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .infoCard strong {
@@ -694,8 +694,8 @@
   gap: 0.35rem;
   margin-top: 0.2rem;
   color: #173a55;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   overflow-wrap: anywhere;
 }
 
@@ -712,7 +712,7 @@
 .detailNote p {
   margin: 0;
   color: #607a8c;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .detailError {

@@ -37,7 +37,7 @@ export default function BroadcastFeed({ data, loading, error, limit, empty = "No
           <div className="meta">
             <b>{item.sender_name || item.role_name || "School"}</b>
             <span>{toPlainText(item.message)}</span>
-            <span style={{ display: "block", marginTop: 4, color: "#64748b", fontSize: 12 }}>
+            <span className="caption-text broadcast-meta" style={{ display: "block", marginTop: 4, color: "#64748b" }}>
               {item.role_name || "School"} · {audienceLabel(item)} · {formatDate(createdAtOf(item))}
             </span>
           </div>

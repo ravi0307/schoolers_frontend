@@ -59,7 +59,7 @@
 .title {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-  letter-spacing: normal;
+  letter-spacing: var(--letter-spacing-normal);
   line-height: var(--line-height-tight);
   margin: 0;
 }
@@ -119,7 +119,7 @@
   font-weight: var(--font-weight-bold);
   height: 3.25rem;
   justify-content: center;
-  letter-spacing: 0.02em;
+  letter-spacing: var(--letter-spacing-label);
   width: 3.25rem;
 }
 
@@ -268,7 +268,7 @@
   font-size: var(--font-size-lg);
   font-variant-numeric: tabular-nums;
   font-weight: var(--font-weight-bold);
-  letter-spacing: normal;
+  letter-spacing: var(--letter-spacing-normal);
   line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
 }

@@ -67,15 +67,15 @@
 .pageHeader :global(h1) {
   margin: 0;
   color: var(--tp-ink);
-  font-size: 1.65rem;
-  font-weight: 800;
-  letter-spacing: -0.04rem;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .pageHeader :global(p) {
   margin: 0.35rem 0 0;
   color: var(--tp-muted);
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .pageHeader :global([class*="badge"]) {
@@ -83,8 +83,8 @@
   border-radius: 999px;
   background: #e6f7fa;
   color: #075c72;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .pageHeader > div:first-child > div:first-child > span:first-child {
@@ -120,8 +120,8 @@
   border-radius: 9px;
   background: var(--tp-panel);
   color: #07516b;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
@@ -212,21 +212,21 @@
 
 .summaryValue {
   color: var(--tp-ink);
-  font-size: 1.45rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .summaryLabel {
   color: var(--tp-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   margin-top: 0.25rem;
 }
 
 .summaryHint {
   overflow: hidden;
   color: var(--tp-muted);
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
   margin-top: 0.1rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -281,14 +281,14 @@
 
 .miniValue {
   color: var(--tp-ink);
-  font-size: 1.1rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .miniLabel {
   color: var(--tp-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-xs);
   margin-top: 0.15rem;
   white-space: nowrap;
 }
@@ -333,7 +333,7 @@
   background: var(--tp-panel);
   color: #183b56;
   font: inherit;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -375,8 +375,8 @@
 
 .fieldLabel {
   color: var(--tp-muted);
-  font-size: 0.64rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .control {
@@ -388,7 +388,7 @@
   background: var(--tp-panel);
   color: #25445e;
   font: inherit;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
   transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
@@ -409,8 +409,8 @@
   gap: 0.45rem;
   padding: 0 0.9rem;
   border-radius: 9px;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast),
@@ -470,7 +470,7 @@
   gap: 0.5rem;
   flex-wrap: wrap;
   color: var(--tp-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .filterChip {
@@ -482,8 +482,8 @@
   border-radius: 999px;
   background: #d9f6fa;
   color: #075c72;
-  font-size: 0.66rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -503,7 +503,7 @@
   border-radius: 10px;
   background: #e6f5f9;
   color: #3c6879;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
 }
 
 /* ---- Class cards --------------------------------------------------------- */
@@ -556,14 +556,14 @@
 .classTitle {
   display: block;
   color: var(--tp-ink);
-  font-size: 1.18rem;
-  font-weight: 750;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
 }
 
 .classRole {
   display: block;
   color: var(--tp-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   margin-top: 0.15rem;
 }
 
@@ -574,8 +574,8 @@
   gap: 0.3rem;
   padding: 0.35rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -610,7 +610,7 @@
   padding: 0.8rem 0.25rem 0;
   border-top: 1px solid #edf3f7;
   color: #37536b;
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .metaItem {
@@ -675,15 +675,15 @@
 .metricLabel {
   display: block;
   color: #506b80;
-  font-size: 0.62rem;
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
 .metricValue {
   display: block;
   color: var(--tp-ink);
-  font-size: 0.82rem;
-  font-weight: 750;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   margin-top: 0.15rem;
   white-space: nowrap;
 }
@@ -708,8 +708,8 @@
   border-radius: 9px;
   background: #edf7fd;
   color: #07516b;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
   white-space: nowrap;
   transition: background var(--transition-fast), border-color var(--transition-fast),
@@ -744,7 +744,7 @@
   border-radius: 11px;
   background: #e6f5f9;
   color: #3c6879;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 /* ---- Directory table ----------------------------------------------------- */
@@ -762,14 +762,14 @@
 .tableTitle {
   display: block;
   color: var(--color-text-on-dark);
-  font-size: 1rem;
-  font-weight: 750;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
 }
 
 .tableSub {
   margin: 0.2rem 0 0;
   color: var(--color-text-muted-on-dark);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .tablePanel {
@@ -787,7 +787,7 @@
   width: 100%;
   min-width: 58rem;
   border-collapse: collapse;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .table th {
@@ -795,9 +795,9 @@
   background: #edf6fb;
   border-bottom: 1px solid #dceaf3;
   color: #3c566e;
-  font-size: 0.62rem;
-  font-weight: 750;
-  letter-spacing: 0.02em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
@@ -837,7 +837,7 @@
   background: none;
   color: #15344f;
   font: inherit;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
   text-align: left;
   cursor: pointer;
 }
@@ -850,7 +850,7 @@
 .subText {
   display: block;
   color: var(--tp-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-xs);
   margin-top: 0.1rem;
 }
 
@@ -865,8 +865,8 @@
   border-radius: 999px;
   background: #e0f8e8;
   color: var(--tp-success);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .viewButton {
@@ -880,8 +880,8 @@
   border-radius: 8px;
   background: #f1f9fd;
   color: #075a73;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast),
@@ -905,8 +905,8 @@
   border-radius: 10px;
   background: #eaf8fb;
   color: #315b6c;
-  font-size: 0.72rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 .attendanceNotice svg {
@@ -949,14 +949,14 @@
 .panelTitle {
   margin: 0;
   color: var(--tp-ink);
-  font-size: 0.95rem;
-  font-weight: 750;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .panelSub {
   margin: 0.25rem 0 0;
   color: var(--tp-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .toolsRow {
@@ -982,13 +982,13 @@
   border-radius: 50%;
   background: linear-gradient(145deg, #b5e9ef, #dceaf7);
   color: #07546b;
-  font-size: 0.75rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .rate {
   color: var(--tp-teal-dark);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 
 .donutRow {
@@ -1025,12 +1025,12 @@
 
 .donut b {
   color: var(--tp-ink);
-  font-size: 1.35rem;
+  font-size: var(--font-size-2xl);
 }
 
 .donut small {
   color: var(--tp-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-xs);
 }
 
 .legend {
@@ -1047,7 +1047,7 @@
   padding-bottom: 0.35rem;
   border-bottom: 1px solid #e7f0f6;
   color: var(--tp-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .legend b {
@@ -1086,13 +1086,13 @@
 .chartValue,
 .chartMonth {
   fill: var(--tp-muted);
-  font-size: 10px;
+  font-size: var(--font-size-xs);
   text-anchor: middle;
 }
 
 .chartMonth {
   fill: #3f5d73;
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
 }
 
 .historyList {
@@ -1113,13 +1113,13 @@
   border-radius: 9px;
   background: var(--tp-surface-soft);
   color: #31506a;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .historyDate {
   flex: none;
   color: var(--tp-teal-dark);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 
 .dailyPanel {
@@ -1172,13 +1172,13 @@
 
 .scope :global(aside[role="dialog"] > header h2) {
   color: var(--tp-ink);
-  font-size: 1.1rem;
-  font-weight: 750;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
 }
 
 .scope :global(aside[role="dialog"] > header p) {
   color: var(--tp-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .scope :global(aside[role="dialog"] > header button) {
@@ -1219,21 +1219,21 @@
 .identityCard :global(.avatar) {
   width: 4.5rem;
   height: 4.5rem;
-  font-size: 1.1rem;
+  font-size: var(--font-size-lg);
   box-shadow: 0 2px 8px rgb(16 47 63 / 12%);
 }
 
 .identityName {
   margin: 0;
   color: var(--tp-ink);
-  font-size: 1.25rem;
-  font-weight: 750;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
 }
 
 .identityMeta {
   margin: 0.4rem 0 0;
   color: var(--tp-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .identityPills {
@@ -1257,8 +1257,8 @@
 .sectionTitle {
   margin: 0 0 0.65rem;
   color: #173a55;
-  font-size: 0.78rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .detailGrid {
@@ -1282,13 +1282,13 @@
 
 .detailLabel {
   color: var(--tp-muted);
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
 }
 
 .detailValue {
   color: #1b3b55;
-  font-size: 0.67rem;
-  font-weight: 700;
+  font-size: var(--font-size-2xs);
+  font-weight: var(--font-weight-bold);
   text-align: right;
   overflow-wrap: anywhere;
 }
@@ -1323,8 +1323,8 @@
   position: relative;
   z-index: 1;
   color: #075c3f;
-  font-size: 0.95rem;
-  font-weight: 800;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .attendanceStats {
@@ -1338,21 +1338,21 @@
 .attendanceStatValue {
   display: block;
   color: var(--tp-ink);
-  font-size: 0.95rem;
-  font-weight: 750;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .attendanceStatLabel {
   display: block;
   color: var(--tp-muted);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xs);
   margin-top: 0.15rem;
 }
 
 .dateRange {
   margin: 0.55rem 0 0;
   color: var(--tp-muted);
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
 }
 
 .subjectList {
@@ -1376,8 +1376,8 @@
 
 .subjectName {
   color: #1b3b55;
-  font-size: 0.72rem;
-  font-weight: 650;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .drawerFooter {
@@ -1394,8 +1394,8 @@
   background-image: linear-gradient(135deg, #00798a, #00556b);
   color: #ffffff;
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
   transition: background var(--transition-fast), border-color var(--transition-fast);
 }
@@ -1460,7 +1460,7 @@
   }
 
   .pageHeader :global(h1) {
-    font-size: 1.35rem;
+    font-size: var(--font-size-2xl);
   }
 
   .pageHeader > div:first-child > div:first-child > span:first-child {
@@ -1487,7 +1487,7 @@
   }
 
   .summaryValue {
-    font-size: 1.2rem;
+    font-size: var(--font-size-lg);
   }
 
   .filterPanel {

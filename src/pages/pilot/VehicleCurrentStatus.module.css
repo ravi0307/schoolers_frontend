@@ -189,10 +189,10 @@
 .routeText h2 {
   margin: 0 0 0.15rem;
   color: #12293a;
-  font-size: clamp(1.15rem, 1.5vw, 1.4rem);
-  font-weight: 800;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
 }
 
 .vehicle {
@@ -202,12 +202,12 @@
   align-items: center;
   gap: 0.55rem;
   color: #536a77;
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .vehicle strong {
   color: #243b4a;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .metaDivider {
@@ -224,8 +224,8 @@
   justify-self: center;
   padding: 0.42rem 0.9rem;
   border-radius: 999px;
-  font-size: 0.78rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -272,8 +272,8 @@
 
 .heroProgress strong {
   color: #243b4a;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
 }
 
 .progressTrack {
@@ -359,14 +359,14 @@
 .scheduleItem dt {
   margin: 0 0 1px;
   color: #687e8a;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .scheduleItem dd {
   margin: 0;
   color: #162c3b;
-  font-size: 0.88rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -391,8 +391,8 @@
   background: #0d6b6b;
   color: #fff;
   font: inherit;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
   transition: background 0.15s ease;
 }
@@ -418,8 +418,8 @@
   background: #fff;
   color: #243b4a;
   font: inherit;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -438,14 +438,14 @@
   align-items: center;
   gap: 0.35rem;
   color: #1a7a48;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
 }
 
 .manualStatus {
   margin: 0.8rem 0 0;
   color: #7c8f9b;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 /* Route progress ---------------------------------------------- */
@@ -460,14 +460,14 @@
 .sectionHeading h2 {
   margin: 0;
   color: #142c3b;
-  font-size: 1.02rem;
-  font-weight: 700;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
 }
 
 .headingCount {
   color: #687e8a;
-  font-size: 0.85rem;
-  font-weight: 500;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
 }
 
 .etaBox {
@@ -479,7 +479,7 @@
   border-radius: 0.6rem;
   background: #f8fbfc;
   color: #536a77;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
@@ -552,20 +552,20 @@
 .nodeName {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
 }
 
 .node small {
   color: #687e8a;
-  font-size: 0.72rem;
-  line-height: 1.25;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
 }
 
 .nodeTime {
   color: #687e8a;
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .done .marker {
@@ -593,8 +593,8 @@
 
 .currentTag {
   color: #1c5b96;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .destination .marker {
@@ -663,8 +663,8 @@
   border-radius: 0.45rem;
   background: #fff;
   color: #104863;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
   box-shadow: 0 2px 6px rgb(7 28 47 / 10%);
 }
@@ -681,7 +681,7 @@
   padding-top: 0.75rem;
   border-top: 1px solid #eaf0f4;
   color: #687e8a;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .routeStats span {
@@ -693,7 +693,7 @@
 
 .routeStats strong {
   color: #142c3b;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .updated {
@@ -707,7 +707,7 @@
 .sectionMeta {
   margin: 0.25rem 0 0;
   color: #687e8a;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
 }
 
 .studentFilters {
@@ -726,8 +726,8 @@
   background: #fff;
   color: #243b4a;
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -803,14 +803,14 @@
 .statTile strong {
   display: block;
   color: #142c3b;
-  font-size: 1.15rem;
-  font-weight: 800;
-  line-height: 1.15;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .statTile div > span {
   color: #536a77;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .studentTableScroller {
@@ -829,9 +829,9 @@
   border-radius: 0.45rem;
   background: #f4f8fa;
   color: #536a77;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-align: left;
   text-transform: uppercase;
 }
@@ -840,7 +840,7 @@
   padding: 0.6rem 0.7rem;
   border-bottom: 1px solid #edf2f5;
   color: #243b4a;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .studentTable tbody tr:last-child td {
@@ -863,9 +863,9 @@
   border-radius: 50%;
   background: #0f2e44;
   color: #fff;
-  font-size: 0.62rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
 }
 
 .activityStatus {
@@ -874,8 +874,8 @@
   gap: 0.3rem;
   padding: 0.22rem 0.6rem;
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .activityDone {
@@ -910,8 +910,8 @@
   background: #0d6b6b;
   color: #fff;
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -976,14 +976,14 @@
 
 .detailRow dt {
   color: #687e8a;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .detailRow dd {
   margin: 0;
   color: #142c3b;
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 /* Side panels -------------------------------------------------- */
@@ -1002,8 +1002,8 @@
 .panelHeading h3 {
   margin: 0;
   color: #142c3b;
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .panelIcon {
@@ -1024,8 +1024,8 @@
   background: transparent;
   color: #0e7490;
   font: inherit;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -1050,14 +1050,14 @@
 
 .summaryList dt {
   color: #3e5664;
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .summaryList dd {
   margin: 0;
   color: #142c3b;
-  font-size: 0.92rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -1139,15 +1139,15 @@
 
 .logTime {
   color: #243b4a;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
 .logLabel {
   color: #3e5664;
-  font-size: 0.76rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
 }
 
 .logCurrent {
@@ -1160,7 +1160,7 @@
 
 .logCurrent .logLabel {
   color: #1c5b96;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .logCurrent em {
@@ -1170,7 +1170,7 @@
 .logEmpty {
   margin: 0;
   color: #687e8a;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
 }
 
 /* Dialogs ------------------------------------------------------ */
@@ -1195,7 +1195,7 @@
 
 .dialog h2 {
   margin: 0;
-  font-size: clamp(1.25rem, 2vw, 1.6rem);
+  font-size: var(--font-size-section-title);
 }
 
 .dialog p {

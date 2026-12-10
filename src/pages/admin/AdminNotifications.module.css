@@ -46,7 +46,7 @@
   height: 3rem;
   flex: 0 0 3rem;
   border-radius: var(--radius-md);
-  line-height: 1;
+  line-height: var(--line-height-tight);
 }
 
 .notifSummaryBody {
@@ -67,7 +67,7 @@
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-extrabold);
   line-height: var(--line-height-tight);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .notifSummarySub {
@@ -237,7 +237,7 @@
   height: 2rem;
   padding: 0 12px !important;
   font-size: var(--font-size-table) !important;
-  line-height: 1 !important;
+  line-height: var(--line-height-none) !important;
   gap: 6px !important;
   flex: 0 0 auto !important;
   white-space: nowrap !important;
@@ -270,7 +270,7 @@
   height: 2.25rem;
   border-radius: var(--radius-full);
   flex: 0 0 2.25rem;
-  line-height: 1;
+  line-height: var(--line-height-tight);
   font-size: var(--font-size-meta);
   border: 1.5px solid currentColor;
 }
@@ -338,7 +338,7 @@
   height: 2rem;
   padding: 0 10px;
   font-size: var(--font-size-xs);
-  line-height: 1;
+  line-height: var(--line-height-tight);
   gap: 4px;
   flex: 0 0 auto;
   white-space: nowrap;
@@ -348,7 +348,7 @@
 .notifPill {
   display: inline-flex;
   align-items: center;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
   line-height: var(--line-height-control);
   padding: 2px 8px;

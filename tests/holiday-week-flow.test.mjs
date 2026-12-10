@@ -492,7 +492,7 @@ test("week selector buttons are legible on the light page background", () => {
   assert.match(css, /\.web-content \.week-selector \.btn\.ghost \{[\s\S]*?background: var\(--paper-light\)/);
   assert.match(css, /\.web-content \.week-selector \.btn\.ghost \{[\s\S]*?border-color: var\(--ruled-blue\)/);
   // The current week is a chip, not bare 14px text between two arrows.
-  assert.match(css, /\.web-content \.week-selector-range \{[\s\S]*?font-size: 16px/);
+  assert.match(css, /\.web-content \.week-selector-range \{[\s\S]*?font-size: var\(--font-size-md\)/);
   assert.match(css, /\.web-content \.week-selector-range \{[\s\S]*?background: var\(--ruled-blue-light\)/);
   assert.match(css, /\.web-content \.week-selector-range \{[\s\S]*?white-space: nowrap/);
 });

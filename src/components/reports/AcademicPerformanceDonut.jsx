@@ -66,7 +66,6 @@ function AcademicPerformanceDonut({ data, height = 168 }) {
                 borderRadius: "8px",
                 boxShadow: "0 8px 24px rgba(7, 28, 47, 0.12)",
                 padding: "8px 12px",
-                fontSize: "12px",
               }}
             />
           </PieChart>

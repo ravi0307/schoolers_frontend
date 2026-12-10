@@ -80,18 +80,18 @@
 }
 
 .cardLabel {
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-medium);
   color: var(--color-text-muted);
-  line-height: 1.25;
+  line-height: var(--line-height-tight);
   overflow-wrap: anywhere;
 }
 
 .cardValue {
-  font-size: 1.375rem;
+  font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-bold);
   color: var(--color-text);
-  line-height: 1.15;
+  line-height: var(--line-height-tight);
   font-variant-numeric: tabular-nums;
 }
 

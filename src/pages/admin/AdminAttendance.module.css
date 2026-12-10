@@ -24,15 +24,15 @@
 .pageHeader :global(h1) {
   margin: 0;
   color: var(--aa-ink);
-  font-size: 1.65rem;
-  font-weight: 800;
-  letter-spacing: -0.04rem;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .pageHeader :global(p) {
   margin: 0.35rem 0 0;
   color: var(--aa-muted);
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .pageHeader :global([class*="badge"]) {
@@ -40,8 +40,8 @@
   border-radius: 999px;
   background: #e6f7fa;
   color: #075c72;
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .pageHeader > div:first-child > div:first-child > span:first-child {
@@ -64,8 +64,8 @@
   background: var(--aa-panel);
   color: #07516b;
   font: inherit;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -103,9 +103,9 @@
 
 .fieldLabel {
   color: #3c566e;
-  font-size: 0.68rem;
-  font-weight: 750;
-  letter-spacing: 0.02em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -118,7 +118,7 @@
   background: var(--aa-panel);
   color: #24425b;
   font: inherit;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
 }
 
 .control:focus-visible,
@@ -140,8 +140,8 @@
   border-radius: 10px;
   background: #eaf8fb;
   color: #315b6c;
-  font-size: 0.72rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 .notice svg {
@@ -207,14 +207,14 @@
 
 .summaryValue {
   color: var(--aa-ink);
-  font-size: 1.45rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .summaryLabel {
   color: var(--aa-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .panel {
@@ -239,14 +239,14 @@
   gap: 0.4rem;
   margin: 0;
   color: var(--aa-ink);
-  font-size: 0.95rem;
-  font-weight: 750;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .panelSub {
   margin: 0.25rem 0 0;
   color: var(--aa-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .statusFilter {
@@ -269,7 +269,7 @@
   width: 100%;
   min-width: 48rem;
   border-collapse: collapse;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .table th {
@@ -277,9 +277,9 @@
   background: #edf6fb;
   border-bottom: 1px solid #dceaf3;
   color: #3c566e;
-  font-size: 0.62rem;
-  font-weight: 750;
-  letter-spacing: 0.02em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
@@ -313,20 +313,20 @@
   border-radius: 50%;
   background: linear-gradient(145deg, #b5e9ef, #dceaf7);
   color: #07546b;
-  font-size: 0.75rem;
-  font-weight: 750;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .subText {
   display: block;
   margin-top: 0.1rem;
   color: var(--aa-muted);
-  font-size: 0.65rem;
+  font-size: var(--font-size-xs);
 }
 
 .rate {
   color: var(--aa-teal-dark);
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 
 .queue {
@@ -351,7 +351,7 @@
   min-width: 0;
   gap: 0.2rem;
   color: #31506a;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .queueMeta span {
@@ -379,7 +379,7 @@
   background: var(--aa-panel);
   color: #24425b;
   font: inherit;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .decisionButton {
@@ -392,8 +392,8 @@
   border: 1px solid transparent;
   border-radius: 8px;
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -432,7 +432,7 @@
   }
 
   .pageHeader :global(h1) {
-    font-size: 1.35rem;
+    font-size: var(--font-size-2xl);
   }
 
   .summaryGrid,

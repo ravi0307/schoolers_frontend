@@ -57,7 +57,7 @@ test("report dialogs keep their body scrollable and adapt report grids on small 
   assert.match(css, /@media \(max-width: 640px\)[\s\S]*?\.sr-guardian \{ grid-template-columns: repeat\(2,/);
   assert.match(css, /@media \(max-width: 420px\)[\s\S]*?\.sr-guardian \{ grid-template-columns: minmax\(0, 1fr\)/);
   assert.match(css, /\.sr-table tbody tr \{ background: var\(--color-surface-raised\); \}/);
-  assert.match(css, /\.sr-coverage \{[^}]*color: var\(--ink-soft\)[^}]*font-size: 11px/);
+  assert.match(css, /\.sr-coverage \{[^}]*color: var\(--ink-soft\)[^}]*font-size: var\(--font-size-xs\)/);
 });
 
 test("text and UI color token pairs meet their WCAG AA thresholds", () => {

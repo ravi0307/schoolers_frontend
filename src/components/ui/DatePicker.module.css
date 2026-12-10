@@ -118,8 +118,8 @@
   background: transparent;
   color: var(--color-primary);
   cursor: pointer;
-  font-size: 1.125rem;
-  line-height: 1;
+  font-size: var(--font-size-lg);
+  line-height: var(--line-height-tight);
 }
 
 .navigationButton:hover:not(:disabled),
@@ -179,9 +179,9 @@
 .weekday {
   padding: var(--space-1) 0;
   color: var(--color-text-muted);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-bold);
-  letter-spacing: 0.04em;
+  letter-spacing: var(--letter-spacing-label);
   text-align: center;
   text-transform: uppercase;
 }

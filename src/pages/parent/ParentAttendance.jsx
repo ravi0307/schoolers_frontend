@@ -1274,14 +1274,14 @@ export default function ParentAttendance() {
                         <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
                         <XAxis
                           dataKey="label"
-                          tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+                          tick={{ fill: "var(--color-text-muted)" }}
                           tickLine={false}
                           axisLine={false}
                         />
                         <YAxis
                           domain={[trendMin, 100]}
                           tickFormatter={(value) => `${value}%`}
-                          tick={{ fill: "var(--color-text-muted)", fontSize: 11 }}
+                          tick={{ fill: "var(--color-text-muted)" }}
                           tickLine={false}
                           axisLine={false}
                         />

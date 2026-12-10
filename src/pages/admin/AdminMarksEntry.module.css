@@ -215,7 +215,7 @@
   color: #1d4ed8;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
-  line-height: 1;
+  line-height: var(--line-height-tight);
 }
 
 .statusBadge.published {
@@ -390,7 +390,7 @@
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: var(--letter-spacing-wide);
   text-align: left;
   white-space: nowrap;
   padding: 0.85rem 0.55rem;
@@ -515,16 +515,16 @@
 }
 
 .inputError {
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   color: #b91c1c;
-  line-height: 1.3;
+  line-height: var(--line-height-compact);
   max-width: 9rem;
 }
 
 .saveState {
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   color: #15803d;
-  line-height: 1.3;
+  line-height: var(--line-height-compact);
 }
 
 /* ---- Pills ---- */
@@ -536,7 +536,7 @@
   border-radius: var(--radius-full);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.2;
+  line-height: var(--line-height-tight);
   white-space: nowrap;
 }
 

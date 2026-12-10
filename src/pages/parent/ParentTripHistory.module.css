@@ -789,7 +789,7 @@
 }
 
 .tripTimeRow .tripFieldLabel {
-  letter-spacing: 0;
+  letter-spacing: var(--letter-spacing-normal);
   text-transform: none;
 }
 

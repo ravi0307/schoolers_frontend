@@ -78,7 +78,7 @@
   background: transparent;
   color: var(--ink);
   font-size: var(--font-size-meta);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
   cursor: pointer;
 }

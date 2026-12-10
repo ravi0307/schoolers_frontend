@@ -16,6 +16,52 @@ belongs in tokens or stylesheets.
 preserve that order because layout rules intentionally override compatibility
 styles. Component and page modules stay colocated with their JSX.
 
+## Typography
+
+All typography is driven by tokens in `tokens.css` and semantic role classes in
+`base.css`. Change a token once and every role that consumes it updates.
+
+- **Families:** `--font-family-primary`, `--font-family-secondary`,
+  `--font-family-monospace` (`--font-sans` and `--font-family-mono` remain as
+  compatibility aliases).
+- **Sizes:** `--font-size-3xs` (10px), `--font-size-2xs` (11px),
+  `--font-size-xs`/`--font-size-meta` (12px), `--font-size-label`/`--font-size-table` (13px),
+  `--font-size-sm`/`--font-size-button` (14px), `--font-size-body` (15px), `--font-size-base`/`--font-size-md` (16px),
+  `--font-size-card-title` (17px), `--font-size-lg` (18px), then the responsive
+  heading clamps `--font-size-xl` through `--font-size-4xl`, plus the role
+  clamps `--font-size-page-title` and `--font-size-section-title`.
+- **Weights:** `--font-weight-light` (300) through `--font-weight-extrabold`
+  (800); `--font-weight-normal` aliases regular.
+- **Line heights:** `--line-height-none` (1), `tight` (1.2), `compact` (1.3),
+  `control` (1.35), `snug` (1.45), `normal` (1.5), `body` (1.55), `relaxed`
+  (1.65), `loose` (1.7).
+- **Letter spacing:** `--letter-spacing-tight`, `normal`, `label`, `wide`,
+  `wider`.
+- **Semantic roles:** `.page-title`, `.section-title`, `.card-title`,
+  `.subheading`, `.body-text`, `.secondary-text`, `.label-text`, `.form-label`,
+  `.input-text`, `.button-text`, `.nav-item-text`, `.table-header`,
+  `.table-cell-text`, `.helper-text`, `.badge-text`, `.caption-text`,
+  `.breadcrumb-text`.
+
+CSS Modules should reference the tokens for local typography instead of raw
+literals. Components that can use a global role use the class directly (for
+example `PageHeader` adds `.page-title` and `Badge` adds `.badge-text`). Do not
+add inline `fontSize`, `fontWeight`, `lineHeight`, `letterSpacing`, or
+`fontFamily` styles in JSX.
+
+### Documented typography exceptions
+
+Raw typography values are permitted only in these branded or user-generated
+surfaces, where size is content- or theme-driven:
+
+- `components/site/SiteSection.module.css` and
+  `components/site/PublicSiteCanvas.module.css` — public site themes; includes
+  the decorative Georgia `.quoteMark`.
+- `pages/admin/AdminWebsiteBuilder.module.css` — the website-builder editor,
+  which mirrors user-authored site themes.
+- `src/utils/*Pdf.js` and `pages/teacher/reports/reportUtils.js` — jsPDF
+  document configuration (`fontSize` is a PDF point size, not DOM text).
+
 ## Shared controls
 
 - `Button` supports `primary`, `secondary`, `tertiary`, `ghost`, and `danger`

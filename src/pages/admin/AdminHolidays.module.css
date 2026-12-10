@@ -1073,7 +1073,7 @@
   }
 
   .dayHolidayLabel {
-    font-size: 0.6875rem;
+    font-size: var(--font-size-2xs);
   }
 
   .filterBar {
@@ -1108,7 +1108,7 @@
   }
 
   .weekday {
-    font-size: 0.625rem;
+    font-size: var(--font-size-3xs);
     padding: var(--space-1) 0;
   }
 

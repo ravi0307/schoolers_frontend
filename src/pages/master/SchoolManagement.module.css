@@ -50,16 +50,16 @@
 
 .summaryNumber {
   display: block;
-  font-size: 1.2rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .summaryLabel {
   display: block;
   margin-top: 3px;
   font-size: var(--font-size-meta);
-  line-height: 1.25;
+  line-height: var(--line-height-tight);
 }
 
 .summaryCardInactive .summaryIcon {
@@ -133,7 +133,7 @@
   border-bottom: 1px solid var(--line);
   color: var(--ink);
   font-size: var(--font-size-meta);
-  line-height: 1.3;
+  line-height: var(--line-height-compact);
   text-align: left;
   white-space: nowrap;
 }
@@ -141,8 +141,8 @@
 .schoolTable th {
   background: var(--paper);
   color: var(--ink-soft);
-  font-size: 0.85rem;
-  font-weight: 800;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-extrabold);
   text-transform: uppercase;
 }
 
@@ -182,8 +182,8 @@
   border-radius: 50%;
   background: var(--chalk-green-dark);
   color: white;
-  font-size: 0.65rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .schoolAvatar img {
@@ -259,7 +259,7 @@
   background: transparent;
   color: var(--ink);
   font-size: var(--font-size-meta);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -298,7 +298,7 @@
   margin: 0;
   color: var(--ink);
   font-size: var(--font-size-body);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .sectionTitle svg {
@@ -323,7 +323,7 @@
   padding: 4px 2px;
   border-bottom: 1px solid var(--line);
   font-size: var(--font-size-meta);
-  line-height: 1.25;
+  line-height: var(--line-height-tight);
 }
 
 .informationRow:last-child {
@@ -337,7 +337,7 @@
 .informationValue {
   min-width: 0;
   color: var(--ink);
-  font-weight: 650;
+  font-weight: var(--font-weight-semibold);
   overflow-wrap: anywhere;
 }
 
@@ -353,7 +353,7 @@
   border-radius: 12px;
   color: var(--ink);
   font-size: var(--font-size-meta);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .logoMark {
@@ -366,8 +366,8 @@
   border-radius: 10px;
   background: var(--chalk-green-dark);
   color: white;
-  font-size: 1.25rem;
-  font-weight: 800;
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .logoMark img {
@@ -401,16 +401,16 @@
 
 .statNumber {
   display: block;
-  font-size: 1rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .statLabel {
   display: block;
   margin-top: 2px;
-  font-size: 0.68rem;
-  line-height: 1.15;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
 }
 
 .featureList,
@@ -439,7 +439,7 @@
 
 .featureName {
   display: block;
-  font-weight: 750;
+  font-weight: var(--font-weight-bold);
 }
 
 .featureDescription,
@@ -506,7 +506,7 @@
   border-radius: 8px;
   background: transparent;
   color: var(--ink);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
   text-align: left;
   cursor: pointer;
 }
@@ -517,7 +517,7 @@
 
 .stepButtonActive {
   background: var(--ruled-blue-light);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .stepNumber {
@@ -530,8 +530,8 @@
   border-radius: 50%;
   background: #d7e5ef;
   color: var(--ink);
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .stepButtonActive .stepNumber,
@@ -578,7 +578,7 @@
 
 .formGrid :global(.field label) {
   margin-bottom: 4px;
-  font-size: 0.69rem;
+  font-size: var(--font-size-xs);
 }
 
 .formGrid :global(input),
@@ -739,7 +739,7 @@
 
   .tab {
     padding-inline: 8px;
-    font-size: 0.68rem;
+    font-size: var(--font-size-xs);
   }
 
   .informationLayout {

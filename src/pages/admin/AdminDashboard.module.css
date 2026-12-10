@@ -17,7 +17,7 @@
   margin: 0;
   font-size: var(--font-size-2xl);
   line-height: var(--line-height-tight);
-  letter-spacing: -0.025em;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .eyebrow {
@@ -404,14 +404,14 @@ a.kpiCard:focus-visible .kpiArrow {
 .transportMetric b {
   color: var(--color-text);
   font-size: var(--font-size-lg);
-  line-height: 1;
+  line-height: var(--line-height-tight);
 }
 
 .transportMetric span {
   grid-column: 1 / -1;
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -441,7 +441,7 @@ a.kpiCard:focus-visible .kpiArrow {
   padding: var(--space-2);
   background: var(--color-neutral-100);
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
@@ -474,7 +474,7 @@ a.kpiCard:focus-visible .kpiArrow {
   max-width: 100%;
   padding: 3px var(--space-2);
   border-radius: var(--radius-full);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   white-space: nowrap;
 }
@@ -518,7 +518,7 @@ a.kpiCard:focus-visible .kpiArrow {
 .listHeader {
   background: var(--color-neutral-100);
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
 }
 
@@ -563,7 +563,7 @@ a.kpiCard:focus-visible .kpiArrow {
   border-radius: var(--radius-full);
   background: var(--color-neutral-100);
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .present {
@@ -639,7 +639,7 @@ a.kpiCard:focus-visible .kpiArrow {
 .compactMain small {
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -683,11 +683,11 @@ a.kpiCard:focus-visible .kpiArrow {
 
 .eventDate b {
   font-size: var(--font-size-md);
-  line-height: 1.1;
+  line-height: var(--line-height-tight);
 }
 
 .eventDate small {
-  font-size: 0.65rem;
+  font-size: var(--font-size-xs);
   text-transform: uppercase;
 }
 

@@ -69,7 +69,7 @@
   color: var(--color-text-muted);
   flex: 0 0 auto;
   font-size: var(--font-size-md);
-  line-height: 1;
+  line-height: var(--line-height-tight);
   margin-inline-start: var(--space-2);
   transform: translateY(-0.1em);
   transition: transform var(--transition-fast);
@@ -157,6 +157,6 @@
 .checkmark {
   color: var(--color-primary);
   font-size: var(--font-size-sm);
-  font-weight: bold;
+  font-weight: var(--font-weight-bold);
   margin-inline-start: var(--space-2);
 }

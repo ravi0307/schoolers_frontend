@@ -39,7 +39,7 @@
   border-radius: 50%;
   background: color-mix(in srgb, var(--color-journey-accent) 12%, var(--color-neutral-0));
   color: var(--color-journey-accent);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .childIdentity h2,
@@ -47,7 +47,7 @@
 .sectionHeading h2 {
   margin: 0;
   color: var(--color-text);
-  font-size: 1.15rem;
+  font-size: var(--font-size-xl);
 }
 
 .childIdentity span:not(.avatar),
@@ -58,7 +58,7 @@
   display: block;
   margin-top: 0.2rem;
   color: var(--color-text-muted);
-  font-size: 0.78rem;
+  font-size: var(--font-size-xs);
 }
 
 .summaryFact b,
@@ -66,7 +66,7 @@
   display: block;
   margin-top: 0.2rem;
   color: var(--color-text);
-  font-size: 0.94rem;
+  font-size: var(--font-size-sm);
   overflow-wrap: anywhere;
 }
 
@@ -84,8 +84,8 @@
 }
 
 .pilotGlyph {
-  font-size: 0.9rem;
-  font-weight: 800;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .statusBlock {
@@ -149,7 +149,7 @@
   background: var(--color-warning-surface);
   color: var(--color-warning-text);
   padding: 0.8rem 1rem;
-  font-size: 0.88rem;
+  font-size: var(--font-size-sm);
 }
 
 .panel {
@@ -169,21 +169,21 @@
 .sectionHeading p {
   margin: 0.25rem 0 0;
   color: var(--color-text-muted);
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .sectionHeading a {
   color: var(--color-journey-accent);
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
   white-space: nowrap;
 }
 
 .progressSummary {
   color: var(--color-journey-accent);
-  font-size: 1.2rem;
-  font-weight: 800;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .timelineViewport {
@@ -224,14 +224,14 @@
 .stopNode b {
   margin-top: 0.55rem;
   color: var(--color-text);
-  font-size: 0.9rem;
-  line-height: 1.25;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-tight);
 }
 
 .stopNode small {
   margin-top: 0.25rem;
   color: var(--color-text-muted);
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
 }
 
 .completed .marker {
@@ -272,8 +272,8 @@
   background: color-mix(in srgb, var(--color-journey-accent) 9%, var(--color-neutral-0));
   color: var(--color-journey-accent);
   padding: 0.28rem 0.4rem;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .segment {
@@ -301,7 +301,7 @@
   background: color-mix(in srgb, var(--color-journey-accent) 9%, var(--color-neutral-0));
   color: var(--color-journey-accent);
   padding: 0.7rem 0.85rem;
-  font-size: 0.85rem;
+  font-size: var(--font-size-sm);
 }
 
 .nextStop {
@@ -332,7 +332,7 @@
   min-height: 3.25rem;
   border-bottom: 0.0625rem solid var(--color-border);
   color: var(--color-text);
-  font-size: 0.84rem;
+  font-size: var(--font-size-sm);
 }
 
 .activityRow:last-child {
@@ -363,7 +363,7 @@
 
 .activityRow > span small {
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
 }
 
 .activityRow > span b {
@@ -373,8 +373,8 @@
 .activityBadge {
   border-radius: var(--radius-full);
   padding: 0.35rem 0.65rem;
-  font-size: 0.74rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -409,9 +409,9 @@
 .activityNote p {
   flex: 1;
   margin: 0;
-  font-size: 0.9rem;
-  font-weight: 650;
-  line-height: 1.5;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-normal);
 }
 
 .activityNote > svg:last-child {
@@ -432,7 +432,7 @@
   min-height: 3.25rem;
   border-bottom: 0.0625rem solid var(--color-border);
   color: var(--color-text);
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 .emptyPanel {
@@ -456,7 +456,7 @@
 .emptyPanel h2 {
   margin: 0.8rem 0 0.2rem;
   color: var(--color-text);
-  font-size: 1.1rem;
+  font-size: var(--font-size-lg);
 }
 
 .emptyPanel p {
@@ -536,7 +536,7 @@
   }
 
   .metric b {
-    font-size: 0.82rem;
+    font-size: var(--font-size-label);
   }
 
   .routeCaption {

@@ -55,9 +55,9 @@
 .builderTitle strong {
   color: var(--color-text);
   font-size: var(--font-size-card-title);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
 }
 
 .builderTitle > div > span {
@@ -77,7 +77,7 @@
   border-radius: var(--radius-full);
   padding: 0.28rem 0.6rem;
   font-size: var(--font-size-meta);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -122,7 +122,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--font-size-meta);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   transition: background 140ms ease, color 140ms ease;
 }
 
@@ -207,7 +207,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--font-size-label);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   transition: background 140ms ease, color 140ms ease;
 }
 
@@ -231,8 +231,8 @@
   background: var(--color-neutral-100);
   padding: 0 0.25rem;
   color: var(--color-text-muted);
-  font-size: 0.66rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .viewTabs button.activeView > span {
@@ -261,7 +261,7 @@
 
 .subBarMeta a {
   color: var(--color-primary);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .subBarMeta a:hover {
@@ -346,7 +346,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--font-size-meta);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .sidebarTabs button:hover {
@@ -358,7 +358,7 @@
   border-color: #b6d9e0;
   background: #e9f5f7;
   color: var(--color-primary);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .sidebarBody {
@@ -455,14 +455,14 @@
 .libraryItem strong {
   color: var(--color-text);
   font-size: var(--font-size-label);
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .libraryItem small {
   overflow: hidden;
   color: var(--color-text-muted);
-  font-size: 0.7rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
   text-overflow: ellipsis;
 }
 
@@ -489,12 +489,12 @@
 .layerHeader strong {
   color: var(--color-text);
   font-size: var(--font-size-label);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .layerHeader span {
   color: var(--color-text-subtle);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .layerList {
@@ -553,9 +553,9 @@
 
 .layerIndex {
   color: var(--color-text-subtle);
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .layerName {
@@ -566,7 +566,7 @@
   overflow: hidden;
   color: var(--color-text);
   font-size: var(--font-size-label);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -627,8 +627,8 @@
 .assetHint {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.7rem;
-  line-height: 1.5;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
 }
 
 .assetList {
@@ -665,15 +665,15 @@
 .assetCard strong {
   overflow: hidden;
   color: var(--color-text);
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .assetCard small {
   color: var(--color-text-subtle);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xs);
   text-transform: capitalize;
 }
 
@@ -695,8 +695,8 @@
   color: var(--color-text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.62rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .assetActions button:hover:not(:disabled) {
@@ -714,7 +714,7 @@
   margin: 0.2rem 0;
   color: var(--color-text-subtle);
   font-size: var(--font-size-meta);
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
 }
 
 /* Canvas ------------------------------------------------------------------ */
@@ -746,8 +746,8 @@
   align-items: center;
   gap: 0.75rem;
   color: var(--color-text-muted);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .canvasMeta span {
@@ -761,7 +761,7 @@
   align-items: center;
   gap: 0.35rem;
   color: var(--color-text-subtle);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .canvasTips span {
@@ -845,7 +845,7 @@
   background: #fff;
   padding: 0.18rem 0.6rem;
   color: var(--color-text-subtle);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xs);
   text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -905,8 +905,8 @@
   padding: 0.2rem 0.45rem;
   color: #eaf6f9;
   font-family: var(--font-sans);
-  font-size: 0.62rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   letter-spacing: 0.01em;
   opacity: 0;
   pointer-events: none;
@@ -965,8 +965,8 @@
   background: #f2d6a8;
   padding: 0.12rem 0.4rem;
   color: #6b4300;
-  font-size: 0.58rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
   letter-spacing: 0.03em;
   text-transform: uppercase;
 }
@@ -999,8 +999,8 @@
   max-width: 22rem;
   margin: 0;
   color: #5f7786;
-  font-size: 0.82rem;
-  line-height: 1.55;
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-body);
 }
 
 /* Properties panel -------------------------------------------------------- */
@@ -1023,9 +1023,9 @@
 
 .propertiesHeader > div > span {
   color: var(--color-text-subtle);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
@@ -1033,7 +1033,7 @@
   overflow: hidden;
   color: var(--color-text);
   font-size: var(--font-size-label);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1055,7 +1055,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--font-size-meta);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .panelTabs button:hover {
@@ -1065,7 +1065,7 @@
 .panelTabs button.panelTabActive {
   border-bottom-color: var(--color-primary);
   color: var(--color-primary);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .propertiesBody {
@@ -1085,14 +1085,14 @@
 
 .field > span {
   color: var(--color-text-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   letter-spacing: 0.01em;
 }
 
 .field > small {
   color: var(--color-text-subtle);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xs);
   line-height: 1.4;
 }
 
@@ -1140,9 +1140,9 @@
   border-top: 1px solid var(--color-neutral-200);
   padding-top: 0.65rem;
   color: var(--color-text);
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
@@ -1186,8 +1186,8 @@
 
 .imageControls > strong {
   color: var(--color-text);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .imageControls > input {
@@ -1198,7 +1198,7 @@
   padding: 0.36rem 0.45rem;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .imageControls > div {
@@ -1210,7 +1210,7 @@
 
 .imageControls small {
   color: var(--color-text-subtle);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xs);
   line-height: 1.4;
 }
 
@@ -1223,8 +1223,8 @@
 
 .colorField > span {
   color: var(--color-text-muted);
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .colorField > div:nth-of-type(1) {
@@ -1252,7 +1252,7 @@
   padding: 0.36rem 0.45rem;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .swatches {
@@ -1330,8 +1330,8 @@
 
 .toggle strong {
   color: var(--color-text);
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 /* Callout */
@@ -1361,14 +1361,14 @@
 
 .callout strong {
   color: #17455a;
-  font-size: 0.7rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .callout p {
   margin: 0;
   color: #527182;
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
   line-height: 1.45;
 }
 
@@ -1392,17 +1392,17 @@
   justify-content: space-between;
   gap: 0.5rem;
   color: var(--color-text);
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .repeaterHeader > span:last-child {
   color: var(--color-text-subtle);
-  font-size: 0.64rem;
-  font-weight: 700;
-  letter-spacing: 0;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-normal);
 }
 
 .repeaterItem {
@@ -1433,7 +1433,7 @@
   padding: 0.36rem 0.45rem;
   color: var(--color-text);
   font: inherit;
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .repeaterBody .imageField {
@@ -1474,8 +1474,8 @@
   color: var(--color-text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .addItem:hover {
@@ -1509,14 +1509,14 @@
   color: var(--color-text-muted);
   cursor: pointer;
   font: inherit;
-  font-size: 0.68rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .segmented button.segmentedActive {
   background: var(--color-neutral-0);
   color: var(--color-primary);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
   box-shadow: var(--shadow-sm);
 }
 
@@ -1541,8 +1541,8 @@
   border-radius: 0.55rem;
   background: linear-gradient(135deg, var(--color-primary), #0f766e);
   color: #fff;
-  font-size: 0.95rem;
-  font-weight: 800;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .schoolCard > div {
@@ -1557,7 +1557,7 @@
 
 .schoolCard small {
   color: #5f7786;
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
 }
 
 /* Moderation & queries content panels ------------------------------------- */
@@ -1591,8 +1591,8 @@
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-section-title);
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .panelHeading p {
@@ -1600,7 +1600,7 @@
   margin: 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-label);
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
 }
 
 .panelHeadingActions {
@@ -1634,7 +1634,7 @@
   cursor: pointer;
   font: inherit;
   font-size: var(--font-size-meta);
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 .filterTabs button > span {
@@ -1646,8 +1646,8 @@
   background: var(--color-neutral-100);
   padding: 0 0.2rem;
   color: var(--color-text-muted);
-  font-size: 0.62rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .filterTabs button.filterActive {
@@ -1698,8 +1698,8 @@
   background: var(--badge-bg, #eff3f5);
   padding: 0.16rem 0.5rem;
   color: var(--badge-color, #4c5f6b);
-  font-size: 0.64rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
@@ -1760,12 +1760,12 @@
 
 .testimonialCard > footer strong {
   color: var(--color-text);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .testimonialCard > footer small {
   color: var(--color-text-subtle);
-  font-size: 0.64rem;
+  font-size: var(--font-size-xs);
 }
 
 .testimonialAvatar {
@@ -1777,8 +1777,8 @@
   border-radius: 50%;
   background: #dcf3f3;
   color: #0f766e;
-  font-size: 0.72rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .cardActions {
@@ -1798,8 +1798,8 @@
   color: #b3261e;
   cursor: pointer;
   font: inherit;
-  font-size: 0.68rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
 }
 
 .dangerLink:hover {
@@ -1835,16 +1835,16 @@
 
 .queryStat strong {
   color: var(--color-text);
-  font-size: 1.05rem;
-  font-weight: 800;
-  line-height: 1.1;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-extrabold);
+  line-height: var(--line-height-tight);
 }
 
 .queryStat small {
   grid-column: 2;
   color: var(--color-text-muted);
-  font-size: 0.66rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .queryStatActive {
@@ -1899,7 +1899,7 @@
   margin: 0.15rem 0 0;
   color: var(--color-text);
   font-size: var(--font-size-card-title);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .queryCard header a {
@@ -1923,7 +1923,7 @@
 .queryCard time {
   flex: none;
   color: var(--color-text-subtle);
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
   white-space: nowrap;
 }
 
@@ -1941,15 +1941,15 @@
   align-items: center;
   gap: 0.3rem;
   color: #17455a;
-  font-size: 0.68rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
 }
 
 .queryReply p {
   margin: 0;
   color: #4c6978;
-  font-size: 0.7rem;
-  line-height: 1.5;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
   white-space: pre-line;
 }
 
@@ -1964,8 +1964,8 @@
 
 .queryMessage strong {
   color: var(--color-text-muted);
-  font-size: 0.66rem;
-  font-weight: 800;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
@@ -2073,13 +2073,13 @@
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-section-title);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .drawer header p {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   line-height: 1.45;
 }
 
@@ -2107,7 +2107,7 @@
   max-width: 18rem;
   margin: 0;
   font-size: var(--font-size-meta);
-  line-height: 1.5;
+  line-height: var(--line-height-normal);
 }
 
 .versionList {
@@ -2134,13 +2134,13 @@
 .versionCard strong {
   color: var(--color-text);
   font-size: var(--font-size-label);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .versionCard time {
   grid-column: 1 / -1;
   color: var(--color-text-subtle);
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
 }
 
 .versionActive {
@@ -2153,9 +2153,9 @@
   background: #d7f0e1;
   padding: 0.1rem 0.4rem;
   color: #176b49;
-  font-size: 0.58rem;
-  font-weight: 800;
-  letter-spacing: 0.05em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
@@ -2211,13 +2211,13 @@
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-section-title);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .modal header p {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   line-height: 1.45;
 }
 
@@ -2259,7 +2259,7 @@
 .previewQuote > p {
   margin: 0;
   color: #3c5666;
-  font-size: 0.9rem;
+  font-size: var(--font-size-sm);
   line-height: 1.68;
 }
 
@@ -2276,12 +2276,12 @@
 
 .previewQuote footer strong {
   color: #17384b;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
 }
 
 .previewQuote footer small {
   color: #758b98;
-  font-size: 0.66rem;
+  font-size: var(--font-size-xs);
 }
 
 /* Rich text editor */
@@ -2326,7 +2326,7 @@
   padding: 0.9rem;
   color: var(--color-text);
   font-size: var(--font-size-body);
-  line-height: 1.65;
+  line-height: var(--line-height-relaxed);
 }
 
 .richEditor:focus {
@@ -2386,13 +2386,13 @@
   margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-card-title);
-  font-weight: 800;
+  font-weight: var(--font-weight-extrabold);
 }
 
 .previewToolbar p {
   margin: 0;
   color: var(--color-text-muted);
-  font-size: 0.68rem;
+  font-size: var(--font-size-xs);
 }
 
 .previewActions {

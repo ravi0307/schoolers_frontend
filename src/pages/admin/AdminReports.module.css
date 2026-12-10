@@ -31,7 +31,7 @@
   font-size: var(--font-size-2xl);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
-  letter-spacing: -0.02em;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .pageSubtitle {
@@ -143,7 +143,7 @@
   color: var(--color-text);
   font-size: var(--font-size-card-title);
   font-weight: var(--font-weight-bold);
-  letter-spacing: -0.01em;
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .tabs {
@@ -358,9 +358,9 @@
   border-bottom: 1px solid var(--reports-card-border);
   background: var(--color-neutral-50);
   color: var(--color-text-subtle);
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
-  letter-spacing: 0.05em;
+  letter-spacing: var(--letter-spacing-wide);
   text-align: left;
   text-transform: uppercase;
   white-space: nowrap;
@@ -465,7 +465,7 @@
 }
 
 .sortIcon {
-  font-size: 0.5625rem;
+  font-size: var(--font-size-3xs);
   color: var(--reports-accent);
 }
 

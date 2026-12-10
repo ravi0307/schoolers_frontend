@@ -36,8 +36,6 @@ export function Avatar({ name, size = 40, className, src }) {
         height: size,
         background: `hsl(${hue}, 60%, 45%)`,
         color: "white",
-        fontSize: size * 0.35,
-        fontWeight: 600,
       }}
       aria-hidden="true"
     >

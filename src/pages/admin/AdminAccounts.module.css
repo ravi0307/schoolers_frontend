@@ -12,7 +12,7 @@
 .pageHeader :global(.scr-title) {
   font-size: var(--font-size-page-title);
   font-weight: var(--font-weight-bold);
-  letter-spacing: normal;
+  letter-spacing: var(--letter-spacing-normal);
   margin: 0;
   white-space: nowrap;
 }
@@ -46,7 +46,7 @@
   color: var(--color-text-muted-on-dark);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
-  line-height: 1.2;
+  line-height: var(--line-height-tight);
   white-space: nowrap;
 }
 

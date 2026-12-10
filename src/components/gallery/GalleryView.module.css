@@ -98,10 +98,10 @@
 
 .controlLabel {
   color: var(--color-text-muted);
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   letter-spacing: var(--letter-spacing-label);
-  line-height: 1;
+  line-height: var(--line-height-tight);
   text-transform: uppercase;
 }
 
@@ -204,11 +204,11 @@
   border-radius: var(--radius-full);
   color: var(--color-neutral-0);
   display: inline-flex;
-  font-size: 0.6875rem;
+  font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-semibold);
   gap: 0.3rem;
   left: 0.65rem;
-  line-height: 1;
+  line-height: var(--line-height-tight);
   padding: 0.35rem 0.55rem;
   position: absolute;
   top: 0.65rem;
@@ -226,7 +226,7 @@
   bottom: 0.65rem;
   color: var(--color-neutral-0);
   display: inline-flex;
-  font-size: 0.75rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   gap: 0.3rem;
   padding: 0.3rem 0.55rem;
@@ -256,7 +256,7 @@
   border-radius: var(--radius-sm);
   bottom: 0.65rem;
   color: var(--color-neutral-0);
-  font-size: 0.7rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   padding: 0.2rem 0.4rem;
   position: absolute;
@@ -278,17 +278,17 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  font-size: 0.9rem;
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
-  line-height: 1.3;
+  line-height: var(--line-height-compact);
   overflow-wrap: anywhere;
 }
 
 .description {
   color: var(--color-text-muted);
   display: block;
-  font-size: 0.78rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
   margin: 0.25rem 0 0.4rem;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -301,7 +301,7 @@
   color: var(--color-text-muted);
   display: flex;
   flex-wrap: wrap;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   gap: 0.55rem 0.9rem;
   justify-content: space-between;
 }
@@ -398,7 +398,7 @@
   background: var(--color-accent);
   bottom: 0;
   color: var(--color-background);
-  font-size: 0.65rem;
+  font-size: var(--font-size-xs);
   font-weight: var(--font-weight-bold);
   left: 0;
   padding: 0.15rem 0.35rem;

@@ -406,9 +406,9 @@ export default function TeacherMarks() {
           <table className="data-table">
             <thead>
               <tr>
-                <th style={{ textAlign: "left", padding: 8, fontSize: 11 }}>Student</th>
+                <th style={{ textAlign: "left", padding: 8 }}>Student</th>
                 {subjectsForSelectedClass.map((subId) => (
-                  <th key={subId} style={{ padding: 8, fontSize: 11 }}>
+                  <th key={subId} style={{ padding: 8 }}>
                     {subjectName[subId] || `Subj #${subId}`}
                   </th>
                 ))}
@@ -418,7 +418,7 @@ export default function TeacherMarks() {
               {students && students.length ? (
                 pager.pageItems.map((s) => (
                   <tr key={s.student_id}>
-                    <td style={{ padding: 8, fontSize: 12.5, fontWeight: 600 }}>{s.name}</td>
+                    <td className="table-cell-text" style={{ padding: 8 }}>{s.name}</td>
                     {subjectsForSelectedClass.map((subId) => {
                       const key = `${s.student_id}:${subId}`;
                       const isEditing = editing?.studentId === s.student_id && editing?.subjectId === subId;
@@ -440,7 +440,8 @@ export default function TeacherMarks() {
                             </div>
                           ) : (
                             <span
-                              style={{ cursor: "pointer", fontWeight: 700 }}
+                              className="button-text"
+                              style={{ cursor: "pointer" }}
                               onClick={() => {
                                 setEditing({ studentId: s.student_id, subjectId: subId });
                                 setScoreInput(current != null ? String(current) : "");

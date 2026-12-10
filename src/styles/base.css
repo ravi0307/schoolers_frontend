@@ -30,6 +30,104 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+/* Semantic typography roles. Components should consume these classes or,
+   where CSS Modules own composition, the equivalent global tokens. */
+.page-title,
+.section-title,
+.card-title,
+.subheading,
+.body-text,
+.secondary-text,
+.label-text,
+.form-label,
+.input-text,
+.button-text,
+.nav-item-text,
+.table-header,
+.table-cell-text,
+.helper-text,
+.badge-text,
+.caption-text,
+.breadcrumb-text {
+  font-family: var(--font-family-primary);
+}
+
+.page-title {
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+}
+.section-title {
+  font-size: var(--font-size-section-title);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-normal);
+  line-height: var(--line-height-tight);
+}
+.card-title,
+.subheading {
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-tight);
+}
+.body-text {
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-normal);
+}
+.secondary-text,
+.table-cell-text {
+  font-size: var(--font-size-table);
+  font-weight: var(--font-weight-regular);
+  line-height: var(--line-height-normal);
+}
+.label-text,
+.form-label,
+.input-text,
+.button-text {
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-control);
+}
+.label-text,
+.form-label {
+  font-weight: var(--font-weight-semibold);
+}
+.input-text { font-weight: var(--font-weight-regular); }
+.button-text { font-weight: var(--font-weight-semibold); }
+.nav-item-text {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  line-height: var(--line-height-control);
+}
+.table-header {
+  font-size: var(--font-size-meta);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
+  line-height: var(--line-height-tight);
+  text-transform: uppercase;
+}
+.helper-text,
+.caption-text,
+.badge-text,
+.breadcrumb-text {
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+.helper-text { color: var(--color-text-muted); font-weight: var(--font-weight-regular); }
+.badge-text {
+  font-weight: var(--font-weight-medium);
+  letter-spacing: var(--letter-spacing-label);
+  text-transform: uppercase;
+}
+.breadcrumb-text { font-weight: var(--font-weight-medium); }
+
+.recharts-text {
+  fill: var(--color-text-muted);
+  font-family: var(--font-family-primary);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-tight);
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-neutral-500) transparent;

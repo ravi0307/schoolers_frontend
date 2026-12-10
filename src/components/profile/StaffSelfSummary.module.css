@@ -35,8 +35,8 @@
   background: #087f8c;
   color: #fff;
   font: inherit;
-  font-size: 0.84rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
   box-shadow: 0 10px 20px -14px rgb(8 127 140 / 85%);
   transition: background 0.15s ease, transform 0.15s ease;
@@ -82,9 +82,9 @@
 
 .filterField label {
   color: var(--color-text-muted-on-dark);
-  font-size: 0.72rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -109,8 +109,8 @@
   background: transparent;
   color: #cfe2ea;
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
@@ -133,8 +133,8 @@
 .scopeHint {
   margin-left: auto;
   color: var(--color-text-muted-on-dark);
-  font-size: 0.78rem;
-  font-weight: 500;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
   white-space: nowrap;
 }
 
@@ -149,8 +149,8 @@
   background: rgb(255 255 255 / 8%);
   color: #e8f4f8;
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -212,23 +212,23 @@
 .cardTitle {
   margin: 0;
   color: #10263d;
-  font-size: 1rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .cardHint {
   margin: 0.2rem 0 0;
   color: #607789;
-  font-size: 0.76rem;
-  font-weight: 500;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
 }
 
 .note {
   margin: 0.65rem 0 0;
   color: #607789;
-  font-size: 0.75rem;
-  line-height: 1.5;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
 }
 
 /* Attendance ---------------------------------------------------------------- */
@@ -257,17 +257,17 @@
 
 .metricValue {
   color: #15803d;
-  font-size: 2rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.05;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-none);
 }
 
 .metricLabel {
   color: #166534;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
@@ -292,18 +292,18 @@
 
 .statValue {
   color: #10263d;
-  font-size: 1.12rem;
-  font-weight: 700;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
-  line-height: 1.15;
+  line-height: var(--line-height-tight);
 }
 
 .statLabel {
   overflow: hidden;
   color: #607789;
-  font-size: 0.66rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-label);
   text-overflow: ellipsis;
   text-transform: uppercase;
   white-space: nowrap;
@@ -323,18 +323,18 @@
 .salaryAmount {
   display: block;
   color: #10263d;
-  font-size: 1.85rem;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
 }
 
 .salaryPeriod {
   display: block;
   margin-top: 0.15rem;
   color: #607789;
-  font-size: 0.76rem;
-  font-weight: 500;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
 }
 
 .pill {
@@ -344,9 +344,9 @@
   padding: 0 0.55rem;
   border: 1px solid transparent;
   border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   white-space: nowrap;
 }
 
@@ -409,9 +409,9 @@
 
 .detailGrid dt {
   color: #607789;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -419,9 +419,9 @@
   margin: 0.15rem 0 0;
   overflow-wrap: anywhere;
   color: #142c3b;
-  font-size: 0.83rem;
-  font-weight: 600;
-  line-height: 1.4;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-control);
 }
 
 .detailWide {
@@ -439,9 +439,9 @@
 .emptyTitle {
   margin: 0;
   color: #243b4a;
-  font-size: 0.84rem;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -520,9 +520,9 @@
 .weekdays span {
   padding: 0.2rem 0;
   color: #607789;
-  font-size: 0.65rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-align: center;
   text-transform: uppercase;
 }
@@ -552,8 +552,8 @@
   background: #f4f8fa;
   color: #243b4a;
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: transform 0.12s ease, box-shadow 0.12s ease, outline-color 0.12s ease;
 }
@@ -569,7 +569,7 @@
 }
 
 .dayNumber {
-  line-height: 1;
+  line-height: var(--line-height-tight);
   font-variant-numeric: tabular-nums;
 }
 
@@ -658,17 +658,17 @@
 .dayDetailDate {
   display: block;
   color: #10263d;
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .dayDetailWeekday {
   display: block;
   margin-top: 0.1rem;
   color: #607789;
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -687,8 +687,8 @@
   border-radius: 50%;
   background: #fff;
   color: #607789;
-  font-size: 1rem;
-  line-height: 1;
+  font-size: var(--font-size-md);
+  line-height: var(--line-height-tight);
   cursor: pointer;
 }
 
@@ -709,8 +709,8 @@
   border-radius: 0.45rem;
   background: #eef7fa;
   color: #334155;
-  font-size: 0.76rem;
-  line-height: 1.5;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
 }
 
 .leaveBox {
@@ -720,8 +720,8 @@
   border-radius: 0.6rem;
   background: #eff6ff;
   color: #1e3a8a;
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 .leaveDates {
@@ -749,8 +749,8 @@
 .legendTitle {
   margin: 0;
   color: #10263d;
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
 }
 
 .legendList {
@@ -768,7 +768,7 @@
   gap: 0.5rem;
   padding: 0.4rem 0;
   border-bottom: 1px solid #eef4f7;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .legendItem:last-child {
@@ -795,13 +795,13 @@
   min-width: 0;
   flex: 1 1 auto;
   color: #334155;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .legendCount {
   color: #10263d;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
 }
 
@@ -819,9 +819,9 @@
   flex-direction: column;
   gap: 0.3rem;
   color: #607789;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.03em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
@@ -833,8 +833,8 @@
   background: #fff;
   color: #142c3b;
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 500;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
   text-transform: none;
 }
 
@@ -857,7 +857,7 @@
   min-width: 56rem;
   border-collapse: collapse;
   color: #243b4a;
-  font-size: 0.8rem;
+  font-size: var(--font-size-sm);
 }
 
 .table th,
@@ -872,15 +872,15 @@
 .table thead th {
   background: #f1f8fc;
   color: #607789;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-label);
   text-transform: uppercase;
 }
 
 .table tbody th {
   color: #10263d;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .table tbody tr:last-child th,
@@ -919,8 +919,8 @@
   background: #f1fafb;
   color: #0a6c77;
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
 }
 
@@ -940,8 +940,8 @@
   gap: 0.4rem;
   margin: 0;
   color: var(--color-text-muted-on-dark);
-  font-size: 0.72rem;
-  line-height: 1.5;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-normal);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -1009,11 +1009,11 @@
   }
 
   .day {
-    font-size: 0.72rem;
+    font-size: var(--font-size-xs);
   }
 
   .weekdays span {
-    font-size: 0.58rem;
+    font-size: var(--font-size-xs);
   }
 
   .historyHead {

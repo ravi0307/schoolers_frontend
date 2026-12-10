@@ -109,7 +109,7 @@
 .title {
   font-size: var(--font-size-lg);
   font-weight: var(--font-weight-bold);
-  letter-spacing: normal;
+  letter-spacing: var(--letter-spacing-normal);
   margin: 0;
 }
 
@@ -139,7 +139,7 @@
   font-size: var(--font-size-xl);
   height: 2.25rem;
   justify-content: center;
-  line-height: 1;
+  line-height: var(--line-height-tight);
   width: 2.25rem;
 }
 

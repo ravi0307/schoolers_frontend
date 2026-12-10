@@ -43,16 +43,16 @@
 .cardTitle {
   margin: 0;
   color: #142c3b;
-  font-size: 1.02rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .cardHint {
   margin: 0.25rem 0 0;
   color: #687e8a;
-  font-size: 0.76rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -83,19 +83,19 @@
   align-items: center;
   gap: 0.3rem;
   color: #243b4a;
-  font-size: 0.8rem;
-  font-weight: 600;
-  line-height: 1.3;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-compact);
 }
 
 .required {
   color: #cf3f3f;
-  font-weight: 700;
+  font-weight: var(--font-weight-bold);
 }
 
 .optional {
   color: #8a9ba6;
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
 }
 
 .input,
@@ -107,8 +107,8 @@
   background-color: #fff;
   color: #142c3b;
   font: inherit;
-  font-size: 0.85rem;
-  line-height: 1.45;
+  font-size: var(--font-size-sm);
+  line-height: var(--line-height-snug);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
@@ -119,7 +119,7 @@
 }
 
 .select {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   cursor: pointer;
 }
 
@@ -155,13 +155,13 @@
 
 .counter {
   color: #687e8a;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .counterFull {
   color: #b23a30;
-  font-weight: 600;
+  font-weight: var(--font-weight-semibold);
 }
 
 /* Computed days ------------------------------------------------- */
@@ -181,13 +181,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
 }
 
 .daysChipValue {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -211,8 +211,8 @@
   background: #f8fafc;
   color: #243b4a;
   font: inherit;
-  font-size: 0.78rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
@@ -242,7 +242,7 @@
   border-radius: 0.5rem;
   background: #eef4f7;
   color: #243b4a;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
 }
 
 .attachName {
@@ -290,8 +290,8 @@
   padding: 0 1.05rem;
   border-radius: 0.55rem;
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -359,8 +359,8 @@
   background-color: #fff;
   color: #243b4a;
   font: inherit;
-  font-size: 0.76rem;
-  font-weight: 600;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
   cursor: pointer;
 }
 
@@ -428,9 +428,9 @@
 .historyRange {
   overflow: hidden;
   color: #142c3b;
-  font-size: 0.82rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -438,8 +438,8 @@
 .historyMeta {
   overflow: hidden;
   color: #687e8a;
-  font-size: 0.74rem;
-  line-height: 1.35;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-control);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -449,8 +449,8 @@
   align-items: center;
   padding: 0.22rem 0.55rem;
   border-radius: var(--radius-full);
-  font-size: 0.7rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   white-space: nowrap;
 }
 
@@ -488,7 +488,7 @@
 
 .state p {
   margin: 0;
-  font-size: 0.82rem;
+  font-size: var(--font-size-label);
 }
 
 /* -------------------------------------------------------------------------- */
@@ -531,9 +531,9 @@
 .drawerTitle {
   margin: 0;
   color: #142c3b;
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
 }
 
 .drawerClose {
@@ -617,14 +617,14 @@
 
 .identityRange {
   color: #142c3b;
-  font-size: 0.95rem;
-  font-weight: 700;
-  line-height: 1.3;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-compact);
 }
 
 .identityMeta {
   color: #687e8a;
-  font-size: 0.76rem;
+  font-size: var(--font-size-xs);
 }
 
 .section {
@@ -639,9 +639,9 @@
 .sectionLabel {
   margin: 0 0 0.7rem;
   color: #687e8a;
-  font-size: 0.68rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-wide);
   text-transform: uppercase;
 }
 
@@ -665,21 +665,21 @@
 
 .infoLabel {
   color: #687e8a;
-  font-size: 0.72rem;
-  font-weight: 500;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
 }
 
 .infoValue {
   margin: 0;
   color: #142c3b;
-  font-size: 0.84rem;
-  font-weight: 600;
-  line-height: 1.45;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--line-height-snug);
   overflow-wrap: anywhere;
 }
 
 .reasonValue {
-  font-weight: 500;
+  font-weight: var(--font-weight-medium);
   white-space: pre-line;
 }
 
@@ -692,8 +692,8 @@
   border-radius: 0.55rem;
   background: #fff8e8;
   color: #805100;
-  font-size: 0.78rem;
-  line-height: 1.45;
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-snug);
 }
 
 .attachmentBox {
@@ -728,15 +728,15 @@
 .attachmentText b {
   overflow: hidden;
   color: #142c3b;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .attachmentText span {
   color: #687e8a;
-  font-size: 0.72rem;
+  font-size: var(--font-size-xs);
 }
 
 .downloadLink {
@@ -744,8 +744,8 @@
   align-items: center;
   gap: 0.3rem;
   color: #0e7490;
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
   text-decoration: none;
   white-space: nowrap;
 }
