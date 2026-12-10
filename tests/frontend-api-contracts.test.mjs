@@ -1478,7 +1478,7 @@ test("the header is pinned so it survives a long nav", () => {
   assert.match(head[1], /flex:\s*none/, "the school header must not scroll with the nav");
   // The header is transparent over the sidebar's own navy surface, which is
   // what keeps branding and nav visually continuous.
-  assert.match(css, /\.sidebar\s*\{[\s\S]*?background:\s*var\(--color-primary\)/);
+  assert.match(css, /\.sidebar\s*\{[\s\S]*?background:\s*var\(--sidebar-bg\)/);
   // The nav owns the scroll container, so long menus cannot push the branding
   // or the footer off-screen, and the page itself never scrolls sideways.
   const nav = /\.navScroll\s*\{([^}]*)\}/.exec(css);

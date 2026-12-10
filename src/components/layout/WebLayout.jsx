@@ -78,7 +78,9 @@ export default function WebLayout({
   navItems,
   portalLabel,
   children,
-  collapsible = false,
+  // Every portal exposes the desktop icon rail. A shell can opt out with an
+  // explicit `collapsible={false}` if a future layout needs the fixed width.
+  collapsible = true,
 }) {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
@@ -475,7 +477,8 @@ export default function WebLayout({
                   type="button"
                   className={styles.collapseButton}
                   aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  aria-pressed={collapsed}
+                  aria-expanded={!collapsed}
+                  aria-controls="portal-sidebar"
                   title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                   onClick={() => {
                     setCollapsed((value) => !value);

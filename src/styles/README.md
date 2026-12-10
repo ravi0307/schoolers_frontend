@@ -63,6 +63,33 @@ surfaces, where size is content- or theme-driven:
 - `src/utils/*Pdf.js` and `pages/teacher/reports/reportUtils.js` — jsPDF
   document configuration (`fontSize` is a PDF point size, not DOM text).
 
+## Portal sidebar
+
+Every portal renders the same `components/layout/WebLayout` sidebar. Shells only
+supply their role-specific `navItems` and `portalLabel`; they must not add their
+own sidebar markup or styling. The desktop icon rail is enabled by default, and
+a shell can opt out with `collapsible={false}`.
+
+Sidebar geometry and theme come from `tokens.css`:
+
+- Widths: `--sidebar-width` (260px expanded), `--sidebar-collapsed-width`
+  (80px rail), `--sidebar-drawer-width` (mobile drawer, `min(296px, 88vw)`).
+- Surfaces and text: `--sidebar-bg`, `--sidebar-text`, `--sidebar-text-muted`,
+  `--sidebar-section-label`, `--sidebar-hover-bg`, `--sidebar-active-bg`,
+  `--sidebar-active-text`, `--sidebar-group-active-bg`, `--sidebar-divider`,
+  `--sidebar-tooltip-bg`.
+- Metrics: `--sidebar-item-height`, `--sidebar-item-height-mobile`,
+  `--sidebar-item-gap`, `--sidebar-item-padding-block`,
+  `--sidebar-item-padding-inline`, `--sidebar-item-radius`,
+  `--sidebar-icon-size`, `--sidebar-icon-size-collapsed`,
+  `--sidebar-transition`.
+
+The collapse preference persists in `localStorage` under
+`schoolers.sidebar.collapsed`. Collapsed rail items keep their labels through
+`aria-label` and a keyboard-focusable tooltip, and nested groups open as a
+fixed flyout. Below 1024px the same sidebar becomes a modal drawer with a
+backdrop and close control.
+
 ## Shared controls
 
 - `Button` supports `primary`, `secondary`, `tertiary`, `ghost`, and `danger`

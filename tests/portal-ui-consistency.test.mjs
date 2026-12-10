@@ -137,7 +137,7 @@ test("admin academics sidebar group is ordered, collapsible and opens for the ac
   for (const cls of ["navSection", "navSectionLabel", "navGroup", "navGroupToggle", "navGroupItems", "navChevron"]) {
     assert.ok(css.includes(`.${cls}`), `missing .${cls} style`);
   }
-  assert.match(css, /\.navLink\.navLinkActive\s*\{[\s\S]*?background:\s*var\(--color-accent\)/);
+  assert.match(css, /\.navLink\.navLinkActive\s*\{[\s\S]*?background:\s*var\(--sidebar-active-bg\)/);
 });
 
 test("the desktop sidebar collapses to an icon rail with tooltips and a flyout", () => {
