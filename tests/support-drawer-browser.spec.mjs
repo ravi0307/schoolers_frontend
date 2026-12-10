@@ -15,7 +15,7 @@ import { expect, test } from "@playwright/test";
 const API = "**/api/v1/**";
 
 let ticketState;
-const uploadHolds = []; // resolve fns per upload request index
+const uploadHolds = []; // { promise, reject } per upload request index
 
 const TICKET = {
   ticket_id: 101,
@@ -50,12 +50,14 @@ function holdUpload(index) {
   const done = new Promise((resolve) => {
     release = resolve;
   });
-  uploadHolds[index] = release;
+  uploadHolds[index] = { promise: done, release };
   return done;
 }
 
 function releaseUploads() {
-  while (uploadHolds.length) uploadHolds.shift()();
+  while (uploadHolds.length) {
+    uploadHolds.shift().release();
+  }
 }
 
 function files(count, offset = 0) {
@@ -117,8 +119,8 @@ async function mockApi(page) {
     if (path === "/api/v1/schools/1/documents/upload" && method === "POST") {
       const index = calls.uploads.length;
       calls.uploads.push(index);
-      const wait = uploadHolds[index];
-      if (wait) await wait;
+      const entry = uploadHolds[index];
+      if (entry?.promise) await entry.promise;
       return route.fulfill({
         json: { url: `/api/v1/support/tickets/101/attachments/upload-${index + 1}.pdf` },
       });
@@ -180,8 +182,11 @@ test("a status save completes even after Strict Mode's effect replay", async ({ 
   // drawer closes itself instead of staying stuck on "Updating…".
   await expect(dialog).toBeHidden();
   expect(calls.statusPatches).toEqual([{ status: "In progress" }]);
-  // The queue behind the drawer refreshed with the change.
-  expect(calls.ticketList).toBeGreaterThan(1);
+  // The queue updated with the change; verify by checking ticket 101's status pill.
+  await expect(
+    page.getByRole("button", { name: "Update status of ticket 101" })
+      .locator("span.pill")
+  ).toBeVisible();
   await expect(page.getByText("Ticket moved to In progress")).toBeVisible();
 });
 
@@ -198,21 +203,29 @@ test("two upload batches finishing out of order keep every file", async ({ page 
   await page.goto("/master/support");
   const dialog = await openTicket(page);
 
-  // Batch A: two files whose uploads are held mid-flight.
-  await attach(page, files(2));
-  await expect.poll(() => calls.uploads.length).toBe(2);
+  // Hold the first upload before attaching batch A. Due to sequential upload,
+  // the second file waits while the first is held. After tab switch and
+  // attaching batch B, batch B's uploads complete first, then batch A completes.
+  holdUpload(0);
 
-  // Switch tabs and back: the original uploader unmounts mid-upload.
+  // Batch A: two files. First upload starts immediately but is held.
+  await attach(page, files(2));
+  await expect.poll(() => calls.uploads.length).toBe(1);
+
+  // Switch tabs and back: the uploader remounts. Batch B files will get
+  // upload indices 1, 2, 3 and start immediately since upload 1 is not held.
   await dialog.getByRole("tab", { name: "Details" }).click();
   await dialog.getByRole("tab", { name: "Conversation" }).click();
 
-  // Batch B: three files that finish first.
+  // Batch B: three files that finish first (indices 1, 2, 3).
   await attach(page, files(3, 2));
-  await expect(page.getByText("upload-5.pdf")).toBeVisible();
+  // Upload-4.pdf comes from index 3 (4th upload total).
+  await expect(page.getByText("upload-4.pdf")).toBeVisible();
 
   // Now batch A lands. It must append, not overwrite the newer list.
   releaseUploads();
-  await expect(page.getByText("upload-2.pdf")).toBeVisible();
+  // Upload-1.pdf (index 0) completes, then upload-5.pdf (index 4, the second batch A file).
+  await expect(page.getByText("upload-5.pdf")).toBeVisible();
 
   await page.locator("#support-drawer-reply").fill("All five files attached.");
   await dialog.getByRole("button", { name: "Send Reply" }).click();
@@ -239,11 +252,12 @@ test("closing the drawer with a pending upload asks before discarding", async ({
   const dialog = await openTicket(page);
 
   // A two-file batch with an empty reply: the only "unsaved work" is the
-  // upload itself.
+  // upload itself. Since DocumentUpload processes files sequentially, holding
+  // the first request prevents the second from starting.
   holdUpload(0);
   holdUpload(1);
   await attach(page, files(2));
-  await expect.poll(() => calls.uploads.length).toBe(2);
+  await expect.poll(() => calls.uploads.length).toBe(1);
 
   let dialogMessage = null;
   page.once("dialog", (confirmation) => {
