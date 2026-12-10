@@ -6,7 +6,7 @@
    ========================================================================== */
 
 .page,
-.drawerOverlay {
+.drawerTheme {
   --mr-navy: #122f4b;
   --mr-ink: #1c3a52;
   --mr-muted: #6b8195;
@@ -986,104 +986,9 @@
 }
 
 /* ---- Detail drawer ------------------------------------------------------- */
-.drawerOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 900;
-  display: flex;
-  justify-content: flex-end;
-  background: rgb(9 26 40 / 55%);
-  backdrop-filter: blur(2px);
-  animation: mr-fade 0.16s ease;
-}
-
-.drawerPanel {
-  display: flex;
-  width: min(820px, 100vw);
-  height: 100%;
-  flex-direction: column;
-  background: #fff;
-  border-radius: 20px 0 0 20px;
-  box-shadow: -20px 0 60px rgb(7 20 32 / 32%);
-  animation: mr-slide-in 0.22s ease;
-}
-
-@keyframes mr-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes mr-slide-in {
-  from { transform: translateX(30px); opacity: 0.6; }
-  to { transform: translateX(0); opacity: 1; }
-}
-
-.drawerHead {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.7rem;
-  padding: 1.1rem 1.3rem 0.9rem;
-  border-bottom: 1px solid var(--mr-line);
-}
-
-.drawerHeadIcon {
-  display: grid;
-  width: 2.6rem;
-  height: 2.6rem;
-  flex: none;
-  place-items: center;
-  border-radius: 11px;
-  background: var(--mr-teal-soft);
-  color: var(--mr-teal);
-}
-
-.drawerTitleWrap {
-  min-width: 0;
-  flex: 1;
-}
-
-.drawerTitle {
-  margin: 0;
-  color: var(--mr-navy);
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-extrabold);
-  letter-spacing: var(--letter-spacing-tight);
-}
-
-.drawerSub {
-  margin: 0.15rem 0 0;
-  color: var(--mr-muted);
-  font-size: var(--font-size-xs);
-}
-
-.drawerClose {
-  display: grid;
-  width: 2rem;
-  height: 2rem;
-  flex: none;
-  place-items: center;
-  border: 0;
-  border-radius: 8px;
-  background: #eef4f8;
-  color: var(--mr-muted);
-  cursor: pointer;
-}
-
-.drawerClose:hover {
-  background: #e2ebf1;
-  color: var(--mr-ink);
-}
-
-.drawerBody {
-  min-width: 0;
-  flex: 1;
-  overflow-y: auto;
-  padding: 1rem 1.3rem 1.6rem;
-  display: flex;
-  flex-direction: column;
-  gap: 0.9rem;
-}
-
+/* The shell, backdrop and focus handling come from the shared SideDrawer.
+   `.drawerTheme` (above) carries this module's palette onto that panel; only
+   the content styles and the compact action row live here. */
 .drawerActions {
   display: flex;
   gap: 0.55rem;
@@ -1330,7 +1235,6 @@
   .panelGrid,
   .panelGridEven,
   .panelGridWide { grid-template-columns: minmax(0, 1fr); }
-  .drawerPanel { width: 100vw; border-radius: 0; }
   .drawerKpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .drawerMetaGrid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -1351,8 +1255,6 @@
   .searchInput { min-width: 0; width: 100%; }
   .tableHead { flex-direction: column; }
   .tableHead .searchBox { width: 100%; }
-  .drawerHead { padding: 0.9rem 1rem; }
-  .drawerBody { padding: 0.85rem 1rem 1.4rem; }
 }
 
 @media (max-width: 480px) {
@@ -1369,6 +1271,4 @@
   .btn,
   .downloadBar { transition: none; }
   .skeleton { animation: none; }
-  .drawerOverlay,
-  .drawerPanel { animation: none; }
 }

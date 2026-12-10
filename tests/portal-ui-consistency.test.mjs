@@ -261,3 +261,30 @@ test("Staff and Parent light-surface foreground tokens meet WCAG AA", () => {
     }
   }
 });
+
+test("right-side drawers share one shell instead of cloning backdrop and focus logic", () => {
+  // Every consumer that inlines a fixed backdrop + Escape handler is a bug:
+  // the shared SideDrawer owns the backdrop, focus trap and focus restoration.
+  const consumers = [
+    "src/components/admin/StudentAddDrawer.jsx",
+    "src/components/admin/StudentEditDrawer.jsx",
+    "src/components/admin/StudentViewDrawer.jsx",
+    "src/pages/teacher/reports/ReportDrawer.jsx",
+    "src/components/parent/ParentGalleryDrawers.jsx",
+    "src/components/parent/barter/BarterDrawers.jsx",
+    "src/components/support/SupportStatusDrawer.jsx",
+    "src/components/support/SupportTicketDrawer.jsx",
+    "src/pages/profile/cards/drawers/DrawerShell.jsx",
+  ];
+  for (const file of consumers) {
+    const source = read(file);
+    assert.match(source, /import SideDrawer from /, `${file} must use the shared SideDrawer`);
+    assert.ok(source.includes("<SideDrawer"), `${file} must render SideDrawer`);
+  }
+  // The portal-local clone is gone; new drawers must not resurrect it.
+  assert.ok(!fs.existsSync(path.resolve("src/components/parent/ParentDrawer.jsx")));
+  const shell = read("src/components/ui/SideDrawer.jsx");
+  for (const token of ['role="dialog"', 'aria-modal="true"', "styles.backdrop", "styles.footer"]) {
+    assert.ok(shell.includes(token), `SideDrawer is missing ${token}`);
+  }
+});

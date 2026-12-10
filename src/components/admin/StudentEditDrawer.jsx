@@ -7,6 +7,7 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentEditDrawer.module.css";
 
 export default function StudentEditDrawer({ student, onClose, onSaved, open = false }) {
@@ -185,41 +186,32 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
   if (!open || !student) return null;
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="edit-student-title">
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="edit-student-title" className={styles.drawerTitle}>Edit Student</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close edit drawer"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
+    <SideDrawer
+      title="Edit Student"
+      onClose={handleClose}
+      closeLabel="Close edit drawer"
+      size="wide"
+      bodyClassName={styles.drawerBody}
+      headerExtra={(
+        <div className={styles.studentMeta}>
+          <div className={styles.avatarStack}>
+            {student.photo_url ? (
+              <img src={resolveMediaUrl(student.photo_url)} alt={student.name} className={styles.avatarImg} />
+            ) : (
+              <div className={styles.avatarCircle}>{student.name ? student.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "?"}</div>
+            )}
           </div>
-          <div className={styles.studentMeta}>
-            <div className={styles.avatarStack}>
-              {student.photo_url ? (
-                <img src={resolveMediaUrl(student.photo_url)} alt={student.name} className={styles.avatarImg} />
-              ) : (
-                <div className={styles.avatarCircle}>{student.name ? student.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "?"}</div>
-              )}
-            </div>
-            <div className={styles.studentInfo}>
-              <h3 className={styles.studentName}>{student.name}</h3>
-              <div className={styles.studentSub}>
-                <span>Admission No: {formatLabel(student.admission_no)}</span>
-                <span>Roll No: {formatLabel(student.roll_number)}</span>
-                <span>Class: {formatLabel(student.class_name)}</span>
-              </div>
+          <div className={styles.studentInfo}>
+            <h3 className={styles.studentName}>{student.name}</h3>
+            <div className={styles.studentSub}>
+              <span>Admission No: {formatLabel(student.admission_no)}</span>
+              <span>Roll No: {formatLabel(student.roll_number)}</span>
+              <span>Class: {formatLabel(student.class_name)}</span>
             </div>
           </div>
         </div>
-
-        <div className={styles.drawerBody}>
+      )}
+    >
           <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} noValidate>
             <div className={styles.formGrid}>
               <div className={styles.field}>
@@ -366,7 +358,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
               </button>
             </div>
           </form>
-        </div>
 
         {confirmDiscard && (
           <div className={styles.confirmOverlay} role="alertdialog" aria-modal="true" aria-labelledby="discard-title">
@@ -388,7 +379,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
             </div>
           </div>
         )}
-      </div>
-    </>
+    </SideDrawer>
   );
 }

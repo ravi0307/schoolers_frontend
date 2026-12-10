@@ -1,71 +1,3 @@
-.backdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  z-index: var(--z-drawer-backdrop);
-}
-
-.drawer {
-  position: fixed;
-  right: 0;
-  top: 0;
-  bottom: 0;
-  width: min(40rem, 92vw);
-  max-width: 92vw;
-  background: var(--color-neutral-0);
-  z-index: var(--z-drawer);
-  display: flex;
-  flex-direction: column;
-  box-shadow: var(--shadow-lg);
-  animation: slideIn 220ms ease-out;
-}
-
-@keyframes slideIn {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-.drawerHeader {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
-.drawerHeadline {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.drawerTitle {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-}
-
-.closeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.2rem;
-  height: 2.2rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-50);
-  color: var(--color-text-muted);
-  cursor: pointer;
-  font-size: var(--font-size-lg);
-  line-height: var(--line-height-tight);
-}
-
-.closeButton:hover {
-  background: var(--color-neutral-100);
-  color: var(--color-primary);
-}
-
 .studentMeta {
   display: flex;
   align-items: flex-start;
@@ -166,12 +98,6 @@
   border-color: var(--color-primary);
   background: var(--color-primary);
   color: var(--color-neutral-0);
-}
-
-.drawerBody {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
 }
 
 .tabs {
@@ -395,11 +321,6 @@
 
 /* Responsive: full screen on mobile */
 @media (max-width: 48rem) {
-  .drawer {
-    width: 100vw;
-    max-width: 100vw;
-  }
-
   .tabButton {
     padding: var(--space-3) var(--space-2);
     font-size: var(--font-size-xs);

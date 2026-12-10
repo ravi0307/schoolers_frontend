@@ -4,23 +4,32 @@ import styles from "./SideDrawer.module.css";
 import getFocusableElements from "./focusableElements";
 
 /**
- * Right-side drawer shell shared by the Parent Portal.
+ * The single right-side drawer shell for the app.
  *
- * It reproduces the Leave Management drawer exactly: a dimmed backdrop, a fixed
- * right-hand panel with a scrollable body and a sticky footer, Escape to close,
- * a focus trap, and focus returned to the trigger on close. Keeping one shell
- * means Trip Details and Leave Management cannot drift apart visually.
+ * It owns the dimmed backdrop, the fixed right-hand panel with a scrollable
+ * body and an optional sticky footer, Escape to close, a focus trap, body
+ * scroll locking, and focus returned to the trigger on close. Callers only
+ * supply the heading, optional header extras, and the body/footer content, so
+ * every drawer in the app cannot drift apart visually or behaviourally.
+ *
+ * Sizes: "default" (workspace), "narrow" (task panel) and "wide" (long forms
+ * and reports).
  */
 export default function SideDrawer({
   title,
   subtitle,
+  eyebrow,
   icon,
   onClose,
   closeLabel = "Close drawer",
   closeDisabled = false,
   size = "default",
   panelClassName = "",
+  headerClassName = "",
+  bodyClassName = "",
   footer,
+  actions,
+  headerExtra,
   children,
 }) {
   const closeRef = useRef(null);
@@ -91,6 +100,10 @@ export default function SideDrawer({
     };
   }, []);
 
+  const panelClass = [styles.panel, styles[size], panelClassName]
+    .filter(Boolean)
+    .join(" ");
+
   return (
     <>
       <div
@@ -100,33 +113,40 @@ export default function SideDrawer({
       />
       <aside
         ref={panelRef}
-        className={`${styles.panel} ${styles[size] || ""} ${panelClassName}`.trim()}
+        className={panelClass}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={subtitle ? subtitleId : undefined}
         data-ui-surface="light"
       >
-        <header className={styles.top}>
-          <div className={styles.headingRow}>
-            {icon && <span className={styles.headingIcon} aria-hidden="true">{icon}</span>}
-            <div className={styles.heading}>
-              <h2 id={titleId} className={styles.title}>{title}</h2>
-              {subtitle && <p id={subtitleId} className={styles.subtitle}>{subtitle}</p>}
+        <header className={[styles.top, headerClassName].filter(Boolean).join(" ")}>
+          <div className={styles.topRow}>
+            <div className={styles.headingRow}>
+              {icon && <span className={styles.headingIcon} aria-hidden="true">{icon}</span>}
+              <div className={styles.heading}>
+                {eyebrow && <p className={styles.eyebrow}>{eyebrow}</p>}
+                <h2 id={titleId} className={styles.title}>{title}</h2>
+                {subtitle && <p id={subtitleId} className={styles.subtitle}>{subtitle}</p>}
+              </div>
             </div>
+            <button
+              type="button"
+              ref={closeRef}
+              className={styles.close}
+              onClick={onClose}
+              aria-label={closeLabel}
+              disabled={closeDisabled}
+            >
+              <X size={20} aria-hidden="true" />
+            </button>
           </div>
-          <button
-            type="button"
-            ref={closeRef}
-            className={styles.close}
-            onClick={onClose}
-            aria-label={closeLabel}
-            disabled={closeDisabled}
-          >
-            <X size={20} aria-hidden="true" />
-          </button>
+          {headerExtra && <div className={styles.headerExtra}>{headerExtra}</div>}
         </header>
-        <div className={styles.scroll} tabIndex={0}>{children}</div>
+        <div className={[styles.scroll, bodyClassName].filter(Boolean).join(" ")} tabIndex={0}>
+          {actions && <div className={styles.actions}>{actions}</div>}
+          {children}
+        </div>
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </aside>
     </>

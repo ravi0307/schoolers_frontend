@@ -6,6 +6,7 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentAddDrawer.module.css";
 
 export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
@@ -144,24 +145,13 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
   if (!open) return null;
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="add-student-title">
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="add-student-title" className={styles.drawerTitle}>Add Student</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close add drawer"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
-        <div className={styles.drawerBody}>
+    <SideDrawer
+      title="Add Student"
+      onClose={handleClose}
+      closeLabel="Close add drawer"
+      size="wide"
+      bodyClassName={styles.drawerBody}
+    >
           <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} noValidate>
             <div className={styles.formGrid}>
               <div className={styles.field}>
@@ -300,7 +290,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
               </button>
             </div>
           </form>
-        </div>
 
         {confirmDiscard && (
           <div className={styles.confirmOverlay} role="alertdialog" aria-modal="true" aria-labelledby="discard-add-title">
@@ -322,7 +311,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
             </div>
           </div>
         )}
-      </div>
-    </>
+    </SideDrawer>
   );
 }
