@@ -102,6 +102,10 @@ export default function WebLayout({
   const sidebarRef = useRef(null);
   const flyoutRef = useRef(null);
   const flyoutTriggerRef = useRef(null);
+  // Set when a link inside the desktop flyout is activated, so the route
+  // change can move focus into the destination page instead of leaving it on
+  // a node that is about to be unmounted with the flyout.
+  const flyoutNavigationRef = useRef(false);
   const navRef = useRef(navItems);
   navRef.current = navItems;
   const [schoolLogoFailed, setSchoolLogoFailed] = useState(false);
@@ -126,6 +130,13 @@ export default function WebLayout({
     setDrawerOpen(false);
     setFlyout(null);
     setTooltip(null);
+    if (!flyoutNavigationRef.current) return;
+    flyoutNavigationRef.current = false;
+    // The focused flyout link is unmounted by this effect, which would drop
+    // focus to the document. Continue keyboard navigation at the new page's
+    // main landmark instead. preventScroll keeps the route's own scroll
+    // restoration intact.
+    document.getElementById("main-content")?.focus({ preventScroll: true });
   }, [location.pathname]);
 
   useEffect(() => {
@@ -309,7 +320,7 @@ export default function WebLayout({
     return location.pathname === path && activeTab === new URLSearchParams(query).get("tab");
   }
 
-  function renderLink(item, { child = false } = {}) {
+  function renderLink(item, { child = false, fromFlyout = false } = {}) {
     const children = (
       <>
         <item.icon className={styles.navIcon} aria-hidden="true" />
@@ -317,9 +328,15 @@ export default function WebLayout({
         {renderBadge(item)}
       </>
     );
+    // Only set flyout navigation intent when this link will change the pathname,
+    // preventing stale state from affecting unrelated navigation after same-route clicks.
+    const willNavigateAway = location.pathname !== item.to.split("?")[0];
     const shared = {
       to: item.to,
-      onClick: closeDrawer,
+      onClick: () => {
+        if (fromFlyout && willNavigateAway) flyoutNavigationRef.current = true;
+        closeDrawer();
+      },
       "aria-label": navAriaLabel(item),
       onMouseEnter: (event) => showTooltip(event, item.label),
       onMouseLeave: hideTooltip,
@@ -571,7 +588,9 @@ export default function WebLayout({
             aria-label={flyout.label}
           >
             <p className={styles.flyoutTitle}>{flyout.label}</p>
-            {flyout.items.map((child) => renderLink(child, { child: true }))}
+            {flyout.items.map((child) =>
+              renderLink(child, { child: true, fromFlyout: true }),
+            )}
           </div>
         )}
         <main id="main-content" tabIndex={-1} className={`${styles.content} web-content`}>
