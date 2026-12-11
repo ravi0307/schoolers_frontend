@@ -60,38 +60,63 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     setConfirmDiscard(false);
   }, [open, student, populateFromStudent]);
 
-  const handleClose = useCallback(() => {
-    if (dirty) {
-      setConfirmDiscard(true);
-      return;
-    }
-    onClose();
-  }, [dirty, onClose]);
-
-  // The discard prompt is the active modal while it is open: it takes focus on
-  // entry, the shell's close control and backdrop are disabled so Escape and
-  // the backdrop cannot fight it, and the form is made inert so keyboard users
-  // cannot activate the obscured Save button. Choosing Keep editing restores
-  // focus to the control that opened the prompt.
+  // Capture the initiating control before opening the discard prompt.
+  // This is needed because the prompt's close button is disabled and the
+  // form is inert, so focus cannot be restored synchronously after
+  // setConfirmDiscard(false) - React processes state updates asynchronously.
   const keepEditingRef = useRef(null);
-  const discardReturnFocusRef = useRef(null);
+  const discardInitiateRef = useRef(null);
 
-  useEffect(() => {
-    if (!confirmDiscard) return undefined;
-    discardReturnFocusRef.current =
+  const handleOpenDiscard = useCallback(() => {
+    discardInitiateRef.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
+    setConfirmDiscard(true);
+  }, []);
+
+  const handleClose = useCallback(() => {
+    if (dirty) {
+      handleOpenDiscard();
+      return;
+    }
+    onClose();
+  }, [dirty, onClose, handleOpenDiscard]);
+
+  // Focus the Keep editing button when the discard prompt is shown.
+  useEffect(() => {
+    if (!confirmDiscard) return undefined;
     keepEditingRef.current?.focus();
     return undefined;
   }, [confirmDiscard]);
 
+  // Restore focus to initiating control after the confirm dialog is dismissed.
+  // The close button becomes disabled and the form is inert, so synchronous
+  // focus restoration would fail. Use setTimeout to ensure React has processed
+  // the state update that removes the inert/disabled attributes.
   const dismissDiscard = useCallback(() => {
     setConfirmDiscard(false);
-    const previous = discardReturnFocusRef.current;
-    discardReturnFocusRef.current = null;
-    previous?.focus();
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
   }, []);
+
+  const handleDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
+    discardChanges();
+    onClose();
+  }, [discardChanges, onClose]);
 
   const validate = useCallback(() => {
     const errors = {};
@@ -398,7 +423,7 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
                 <button
                   type="button"
                   className={styles.discardButton}
-                  onClick={() => { setConfirmDiscard(false); discardChanges(); onClose(); }}
+                  onClick={handleDiscard}
                 >
                   Discard changes
                 </button>

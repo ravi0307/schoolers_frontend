@@ -215,7 +215,7 @@ export default function AdminStudents() {
 
   const handleOpenAdd = useCallback(() => {
     setOpenAdd(true);
-  }, []);
+  }, [setOpenAdd]);
 
   const handleCloseAdd = useCallback(() => {
     setOpenAdd(false);
@@ -274,8 +274,7 @@ export default function AdminStudents() {
           <button
             className="btn gold"
             type="button"
-            ref={drawerReturnFocusRef}
-            onClick={handleOpenAdd}
+            onClick={(event) => { drawerReturnFocusRef.current = event.currentTarget; handleOpenAdd(); }}
           >
             + Add Student
           </button>
