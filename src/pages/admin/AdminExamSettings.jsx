@@ -26,6 +26,7 @@ import * as schoolsApi from "../../api/schools";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import Tabs from "../../components/ui/Tabs";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminExamSettings.module.css";
 
@@ -66,6 +67,11 @@ export default function AdminExamSettings() {
   const [confirmDelete, setConfirmDelete] = useState({ type: null, id: null, name: "" });
   const [openTypeMenu, setOpenTypeMenu] = useState(null);
   const [typeMenuAnchor, setTypeMenuAnchor] = useState(null); // DOM node of the trigger
+  // First-field targets so SideDrawer can capture the opener before focusing
+  // the form. Using refs instead of autoFocus keeps focus restoration correct.
+  const typeNameRef = useRef(null);
+  const scaleNameRef = useRef(null);
+  const levelLabelRef = useRef(null);
   const toast = useToast();
 
   // The row menu floats outside the table's clipping containers, so it is
@@ -697,15 +703,12 @@ export default function AdminExamSettings() {
 
                   {/* Create/Edit Type Drawer */}
                   {drawerType && (
-                    <div className={styles.drawerOverlay} onClick={closeTypeDrawer}>
-                      <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-                        <div className={styles.drawerHeader}>
-                          <h3>{drawerType === "create" ? "Add Examination Type" : "Edit Examination Type"}</h3>
-                          <button className={styles.drawerClose} onClick={closeTypeDrawer}>
-                            ✕
-                          </button>
-                        </div>
-                        <div className={styles.drawerContent}>
+                    <SideDrawer
+                      title={drawerType === "create" ? "Add Examination Type" : "Edit Examination Type"}
+                      onClose={closeTypeDrawer}
+                      closeLabel="Close examination type drawer"
+                      initialFocusRef={typeNameRef}
+                    >
                           <form
                             className={styles.drawerForm}
                             onSubmit={drawerType === "create" ? handleCreateType : handleUpdateType}
@@ -714,11 +717,11 @@ export default function AdminExamSettings() {
                               <label className={styles.fieldLabel}>Name</label>
                               <input
                                 className={styles.fieldInput}
+                                ref={typeNameRef}
                                 value={typeDraft.name}
                                 onChange={(e) => setTypeDraft({ ...typeDraft, name: e.target.value })}
                                 placeholder="e.g. Unit Test, Half-Yearly, Annual"
                                 required
-                                autoFocus
                               />
                             </div>
                             <div className={styles.field}>
@@ -750,9 +753,7 @@ export default function AdminExamSettings() {
                               </button>
                             </div>
                           </form>
-                        </div>
-                      </div>
-                    </div>
+                    </SideDrawer>
                   )}
                 </div>
               </section>
@@ -1000,25 +1001,22 @@ export default function AdminExamSettings() {
 
         {/* Create Scale Drawer */}
         {drawerScale && (
-          <div className={styles.drawerOverlay} onClick={closeScaleDrawer}>
-            <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-              <div className={styles.drawerHeader}>
-                <h3>Add Grade Scale</h3>
-                <button className={styles.drawerClose} onClick={closeScaleDrawer}>
-                  ✕
-                </button>
-              </div>
-              <div className={styles.drawerContent}>
+          <SideDrawer
+            title="Add Grade Scale"
+            onClose={closeScaleDrawer}
+            closeLabel="Close grade scale drawer"
+            initialFocusRef={scaleNameRef}
+          >
                 <form className={styles.drawerForm} onSubmit={handleCreateScale}>
                   <div className={styles.field}>
                     <label className={styles.fieldLabel}>Scale Name</label>
                     <input
                       className={styles.fieldInput}
+                      ref={scaleNameRef}
                       value={scaleDraft.name}
                       onChange={(e) => setScaleDraft({ name: e.target.value })}
                       placeholder="e.g. CBSE 9-point, ICSE 7-point, Custom"
                       required
-                      autoFocus
                     />
                   </div>
                   <div className={styles.drawerActions}>
@@ -1030,22 +1028,17 @@ export default function AdminExamSettings() {
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>
-          </div>
+          </SideDrawer>
         )}
 
         {/* Create/Edit Level Drawer */}
         {drawerLevel.open && drawerLevel.scaleId && (
-          <div className={styles.drawerOverlay} onClick={closeLevelDrawer}>
-            <div className={styles.drawer} onClick={(e) => e.stopPropagation()}>
-              <div className={styles.drawerHeader}>
-                <h3>{editingLevel ? "Edit Grade Level" : "Add Grade Level"}</h3>
-                <button className={styles.drawerClose} onClick={closeLevelDrawer}>
-                  ✕
-                </button>
-              </div>
-              <div className={styles.drawerContent}>
+          <SideDrawer
+            title={editingLevel ? "Edit Grade Level" : "Add Grade Level"}
+            onClose={closeLevelDrawer}
+            closeLabel="Close grade level drawer"
+            initialFocusRef={levelLabelRef}
+          >
                 <form
                   className={styles.drawerForm}
                   onSubmit={editingLevel ? handleUpdateLevel : handleCreateLevel}
@@ -1054,6 +1047,7 @@ export default function AdminExamSettings() {
                     <label className={styles.fieldLabel}>Label (e.g. A+, A, B+)</label>
                     <input
                       className={styles.fieldInput}
+                      ref={levelLabelRef}
                       value={levelDraft[editingLevel ? editingLevel.level_id : drawerLevel.scaleId]?.label || ""}
                       onChange={(e) => setLevelDraft({
                         ...levelDraft,
@@ -1063,7 +1057,6 @@ export default function AdminExamSettings() {
                         },
                       })}
                       required
-                      autoFocus
                     />
                   </div>
                   <div className={styles.field}>
@@ -1168,9 +1161,7 @@ export default function AdminExamSettings() {
                     </button>
                   </div>
                 </form>
-              </div>
-            </div>
-          </div>
+          </SideDrawer>
         )}
 
         {/* Delete Confirmation Dialog */}

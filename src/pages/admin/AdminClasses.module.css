@@ -493,64 +493,7 @@
   background: var(--color-secondary);
 }
 
-/* ===== Drawer Backdrop ===== */
-.drawerBackdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay-soft);
-  z-index: var(--z-drawer);
-  backdrop-filter: blur(2px);
-}
-
-.drawerLoading {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay-soft);
-  z-index: calc(var(--z-drawer) + 5);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* ===== Drawer Panel ===== */
-.drawerPanel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: min(520px, 92vw);
-  max-width: 92vw;
-  background: var(--color-neutral-0);
-  border-left: 1px solid var(--color-border);
-  box-shadow: var(--shadow-lg);
-  z-index: calc(var(--z-drawer) + 10);
-  display: flex;
-  flex-direction: column;
-  animation: drawerSlideIn var(--transition-normal) ease-out;
-  overflow: hidden;
-}
-
-@keyframes drawerSlideIn {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.drawerHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-neutral-50);
-  flex-shrink: 0;
-}
-
+/* ===== Drawer contents (shell comes from the shared SideDrawer) ===== */
 .drawerHeaderContent {
   display: flex;
   align-items: center;
@@ -583,7 +526,7 @@
   display: flex;
   align-items: flex-start;
   gap: var(--space-4);
-  padding: var(--space-4);
+  padding: var(--space-4) var(--space-4) 0;
   flex-shrink: 0;
 }
 
@@ -683,9 +626,7 @@
 
 /* ===== Drawer Content ===== */
 .drawerContent {
-  flex: 1;
-  overflow-y: auto;
-  padding: var(--space-4);
+  min-width: 0;
   background: var(--color-neutral-0);
 }
 
@@ -1081,14 +1022,6 @@
     max-height: min(95dvh, 70rem);
   }
 
-  .drawerPanel {
-    width: min(420px, 95vw);
-  }
-
-  .drawerBody {
-    padding: var(--space-3);
-  }
-
   .drawerOverviewGrid {
     grid-template-columns: 1fr;
   }
@@ -1129,14 +1062,6 @@
 
   .classModal {
     max-width: min(95vw, 36rem);
-  }
-
-  .drawerPanel {
-    width: 100vw;
-  }
-
-  .drawerBody {
-    padding: var(--space-2);
   }
 
   .drawerOverviewGrid {

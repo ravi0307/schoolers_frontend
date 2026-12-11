@@ -127,7 +127,7 @@ test.describe("Class Management Browser Tests", () => {
         await viewBtn.click({ force: true });
 
         // Verify drawer opens
-        const drawer = page.locator("[class*='drawerPanel']");
+        const drawer = page.locator("[role='dialog']");
         await expect(drawer).toBeVisible({ timeout: 10000 });
         await expect(page.locator("[class*='drawerName']")).toBeVisible();
 
@@ -135,9 +135,18 @@ test.describe("Class Management Browser Tests", () => {
         await page.locator("[role='tab']").nth(1).click(); // Students tab
         await expect(page.locator("[class*='drawerSection']").filter({ hasText: "Students in" }).first()).toBeVisible({ timeout: 5000 });
 
-        // Close drawer by clicking backdrop
-        await page.locator("[class*='drawerBackdrop']").click();
-        await expect(page.locator("[class*='drawerPanel']")).not.toBeVisible({ timeout: 5000 });
+        // Close drawer with Escape
+        await page.keyboard.press("Escape");
+        await expect(page.locator("[role='dialog']")).not.toBeVisible({ timeout: 5000 });
+
+        // The drawer owns the body scroll lock. Closing it must release the
+        // lock so the page below is scrollable again (mobile regression).
+        const bodyOverflow = await page.evaluate(() => document.body.style.overflow);
+        assert.notEqual(
+          bodyOverflow,
+          "hidden",
+          `body scroll lock must be released after closing the class drawer (${vp.name})`,
+        );
 
         await page.screenshot({
           path: path.join(RESULTS_DIR, `classes-drawer-${vp.name}.png`),

@@ -5,31 +5,24 @@ import test from "node:test";
 
 const source = (file) => fs.readFileSync(path.resolve(file), "utf8");
 
-test("notification detail drawer matches the accounts drawer geometry", () => {
+test("notification detail drawer delegates to the shared SideDrawer shell", () => {
   const page = source("src/pages/admin/AdminNotifications.jsx");
   const styles = source("src/pages/admin/AdminNotifications.module.css");
 
-  // The drawer is a custom panel, not the shared centred Modal.
+  // The detail panel is the shared right drawer, not a local clone or the
+  // centred Modal.
+  assert.ok(page.includes('import SideDrawer from "../../components/ui/SideDrawer"'));
   assert.doesNotMatch(page, /import Modal from/);
-  assert.match(page, /<aside\s+className=\{styles\.drawer\}/s);
-  assert.match(page, /className=\{styles\.drawerBackdrop\}/);
-  assert.match(page, /className=\{styles\.drawerTop\}/);
-  assert.match(page, /className=\{styles\.drawerBody\}/);
-  assert.match(page, /className=\{styles\.drawerFooter\}/);
+  assert.match(page, /<SideDrawer[\s\S]*?title="Notification Details"/s);
+  assert.match(page, /size="compact"/);
+  assert.doesNotMatch(page, /styles\.drawerBackdrop/);
+  assert.doesNotMatch(page, /styles\.drawerFooter/);
 
-  assert.match(styles, /\.drawerBackdrop\s*\{[^}]*background:\s*var\(--color-overlay-soft\)/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*position:\s*fixed/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*top:\s*0/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*right:\s*0/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*height:\s*100dvh/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*max-height:\s*100dvh/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*width:\s*min\(26rem,\s*100vw\)/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*border-left:\s*var\(--border-width-thin\)/s);
-  assert.match(styles, /\.drawer\s*\{[^}]*border-radius:\s*0/s);
-  assert.match(styles, /\.drawerTop\s*\{[^}]*flex:\s*0 0 auto/s);
-  assert.match(styles, /\.drawerBody\s*\{[^}]*overflow-y:\s*auto/s);
-  assert.match(styles, /\.drawerFooter\s*\{[^}]*flex:\s*0 0 auto/s);
-  assert.match(styles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?\.drawer\s*\{\s*animation:\s*none/s);
+  // Page-local styles keep only the detail rows; the shell owns the backdrop,
+  // fixed positioning, sizing and animations.
+  assert.match(styles, /\.notifDetailBody\s*\{/);
+  assert.doesNotMatch(styles, /\.drawerBackdrop\s*\{/);
+  assert.doesNotMatch(styles, /^\.drawer\s*\{/m);
 });
 
 test("admin notifications stylesheet has balanced blocks", () => {

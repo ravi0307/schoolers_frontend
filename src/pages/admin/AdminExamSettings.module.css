@@ -1065,81 +1065,11 @@
 }
 
 /* ============================================================
-   Drawers
+   Drawers — the shell/backdrop come from the shared SideDrawer
    ============================================================ */
-.drawerOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: 40;
-  background: rgb(7 28 47 / 55%);
-  animation: fadeIn var(--transition-fast);
-}
-
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  width: 32rem;
-  max-width: 100vw;
-  height: 100vh;
-  background: var(--color-neutral-0);
-  border-left: var(--border-width-thin) solid var(--color-border);
-  animation: slideIn var(--transition-fast);
-  overflow: hidden;
-}
-
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-@keyframes slideIn {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-.drawerHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem;
-  border-bottom: var(--border-width-thin) solid var(--color-border);
-  flex-shrink: 0;
-}
-
-.drawerHeader h3 {
-  margin: 0;
-  font-size: var(--font-size-md);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-}
-
-.drawerClose {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  border: none;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.drawerClose:hover {
-  background: var(--color-neutral-100);
-  color: var(--color-text);
-}
-
-.drawerContent {
-  flex: 1;
-  overflow-y: auto;
-  padding: 1rem;
 }
 
 .drawerForm {

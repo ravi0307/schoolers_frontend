@@ -193,12 +193,9 @@
 
 /* Drawer ---------------------------------------------------------------- */
 .overlay { position: fixed; inset: 0; z-index: 1200; display: flex; justify-content: flex-end; background: #071c2f99; backdrop-filter: blur(1px); }
-.drawer { display: flex; width: min(620px, 96vw); height: 100%; flex-direction: column; border-radius: 18px 0 0 18px; background: #fff; box-shadow: -10px 0 35px #061a2b35; }
-.drawerHeader { display: flex; justify-content: space-between; align-items: center; padding: .95rem 1.15rem; border-bottom: 1px solid #e4edf4; }
-.drawerHeader h2 { margin: 0; font-size: var(--font-size-card-title); }
-.drawerHeader button, .modal header button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #d4e1e9; border-radius: 8px; background: #fff; color: #3c5c71; cursor: pointer; }
-.drawerHeader button svg, .modal header button svg { width: 17px; }
-.drawerContent { flex: 1; min-height: 0; overflow: auto; padding: 1rem 1.15rem; }
+.modal header button { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid #d4e1e9; border-radius: 8px; background: #fff; color: #3c5c71; cursor: pointer; }
+.modal header button svg { width: 17px; }
+.drawerContent { min-width: 0; }
 .drawerPreview { min-height: 300px; max-height: 48vh; display: grid; place-items: center; overflow: hidden; border: 1px solid #d6e2e9; border-radius: 10px; background: #e7f1f6; }
 .drawerImage { display: grid; place-items: center; transition: transform .15s ease; }
 .drawerPreview :global(img), .drawerPreview :global(video) { max-width: 100%; max-height: 46vh; object-fit: contain; }
@@ -214,8 +211,6 @@
 .drawerDetails dt { display: flex; align-items: center; gap: .4rem; color: #5d7184; }
 .drawerDetails dt svg { width: 15px; height: 15px; color: #6a8398; }
 .drawerDetails dd { margin: 0; color: #18304b; }
-.drawerActions { display: flex; gap: .5rem; flex-wrap: wrap; padding: .8rem 1rem; border-top: 1px solid #e4edf4; }
-.drawerActions .primaryButton, .drawerActions .secondaryButton, .drawerActions .dangerButton { flex: 1 1 auto; }
 .editForm { display: grid; gap: .65rem; margin-top: .8rem; }
 .editForm label { display: grid; gap: .3rem; color: #173750; font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); }
 .editForm input, .editForm textarea { width: 100%; border: 1px solid #c1d4e1; border-radius: 8px; padding: .6rem; color: #172f4d; background: #fff; font: inherit; font-weight: var(--font-weight-regular); }

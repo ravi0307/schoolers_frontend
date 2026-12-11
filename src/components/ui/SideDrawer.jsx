@@ -12,8 +12,8 @@ import getFocusableElements from "./focusableElements";
  * supply the heading, optional header extras, and the body/footer content, so
  * every drawer in the app cannot drift apart visually or behaviourally.
  *
- * Sizes: "default" (workspace), "narrow" (task panel) and "wide" (long forms
- * and reports).
+ * Sizes: "compact" (read-only details), "default" (workspace), "narrow"
+ * (task panel) and "wide" (long forms and reports).
  */
 export default function SideDrawer({
   title,
@@ -28,9 +28,11 @@ export default function SideDrawer({
   headerClassName = "",
   bodyClassName = "",
   returnFocusRef,
+  initialFocusRef,
   footer,
   actions,
   headerExtra,
+  bodyHeader,
   children,
 }) {
   const closeRef = useRef(null);
@@ -53,7 +55,12 @@ export default function SideDrawer({
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
+    // Capture the opener before focusing anything so dismissal returns focus to
+    // it. Callers may request a specific initial target (the first form field);
+    // everything else starts on Close so the shell has a predictable entry.
+    const initialTarget = initialFocusRef?.current;
+    if (initialTarget instanceof HTMLElement) initialTarget.focus();
+    else closeRef.current?.focus();
 
     const onKeyDown = (event) => {
       if (event.key === "Escape") {
@@ -178,6 +185,7 @@ export default function SideDrawer({
           </div>
           {headerExtra && <div className={styles.headerExtra}>{headerExtra}</div>}
         </header>
+        {bodyHeader && <div className={styles.bodyHeader}>{bodyHeader}</div>}
         <div className={[styles.scroll, bodyClassName].filter(Boolean).join(" ")} tabIndex={0}>
           {actions && <div className={styles.actions}>{actions}</div>}
           {children}
