@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Check, CloudUpload, RefreshCw, School } from "lucide-react";
+import { Check, CloudUpload, School } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
 import * as schoolsApi from "../../api/schools";
 import { uploadImage } from "../../api/uploads";
@@ -116,7 +116,7 @@ export default function MasterSchoolOnboard({
   const [step, setStep] = useState(0);
   const [furthestStep, setFurthestStep] = useState(0);
   const [form, setForm] = useState(INITIAL_FORM);
-  const [codeSeed, setCodeSeed] = useState(() => randomCodeSuffix());
+  const [codeSeed] = useState(() => randomCodeSuffix());
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -163,10 +163,6 @@ export default function MasterSchoolOnboard({
       setForm((current) => ({ ...current, city: value }));
     }
     setLocationError("");
-  }
-
-  function regenerateCode() {
-    setCodeSeed(randomCodeSuffix());
   }
 
   function validateStep(stepToValidate = step) {
@@ -401,29 +397,18 @@ export default function MasterSchoolOnboard({
                 </div>
                 <div className="field">
                   <label htmlFor="school-code">School Code</label>
-                  <div className={styles.codeControl}>
-                    <input
-                      id="school-code"
-                      value={generatedCode}
-                      readOnly
-                      className={styles.codeInput}
-                      autoComplete="off"
-                      aria-describedby="school-code-hint"
-                      placeholder="Generated from school name"
-                    />
-                    <button
-                      className="btn ghost sm"
-                      type="button"
-                      onClick={regenerateCode}
-                      disabled={submitting}
-                      aria-label="Regenerate school code"
-                    >
-                      <RefreshCw size={14} aria-hidden="true" />
-                      Regenerate
-                    </button>
-                  </div>
+                  <input
+                    id="school-code"
+                    value={generatedCode}
+                    readOnly
+                    aria-readonly="true"
+                    className={styles.codeInput}
+                    autoComplete="off"
+                    aria-describedby="school-code-hint"
+                    placeholder="Generated from school name"
+                  />
                   <p id="school-code-hint" className={styles.fieldHint}>
-                    Generated automatically from the school name.
+                    Generated automatically from the school name and cannot be edited.
                   </p>
                 </div>
                 <div className="field">
