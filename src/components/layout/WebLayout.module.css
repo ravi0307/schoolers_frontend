@@ -17,9 +17,9 @@
   flex-direction: column;
   overflow: hidden;
   padding: var(--space-4) var(--space-3) var(--space-3);
-  background: var(--color-primary);
-  color: var(--color-text-on-dark);
-  transition: width var(--transition-normal), flex-basis var(--transition-normal);
+  background: var(--sidebar-bg);
+  color: var(--sidebar-text);
+  transition: width var(--sidebar-transition), flex-basis var(--sidebar-transition);
 }
 
 .sidebarCollapsed {
@@ -41,7 +41,7 @@
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   padding: 0 var(--space-1) var(--space-3);
-  border-bottom: 1px solid rgb(255 255 255 / 10%);
+  border-bottom: 1px solid var(--sidebar-divider);
 }
 
 .brandRow {
@@ -57,7 +57,7 @@
   min-width: 0;
   align-items: center;
   gap: var(--space-2);
-  color: var(--color-text-on-dark);
+  color: var(--sidebar-text);
   font-size: var(--font-size-card-title);
   font-weight: var(--font-weight-extrabold);
   letter-spacing: var(--letter-spacing-tight);
@@ -84,16 +84,16 @@
   flex: none;
   place-items: center;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  border-radius: var(--sidebar-item-radius);
   background: transparent;
-  color: var(--color-text-muted-on-dark);
+  color: var(--sidebar-text-muted);
   cursor: pointer;
   transition: background-color var(--transition-fast), color var(--transition-fast);
 }
 
 .collapseButton:hover {
-  background: rgb(255 255 255 / 10%);
-  color: var(--color-text-on-dark);
+  background: var(--sidebar-hover-bg);
+  color: var(--sidebar-text);
 }
 
 .collapseButton:focus-visible {
@@ -198,12 +198,12 @@
   gap: 1px;
   margin-top: var(--space-3);
   padding-top: var(--space-3);
-  border-top: 1px solid rgb(255 255 255 / 12%);
+  border-top: 1px solid var(--sidebar-divider);
 }
 
 .navSectionLabel {
   margin: 0 0 var(--space-1) var(--space-2);
-  color: rgb(194 211 220 / 78%);
+  color: var(--sidebar-section-label);
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-wide);
@@ -214,14 +214,14 @@
 .navLink {
   display: flex;
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--sidebar-item-height);
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--sidebar-item-gap);
+  padding: var(--sidebar-item-padding-block) var(--sidebar-item-padding-inline);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--sidebar-item-radius);
   background: transparent;
-  color: var(--color-text-muted-on-dark);
+  color: var(--sidebar-text-muted);
   font-family: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -233,8 +233,8 @@
 }
 
 .navLink:hover {
-  background: rgb(255 255 255 / 8%);
-  color: var(--color-text-on-dark);
+  background: var(--sidebar-hover-bg);
+  color: var(--sidebar-text);
 }
 
 .navLink:focus-visible {
@@ -243,8 +243,8 @@
 }
 
 .navLink.navLinkActive {
-  background: var(--color-accent);
-  color: var(--color-background);
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-text);
   font-weight: var(--font-weight-bold);
 }
 
@@ -257,8 +257,8 @@
 }
 
 .navIcon {
-  width: 1.25rem;
-  height: 1.25rem;
+  width: var(--sidebar-icon-size);
+  height: var(--sidebar-icon-size);
   flex: none;
 }
 
@@ -271,16 +271,16 @@
   justify-content: center;
   padding: 0 var(--space-1);
   border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-background);
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-text);
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-bold);
   line-height: var(--line-height-tight);
 }
 
 .navLink.navLinkActive .navBadge {
-  background: var(--color-background);
-  color: var(--color-accent);
+  background: var(--sidebar-active-text);
+  color: var(--sidebar-active-bg);
 }
 
 .navGroup {
@@ -296,8 +296,8 @@
 
 .navGroupActive,
 .navGroupActive:hover {
-  background: rgb(139 224 233 / 14%);
-  color: var(--color-accent);
+  background: var(--sidebar-group-active-bg);
+  color: var(--sidebar-active-bg);
 }
 
 .navChevron {
@@ -334,7 +334,7 @@
   gap: var(--space-1);
   margin-top: var(--space-2);
   padding: var(--space-3) var(--space-1) 0;
-  border-top: 1px solid rgb(255 255 255 / 12%);
+  border-top: 1px solid var(--sidebar-divider);
 }
 
 .footer .profileLink {
@@ -344,14 +344,14 @@
 .signout {
   display: flex;
   width: 100%;
-  min-height: 2.5rem;
+  min-height: var(--sidebar-item-height);
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  gap: var(--sidebar-item-gap);
+  padding: var(--sidebar-item-padding-block) var(--sidebar-item-padding-inline);
   border: 1px solid rgb(255 255 255 / 20%);
-  border-radius: var(--radius-sm);
+  border-radius: var(--sidebar-item-radius);
   background: transparent;
-  color: var(--color-text-muted-on-dark);
+  color: var(--sidebar-text-muted);
   font-family: inherit;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
@@ -362,8 +362,8 @@
 }
 
 .signout:hover {
-  background: rgb(255 255 255 / 8%);
-  color: var(--color-text-on-dark);
+  background: var(--sidebar-hover-bg);
+  color: var(--sidebar-text);
 }
 
 .signout:focus-visible {
@@ -389,15 +389,15 @@
 }
 
 .sidebarCollapsed .collapseButton svg {
-  width: 1.875rem;
-  height: 1.875rem;
+  width: var(--sidebar-icon-size-collapsed);
+  height: var(--sidebar-icon-size-collapsed);
 }
 
 .sidebarCollapsed .navSectionLabel,
 .sidebarCollapsed .navLabel,
 .sidebarCollapsed .navChevron,
 .sidebarCollapsed .portalOnly,
-.sidebarCollapsed .product,
+.sidebarCollapsed .productName,
 .sidebarCollapsed .schoolMeta {
   display: none;
 }
@@ -409,16 +409,30 @@
 }
 
 .sidebarCollapsed .navLink {
+  position: relative;
   justify-content: center;
   gap: 0;
   padding-inline: 0;
 }
 
+/* The rail only has room for the icon, so the unread count becomes a small
+   corner chip instead of a second flex item that competes for the row. */
+.sidebarCollapsed .navBadge {
+  position: absolute;
+  top: 0.3rem;
+  left: calc(50% + 0.35rem);
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.2rem;
+  font-size: 0.625rem;
+  box-shadow: 0 0 0 2px var(--sidebar-bg);
+}
+
 /* The rail carries the icon alone, so it needs more visual weight than a
    labelled row to stay legible against the navy surface. */
 .sidebarCollapsed .navIcon {
-  width: 1.875rem;
-  height: 1.875rem;
+  width: var(--sidebar-icon-size-collapsed);
+  height: var(--sidebar-icon-size-collapsed);
 }
 
 .sidebarCollapsed .navGroupItems {
@@ -436,10 +450,10 @@
   left: calc(var(--sidebar-collapsed-width) + var(--space-2));
   z-index: var(--z-drawer);
   padding: 0.375rem 0.625rem;
-  border-radius: var(--radius-sm);
-  background: #0b2b3d;
+  border-radius: var(--sidebar-item-radius);
+  background: var(--sidebar-tooltip-bg);
   box-shadow: var(--shadow-md);
-  color: var(--color-text-on-dark);
+  color: var(--sidebar-text);
   font-size: var(--font-size-xs);
   font-weight: var(--font-weight-semibold);
   pointer-events: none;
@@ -454,17 +468,17 @@
   max-height: min(24rem, calc(100dvh - 1rem));
   overflow-y: auto;
   padding: var(--space-2);
-  border: 1px solid rgb(255 255 255 / 12%);
+  border: 1px solid var(--sidebar-divider);
   border-radius: var(--radius-md);
-  background: var(--color-primary);
+  background: var(--sidebar-bg);
   box-shadow: var(--shadow-lg);
-  color: var(--color-text-on-dark);
+  color: var(--sidebar-text);
 }
 
 .flyoutTitle {
   margin: 0;
   padding: 0.375rem var(--space-3) var(--space-2);
-  color: rgb(194 211 220 / 78%);
+  color: var(--sidebar-section-label);
   font-size: var(--font-size-2xs);
   font-weight: var(--font-weight-bold);
   letter-spacing: var(--letter-spacing-wide);
@@ -472,7 +486,7 @@
 }
 
 .flyout .navLink {
-  min-height: 2.5rem;
+  min-height: var(--sidebar-item-height);
 }
 
 /* ===== Mobile ===== */
@@ -494,7 +508,7 @@
   border: 1px solid rgb(255 255 255 / 28%);
   border-radius: var(--radius-md);
   background: transparent;
-  color: var(--color-text-on-dark);
+  color: var(--sidebar-text);
   cursor: pointer;
 }
 
@@ -518,8 +532,8 @@
     align-items: center;
     gap: var(--space-3);
     padding: calc(var(--space-2) + env(safe-area-inset-top)) var(--space-4) var(--space-2);
-    background: var(--color-primary);
-    color: var(--color-text-on-dark);
+    background: var(--sidebar-bg);
+    color: var(--sidebar-text);
   }
 
   .mobileBrand {
@@ -533,7 +547,7 @@
   }
 
   .mobilePortal {
-    color: var(--color-text-muted-on-dark);
+    color: var(--sidebar-text-muted);
     font-size: var(--font-size-xs);
   }
 
@@ -590,7 +604,7 @@
   }
 
   .navLink {
-    min-height: 2.75rem;
+    min-height: var(--sidebar-item-height-mobile);
   }
 
   .navChildLink {
@@ -599,7 +613,7 @@
   }
 
   .signout {
-    min-height: 2.75rem;
+    min-height: var(--sidebar-item-height-mobile);
     margin-bottom: env(safe-area-inset-bottom);
   }
 

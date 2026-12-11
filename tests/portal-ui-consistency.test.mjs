@@ -129,15 +129,17 @@ test("admin academics sidebar group is ordered, collapsible and opens for the ac
   assert.match(layout, /useState\(\(\) =>\s*openGroupsFor\(navItems, location\.pathname\),?\s*\)/);
   assert.match(layout, /const expanded = !!openGroups\[item\.label\]/);
   assert.match(layout, /\{!compact && expanded && \(/);
-  assert.match(layout, /aria-expanded=\{compact \? flyout\?\.label === item\.label : expanded\}/);
-  assert.match(layout, /aria-controls=\{compact \? undefined : groupId\}/);
+  // Group open state: compact mode uses flyout label, expanded mode uses openGroups
+  assert.match(layout, /const groupOpen = compact \? flyout\?\.label === item\.label : expanded/);
+  assert.match(layout, /aria-expanded=\{groupOpen\}/);
+  assert.match(layout, /aria-controls=\{groupOpen \? \(compact \? flyoutId : groupId\) : undefined\}/);
   assert.match(layout, /ChevronDown/);
 
   // Group + section styles reuse the sidebar token set.
   for (const cls of ["navSection", "navSectionLabel", "navGroup", "navGroupToggle", "navGroupItems", "navChevron"]) {
     assert.ok(css.includes(`.${cls}`), `missing .${cls} style`);
   }
-  assert.match(css, /\.navLink\.navLinkActive\s*\{[\s\S]*?background:\s*var\(--color-accent\)/);
+  assert.match(css, /\.navLink\.navLinkActive\s*\{[\s\S]*?background:\s*var\(--sidebar-active-bg\)/);
 });
 
 test("the desktop sidebar collapses to an icon rail with tooltips and a flyout", () => {

@@ -78,7 +78,9 @@ export default function WebLayout({
   navItems,
   portalLabel,
   children,
-  collapsible = false,
+  // Every portal exposes the desktop icon rail. A shell can opt out with an
+  // explicit `collapsible={false}` if a future layout needs the fixed width.
+  collapsible = true,
 }) {
   const { logout, user } = useAuth();
   const navigate = useNavigate();
@@ -230,6 +232,18 @@ export default function WebLayout({
     flyoutRef.current?.querySelector("a")?.focus();
   }, [flyout]);
 
+  // A standalone rail tooltip can cover page content while the pointer or
+  // keyboard focus stays on its trigger. Escape dismisses it without moving
+  // focus, so the trigger keeps its place in the tab order.
+  useEffect(() => {
+    if (!tooltip) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setTooltip(null);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [tooltip]);
+
   if (parentShellMounted) return children ?? <Outlet />;
 
   // School branding sits above the portal label for every role scoped to a
@@ -293,9 +307,14 @@ export default function WebLayout({
 
   function renderBadge(item) {
     if (item.badge == null || item.badge === "") return null;
+    // The collapsed rail has room for a corner chip, not a full-width count.
+    // Cap the visible digits but leave the exact number in the accessible
+    // name so assistive technology still announces it.
+    const count = Number(item.badge);
+    const clipped = compact && Number.isFinite(count) && count > 99;
     return (
       <span className={styles.navBadge} aria-label={`${item.badge} unread`}>
-        {item.badge}
+        {clipped ? "99+" : item.badge}
       </span>
     );
   }
@@ -328,6 +347,7 @@ export default function WebLayout({
         {renderBadge(item)}
       </>
     );
+    const tooltipLabel = navAriaLabel(item) || item.label;
     // Only set flyout navigation intent when this link will change the pathname,
     // preventing stale state from affecting unrelated navigation after same-route clicks.
     const willNavigateAway = location.pathname !== item.to.split("?")[0];
@@ -350,9 +370,9 @@ export default function WebLayout({
         closeDrawer();
       },
       "aria-label": navAriaLabel(item),
-      onMouseEnter: (event) => showTooltip(event, item.label),
+      onMouseEnter: (event) => showTooltip(event, tooltipLabel),
       onMouseLeave: hideTooltip,
-      onFocus: (event) => showTooltip(event, item.label),
+      onFocus: (event) => showTooltip(event, tooltipLabel),
       onBlur: hideTooltip,
     };
     if (item.to.includes("?")) {
@@ -389,6 +409,8 @@ export default function WebLayout({
     const activeChild = isChildActive(item, location.pathname);
     const expanded = !!openGroups[item.label];
     const groupId = groupIdFor(item.label);
+    const flyoutId = `${groupId}-flyout`;
+    const groupOpen = compact ? flyout?.label === item.label : expanded;
     return (
       <div key={item.label} className={styles.navGroup}>
         <button
@@ -397,13 +419,16 @@ export default function WebLayout({
           className={`${styles.navLink} ${styles.navGroupToggle}${
             activeChild ? ` ${styles.navGroupActive}` : ""
           }`}
-          aria-expanded={compact ? flyout?.label === item.label : expanded}
-          aria-controls={compact ? undefined : groupId}
-          aria-haspopup={compact ? "true" : undefined}
+          aria-expanded={groupOpen}
+          aria-controls={groupOpen ? (compact ? flyoutId : groupId) : undefined}
           aria-label={navAriaLabel(item)}
-          onMouseEnter={(event) => showTooltip(event, item.label)}
+          onMouseEnter={(event) =>
+            showTooltip(event, navAriaLabel(item) || item.label)
+          }
           onMouseLeave={hideTooltip}
-          onFocus={(event) => showTooltip(event, item.label)}
+          onFocus={(event) =>
+            showTooltip(event, navAriaLabel(item) || item.label)
+          }
           onBlur={hideTooltip}
           onClick={(event) => toggleGroup(item, event)}
         >
@@ -504,7 +529,8 @@ export default function WebLayout({
                   type="button"
                   className={styles.collapseButton}
                   aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-                  aria-pressed={collapsed}
+                  aria-expanded={!collapsed}
+                  aria-controls="portal-sidebar"
                   title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
                   onClick={() => {
                     setCollapsed((value) => !value);
@@ -594,6 +620,7 @@ export default function WebLayout({
         {compact && flyout && (
           <div
             ref={flyoutRef}
+            id={`${groupIdFor(flyout.label)}-flyout`}
             className={styles.flyout}
             style={{ top: `${flyout.top}px`, left: `${flyout.left}px` }}
             role="group"
