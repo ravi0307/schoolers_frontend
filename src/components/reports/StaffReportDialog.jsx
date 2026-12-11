@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { CalendarCheck2, Download, UserRound, Wallet, X } from "lucide-react";
+import { CalendarCheck2, Download, UserRound, Wallet } from "lucide-react";
 import { useApi } from "../../hooks/useApi";
 import { Spinner, ErrorBanner, Empty, Pill, Avatar } from "../ui/Primitives";
 import * as reportsApi from "../../api/reports";
@@ -16,7 +16,7 @@ import {
   statusTone,
 } from "../../utils/staffReport";
 import { downloadStaffReport } from "../../utils/staffReportPdf";
-import { useReportDialogAccessibility } from "./useReportDialogAccessibility";
+import SideDrawer from "../ui/SideDrawer";
 import Tabs from "../ui/Tabs";
 import AttendanceHeatmap from "./AttendanceHeatmap";
 import styles from "./StaffReportDialog.module.css";
@@ -290,7 +290,6 @@ export function StaffReportDialog({ staffId, onClose, schoolName, schoolLogoUrl,
     () => reportsApi.staffReport(staffId, filterParams), // reportsApi.staffReport(staffId)
     [staffId, filterParams]
   );
-  const boxRef = useReportDialogAccessibility(onClose);
   const [activeTab, setActiveTab] = useState("profile");
 
   const staff = data?.staff;
@@ -302,83 +301,63 @@ export function StaffReportDialog({ staffId, onClose, schoolName, schoolLogoUrl,
   };
 
   return (
-    <div className={styles.overlay} onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <div
-        className={styles.dialog}
-        onClick={(e) => e.stopPropagation()}
-        ref={boxRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={staff ? `Salary, attendance and details for ${staff.name}` : "Staff report"}
-      >
-        <header className={styles.header}>
-          <div className={styles.identity}>
-            <Avatar name={staff?.name || ""} size={46} />
-            <div className={styles.identityText}>
-              <h2 className={styles.name}>{staff?.name || "Staff report"}</h2>
-              <p className={styles.sub}>
-                {staff
-                  ? [...new Set([
-                      staff.designation,
-                      staff.person_type
-                        ? staff.person_type.charAt(0).toUpperCase() + staff.person_type.slice(1)
-                        : "",
-                    ].filter(Boolean))].join(" · ")
-                  : "Building report..."}
-              </p>
-            </div>
-          </div>
-
-          <div className={styles.headerActions}>
-            <div className="sr-actions">
-              {data ? (
-                <button className="btn primary" type="button" onClick={handleDownload}>
-                  <Download className={styles.buttonIcon} aria-hidden="true" />
-                  Download PDF
-                </button>
-              ) : null}
-              <button className="btn ghost" type="button" onClick={onClose}>
-                <X className={styles.buttonIcon} aria-hidden="true" />
-                Close
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <div className={styles.body}>
-          {loading ? <Spinner label="Building report..." /> : null}
-          {error ? <ErrorBanner message={error} /> : null}
-
+    <SideDrawer
+      title={staff?.name || "Staff report"}
+      subtitle={
+        staff
+          ? [...new Set([
+              staff.designation,
+              staff.person_type
+                ? staff.person_type.charAt(0).toUpperCase() + staff.person_type.slice(1)
+                : "",
+            ].filter(Boolean))].join(" · ")
+          : "Building report..."
+      }
+      onClose={onClose}
+      footer={
+        <div className="sr-actions">
           {data ? (
-            <Tabs
-              variant="pills"
-              value={activeTab}
-              onChange={setActiveTab}
-              tabs={[
-                { id: "profile", label: "Profile", icon: UserRound },
-                { id: "salary", label: "Salary History", icon: Wallet },
-                { id: "attendance", label: "Attendance", icon: CalendarCheck2 },
-              ]}
-              className={styles.tabs}
-              renderPanel={(tab) => {
-                switch (tab) {
-                  case "profile":
-                    return <ProfileTab staff={staff} />;
-                  case "salary":
-                    return <SalaryTab salary={data.salary} />;
-                  case "attendance":
-                    return <AttendanceTab attendance={data.attendance} />;
-                  default:
-                    return null;
-                }
-              }}
-            />
+            <button className="btn primary" type="button" onClick={handleDownload}>
+              <Download className={styles.buttonIcon} aria-hidden="true" />
+              Download PDF
+            </button>
           ) : null}
+          <button className="btn ghost" type="button" onClick={onClose}>
+            Close
+          </button>
         </div>
+      }
+    >
+      <div className={styles.body}>
+        {loading ? <Spinner label="Building report..." /> : null}
+        {error ? <ErrorBanner message={error} /> : null}
+
+        {data ? (
+          <Tabs
+            variant="pills"
+            value={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: "profile", label: "Profile", icon: UserRound },
+              { id: "salary", label: "Salary History", icon: Wallet },
+              { id: "attendance", label: "Attendance", icon: CalendarCheck2 },
+            ]}
+            className={styles.tabs}
+            renderPanel={(tab) => {
+              switch (tab) {
+                case "profile":
+                  return <ProfileTab staff={staff} />;
+                case "salary":
+                  return <SalaryTab salary={data.salary} />;
+                case "attendance":
+                  return <AttendanceTab attendance={data.attendance} />;
+                default:
+                  return null;
+              }
+            }}
+          />
+        ) : null}
       </div>
-    </div>
+    </SideDrawer>
   );
 }

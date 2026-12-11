@@ -5,7 +5,7 @@ import test from "node:test";
 const read = (file) => fs.readFileSync(file, "utf8");
 const css = read("src/styles/global.css");
 const layout = read("src/styles/layout.css");
-const hook = read("src/components/reports/useReportDialogAccessibility.js");
+const sideDrawer = read("src/components/ui/SideDrawer.jsx");
 const tokens = read("src/styles/tokens.css");
 
 function colorToken(name) {
@@ -35,18 +35,16 @@ test("light cards and report dialogs establish their own light text surface", ()
   assert.match(layout, /\.web-content \.card,\s*\.web-content \.kpi\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
 });
 
-test("student and staff report dialogs trap focus, close on Escape, and restore focus", () => {
-  assert.match(hook, /event\.key === "Escape"/);
-  assert.match(hook, /event\.shiftKey && document\.activeElement === items\[0\]/);
-  assert.match(hook, /document\.activeElement === items\.at\(-1\)/);
-  assert.match(hook, /previousFocus\.focus\(\)/);
+test("student and staff report drawers trap focus, close on Escape, and restore focus", () => {
+  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/);
+  assert.match(sideDrawer, /event\.shiftKey && document\.activeElement === first/);
+  assert.match(sideDrawer, /document\.activeElement === last/);
+  assert.match(sideDrawer, /target\.focus\(\)/);
   for (const file of [
     "src/components/reports/StudentReportDialog.jsx",
     "src/components/reports/StaffReportDialog.jsx",
   ]) {
-    assert.match(read(file), /useReportDialogAccessibility\(onClose\)/);
-    assert.match(read(file), /aria-modal="true"/);
-    assert.match(read(file), /event\.target === event\.currentTarget/);
+    assert.match(read(file), /<SideDrawer/);
     assert.match(read(file), /className="sr-actions"/);
   }
 });

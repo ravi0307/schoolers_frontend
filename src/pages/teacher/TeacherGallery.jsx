@@ -26,6 +26,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Pagination from "../../components/ui/Pagination";
 import GalleryMedia from "../../components/gallery/GalleryMedia";
 import GalleryView from "../../components/gallery/GalleryView";
@@ -267,7 +268,6 @@ function AlbumCreate({ categories, onClose, onCreated }) {
   const [form, setForm] = useState({ title: "", description: "", category_id: "", event_date: "", visibility: "parents" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const overlayRef = useOverlayFocus(onClose);
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   async function submit(event) {
     event.preventDefault();
@@ -279,17 +279,23 @@ function AlbumCreate({ categories, onClose, onCreated }) {
     } catch (err) { setError(apiErrorMessage(err)); }
     finally { setSaving(false); }
   }
-  return <div className={styles.overlay} role="presentation" ref={overlayRef} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <form className={styles.modal} role="dialog" aria-modal="true" aria-label="Create gallery album" onSubmit={submit}>
-      <header><h2>Create Gallery Album</h2><button type="button" aria-label="Close" onClick={onClose}><X /></button></header>
+  return <SideDrawer
+    title="Create Gallery Album"
+    onClose={onClose}
+    closeDisabled={saving}
+    footer={<div className={styles.drawerActions}>
+      <button className={styles.secondaryButton} type="button" onClick={onClose}>Cancel</button>
+      <button className={styles.primaryButton} type="submit" form="create-album-form" disabled={saving}>{saving ? "Creating…" : <><Plus /> Create Album</>}</button>
+    </div>}
+  >
+    <form id="create-album-form" className={styles.modalForm} onSubmit={submit}>
       <label>Album Name <b>*</b><input required maxLength={150} value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="Annual Sports Day 2026" /></label>
       <label>Description<textarea maxLength={500} rows="3" value={form.description} onChange={(event) => set("description", event.target.value)} /></label>
       <div className={styles.modalGrid}><label>Category<select value={form.category_id} onChange={(event) => set("category_id", event.target.value)}><option value="">Select category</option>{categories.map((item) => <option key={item.category_id} value={item.category_id}>{item.name}</option>)}</select></label><label>Event Date<input type="date" value={form.event_date} onChange={(event) => set("event_date", event.target.value)} /></label></div>
       <label>Visibility<select value={form.visibility} onChange={(event) => set("visibility", event.target.value)}><option value="parents">Parents &amp; School</option><option value="staff">Staff Only</option><option value="private">Private</option></select></label>
       {error && <ErrorBanner message={error} />}
-      <footer><button className={styles.secondaryButton} type="button" onClick={onClose}>Cancel</button><button className={styles.primaryButton} disabled={saving}>{saving ? "Creating…" : <><Plus /> Create Album</>}</button></footer>
     </form>
-  </div>;
+  </SideDrawer>;
 }
 
 export default function TeacherGallery({ view = "gallery" }) {

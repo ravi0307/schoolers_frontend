@@ -434,16 +434,16 @@ test("academic year and terms management stay reachable from the new chrome", as
   await expect(page.getByLabel("Year start date")).toBeVisible();
   await expect(page.getByLabel("Year end date")).toBeVisible();
   await expect(page.getByRole("button", { name: "Add year" })).toBeVisible();
-  await page.getByLabel("Close", { exact: true }).click();
+  await page.getByLabel("Close drawer", { exact: true }).click();
   await expect(yearModal).toBeHidden();
 
   await page.getByRole("button", { name: /Terms & events in 2026-27/ }).click();
   const termsModal = page.getByRole("heading", { name: "Terms in 2026-27" });
   await expect(termsModal).toBeVisible();
   await expect(page.getByText("Term 1")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Deactivate" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Deactivate" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Add term" })).toBeVisible();
-  await page.getByLabel("Close", { exact: true }).click();
+  await page.getByLabel("Close drawer", { exact: true }).click();
   await expect(termsModal).toBeHidden();
 });
 

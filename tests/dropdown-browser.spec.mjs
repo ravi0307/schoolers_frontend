@@ -302,7 +302,7 @@ test("admin class, staff, and student forms expose usable dropdown menus", async
         await gotoRoute(session.page, baseURL, form.route);
         await session.page.getByRole("button", { name: form.open }).click();
         for (const field of form.fields) {
-          const trigger = session.page.getByRole("combobox", { name: field.name });
+          const trigger = session.page.getByRole("dialog").locator("form").getByRole("combobox", { name: field.name });
           await expect(trigger).toBeVisible();
           if (field.choose) {
             await trigger.click();

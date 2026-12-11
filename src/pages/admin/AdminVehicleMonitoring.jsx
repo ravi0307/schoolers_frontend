@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import DatePicker from "../../components/ui/DatePicker";
 import PageHeader from "../../components/ui/PageHeader";
 import { useApi } from "../../hooks/useApi";
@@ -146,14 +146,37 @@ function ConfirmationDialog({ kind, row, reason, onReasonChange, onClose, onConf
       ? "End this journey?"
       : "Cancel this journey?";
   return (
-    <Modal onClose={onClose} titleId="vehicle-action-title" panelClassName={styles.dialogPanel}>
-      <div className={styles.dialog}>
+    <SideDrawer
+      title={title}
+      subtitle={`${row.route_name} · ${row.vehicle || "Vehicle not assigned"} · ${row.pilot_name || "Pilot not assigned"} · ${row.direction}`}
+      onClose={onClose}
+      closeDisabled={busy}
+      icon={
         <span className={`${styles.dialogIcon} ${kind === "cancel" ? styles.dialogIconRed : ""}`}>
           {kind === "start" ? <Play size={21} /> : kind === "end" ? <Square size={19} /> : <X size={22} />}
         </span>
-        <h2 id="vehicle-action-title">{title}</h2>
+      }
+      footer={
+        <div className={styles.dialogActions}>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Keep journey</button>
+          <button
+            type="button"
+            className={`btn ${kind === "cancel" ? "danger" : "primary"}`}
+            onClick={onConfirm}
+            disabled={busy || (kind === "end" && pending.length > 0) || (kind === "cancel" && !reason.trim())}
+          >
+            {busy ? "Saving…" : kind === "start" ? "Confirm Start" : kind === "end" ? "Confirm End" : "Confirm Cancel"}
+          </button>
+        </div>
+      }
+    >
+      <div className={styles.dialog}>
         <p>
-          {row.route_name} · {row.vehicle || "Vehicle not assigned"} · {row.pilot_name || "Pilot not assigned"} · {row.direction}
+          {kind === "end"
+            ? "Confirm the vehicle has reached its destination and all student activities are recorded. The journey is locked after completion."
+            : kind === "cancel"
+              ? "Cancelling stops this journey for everyone on the route. Add a reason so the record explains why."
+              : "Start this journey when the vehicle is ready to leave the first stop."}
         </p>
         {kind === "end" && (
           <div className={styles.pendingSummary}>
@@ -188,19 +211,8 @@ function ConfirmationDialog({ kind, row, reason, onReasonChange, onClose, onConf
             />
           </label>
         )}
-        <div className={styles.dialogActions}>
-          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Keep journey</button>
-          <button
-            type="button"
-            className={`btn ${kind === "cancel" ? "danger" : "primary"}`}
-            onClick={onConfirm}
-            disabled={busy || (kind === "end" && pending.length > 0) || (kind === "cancel" && !reason.trim())}
-          >
-            {busy ? "Saving…" : kind === "start" ? "Confirm Start" : kind === "end" ? "Confirm End" : "Confirm Cancel"}
-          </button>
-        </div>
       </div>
-    </Modal>
+    </SideDrawer>
   );
 }
 

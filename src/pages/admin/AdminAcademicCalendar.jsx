@@ -27,7 +27,8 @@ import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 // import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, ConfirmDialog, Select, Modal } from "../../components/ui/Primitives";
+import { Spinner, ErrorBanner, Empty, ConfirmDialog, Select } from "../../components/ui/Primitives";
+import SideDrawer from "../../components/ui/SideDrawer";
 import DatePicker from "../../components/ui/DatePicker";
 import { apiErrorMessage } from "../../api/client";
 import {
@@ -1193,19 +1194,22 @@ export default function AdminAcademicCalendar() {
       </div>
 
       {yearModalOpen && (
-        <Modal onClose={() => setYearModalOpen(false)} titleId="new-year-title">
-          <div className={styles.modalHead}>
-            <h2 className={styles.modalTitle} id="new-year-title">New academic year</h2>
-            <button
-              type="button"
-              className={styles.drawerClose}
-              onClick={() => setYearModalOpen(false)}
-              aria-label="Close"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
+        <SideDrawer
+          title="New academic year"
+          onClose={() => setYearModalOpen(false)}
+          footer={
+            <div className={styles.modalActions}>
+              <button type="button" className={styles.outlineBtn} onClick={() => setYearModalOpen(false)}>
+                Cancel
+              </button>
+              <button type="submit" form="new-year-form" className={styles.primaryBtn} disabled={busy}>
+                Add year
+              </button>
+            </div>
+          }
+        >
           <form
+            id="new-year-form"
             className={styles.modalForm}
             onSubmit={(event) => {
               event.preventDefault();
@@ -1255,31 +1259,22 @@ export default function AdminAcademicCalendar() {
                 />
               </div>
             </div>
-            <div className={styles.modalActions}>
-              <button type="button" className={styles.outlineBtn} onClick={() => setYearModalOpen(false)}>
-                Cancel
-              </button>
-              <button type="submit" className={styles.primaryBtn} disabled={busy}>
-                Add year
-              </button>
-            </div>
           </form>
-        </Modal>
+        </SideDrawer>
       )}
 
       {termsModalYear && (
-        <Modal onClose={() => setTermsModalYear(null)} titleId="terms-title">
-          <div className={styles.modalHead}>
-            <h2 className={styles.modalTitle} id="terms-title">Terms in {termsModalYear.name}</h2>
-            <button
-              type="button"
-              className={styles.drawerClose}
-              onClick={() => setTermsModalYear(null)}
-              aria-label="Close"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
+        <SideDrawer
+          title={`Terms in ${termsModalYear.name}`}
+          onClose={() => setTermsModalYear(null)}
+          footer={
+            <div className={styles.modalActions}>
+              <button type="submit" form="term-form" className={styles.primaryBtn} disabled={busy}>
+                Add term
+              </button>
+            </div>
+          }
+        >
           <div className={styles.modalBody}>
             {periods.loading && <Spinner />}
             <ErrorBanner message={periods.error} />
@@ -1307,6 +1302,7 @@ export default function AdminAcademicCalendar() {
               </div>
             ))}
             <form
+              id="term-form"
               className={styles.termForm}
               onSubmit={(event) => {
                 event.preventDefault();
@@ -1353,14 +1349,9 @@ export default function AdminAcademicCalendar() {
                   />
                 </div>
               </div>
-              <div className={styles.modalActions}>
-                <button type="submit" className={styles.primaryBtn} disabled={busy}>
-                  Add term
-                </button>
-              </div>
             </form>
           </div>
-        </Modal>
+        </SideDrawer>
       )}
 
       <ConfirmDialog

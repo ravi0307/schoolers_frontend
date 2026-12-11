@@ -38,6 +38,7 @@ import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
 import { ErrorBanner } from "../../components/ui/Primitives";
 import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import LoadingState from "../../components/ui/LoadingState";
@@ -2114,28 +2115,34 @@ export default function AdminTimetable() {
       />
 
       {copyOpen && (
-        <Modal
+        <SideDrawer
+          title="Copy timetable from another class"
+          subtitle={className}
+          closeDisabled={copying}
           onClose={() => {
             if (!copying) setCopyOpen(false);
           }}
-          titleId="copy-title"
-          overlayClassName="confirm-overlay"
-          panelClassName={styles.modalCard}
+          footer={
+            <div className={styles.modalActions}>
+              <button
+                className={styles.secondaryButton}
+                type="button"
+                onClick={() => setCopyOpen(false)}
+                disabled={copying}
+              >
+                Cancel
+              </button>
+              <button
+                className="btn primary"
+                type="button"
+                onClick={confirmCopy}
+                disabled={copying || !copySourceId}
+              >
+                {copying ? "Copying…" : "Copy timetable"}
+              </button>
+            </div>
+          }
         >
-          <div className={styles.modalHead}>
-            <h2 id="copy-title" className={styles.drawerTitle}>
-              Copy timetable from another class
-            </h2>
-            <button
-              className={styles.drawerClose}
-              type="button"
-              onClick={() => setCopyOpen(false)}
-              aria-label="Close copy dialog"
-              disabled={copying}
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
           <p className={styles.modalText}>
             Copies the source class's subjects and times into empty slots in{" "}
             <strong>{className}</strong>. Filled slots stay as they are. A
@@ -2162,25 +2169,7 @@ export default function AdminTimetable() {
                 ))}
             </Select>
           </div>
-          <div className={styles.modalActions}>
-            <button
-              className={styles.secondaryButton}
-              type="button"
-              onClick={() => setCopyOpen(false)}
-              disabled={copying}
-            >
-              Cancel
-            </button>
-            <button
-              className="btn primary"
-              type="button"
-              onClick={confirmCopy}
-              disabled={copying || !copySourceId}
-            >
-              {copying ? "Copying…" : "Copy timetable"}
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
     </AdminShell>
   );
