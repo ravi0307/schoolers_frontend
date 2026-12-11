@@ -193,20 +193,6 @@ export default function AdminNotifications() {
     setDetail(null);
   }
 
-  // Lock page scroll and close on Escape key when drawer is open
-  useEffect(() => {
-    if (!detail) return undefined;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") closeDetail();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = "";
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [detail]);
-
   // --- pagination renderer ---
   const renderPagination = (p) => {
     const { pageCount } = p;

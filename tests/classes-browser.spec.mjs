@@ -139,6 +139,15 @@ test.describe("Class Management Browser Tests", () => {
         await page.keyboard.press("Escape");
         await expect(page.locator("[role='dialog']")).not.toBeVisible({ timeout: 5000 });
 
+        // The drawer owns the body scroll lock. Closing it must release the
+        // lock so the page below is scrollable again (mobile regression).
+        const bodyOverflow = await page.evaluate(() => document.body.style.overflow);
+        assert.notEqual(
+          bodyOverflow,
+          "hidden",
+          `body scroll lock must be released after closing the class drawer (${vp.name})`,
+        );
+
         await page.screenshot({
           path: path.join(RESULTS_DIR, `classes-drawer-${vp.name}.png`),
           fullPage: true,

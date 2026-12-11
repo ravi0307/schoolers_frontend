@@ -28,6 +28,7 @@ export default function SideDrawer({
   headerClassName = "",
   bodyClassName = "",
   returnFocusRef,
+  initialFocusRef,
   footer,
   actions,
   headerExtra,
@@ -54,7 +55,12 @@ export default function SideDrawer({
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
+    // Capture the opener before focusing anything so dismissal returns focus to
+    // it. Callers may request a specific initial target (the first form field);
+    // everything else starts on Close so the shell has a predictable entry.
+    const initialTarget = initialFocusRef?.current;
+    if (initialTarget instanceof HTMLElement) initialTarget.focus();
+    else closeRef.current?.focus();
 
     const onKeyDown = (event) => {
       if (event.key === "Escape") {

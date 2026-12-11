@@ -209,21 +209,6 @@ export default function AdminClasses() {
     return () => { cancelled = true; };
   }, [drawerOpen, drawerClassId]);
 
-  // Lock body scroll and handle Escape when drawer is open
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") closeDrawer();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [drawerOpen]);
-
   async function reassignTeacher(teacherId) {
     if (!drawerClassId) return;
     setDrawerLoading(true);
@@ -771,41 +756,6 @@ export default function AdminClasses() {
               </div>
           )}
           bodyHeader={(
-            <>
-            <div className={styles.drawerBody}>
-              <div className={styles.drawerAvatarWrap}>
-                <div className={styles.drawerAvatar}>
-                  {drawerClass ? initials(drawerClass.name) : "?"}
-                </div>
-              </div>
-              <div className={styles.drawerInfo}>
-                <h2 className={styles.drawerName}>
-                  {drawerClass?.name || "Loading\u2026"}
-                </h2>
-                <div className={styles.drawerClassId}>
-                  #{String(drawerClassId).padStart(3, "0")}
-                </div>
-                <div className={styles.drawerMetaRow}>
-                  <span className={styles.drawerMetaLabel}>Class Teacher</span>
-                  <span className={styles.drawerMetaValue}>
-                    {(drawerClass?.class_teacher_id && (teachers || []).find((t) => t.staff_id === drawerClass.class_teacher_id)?.name) || "Not assigned"}
-                  </span>
-                </div>
-                <div className={styles.drawerMetaRow}>
-                  <span className={styles.drawerMetaLabel}>Total Students</span>
-                  <span className={styles.drawerMetaValue}>
-                    {drawerClass?.student_count || 0}
-                  </span>
-                </div>
-                <div className={styles.drawerMetaRow}>
-                  <span className={styles.drawerMetaLabel}>Total Subjects</span>
-                  <span className={styles.drawerMetaValue}>
-                    {drawerSubjects.length}
-                  </span>
-                </div>
-              </div>
-            </div>
-
             <div className={styles.drawerTabs}>
                 <button
                   className={styles.drawerTabBtn + (drawerTab === "overview" ? " " + styles.drawerTabActive : "")}
@@ -848,9 +798,44 @@ export default function AdminClasses() {
                   Teacher
                 </button>
               </div>
-            </>
           )}
         >
+              {/* Identity block scrolls with the body. Keeping it out of the
+                  pinned bodyHeader stops it from starving the tab content of
+                  height on short viewports. */}
+              <div className={styles.drawerBody}>
+                <div className={styles.drawerAvatarWrap}>
+                  <div className={styles.drawerAvatar}>
+                    {drawerClass ? initials(drawerClass.name) : "?"}
+                  </div>
+                </div>
+                <div className={styles.drawerInfo}>
+                  <h2 className={styles.drawerName}>
+                    {drawerClass?.name || "Loading\u2026"}
+                  </h2>
+                  <div className={styles.drawerClassId}>
+                    #{String(drawerClassId).padStart(3, "0")}
+                  </div>
+                  <div className={styles.drawerMetaRow}>
+                    <span className={styles.drawerMetaLabel}>Class Teacher</span>
+                    <span className={styles.drawerMetaValue}>
+                      {(drawerClass?.class_teacher_id && (teachers || []).find((t) => t.staff_id === drawerClass.class_teacher_id)?.name) || "Not assigned"}
+                    </span>
+                  </div>
+                  <div className={styles.drawerMetaRow}>
+                    <span className={styles.drawerMetaLabel}>Total Students</span>
+                    <span className={styles.drawerMetaValue}>
+                      {drawerClass?.student_count || 0}
+                    </span>
+                  </div>
+                  <div className={styles.drawerMetaRow}>
+                    <span className={styles.drawerMetaLabel}>Total Subjects</span>
+                    <span className={styles.drawerMetaValue}>
+                      {drawerSubjects.length}
+                    </span>
+                  </div>
+                </div>
+              </div>
               <div className={styles.drawerContent}>
                 {drawerLoading ? (
                   <div className={styles.drawerLoadingState}>
