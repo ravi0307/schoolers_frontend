@@ -6,25 +6,40 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const sideDrawer = read("src/components/ui/SideDrawer.jsx");
 const teacherBroadcasts = read("src/pages/teacher/TeacherBroadcasts.jsx");
 
-test("SideDrawer Tab trap yields to confirmation dialogs above it", () => {
-  // When a ConfirmDialog (Modal) is open above a SideDrawer, pressing Tab
-  // should not be intercepted by the drawer's focus trap. This allows
-  // keyboard users to navigate between Cancel and the confirm button.
+test("SideDrawer Tab trap follows the active nested confirmation dialog", () => {
+  // The discard prompt is an alertdialog rendered inside the drawer panel. It
+  // has no Tab trap of its own, so the shell must scope Tab to it instead of
+  // cycling the whole panel, which would reach controls obscured by the overlay.
   assert.match(
     sideDrawer,
-    /otherModal[\s\S]*?active\.closest/,
-    "Tab trap computes other modal from activeElement"
+    /querySelector\("\[role='alertdialog'\]"\)/,
+    "Tab trap looks for a nested alertdialog to scope"
   );
   assert.match(
     sideDrawer,
-    /confirm-overlay[\s\S]*?role=['"]dialog['"]/,
-    "Tab trap checks for confirm-overlay or role=dialog"
+    /const scope = calendar \|\| nestedModal \|\| panelRef\.current;/,
+    "Tab trap scopes to the nested dialog, then the panel"
   );
   assert.match(
     sideDrawer,
-    /otherModal && otherModal !== panelRef\.current[\s\S]*?return/,
-    "Tab trap yields to other dialogs when they own focus"
+    /!panelRef\.current\?\.contains\(externalModal\)[\s\S]*?return;/,
+    "Tab trap yields only to dialogs outside the drawer"
   );
+});
+
+test("discard prompts are alertdialogs inside the shared drawer", () => {
+  for (const file of [
+    "src/components/admin/StudentAddDrawer.jsx",
+    "src/components/admin/StudentEditDrawer.jsx",
+  ]) {
+    const src = read(file);
+    assert.match(src, /<SideDrawer[\s\S]*?<\/SideDrawer>/, `${file} renders a SideDrawer`);
+    assert.match(
+      src,
+      /confirmOverlay\} role="alertdialog"/,
+      `${file} marks its discard prompt as an alertdialog`
+    );
+  }
 });
 
 test("TeacherBroadcasts opens delete confirmation dialog for drafts", () => {
