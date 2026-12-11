@@ -105,19 +105,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     }
   }, []);
 
-  const handleDiscard = useCallback(() => {
-    setConfirmDiscard(false);
-    if (discardInitiateRef.current instanceof HTMLElement) {
-      setTimeout(() => {
-        if (discardInitiateRef.current?.isConnected) {
-          discardInitiateRef.current.focus();
-        }
-      }, 0);
-    }
-    discardChanges();
-    onClose();
-  }, [discardChanges, onClose]);
-
   const validate = useCallback(() => {
     const errors = {};
     const nameTrimmed = name.trim();
@@ -221,6 +208,19 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     setDirty(false);
     setFormErrors({});
   }, [student]);
+
+  const handleDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
+    discardChanges();
+    onClose();
+  }, [discardChanges, onClose]);
 
   const formatLabel = (value, fallback = "Not provided") => value || fallback;
 

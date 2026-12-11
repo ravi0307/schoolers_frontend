@@ -40,14 +40,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false, retur
     parentEmail || parentAddress || parentEmergencyNumber
   );
 
-  const handleClose = useCallback(() => {
-    if (isDirty) {
-      handleOpenDiscard();
-      return;
-    }
-    onClose();
-  }, [isDirty, onClose, handleOpenDiscard]);
-
   // The discard prompt is the active modal while it is open: it takes focus on
   // entry, the shell's close control and backdrop are disabled so Escape and
   // the backdrop cannot fight it, and the form is made inert so keyboard users
@@ -67,6 +59,14 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false, retur
         : null;
     setConfirmDiscard(true);
   }, []);
+
+  const handleClose = useCallback(() => {
+    if (isDirty) {
+      handleOpenDiscard();
+      return;
+    }
+    onClose();
+  }, [isDirty, onClose, handleOpenDiscard]);
 
   // Focus the Keep editing button when the discard prompt is shown.
   useEffect(() => {
@@ -89,19 +89,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false, retur
       }, 0);
     }
   }, []);
-
-  const handleDiscard = useCallback(() => {
-    setConfirmDiscard(false);
-    if (discardInitiateRef.current instanceof HTMLElement) {
-      setTimeout(() => {
-        if (discardInitiateRef.current?.isConnected) {
-          discardInitiateRef.current.focus();
-        }
-      }, 0);
-    }
-    reset();
-    onClose();
-  }, [reset, onClose]);
 
   const validate = useCallback(() => {
     const errors = {};
@@ -157,6 +144,19 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false, retur
     setParentEmergencyNumber("");
     setFormErrors({});
   }, []);
+
+  const handleDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
+    reset();
+    onClose();
+  }, [reset, onClose]);
 
   const handleSave = useCallback(async () => {
     if (!validate()) return;

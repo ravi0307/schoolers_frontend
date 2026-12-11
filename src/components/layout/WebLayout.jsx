@@ -333,8 +333,20 @@ export default function WebLayout({
     const willNavigateAway = location.pathname !== item.to.split("?")[0];
     const shared = {
       to: item.to,
-      onClick: () => {
-        if (fromFlyout && willNavigateAway) flyoutNavigationRef.current = true;
+      onClick: (event) => {
+        // Modifier-clicks open the destination in a new tab, so this tab does
+        // not navigate and a set flag would leak into the next pathname change.
+        // Only record flyout navigation for a plain, unmodified activation.
+        const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+        if (
+          fromFlyout &&
+          willNavigateAway &&
+          !modified &&
+          event.button === 0 &&
+          !event.defaultPrevented
+        ) {
+          flyoutNavigationRef.current = true;
+        }
         closeDrawer();
       },
       "aria-label": navAriaLabel(item),
