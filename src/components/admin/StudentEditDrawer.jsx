@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
@@ -10,7 +10,7 @@ import DatePicker from "../../components/ui/DatePicker";
 import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentEditDrawer.module.css";
 
-export default function StudentEditDrawer({ student, onClose, onSaved, open = false }) {
+export default function StudentEditDrawer({ student, onClose, onSaved, open = false, returnFocusRef }) {
   const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [formErrors, setFormErrors] = useState({});
@@ -60,22 +60,50 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     setConfirmDiscard(false);
   }, [open, student, populateFromStudent]);
 
+  // Capture the initiating control before opening the discard prompt.
+  // This is needed because the prompt's close button is disabled and the
+  // form is inert, so focus cannot be restored synchronously after
+  // setConfirmDiscard(false) - React processes state updates asynchronously.
+  const keepEditingRef = useRef(null);
+  const discardInitiateRef = useRef(null);
+
+  const handleOpenDiscard = useCallback(() => {
+    discardInitiateRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setConfirmDiscard(true);
+  }, []);
+
   const handleClose = useCallback(() => {
     if (dirty) {
-      setConfirmDiscard(true);
+      handleOpenDiscard();
       return;
     }
     onClose();
-  }, [dirty, onClose]);
+  }, [dirty, onClose, handleOpenDiscard]);
 
+  // Focus the Keep editing button when the discard prompt is shown.
   useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") handleClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, handleClose]);
+    if (!confirmDiscard) return undefined;
+    keepEditingRef.current?.focus();
+    return undefined;
+  }, [confirmDiscard]);
+
+  // Restore focus to initiating control after the confirm dialog is dismissed.
+  // The close button becomes disabled and the form is inert, so synchronous
+  // focus restoration would fail. Use setTimeout to ensure React has processed
+  // the state update that removes the inert/disabled attributes.
+  const dismissDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
+  }, []);
 
   const validate = useCallback(() => {
     const errors = {};
@@ -181,6 +209,19 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     setFormErrors({});
   }, [student]);
 
+  const handleDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
+    discardChanges();
+    onClose();
+  }, [discardChanges, onClose]);
+
   const formatLabel = (value, fallback = "Not provided") => value || fallback;
 
   if (!open || !student) return null;
@@ -191,7 +232,9 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
       onClose={handleClose}
       closeLabel="Close edit drawer"
       size="wide"
+      closeDisabled={confirmDiscard}
       bodyClassName={styles.drawerBody}
+      returnFocusRef={returnFocusRef}
       headerExtra={(
         <div className={styles.studentMeta}>
           <div className={styles.avatarStack}>
@@ -212,7 +255,11 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
         </div>
       )}
     >
-          <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} noValidate>
+          <form
+            onSubmit={(e) => { e.preventDefault(); handleSave(); }}
+            noValidate
+            inert={confirmDiscard || undefined}
+          >
             <div className={styles.formGrid}>
               <div className={styles.field}>
                 <label>Full name</label>
@@ -365,13 +412,18 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
               <h3 id="discard-title" className={styles.confirmTitle}>Discard unsaved changes?</h3>
               <p className={styles.confirmText}>Your edits to this student have not been saved.</p>
               <div className={styles.confirmActions}>
-                <button type="button" className={styles.cancelButton} onClick={() => setConfirmDiscard(false)}>
+                <button
+                  type="button"
+                  ref={keepEditingRef}
+                  className={styles.cancelButton}
+                  onClick={dismissDiscard}
+                >
                   Keep editing
                 </button>
                 <button
                   type="button"
                   className={styles.discardButton}
-                  onClick={() => { setConfirmDiscard(false); discardChanges(); onClose(); }}
+                  onClick={handleDiscard}
                 >
                   Discard changes
                 </button>

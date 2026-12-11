@@ -330,3 +330,13 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Tablet width for the shared shell: the tabbed detail layout keeps its
+   pre-shell footprint instead of the default 64vw panel. Scoped between the
+   shell's 64rem tablet rule and its 40rem full-width phone rule so the shell
+   keeps ownership of both ends. */
+@media (max-width: 64rem) and (min-width: 40.0625rem) {
+  .detailPanel {
+    width: min(40rem, 92vw);
+  }
+}

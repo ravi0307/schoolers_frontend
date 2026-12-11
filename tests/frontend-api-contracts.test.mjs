@@ -1406,7 +1406,10 @@ test("admin sidebar renders labelled sections and grouped links, not bare headin
   assert.match(layout, /item\.items/);
   assert.match(layout, /role="group" aria-label=\{entry\.section\}/);
   assert.match(layout, /<p className=\{styles\.navSectionLabel\}>\{entry\.section\}<\/p>/);
-  assert.match(layout, /aria-expanded=\{compact \? flyout\?\.label === item\.label : expanded\}/);
+  // Group open state: compact mode uses flyout label, expanded mode uses openGroups
+  assert.match(layout, /const groupOpen = compact \? flyout\?\.label === item\.label : expanded/);
+  assert.match(layout, /aria-expanded=\{groupOpen\}/);
+  assert.match(layout, /aria-controls=\{groupOpen \? \(compact \? flyoutId : groupId\) : undefined\}/);
   assert.doesNotMatch(layout, /sidebar-group|item\.group/);
   assert.doesNotMatch(source("src/styles/layout.css"), /sidebar-group/);
 });
@@ -1487,7 +1490,7 @@ test("the header is pinned so it survives a long nav", () => {
   assert.match(head[1], /flex:\s*none/, "the school header must not scroll with the nav");
   // The header is transparent over the sidebar's own navy surface, which is
   // what keeps branding and nav visually continuous.
-  assert.match(css, /\.sidebar\s*\{[\s\S]*?background:\s*var\(--color-primary\)/);
+  assert.match(css, /\.sidebar\s*\{[\s\S]*?background:\s*var\(--sidebar-bg\)/);
   // The nav owns the scroll container, so long menus cannot push the branding
   // or the footer off-screen, and the page itself never scrolls sideways.
   const nav = /\.navScroll\s*\{([^}]*)\}/.exec(css);

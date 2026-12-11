@@ -142,7 +142,7 @@ test("create forms render directly below the page header", () => {
   // drawer or a modal) driven from the same header action slot, so the form
   // is still reachable from the header without an inline duplicate.
   const students = read("src/pages/admin/AdminStudents.jsx");
-  assert.match(students, /onClick=\{handleOpenAdd\}/);
+  assert.match(students, /drawerReturnFocusRef\.current = event\.currentTarget; handleOpenAdd\(\)/);
   assert.match(students, /<StudentAddDrawer[\s\S]*?open=\{openAdd\}/);
 
   const staff = read("src/pages/admin/AdminStaff.jsx");

@@ -4,7 +4,7 @@ import { resolveMediaUrl } from "../../api/client";
 import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentViewDrawer.module.css";
 
-export default function StudentViewDrawer({ student, onClose, onEdit, open = false }) {
+export default function StudentViewDrawer({ student, onClose, onEdit, open = false, returnFocusRef }) {
   const [activeTab, setActiveTab] = useState("overview");
 
   const tabs = [
@@ -55,6 +55,10 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
       title="Student Details"
       onClose={handleClose}
       closeLabel="Close student details"
+      returnFocusRef={returnFocusRef}
+      /* The tabbed detail layout needs more room than the shared tablet
+         default; this restores the drawer's pre-shell tablet width. */
+      panelClassName={styles.detailPanel}
       headerExtra={(
         <div className={styles.studentMeta}>
           <div className={styles.avatarStack}>

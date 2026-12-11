@@ -29,6 +29,7 @@ export default function ReportDrawer({
       closeLabel="Close report details"
       size="wide"
       panelClassName={styles.drawerTheme}
+      bodyClassName={styles.drawerBody}
       actions={actions ? <div className={styles.drawerActions}>{actions}</div> : null}
     >
       {children}
