@@ -15,7 +15,6 @@ const overview = read("src/pages/parent/ParentCommunicationOverview.jsx");
 const announcements = read("src/pages/parent/ParentAnnouncements.jsx");
 const notifications = read("src/pages/parent/ParentNotifications.jsx");
 const preferences = read("src/pages/parent/ParentNotificationPreferences.jsx");
-const drawer = read("src/components/parent/ParentDrawer.jsx");
 const sideDrawer = read("src/components/ui/SideDrawer.jsx");
 const inputComponent = read("src/components/ui/Input.jsx");
 const communicationContext = read("src/context/ParentCommunicationContext.jsx");
@@ -110,15 +109,17 @@ test("shared parent drawer handles dismissal, focus and accessibility", () => {
     'role="dialog"',
     'aria-modal="true"',
     'aria-labelledby={titleId}',
-    'aria-label="Close details"',
+    "closeLabel = \"Close drawer\"",
     'event.key === "Escape"',
     'event.key !== "Tab"',
-    "previouslyFocused.focus()",
+    "previouslyFocused",
     "styles.backdrop",
   ]) {
-    assert.ok(drawer.includes(token), `drawer is missing ${token}`);
+    assert.ok(sideDrawer.includes(token), `drawer is missing ${token}`);
   }
-  assert.equal((drawer.match(/function ParentDrawer\b/g) || []).length, 1);
+  // The Parent Portal rides the shared shell; a portal-local clone must not
+  // come back and drift from the rest of the app.
+  assert.ok(!fs.existsSync("src/components/parent/ParentDrawer.jsx"));
 });
 
 test("communication routes and navigation keep the parent shell intact", () => {

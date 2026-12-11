@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
@@ -7,9 +7,10 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentEditDrawer.module.css";
 
-export default function StudentEditDrawer({ student, onClose, onSaved, open = false }) {
+export default function StudentEditDrawer({ student, onClose, onSaved, open = false, returnFocusRef }) {
   const toast = useToast();
   const [loading, setLoading] = useState(false);
   const [formErrors, setFormErrors] = useState({});
@@ -59,22 +60,50 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     setConfirmDiscard(false);
   }, [open, student, populateFromStudent]);
 
+  // Capture the initiating control before opening the discard prompt.
+  // This is needed because the prompt's close button is disabled and the
+  // form is inert, so focus cannot be restored synchronously after
+  // setConfirmDiscard(false) - React processes state updates asynchronously.
+  const keepEditingRef = useRef(null);
+  const discardInitiateRef = useRef(null);
+
+  const handleOpenDiscard = useCallback(() => {
+    discardInitiateRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    setConfirmDiscard(true);
+  }, []);
+
   const handleClose = useCallback(() => {
     if (dirty) {
-      setConfirmDiscard(true);
+      handleOpenDiscard();
       return;
     }
     onClose();
-  }, [dirty, onClose]);
+  }, [dirty, onClose, handleOpenDiscard]);
 
+  // Focus the Keep editing button when the discard prompt is shown.
   useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") handleClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, handleClose]);
+    if (!confirmDiscard) return undefined;
+    keepEditingRef.current?.focus();
+    return undefined;
+  }, [confirmDiscard]);
+
+  // Restore focus to initiating control after the confirm dialog is dismissed.
+  // The close button becomes disabled and the form is inert, so synchronous
+  // focus restoration would fail. Use setTimeout to ensure React has processed
+  // the state update that removes the inert/disabled attributes.
+  const dismissDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
+  }, []);
 
   const validate = useCallback(() => {
     const errors = {};
@@ -180,47 +209,57 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     setFormErrors({});
   }, [student]);
 
+  const handleDiscard = useCallback(() => {
+    setConfirmDiscard(false);
+    if (discardInitiateRef.current instanceof HTMLElement) {
+      setTimeout(() => {
+        if (discardInitiateRef.current?.isConnected) {
+          discardInitiateRef.current.focus();
+        }
+      }, 0);
+    }
+    discardChanges();
+    onClose();
+  }, [discardChanges, onClose]);
+
   const formatLabel = (value, fallback = "Not provided") => value || fallback;
 
   if (!open || !student) return null;
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="edit-student-title">
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="edit-student-title" className={styles.drawerTitle}>Edit Student</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close edit drawer"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
+    <SideDrawer
+      title="Edit Student"
+      onClose={handleClose}
+      closeLabel="Close edit drawer"
+      size="wide"
+      closeDisabled={confirmDiscard}
+      bodyClassName={styles.drawerBody}
+      returnFocusRef={returnFocusRef}
+      headerExtra={(
+        <div className={styles.studentMeta}>
+          <div className={styles.avatarStack}>
+            {student.photo_url ? (
+              <img src={resolveMediaUrl(student.photo_url)} alt={student.name} className={styles.avatarImg} />
+            ) : (
+              <div className={styles.avatarCircle}>{student.name ? student.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "?"}</div>
+            )}
           </div>
-          <div className={styles.studentMeta}>
-            <div className={styles.avatarStack}>
-              {student.photo_url ? (
-                <img src={resolveMediaUrl(student.photo_url)} alt={student.name} className={styles.avatarImg} />
-              ) : (
-                <div className={styles.avatarCircle}>{student.name ? student.name.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase() : "?"}</div>
-              )}
-            </div>
-            <div className={styles.studentInfo}>
-              <h3 className={styles.studentName}>{student.name}</h3>
-              <div className={styles.studentSub}>
-                <span>Admission No: {formatLabel(student.admission_no)}</span>
-                <span>Roll No: {formatLabel(student.roll_number)}</span>
-                <span>Class: {formatLabel(student.class_name)}</span>
-              </div>
+          <div className={styles.studentInfo}>
+            <h3 className={styles.studentName}>{student.name}</h3>
+            <div className={styles.studentSub}>
+              <span>Admission No: {formatLabel(student.admission_no)}</span>
+              <span>Roll No: {formatLabel(student.roll_number)}</span>
+              <span>Class: {formatLabel(student.class_name)}</span>
             </div>
           </div>
         </div>
-
-        <div className={styles.drawerBody}>
-          <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} noValidate>
+      )}
+    >
+          <form
+            onSubmit={(e) => { e.preventDefault(); handleSave(); }}
+            noValidate
+            inert={confirmDiscard || undefined}
+          >
             <div className={styles.formGrid}>
               <div className={styles.field}>
                 <label>Full name</label>
@@ -366,7 +405,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
               </button>
             </div>
           </form>
-        </div>
 
         {confirmDiscard && (
           <div className={styles.confirmOverlay} role="alertdialog" aria-modal="true" aria-labelledby="discard-title">
@@ -374,13 +412,18 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
               <h3 id="discard-title" className={styles.confirmTitle}>Discard unsaved changes?</h3>
               <p className={styles.confirmText}>Your edits to this student have not been saved.</p>
               <div className={styles.confirmActions}>
-                <button type="button" className={styles.cancelButton} onClick={() => setConfirmDiscard(false)}>
+                <button
+                  type="button"
+                  ref={keepEditingRef}
+                  className={styles.cancelButton}
+                  onClick={dismissDiscard}
+                >
                   Keep editing
                 </button>
                 <button
                   type="button"
                   className={styles.discardButton}
-                  onClick={() => { setConfirmDiscard(false); discardChanges(); onClose(); }}
+                  onClick={handleDiscard}
                 >
                   Discard changes
                 </button>
@@ -388,7 +431,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
             </div>
           </div>
         )}
-      </div>
-    </>
+    </SideDrawer>
   );
 }

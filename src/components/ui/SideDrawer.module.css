@@ -37,11 +37,16 @@
   min-width: 0;
 }
 
+/* Wide variant for long forms (student create/edit) and dense reports. */
+.wide {
+  width: min(52rem, 100vw);
+  min-width: 0;
+}
+
 .top {
   display: flex;
   flex: 0 0 auto;
-  align-items: flex-start;
-  justify-content: space-between;
+  flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5, 1.25rem);
   border-bottom: var(--border-width-thin) solid var(--color-border);
@@ -49,8 +54,28 @@
   box-shadow: var(--shadow-sm);
 }
 
+.topRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.headerExtra {
+  min-width: 0;
+}
+
 .heading {
   min-width: 0;
+}
+
+.eyebrow {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-wide);
+  text-transform: uppercase;
 }
 
 .headingRow {
@@ -116,6 +141,14 @@
   padding: var(--space-5, 1.25rem);
 }
 
+/* Optional action row above the body content, e.g. report export buttons. */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
 .footer {
   display: flex;
   flex: 0 0 auto;
@@ -143,6 +176,17 @@
   .panel {
     width: 64vw;
     min-width: 0;
+  }
+
+  /* Re-assert the variant widths after .panel so the tablet default does not
+     shrink task and wide drawers: at an 800px viewport the plain 64vw rule
+     would cut the wide reports and student forms to 512px. */
+  .narrow {
+    width: min(35rem, 92vw);
+  }
+
+  .wide {
+    width: min(52rem, 92vw);
   }
 }
 

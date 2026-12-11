@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect } from "react";
 import { initials } from "../../components/ui/Primitives";
 import { resolveMediaUrl } from "../../api/client";
+import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentViewDrawer.module.css";
 
-export default function StudentViewDrawer({ student, onClose, onEdit, open = false }) {
+export default function StudentViewDrawer({ student, onClose, onEdit, open = false, returnFocusRef }) {
   const [activeTab, setActiveTab] = useState("overview");
 
   const tabs = [
@@ -24,15 +25,6 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
   useEffect(() => {
     setActiveTab("overview");
   }, [student?.student_id]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
 
   if (!open || !student) return null;
 
@@ -59,47 +51,40 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
   };
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="student-details-title">
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="student-details-title" className={styles.drawerTitle}>Student Details</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close student details"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
+    <SideDrawer
+      title="Student Details"
+      onClose={handleClose}
+      closeLabel="Close student details"
+      returnFocusRef={returnFocusRef}
+      /* The tabbed detail layout needs more room than the shared tablet
+         default; this restores the drawer's pre-shell tablet width. */
+      panelClassName={styles.detailPanel}
+      headerExtra={(
+        <div className={styles.studentMeta}>
+          <div className={styles.avatarStack}>
+            {student.photo_url ? (
+              <img src={resolveMediaUrl(student.photo_url)} alt={student.name} className={styles.avatarImg} />
+            ) : (
+              <div className={styles.avatarCircle}>{initials(student.name)}</div>
+            )}
+            <span className={`${styles.statusChip} ${styles[getStatusTone(student.is_active)]}`}>
+              {getStatusLabel(student.is_active)}
+            </span>
           </div>
-          <div className={styles.studentMeta}>
-            <div className={styles.avatarStack}>
-              {student.photo_url ? (
-                <img src={resolveMediaUrl(student.photo_url)} alt={student.name} className={styles.avatarImg} />
-              ) : (
-                <div className={styles.avatarCircle}>{initials(student.name)}</div>
-              )}
-              <span className={`${styles.statusChip} ${styles[getStatusTone(student.is_active)]}`}>
-                {getStatusLabel(student.is_active)}
-              </span>
+          <div className={styles.studentInfo}>
+            <h3 className={styles.studentName}>{student.name}</h3>
+            <div className={styles.studentSub}>
+              <span>Admission No: {student.admission_no}</span>
+              <span>Roll No: {student.roll_number || "—"}</span>
+              <span>Class: {student.class_name || "Unassigned"}</span>
             </div>
-            <div className={styles.studentInfo}>
-              <h3 className={styles.studentName}>{student.name}</h3>
-              <div className={styles.studentSub}>
-                <span>Admission No: {student.admission_no}</span>
-                <span>Roll No: {student.roll_number || "—"}</span>
-                <span>Class: {student.class_name || "Unassigned"}</span>
-              </div>
-            </div>
-            <button type="button" className={styles.editButton} onClick={handleEdit}>
-              ✎ Edit Student
-            </button>
           </div>
+          <button type="button" className={styles.editButton} onClick={handleEdit}>
+            ✎ Edit Student
+          </button>
         </div>
-
-        <div className={styles.drawerBody}>
+      )}
+    >
           <div className={styles.tabs}>
             {tabs.map((tab) => (
               <button
@@ -302,8 +287,6 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
               </div>
             )}
           </div>
-        </div>
-      </div>
-    </>
+    </SideDrawer>
   );
 }
