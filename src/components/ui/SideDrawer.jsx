@@ -71,11 +71,12 @@ export default function SideDrawer({
         ? active.closest("[data-date-calendar]")
         : null;
       // Check for another modal that owns focus above this drawer. When a
-      // confirmation dialog is open, yield Tab focus cycling to it.
+      // confirmation dialog is open, yield Tab focus cycling to it. Exclude
+      // the DatePicker calendar since it remains within the drawer's scope.
       const otherModal = active instanceof Element
         ? active.closest(".confirm-overlay, [role='dialog']")
         : null;
-      if (otherModal && otherModal !== panelRef.current) return;
+      if (otherModal && otherModal !== panelRef.current && otherModal !== calendar) return;
       const scope = calendar || panelRef.current;
       const focusable = getFocusableElements(scope);
       if (!focusable.length) return;
