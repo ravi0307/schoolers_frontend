@@ -314,6 +314,7 @@ export default function MasterSchools({ initialAddSchoolOpen = false }) {
 
       {addOpen && (
         <MasterSchoolOnboard
+          existingSchools={schools}
           onClose={closeAddSchool}
           onCreated={() => {
             setAddSchoolOpen(false);

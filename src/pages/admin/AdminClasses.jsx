@@ -21,7 +21,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminClasses.module.css";
 import {
@@ -377,25 +377,37 @@ export default function AdminClasses() {
         )}
       />
       {formOpen && (
-        <form className={`${styles.classForm} card`} onSubmit={submitForm}>
-          <Modal
-            onClose={resetForm}
-            titleId="class-modal-title"
-            panelClassName={styles.classModal}
-          >
-            <div className={styles.modalHeader}>
-              <h2 id="class-modal-title" className={styles.modalTitle}>
-                {editingId ? "Edit Class" : "Add Class"}
-              </h2>
+        <SideDrawer
+          title={editingId ? "Edit Class" : "Add Class"}
+          onClose={resetForm}
+          footer={
+            <div className={styles.ctaRow}>
               <button
-                className="btn ghost sm"
+                className="btn ghost"
                 type="button"
                 onClick={resetForm}
-                aria-label="Close"
+                disabled={formSubmitting}
               >
-                <XIcon size={16} aria-hidden="true" />
+                Cancel
+              </button>
+              <button
+                className={`btn primary ${styles.saveBtn}`}
+                type="submit"
+                form="class-form"
+                disabled={formSubmitting}
+              >
+                {formSubmitting
+                  ? editingId
+                    ? "Saving\u2026"
+                    : "Creating\u2026"
+                  : editingId
+                    ? "Save Changes"
+                    : "Add Class"}
               </button>
             </div>
+          }
+        >
+          <form id="class-form" className={styles.classForm} onSubmit={submitForm}>
             <div className={styles.formGrid}>
               <div className={`${styles.field} ${styles.fieldSpan2}`}>
                 <label>Class name <span className={styles.required}>*</span></label>
@@ -423,31 +435,8 @@ export default function AdminClasses() {
                 </Select>
               </div>
             </div>
-            <div className={styles.ctaRow}>
-              <button
-                className="btn ghost"
-                type="button"
-                onClick={resetForm}
-                disabled={formSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                className={`btn primary ${styles.saveBtn}`}
-                type="submit"
-                disabled={formSubmitting}
-              >
-                {formSubmitting
-                  ? editingId
-                    ? "Saving\u2026"
-                    : "Creating\u2026"
-                  : editingId
-                    ? "Save Changes"
-                    : "Add Class"}
-              </button>
-            </div>
-          </Modal>
-        </form>
+          </form>
+        </SideDrawer>
       )}
 
       {loading && <Spinner />}

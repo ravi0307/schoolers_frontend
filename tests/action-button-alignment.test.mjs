@@ -106,7 +106,6 @@ test("create forms render directly below the page header", () => {
     "src/pages/admin/AdminBroadcast.jsx",
     "src/pages/teacher/TeacherBroadcast.jsx",
     "src/pages/admin/AdminTeachers.jsx",
-    "src/pages/admin/AdminClasses.jsx",
   ]) {
     const src = read(file);
     assert.match(
@@ -115,6 +114,10 @@ test("create forms render directly below the page header", () => {
       `${file} should render its create form immediately below the page header`
     );
   }
+
+  // Classes opens its create form in the shared right-side drawer.
+  const classes = read("src/pages/admin/AdminClasses.jsx");
+  assert.match(classes, /\{formOpen && \(\s*<SideDrawer/);
 
   // MasterSchools opens onboarding in a right-side drawer, with a route alias
   // that preserves the same drawer for direct links.
@@ -152,7 +155,7 @@ test("create forms render directly below the page header", () => {
 
   const subjects = read("src/pages/admin/AdminSubjects.jsx");
   assert.match(subjects, /setFormOpen\(true\)/);
-  assert.match(subjects, /\{formOpen && \(\s*<Modal/);
+  assert.match(subjects, /\{formOpen && \(\s*<SideDrawer/);
 });
 
 test("route create form opens inside the route card below its head", () => {

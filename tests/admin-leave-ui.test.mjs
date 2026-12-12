@@ -71,11 +71,11 @@ test("header has Refresh and Export actions", () => {
   assert.match(styles, /\.headerActions\s*\{/);
 });
 
-test("approve and reject open a remark dialog with confirm and cancel", () => {
-  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/Modal"/);
+test("approve and reject open a remark drawer with confirm and cancel", () => {
+  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/SideDrawer"/);
   assert.match(page, /openDecision\(leave, "Approved"\)/);
   assert.match(page, /openDecision\(leave, "Rejected"\)/);
-  assert.match(page, /titleId="leave-decision-title"/);
+  assert.match(page, /leave-decision-remark/);
   assert.match(page, /htmlFor="leave-decision-remark"/);
   assert.match(page, /<textarea/);
   assert.match(page, /Cancel\s*<\/button>/);
@@ -204,12 +204,12 @@ test("section headings are visible against dark background", () => {
   assert.match(styles, /color: var\(--color-text-on-dark\)/);
 });
 
-test("request detail modal is available", () => {
+test("request detail drawer is available", () => {
   assert.match(page, /openDetail\(/);
   assert.match(page, /Leave Request Details/);
   assert.match(page, /View Details/);
-  assert.match(page, /panelClassName=\{styles\.detailBox\}/);
-  assert.match(styles, /\.detailBox\s*\{/);
+  assert.match(page, /<SideDrawer[\s\S]*?title="Leave Request Details"/);
+  assert.match(styles, /\.detailBody\s*\{/);
   assert.doesNotMatch(page, /Eye/);
 });
 

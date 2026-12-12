@@ -4,7 +4,7 @@ import { useApi } from "../../hooks/useApi";
 import * as leaveApi from "../../api/leave";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty, initials } from "../../components/ui/Primitives";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
@@ -670,14 +670,30 @@ export default function AdminLeave() {
         </div>
       </div>
 
-      {/* Approve / Reject confirmation dialog */}
+      {/* Approve / Reject confirmation drawer */}
       {decision && (
-        <Modal onClose={closeDecision} titleId="leave-decision-title" overlayClassName="confirm-overlay" panelClassName="confirm-box">
-          <div className="confirm-title" id="leave-decision-title">
-            {decision.action === "Approved" ? "Approve leave request" : "Reject leave request"}
-          </div>
+        <SideDrawer
+          title={decision.action === "Approved" ? "Approve leave request" : "Reject leave request"}
+          subtitle={`${decision.request.requester_name} · ${decision.request.requester_type}`}
+          onClose={closeDecision}
+          closeDisabled={savingDecision}
+          footer={
+            <div className="confirm-actions">
+              <button className="btn ghost" type="button" onClick={closeDecision} disabled={savingDecision}>
+                Cancel
+              </button>
+              <button
+                className={decision.action === "Approved" ? "btn primary" : "btn danger"}
+                type="button"
+                onClick={confirmDecision}
+                disabled={savingDecision || !remark.trim()}
+              >
+                {savingDecision ? "Saving…" : decision.action === "Approved" ? "Confirm Approval" : "Confirm Rejection"}
+              </button>
+            </div>
+          }
+        >
           <div className="confirm-message">
-            <b>{decision.request.requester_name}</b> · {decision.request.requester_type}<br />
             {formatDate(decision.request.from_date)} – {formatDate(decision.request.to_date)}
           </div>
           <div className={styles.field}>
@@ -695,26 +711,22 @@ export default function AdminLeave() {
             />
             {remarkError && <p className={styles.fieldError}>{remarkError}</p>}
           </div>
-          <div className="confirm-actions">
-            <button className="btn ghost" type="button" onClick={closeDecision} disabled={savingDecision}>
-              Cancel
-            </button>
-            <button
-              className={decision.action === "Approved" ? "btn primary" : "btn danger"}
-              type="button"
-              onClick={confirmDecision}
-              disabled={savingDecision || !remark.trim()}
-            >
-              {savingDecision ? "Saving…" : decision.action === "Approved" ? "Confirm Approval" : "Confirm Rejection"}
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
 
-      {/* Request detail modal */}
+      {/* Request detail drawer */}
       {detail && (
-        <Modal onClose={closeDetail} titleId="leave-detail-title" overlayClassName="confirm-overlay" panelClassName={styles.detailBox}>
-          <div className="confirm-title" id="leave-detail-title">Leave Request Details</div>
+        <SideDrawer
+          title="Leave Request Details"
+          onClose={closeDetail}
+          footer={
+            <div className="confirm-actions">
+              <button className="btn primary" type="button" onClick={closeDetail} disabled={savingDecision}>
+                Close
+              </button>
+            </div>
+          }
+        >
           <div className={styles.detailBody}>
             <div className={styles.detailRow}>
               <div className="avatar">{initials(detail.requester_name)}</div>
@@ -762,12 +774,7 @@ export default function AdminLeave() {
               </div>
             )}
           </div>
-          <div className="confirm-actions">
-            <button className="btn primary" type="button" onClick={closeDetail} disabled={savingDecision}>
-              Close
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
     </AdminShell>
   );

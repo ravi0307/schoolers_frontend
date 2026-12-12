@@ -1,5 +1,5 @@
-import { useEffect, useState, useRef } from "react";
-import { BarChart3, CalendarCheck2, Download, FileText, UserRound, UsersRound, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { BarChart3, CalendarCheck2, Download, FileText, UserRound, UsersRound } from "lucide-react";
 import { useApi } from "../../hooks/useApi";
 import { Spinner, ErrorBanner, Empty, Pill, Avatar } from "../ui/Primitives";
 import * as reportsApi from "../../api/reports";
@@ -13,7 +13,7 @@ import {
   termsForSelector,
 } from "../../utils/studentReport";
 import { downloadStudentReport } from "../../utils/studentReportPdf";
-import { useReportDialogAccessibility } from "./useReportDialogAccessibility";
+import SideDrawer from "../ui/SideDrawer";
 import Select from "../ui/Select";
 import Tabs from "../ui/Tabs";
 import AttendanceHeatmap from "./AttendanceHeatmap";
@@ -404,7 +404,6 @@ export function StudentReportDialog({ studentId, onClose, schoolName, schoolLogo
     () => reportsApi.studentReport(studentId, filterParams), // reportsApi.studentReport(studentId)
     [studentId, filterParams]
   );
-  const boxRef = useReportDialogAccessibility(onClose);
   const [term, setTerm] = useState(null);
   const [activeTab, setActiveTab] = useState("profile");
 
@@ -426,81 +425,61 @@ export function StudentReportDialog({ studentId, onClose, schoolName, schoolLogo
   };
 
   return (
-    <div className={styles.overlay} onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <div
-        className={styles.dialog}
-        onClick={(e) => e.stopPropagation()}
-        ref={boxRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={student ? `Report for ${student.name}` : "Student report"}
-      >
-        <header className={styles.header}>
-          <div className={styles.identity}>
-            <Avatar name={student?.name || ""} size={46} />
-            <div className={styles.identityText}>
-              <h2 className={styles.name}>{student?.name || "Student report"}</h2>
-              <p className={styles.sub}>
-                {student
-                  ? [student.admission_no, student.class_name].filter(Boolean).join(" · ")
-                  : "Building report..."}
-              </p>
-            </div>
-          </div>
-
-          <div className={styles.headerActions}>
-            <div className="sr-actions">
-              {data ? (
-                <button className="btn primary" type="button" onClick={handleDownload}>
-                  <Download className={styles.buttonIcon} aria-hidden="true" />
-                  Download PDF
-                </button>
-              ) : null}
-              <button className="btn ghost" type="button" onClick={onClose}>
-                <X className={styles.buttonIcon} aria-hidden="true" />
-                Close
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <div className={styles.body}>
-          {loading ? <Spinner label="Building report..." /> : null}
-          {error ? <ErrorBanner message={error} /> : null}
-
+    <SideDrawer
+      title={student?.name || "Student report"}
+      subtitle={
+        student
+          ? [student.admission_no, student.class_name].filter(Boolean).join(" · ")
+          : "Building report..."
+      }
+      onClose={onClose}
+      footer={
+        <div className="sr-actions">
           {data ? (
-            <Tabs
-              variant="pills"
-              value={activeTab}
-              onChange={setActiveTab}
-              tabs={[
-                { id: "profile", label: "Profile", icon: UserRound },
-                { id: "academic", label: "Academic Performance", icon: BarChart3 },
-                { id: "attendance", label: "Attendance", icon: CalendarCheck2 },
-                { id: "additional", label: "Additional Information", icon: FileText },
-              ]}
-              className={styles.tabs}
-              renderPanel={(tab) => {
-                switch (tab) {
-                  case "profile":
-                    return <ProfileTab student={student} />;
-                  case "academic":
-                    return <AcademicTab key={term} report={data} term={term} onTermChange={setTerm} />;
-                  case "attendance":
-                    return <AttendanceTab attendance={data.attendance} />;
-                  case "additional":
-                    return <AdditionalTab student={student} />;
-                  default:
-                    return null;
-                }
-              }}
-            />
+            <button className="btn primary" type="button" onClick={handleDownload}>
+              <Download className={styles.buttonIcon} aria-hidden="true" />
+              Download PDF
+            </button>
           ) : null}
+          <button className="btn ghost" type="button" onClick={onClose}>
+            Close
+          </button>
         </div>
+      }
+    >
+      <div className={styles.body}>
+        {loading ? <Spinner label="Building report..." /> : null}
+        {error ? <ErrorBanner message={error} /> : null}
+
+        {data ? (
+          <Tabs
+            variant="pills"
+            value={activeTab}
+            onChange={setActiveTab}
+            tabs={[
+              { id: "profile", label: "Profile", icon: UserRound },
+              { id: "academic", label: "Academic Performance", icon: BarChart3 },
+              { id: "attendance", label: "Attendance", icon: CalendarCheck2 },
+              { id: "additional", label: "Additional Information", icon: FileText },
+            ]}
+            className={styles.tabs}
+            renderPanel={(tab) => {
+              switch (tab) {
+                case "profile":
+                  return <ProfileTab student={student} />;
+                case "academic":
+                  return <AcademicTab key={term} report={data} term={term} onTermChange={setTerm} />;
+                case "attendance":
+                  return <AttendanceTab attendance={data.attendance} />;
+                case "additional":
+                  return <AdditionalTab student={student} />;
+                default:
+                  return null;
+              }
+            }}
+          />
+        ) : null}
       </div>
-    </div>
+    </SideDrawer>
   );
 }

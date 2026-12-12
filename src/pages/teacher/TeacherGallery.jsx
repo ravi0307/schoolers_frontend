@@ -26,6 +26,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Pagination from "../../components/ui/Pagination";
 import GalleryMedia from "../../components/gallery/GalleryMedia";
 import GalleryView from "../../components/gallery/GalleryView";
@@ -115,52 +116,6 @@ async function fetchAllPages(fetcher) {
   };
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** Modal keyboard lifecycle: move focus in on open, trap Tab, close on
- * Escape, and restore focus to the trigger on close. The lifecycle binds
- * once at mount; parent rerenders (new inline onClose callbacks) must not
- * re-run it and yank focus back to the first control. */
-function useOverlayFocus(onClose) {
-  const containerRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return undefined;
-    const previouslyFocused = document.activeElement;
-    const first = container.querySelector(FOCUSABLE);
-    if (first) first.focus();
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusables = Array.from(container.querySelectorAll(FOCUSABLE));
-      if (!focusables.length) return;
-      const firstEl = focusables[0];
-      const lastEl = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === firstEl) {
-        event.preventDefault();
-        lastEl.focus();
-      } else if (!event.shiftKey && document.activeElement === lastEl) {
-        event.preventDefault();
-        firstEl.focus();
-      }
-    }
-    container.addEventListener("keydown", handleKeyDown);
-    return () => {
-      container.removeEventListener("keydown", handleKeyDown);
-      if (previouslyFocused && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
-    };
-  }, []);
-
-  return containerRef;
-}
-
 function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
   const album = item.kind === "album";
   const media = item.media;
@@ -177,7 +132,6 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
   const canManage = album
     ? record && (Number(record.created_by) === userId || user?.role === "admin")
     : media && Number(media.uploader_user_id) === userId;
-  const overlayRef = useOverlayFocus(onClose);
   const firstEditFieldRef = useRef(null);
   useEffect(() => {
     if (editing) firstEditFieldRef.current?.focus();
@@ -223,51 +177,51 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
     } catch (err) { setError(apiErrorMessage(err)); }
   }
 
-  return <div className={styles.overlay} role="presentation" ref={overlayRef} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <aside className={styles.drawer} role="dialog" aria-modal="true" aria-label={album ? "Album details" : "Gallery details"} tabIndex={-1}>
-      <header className={styles.drawerHeader}><h2>{album ? "Album Details" : "Gallery Details"}</h2><button type="button" aria-label="Close" onClick={onClose}><X /></button></header>
-      <div className={styles.drawerContent}>
-        <div className={styles.drawerPreview}>
-          {album
-            ? <div className={styles.albumCount}><Images /><b>{item.albumCount ?? record.media_count ?? 0}</b><span>photos in this album</span></div>
-            : <div className={styles.drawerImage} style={{ transform: `scale(${zoom / 100})` }}><GalleryMedia src={resolveMediaUrl(media.preview_url || media.file_url)} alt={media.title} kind={media.media_kind} /></div>}
-        </div>
-        {!album && <div className={styles.drawerZoom}><button type="button" disabled={zoom <= 50} onClick={() => setZoom((value) => Math.max(50, value - 25))} aria-label="Zoom out"><ZoomOut /></button><span>{zoom}%</span><button type="button" disabled={zoom >= 200} onClick={() => setZoom((value) => Math.min(200, value + 25))} aria-label="Zoom in"><ZoomIn /></button></div>}
-        {editing ? <form className={styles.editForm} onSubmit={save}>
-          <label>{album ? "Album Title" : "Image Title"}<input ref={firstEditFieldRef} value={title} maxLength={150} onChange={(event) => setTitle(event.target.value)} required /></label>
-          <label>Description<textarea rows="3" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
-          {album && <label>Event Date<input type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>}
-          {error && <ErrorBanner message={error} />}
-          <button className={styles.primaryButton} disabled={saving}>{saving ? "Saving…" : "Save Details"}</button>
-        </form> : <>
-          <h3>{record?.title}</h3>
-          <p>{record?.description || "No description provided."}</p>
-          <dl className={styles.drawerDetails}>
-            <div><dt><FolderOpen />Album</dt><dd>{album ? record.title : item.albumTitle || "—"}</dd></div>
-            <div><dt><Images />Category</dt><dd>{album ? record.category_name || "—" : media.media_kind === "video" ? "Video" : "Photo"}</dd></div>
-            <div><dt><CalendarDays />Event Date</dt><dd>{dateText(album ? record.event_date : media.event_date || media.created_at)}</dd></div>
-            <div><dt><UploadCloud />Uploaded By</dt><dd>{album ? "—" : media.posted_by || "—"}</dd></div>
-            <div><dt><CalendarDays />Uploaded</dt><dd>{dateText(album ? albumDate(record) : media.created_at)}</dd></div>
-            <div><dt><Share2 />Visibility</dt><dd>{album ? albumVisibility(record).label : media.visibility || "Published"}</dd></div>
-          </dl>
-        </>}
-        {error && !editing && <ErrorBanner message={error} />}
-      </div>
-      <footer className={styles.drawerActions}>
-        {!album && <button className={styles.primaryButton} type="button" onClick={download}><ArrowDownToLine /> Download</button>}
-        {canManage && !editing && <button className={styles.secondaryButton} type="button" onClick={() => setEditing(true)}><Pencil /> {album ? "Edit Album" : "Edit Details"}</button>}
-        {canManage && <button className={styles.dangerButton} type="button" disabled={saving} onClick={remove}><Trash2 /> Delete</button>}
-        {!album && media.album_id && <button className={styles.secondaryButton} type="button" onClick={() => { onClose(); onViewAlbum(media.album_id); }}><Images /> View Album</button>}
-      </footer>
-    </aside>
-  </div>;
+  return <SideDrawer
+    title={album ? "Album Details" : "Gallery Details"}
+    onClose={onClose}
+    closeDisabled={saving}
+    footer={<div className={styles.drawerActions}>
+      {!album && <button className={styles.primaryButton} type="button" onClick={download}><ArrowDownToLine /> Download</button>}
+      {canManage && !editing && <button className={styles.secondaryButton} type="button" onClick={() => setEditing(true)}><Pencil /> {album ? "Edit Album" : "Edit Details"}</button>}
+      {canManage && <button className={styles.dangerButton} type="button" disabled={saving} onClick={remove}><Trash2 /> Delete</button>}
+      {!album && media.album_id && <button className={styles.secondaryButton} type="button" onClick={() => { onClose(); onViewAlbum(media.album_id); }}><Images /> View Album</button>}
+    </div>}
+  >
+    <div className={styles.drawerBody}>
+      <div className={styles.drawerPreview}>
+      {album
+        ? <div className={styles.albumCount}><Images /><b>{item.albumCount ?? record.media_count ?? 0}</b><span>photos in this album</span></div>
+        : <div className={styles.drawerImage} style={{ transform: `scale(${zoom / 100})` }}><GalleryMedia src={resolveMediaUrl(media.preview_url || media.file_url)} alt={media.title} kind={media.media_kind} /></div>}
+    </div>
+    {!album && <div className={styles.drawerZoom}><button type="button" disabled={zoom <= 50} onClick={() => setZoom((value) => Math.max(50, value - 25))} aria-label="Zoom out"><ZoomOut /></button><span>{zoom}%</span><button type="button" disabled={zoom >= 200} onClick={() => setZoom((value) => Math.min(200, value + 25))} aria-label="Zoom in"><ZoomIn /></button></div>}
+    {editing ? <form className={styles.editForm} onSubmit={save}>
+      <label>{album ? "Album Title" : "Image Title"}<input ref={firstEditFieldRef} value={title} maxLength={150} onChange={(event) => setTitle(event.target.value)} required /></label>
+      <label>Description<textarea rows="3" maxLength={500} value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+      {album && <label>Event Date<input type="date" value={eventDate} onChange={(event) => setEventDate(event.target.value)} /></label>}
+      {error && <ErrorBanner message={error} />}
+      <button className={styles.primaryButton} disabled={saving}>{saving ? "Saving…" : "Save Details"}</button>
+    </form> : <>
+      <h3>{record?.title}</h3>
+      <p>{record?.description || "No description provided."}</p>
+      <dl className={styles.drawerDetails}>
+        <div><dt><FolderOpen />Album</dt><dd>{album ? record.title : item.albumTitle || "—"}</dd></div>
+        <div><dt><Images />Category</dt><dd>{album ? record.category_name || "—" : media.media_kind === "video" ? "Video" : "Photo"}</dd></div>
+        <div><dt><CalendarDays />Event Date</dt><dd>{dateText(album ? record.event_date : media.event_date || media.created_at)}</dd></div>
+        <div><dt><UploadCloud />Uploaded By</dt><dd>{album ? "—" : media.posted_by || "—"}</dd></div>
+        <div><dt><CalendarDays />Uploaded</dt><dd>{dateText(album ? albumDate(record) : media.created_at)}</dd></div>
+        <div><dt><Share2 />Visibility</dt><dd>{album ? albumVisibility(record).label : media.visibility || "Published"}</dd></div>
+      </dl>
+    </>}
+    {error && !editing && <ErrorBanner message={error} />}
+    </div>
+  </SideDrawer>;
 }
 
 function AlbumCreate({ categories, onClose, onCreated }) {
   const [form, setForm] = useState({ title: "", description: "", category_id: "", event_date: "", visibility: "parents" });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const overlayRef = useOverlayFocus(onClose);
   const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   async function submit(event) {
     event.preventDefault();
@@ -279,17 +233,23 @@ function AlbumCreate({ categories, onClose, onCreated }) {
     } catch (err) { setError(apiErrorMessage(err)); }
     finally { setSaving(false); }
   }
-  return <div className={styles.overlay} role="presentation" ref={overlayRef} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-    <form className={styles.modal} role="dialog" aria-modal="true" aria-label="Create gallery album" onSubmit={submit}>
-      <header><h2>Create Gallery Album</h2><button type="button" aria-label="Close" onClick={onClose}><X /></button></header>
+  return <SideDrawer
+    title="Create Gallery Album"
+    onClose={onClose}
+    closeDisabled={saving}
+    footer={<div className={styles.drawerActions}>
+      <button className={styles.secondaryButton} type="button" onClick={onClose}>Cancel</button>
+      <button className={styles.primaryButton} type="submit" form="create-album-form" disabled={saving}>{saving ? "Creating…" : <><Plus /> Create Album</>}</button>
+    </div>}
+  >
+    <form id="create-album-form" className={styles.modalForm} onSubmit={submit}>
       <label>Album Name <b>*</b><input required maxLength={150} value={form.title} onChange={(event) => set("title", event.target.value)} placeholder="Annual Sports Day 2026" /></label>
       <label>Description<textarea maxLength={500} rows="3" value={form.description} onChange={(event) => set("description", event.target.value)} /></label>
       <div className={styles.modalGrid}><label>Category<select value={form.category_id} onChange={(event) => set("category_id", event.target.value)}><option value="">Select category</option>{categories.map((item) => <option key={item.category_id} value={item.category_id}>{item.name}</option>)}</select></label><label>Event Date<input type="date" value={form.event_date} onChange={(event) => set("event_date", event.target.value)} /></label></div>
       <label>Visibility<select value={form.visibility} onChange={(event) => set("visibility", event.target.value)}><option value="parents">Parents &amp; School</option><option value="staff">Staff Only</option><option value="private">Private</option></select></label>
       {error && <ErrorBanner message={error} />}
-      <footer><button className={styles.secondaryButton} type="button" onClick={onClose}>Cancel</button><button className={styles.primaryButton} disabled={saving}>{saving ? "Creating…" : <><Plus /> Create Album</>}</button></footer>
     </form>
-  </div>;
+  </SideDrawer>;
 }
 
 export default function TeacherGallery({ view = "gallery" }) {

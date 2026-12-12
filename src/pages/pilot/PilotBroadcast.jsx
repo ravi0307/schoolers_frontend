@@ -11,10 +11,9 @@ import {
   Search,
   Send,
   Users,
-  X,
 } from "lucide-react";
 import PilotShell from "../../components/layout/PilotShell";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import PageHeader from "../../components/ui/PageHeader";
 import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import { useAuth } from "../../context/AuthContext";
@@ -428,41 +427,27 @@ export default function PilotBroadcast() {
         const itemAudience = audienceOf(viewing.scope);
         const Icon = iconFor(viewing.scope);
         return (
-          <Modal
+          <SideDrawer
+            title={itemTitle}
+            subtitle={`${itemAudience.label} · ${formatTimestamp(createdAtOf(viewing))}`}
+            icon={<Icon size={17} />}
             onClose={() => setViewing(null)}
-            titleId="broadcast-detail-title"
-            panelClassName={styles.detailPanel}
-          >
-            <div className={styles.detailHeader}>
-              <span className={`${styles.iconTile} ${itemAudience.tone}`} aria-hidden="true">
-                <Icon size={17} />
-              </span>
-              <div className={styles.detailHeading}>
-                <h2 id="broadcast-detail-title">{itemTitle}</h2>
-                <p>{itemAudience.label} · {formatTimestamp(createdAtOf(viewing))}</p>
+            footer={
+              <div className={styles.detailActions}>
+                <button type="button" className={styles.secondaryAction} onClick={() => setViewing(null)}>
+                  Close
+                </button>
+                <button type="button" className={styles.primaryAction} onClick={() => copyBroadcast(viewing)}>
+                  <Copy size={15} aria-hidden="true" /> Copy message
+                </button>
               </div>
-              <button
-                type="button"
-                className={styles.detailClose}
-                onClick={() => setViewing(null)}
-                aria-label="Close broadcast details"
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
-            </div>
+            }
+          >
             <p className={styles.detailBody}>{body || itemTitle}</p>
             <p className={styles.detailFrom}>
               From <b>{viewing.sender_name || viewing.role_name || "School"}</b>
             </p>
-            <div className={styles.detailActions}>
-              <button type="button" className={styles.secondaryAction} onClick={() => setViewing(null)}>
-                Close
-              </button>
-              <button type="button" className={styles.primaryAction} onClick={() => copyBroadcast(viewing)}>
-                <Copy size={15} aria-hidden="true" /> Copy message
-              </button>
-            </div>
-          </Modal>
+          </SideDrawer>
         );
       })()}
     </PilotShell>
