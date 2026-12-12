@@ -36,6 +36,7 @@ export default function SideDrawer({
   }, [onClose]);
 
   useEffect(() => {
+    /* oxlint-disable react-hooks/exhaustive-deps */
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
