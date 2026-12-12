@@ -636,23 +636,8 @@
 }
 
 /* ===== Add / Edit drawer ===== */
-.drawer.formDrawer {
-  width: min(40rem, 96vw);
-}
-
-.formDrawerTop {
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
 .formHeading {
   min-width: 0;
-}
-
-.formSubtitle {
-  margin: 2px 0 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
 }
 
 .staffForm {
@@ -718,67 +703,6 @@
 }
 
 /* ===== Staff details drawer ===== */
-.drawerBackdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  z-index: var(--z-drawer-backdrop);
-}
-
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(30rem, 92vw);
-  max-width: 92vw;
-  background: var(--color-neutral-0);
-  box-shadow: var(--shadow-lg);
-  z-index: var(--z-drawer);
-  animation: drawerSlideIn 220ms ease-out;
-}
-
-@keyframes drawerSlideIn {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-.drawerTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-2);
-}
-
-.drawerTitle {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-}
-
-.closeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.closeButton:hover {
-  background: var(--color-neutral-100);
-  color: var(--color-primary);
-}
-
 .drawerIdentity {
   display: flex;
   align-items: flex-start;
@@ -1165,14 +1089,6 @@
     flex: 1 1 100%;
     justify-content: flex-end;
   }
-
-  .drawer {
-    width: min(28rem, 96vw);
-  }
-
-  .drawer.formDrawer {
-    width: min(36rem, 96vw);
-  }
 }
 
 @media (max-width: 48rem) {
@@ -1207,16 +1123,6 @@
 
   .markAllButton {
     width: 100%;
-  }
-
-  .drawer {
-    width: 100vw;
-    max-width: 100vw;
-  }
-
-  .drawer.formDrawer {
-    width: 100vw;
-    max-width: 100vw;
   }
 }
 

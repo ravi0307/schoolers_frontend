@@ -6,6 +6,7 @@ const read = (file) => fs.readFileSync(file, "utf8");
 const css = read("src/styles/global.css");
 const layout = read("src/styles/layout.css");
 const sideDrawer = read("src/components/ui/SideDrawer.jsx");
+const sideDrawerCss = read("src/components/ui/SideDrawer.module.css");
 const tokens = read("src/styles/tokens.css");
 
 function colorToken(name) {
@@ -30,7 +31,7 @@ test("light cards and report dialogs establish their own light text surface", ()
   assert.match(css, /\.card\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
   assert.match(css, /\.confirm-box\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
   assert.match(css, /\.sr-box\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
-  assert.match(css, /\.album-dialog\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
+  assert.match(sideDrawerCss, /\.panel\s*\{[^}]*background:\s*var\(--color-surface-raised\)[^}]*color:\s*var\(--color-text\)/s);
   assert.match(layout, /\.web-content\s*\{[^}]*color:\s*var\(--color-text-on-dark\)/s);
   assert.match(layout, /\.web-content \.card,\s*\.web-content \.kpi\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
 });

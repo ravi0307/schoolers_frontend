@@ -13,7 +13,6 @@ import {
   Calendar,
   Images,
   Video,
-  X,
   ArrowLeft,
 } from "lucide-react";
 import { useApi } from "../../hooks/useApi";
@@ -32,6 +31,7 @@ import {
 import MediaLightbox from "./MediaLightbox";
 import GalleryMedia from "./GalleryMedia";
 import GalleryCard from "../ui/GalleryCard";
+import SideDrawer from "../ui/SideDrawer";
 import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../ui/Primitives";
 import Pagination, { usePagination } from "../ui/Pagination";
 import { useToast } from "../../context/ToastContext";
@@ -149,8 +149,6 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
   const [viewMode, setViewMode] = useState("grid");
   const [pageSize, setPageSize] = useState(8);
   const [durations, setDurations] = useState({});
-  const albumDialogRef = useRef(null);
-  const albumTriggerRef = useRef(null);
   // Gating is per item, not per page: staff only see controls on media they
   // uploaded, and admins on everything in their school. The page-level
   // `canManage` flag only says the signed-in role may manage things at all.
@@ -191,46 +189,6 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
     setCoverIndex(0);
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [files]);
-
-  useEffect(() => {
-    if (!openAlbum || viewer) return undefined;
-    const dialog = albumDialogRef.current;
-    const trigger = albumTriggerRef.current;
-    const focusable = () =>
-      Array.from(dialog?.querySelectorAll(
-        'a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])'
-      ) || []);
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") {
-        setOpenAlbumKey(null);
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const items = focusable();
-      if (!items.length) {
-        event.preventDefault();
-        return;
-      }
-      if (event.shiftKey && document.activeElement === items[0]) {
-        event.preventDefault();
-        items.at(-1).focus();
-      } else if (!event.shiftKey && document.activeElement === items.at(-1)) {
-        event.preventDefault();
-        items[0].focus();
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialog?.querySelector(".album-dialog-close")?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
-      if (!document.querySelector(".media-viewer-overlay") && trigger?.isConnected) {
-        trigger.focus();
-      }
-    };
-  }, [openAlbum, viewer]);
 
   function openViewer(items, index) {
     setViewer({ items, index });
@@ -500,8 +458,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
             type="button"
             className={`gallery-album-head ${styles.previewHit}`}
             aria-haspopup="dialog"
-            onClick={(event) => {
-              albumTriggerRef.current = event.currentTarget;
+            onClick={() => {
               setOpenAlbumKey(card.key);
             }}
           >
@@ -533,8 +490,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
           <div className={`gallery-tile-actions ${styles.actions}`}>
             <ActionIcon
               label={`View album "${card.title}"`}
-              onClick={(event) => {
-                albumTriggerRef.current = event.currentTarget;
+              onClick={() => {
                 setOpenAlbumKey(card.key);
               }}
             >
@@ -887,67 +843,48 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
               )}
           </Empty>
         ))}
-      {openAlbum && (
-        <div
-          className="album-dialog-overlay"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="gallery-album-title"
-          onClick={() => setOpenAlbumKey(null)}
+      {openAlbum && !viewer && (
+        <SideDrawer
+          title={openAlbum.title}
+          subtitle={[
+            `${openAlbum.items.length} photo${openAlbum.items.length !== 1 ? "s" : ""}`,
+            openAlbum.createdAt ? formatDateTime(openAlbum.createdAt) : "",
+            openAlbum.postedBy || "",
+          ].filter(Boolean).join(" · ")}
+          onClose={() => setOpenAlbumKey(null)}
+          closeLabel="Close album"
+          size="wide"
         >
-          <section
-            ref={albumDialogRef}
-            className={`album-dialog ${styles.albumDialog}`}
-            onClick={(event) => event.stopPropagation()}
-          >
-            <header className="album-dialog-header">
-              <div className="album-dialog-heading">
-                <button
-                  type="button"
-                  className={styles.backBtn}
-                  onClick={() => setOpenAlbumKey(null)}
-                >
-                  <ArrowLeft size={16} aria-hidden="true" /> Back to Gallery
-                </button>
-                <h2 id="gallery-album-title">{openAlbum.title}</h2>
-                <span>
-                  {openAlbum.items.length} photo{openAlbum.items.length !== 1 ? "s" : ""}
-                  {openAlbum.createdAt ? ` · ${formatDateTime(openAlbum.createdAt)}` : ""}
-                  {openAlbum.postedBy ? ` · ${openAlbum.postedBy}` : ""}
-                </span>
-              </div>
-              <div className={styles.albumHeaderActions}>
-                {canManageCard(openAlbum, user) && (
-                  <>
-                    <button type="button" className="btn ghost sm" onClick={() => openAlbumEditor(openAlbum)}>
-                      <Pencil size={14} aria-hidden="true" /> Edit
-                    </button>
-                    <label className="btn ghost sm">
-                      <Plus size={14} aria-hidden="true" /> Add More Photos
-                      <input
-                        ref={addMoreInputRef}
-                        type="file"
-                        accept={ACCEPT}
-                        multiple
-                        hidden
-                        onChange={addMoreToAlbum}
-                      />
-                    </label>
-                    <button type="button" className="btn danger sm" onClick={() => handleRemove(openAlbum)}>
-                      <Trash2 size={14} aria-hidden="true" /> Delete Album
-                    </button>
-                  </>
-                )}
-                <button
-                  type="button"
-                  className="album-dialog-close"
-                  onClick={() => setOpenAlbumKey(null)}
-                  aria-label="Close album"
-                >
-                  <X size={16} aria-hidden="true" />
-                </button>
-              </div>
-            </header>
+            <div className={styles.albumToolbar}>
+              <button
+                type="button"
+                className={styles.backBtn}
+                onClick={() => setOpenAlbumKey(null)}
+              >
+                <ArrowLeft size={16} aria-hidden="true" /> Back to Gallery
+              </button>
+              {canManageCard(openAlbum, user) && (
+                <div className={styles.albumHeaderActions}>
+                  <button type="button" className="btn ghost sm" onClick={() => openAlbumEditor(openAlbum)}>
+                    <Pencil size={14} aria-hidden="true" /> Edit
+                  </button>
+                  <label className="btn ghost sm">
+                    <Plus size={14} aria-hidden="true" /> Add More Photos
+                    <input
+                      ref={addMoreInputRef}
+                      type="file"
+                      accept={ACCEPT}
+                      multiple
+                      hidden
+                      onChange={addMoreToAlbum}
+                    />
+                  </label>
+                  <button type="button" className="btn danger sm" onClick={() => handleRemove(openAlbum)}>
+                    <Trash2 size={14} aria-hidden="true" /> Delete Album
+                  </button>
+                </div>
+              )}
+            </div>
             <div className="album-detail">
               {openAlbum.items.length === 0 ? (
                 <Empty>This album has no media yet.</Empty>
@@ -1017,8 +954,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                 </div>
               ))}
             </div>
-          </section>
-        </div>
+        </SideDrawer>
       )}
       <MediaLightbox
         items={viewer?.items}

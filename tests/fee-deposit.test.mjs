@@ -289,13 +289,11 @@ test("the preview names the state of every month, so nothing is ambiguous", () =
 
 test("the dialog is dismissible and reachable by keyboard", () => {
   // A modal the admin cannot leave traps them in it, and Escape is the reflex.
+  // The shared drawer shell owns Escape, focus trapping and focus restoration.
   const dialog = source("src/components/accounts/FeeDepositDialog.jsx");
-  assert.match(dialog, /e\.key === "Escape"[\s\S]*?onClose\(\)/);
-  assert.match(dialog, /e\.key !== "Tab"/);
-  assert.match(dialog, /last\.focus\(\)/);
-  assert.match(dialog, /first\.focus\(\)/);
-  assert.match(dialog, /aria-modal="true"/);
-  assert.match(dialog, /role="dialog"/);
+  assert.match(dialog, /<SideDrawer/);
+  assert.match(dialog, /onClose=\{onClose\}/);
+  assert.match(dialog, /closeLabel=/);
   assert.match(dialog, /aria-pressed=\{plan === choice\.plan\}/, "the chosen period is announced");
   assert.match(dialog, /disabled=\{busy \|\| saving\}/);
 });

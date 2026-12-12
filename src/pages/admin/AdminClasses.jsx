@@ -714,19 +714,13 @@ export default function AdminClasses() {
 
       {/* Class Details Drawer */}
       {drawerOpen && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-          <div
-            className={`${styles.drawerPanel} ${drawerLoading ? styles.drawerLoading : ""}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="drawer-title"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <SideDrawer
+          title={drawerClass?.name || "Class Details"}
+          subtitle={drawerClass ? `#${String(drawerClassId).padStart(3, "0")}` : undefined}
+          onClose={closeDrawer}
+          closeLabel="Close drawer"
+          size="wide"
+        >
             <div className={styles.drawerHeader}>
               <div className={styles.drawerHeaderContent}>
                 <div className={styles.drawerBadgeWrap}>
@@ -1016,8 +1010,7 @@ export default function AdminClasses() {
                   </div>
                 )}
               </div>
-            </div>
-          </>
+        </SideDrawer>
       )}
     </AdminShell>
   );

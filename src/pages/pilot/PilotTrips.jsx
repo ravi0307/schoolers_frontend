@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Bus,
   CalendarDays,
@@ -17,6 +17,7 @@ import * as tripsApi from "../../api/trips";
 import * as transportApi from "../../api/transport";
 import { Spinner, ErrorBanner, Empty, Pill } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
+import SideDrawer from "../../components/ui/SideDrawer";
 import {
   statusPill,
   statusLabel,
@@ -179,93 +180,15 @@ function stopTone(state) {
 }
 
 /**
- * Right-side drawer shell. The panel slides in from the right, closes on
- * Escape or a backdrop click, locks background scroll while open, and traps
- * keyboard focus within the panel.
+ * Right-side drawer shell shared with the rest of the portal. The panel
+ * slides in from the right, closes on Escape or a backdrop click, locks
+ * background scroll while open, and traps keyboard focus within the panel.
  */
 function TripDetailsDrawer({ onClose, children }) {
-  const closeRef = useRef(null);
-  const panelRef = useRef(null);
-  const firstFocusableRef = useRef(null);
-  const lastFocusableRef = useRef(null);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const previouslyFocused = document.activeElement;
-    document.body.style.overflow = "hidden";
-
-    // Find first and last focusable elements in the drawer
-    const panel = panelRef.current;
-    if (panel) {
-      const focusable = panel.querySelectorAll(
-        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-      );
-      if (focusable.length) {
-        firstFocusableRef.current = focusable[0];
-        lastFocusableRef.current = focusable[focusable.length - 1];
-      }
-    }
-
-    closeRef.current?.focus();
-
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (event.key === "Tab") {
-        const focusable = panel?.querySelectorAll(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (!focusable?.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey) {
-          if (document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else {
-          if (document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-          }
-        }
-      }
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
-    };
-  }, [onClose]);
-
   return (
-    <>
-      <div className={styles.drawerBackdrop} onClick={onClose} aria-hidden="true" />
-      <aside
-        ref={panelRef}
-        className={styles.drawerPanel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pilot-trip-drawer-title"
-      >
-        <div className={styles.drawerTop}>
-          <h2 id="pilot-trip-drawer-title" className={styles.drawerTitle}>Trip Details</h2>
-          <button
-            type="button"
-            ref={closeRef}
-            className={styles.drawerClose}
-            onClick={onClose}
-            aria-label="Close trip details"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <div className={`${styles.drawerScroll} ${styles.expandedDetails}`}>{children}</div>
-      </aside>
-    </>
+    <SideDrawer title="Trip Details" onClose={onClose}>
+      <div className={styles.expandedDetails}>{children}</div>
+    </SideDrawer>
   );
 }
 

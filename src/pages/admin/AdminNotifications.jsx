@@ -11,6 +11,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
 import FormField from "../../components/ui/FormField";
+import SideDrawer from "../../components/ui/SideDrawer";
 import {
   RefreshCw,
   Bell,
@@ -549,35 +550,18 @@ export default function AdminNotifications() {
 function NotificationDetail({ detail, onClose }) {
   const DetailIcon = categoryIconOf(detail.type);
   return (
-    <>
-      <div className={styles.drawerBackdrop} onClick={onClose} aria-hidden="true" />
-      <aside
-        className={styles.drawer}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="notification-detail-title"
-      >
-        <div className={styles.drawerTop}>
-          <div>
-            <h2 id="notification-detail-title" className={styles.drawerTitle}>
-              Notification Details
-            </h2>
-            <p className={styles.drawerSubtitle}>
-              View details regarding this announcement or notification.
-            </p>
-          </div>
-          <button
-            className={styles.closeButton}
-            type="button"
-            onClick={onClose}
-            aria-label="Close notification details"
-          >
-            <XIcon size={18} aria-hidden="true" />
-          </button>
-        </div>
-
-        <div className={styles.drawerBody}>
-          <div className={styles.notifDetailBody}>
+    <SideDrawer
+      title="Notification Details"
+      subtitle="View details regarding this announcement or notification."
+      onClose={onClose}
+      closeLabel="Close notification details"
+      footer={
+        <button className="btn ghost" type="button" onClick={onClose}>
+          Close
+        </button>
+      }
+    >
+      <div className={styles.notifDetailBody}>
             <div className={styles.notifDetailRow}>
               <span className={`${styles.notifIcon}`} aria-hidden="true">
                 <DetailIcon size={24} strokeWidth={2} />
@@ -623,15 +607,7 @@ function NotificationDetail({ detail, onClose }) {
                 </span>
               </span>
             </div>
-          </div>
-        </div>
-
-        <div className={styles.drawerFooter}>
-          <button className="btn ghost" type="button" onClick={onClose}>
-            Close
-          </button>
-        </div>
-      </aside>
-    </>
+      </div>
+    </SideDrawer>
   );
 }

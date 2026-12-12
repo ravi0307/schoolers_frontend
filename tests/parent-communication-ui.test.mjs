@@ -106,15 +106,14 @@ test("notification actions do not nest a button inside a row button", () => {
 });
 
 test("shared parent drawer handles dismissal, focus and accessibility", () => {
+  // The shared ParentDrawer delegates to SideDrawer, which owns the dialog
+  // role, Escape/Tab handling, scroll lock and focus restoration.
   for (const token of [
-    'role="dialog"',
-    'aria-modal="true"',
-    'aria-labelledby={titleId}',
-    'aria-label="Close details"',
-    'event.key === "Escape"',
-    'event.key !== "Tab"',
-    "previouslyFocused.focus()",
-    "styles.backdrop",
+    "<SideDrawer",
+    "title={title}",
+    "onClose={onClose}",
+    'closeLabel="Close details"',
+    "footer={footer}",
   ]) {
     assert.ok(drawer.includes(token), `drawer is missing ${token}`);
   }

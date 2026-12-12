@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   CalendarDays,
   CalendarPlus,
@@ -16,6 +16,7 @@ import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import styles from "./PilotLeave.module.css";
 
@@ -107,80 +108,15 @@ function attachmentLabel(url) {
 }
 
 /**
- * Right-side drawer shell. Closes on Escape or a backdrop click, locks
- * background scroll while open, and traps keyboard focus within the panel.
+ * Right-side drawer shell shared with the rest of the portal. Closes on
+ * Escape or a backdrop click, locks background scroll while open, traps
+ * keyboard focus within the panel and restores it on close.
  */
 function LeaveDetailsDrawer({ onClose, children }) {
-  const closeRef = useRef(null);
-  const panelRef = useRef(null);
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const previouslyFocused = document.activeElement;
-    document.body.style.overflow = "hidden";
-
-    const panel = panelRef.current;
-    closeRef.current?.focus();
-
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") {
-        onClose();
-        return;
-      }
-      if (event.key === "Tab") {
-        const focusable = panel?.querySelectorAll(
-          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
-        );
-        if (!focusable?.length) return;
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        if (event.shiftKey) {
-          if (document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          }
-        } else if (document.activeElement === last) {
-          event.preventDefault();
-          first.focus();
-        }
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-      if (previouslyFocused instanceof HTMLElement) previouslyFocused.focus();
-    };
-  }, [onClose]);
-
   return (
-    <>
-      <div className={styles.drawerBackdrop} onClick={onClose} aria-hidden="true" />
-      <aside
-        ref={panelRef}
-        className={styles.drawerPanel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pilot-leave-drawer-title"
-      >
-        <div className={styles.drawerTop}>
-          <h2 id="pilot-leave-drawer-title" className={styles.drawerTitle}>
-            Leave Request Details
-          </h2>
-          <button
-            type="button"
-            ref={closeRef}
-            className={styles.drawerClose}
-            onClick={onClose}
-            aria-label="Close leave request details"
-          >
-            <X size={20} />
-          </button>
-        </div>
-        <div className={styles.drawerScroll} tabIndex={0}>{children}</div>
-      </aside>
-    </>
+    <SideDrawer title="Leave Request Details" onClose={onClose}>
+      {children}
+    </SideDrawer>
   );
 }
 

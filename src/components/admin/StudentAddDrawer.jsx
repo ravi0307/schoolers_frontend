@@ -6,6 +6,7 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentAddDrawer.module.css";
 
 export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
@@ -46,15 +47,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
     }
     onClose();
   }, [isDirty, onClose]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") handleClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, handleClose]);
 
   const validate = useCallback(() => {
     const errors = {};
@@ -144,23 +136,12 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
   if (!open) return null;
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="add-student-title">
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="add-student-title" className={styles.drawerTitle}>Add Student</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close add drawer"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
+    <SideDrawer
+      title="Add Student"
+      onClose={handleClose}
+      closeLabel="Close add drawer"
+      size="wide"
+    >
         <div className={styles.drawerBody}>
           <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} noValidate>
             <div className={styles.formGrid}>
@@ -322,7 +303,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
             </div>
           </div>
         )}
-      </div>
-    </>
+    </SideDrawer>
   );
 }

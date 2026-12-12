@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { initials } from "../../components/ui/Primitives";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { resolveMediaUrl } from "../../api/client";
 import styles from "./StudentViewDrawer.module.css";
 
@@ -24,15 +25,6 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
   useEffect(() => {
     setActiveTab("overview");
   }, [student?.student_id]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, onClose]);
 
   if (!open || !student) return null;
 
@@ -59,21 +51,13 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
   };
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="student-details-title">
+    <SideDrawer
+      title="Student Details"
+      onClose={handleClose}
+      closeLabel="Close student details"
+      size="wide"
+    >
         <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="student-details-title" className={styles.drawerTitle}>Student Details</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close student details"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
-          </div>
           <div className={styles.studentMeta}>
             <div className={styles.avatarStack}>
               {student.photo_url ? (
@@ -303,7 +287,6 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
             )}
           </div>
         </div>
-      </div>
-    </>
+    </SideDrawer>
   );
 }

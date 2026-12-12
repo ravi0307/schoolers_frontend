@@ -1028,96 +1028,6 @@
 }
 
 /* ---- Drawers ----------------------------------------------------- */
-.drawerOverlay {
-  animation: fadeIn var(--transition-fast);
-  background: rgb(7 28 47 / 32%);
-  inset: 0;
-  position: fixed;
-  z-index: var(--z-drawer-backdrop);
-}
-
-.drawer {
-  animation: slideIn var(--transition-normal);
-  background: var(--p-surface);
-  border-left: 1px solid var(--p-line);
-  box-shadow: -20px 0 60px rgb(7 28 47 / 18%);
-  display: flex;
-  flex-direction: column;
-  height: 100vh;
-  height: 100dvh;
-  max-width: 100vw;
-  position: fixed;
-  right: 0;
-  top: 0;
-  width: min(30rem, 100vw);
-  z-index: var(--z-drawer);
-}
-
-.drawerWide {
-  width: min(42rem, 100vw);
-}
-
-.drawerHeader {
-  align-items: flex-start;
-  border-bottom: 1px solid var(--p-line-soft);
-  display: flex;
-  gap: var(--space-3);
-  justify-content: space-between;
-  padding: 1.1rem 1.25rem;
-}
-
-.drawerTitle {
-  color: var(--p-ink);
-  font-size: 1.0625rem;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.01em;
-  margin: 0;
-}
-
-.drawerSub {
-  color: var(--p-muted);
-  font-size: var(--font-size-meta);
-  margin: 0.2rem 0 0;
-}
-
-.drawerClose {
-  align-items: center;
-  background: #f1f6f8;
-  border: 0;
-  border-radius: 8px;
-  color: #48606d;
-  cursor: pointer;
-  display: inline-flex;
-  flex-shrink: 0;
-  height: 2rem;
-  justify-content: center;
-  width: 2rem;
-}
-
-.drawerClose:hover {
-  background: #e4eef1;
-}
-
-.drawerBody {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: var(--space-4);
-  overflow-y: auto;
-  padding: 1.25rem;
-}
-
-.drawerFooter {
-  align-items: center;
-  background: #fbfdfe;
-  border-top: 1px solid var(--p-line-soft);
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.55rem;
-  justify-content: flex-end;
-  padding: 0.9rem 1.25rem;
-}
-
 .footerSpacer {
   flex: 1;
 }
@@ -1378,22 +1288,7 @@
     margin-left: 0;
   }
 
-  .drawerFooter {
-    justify-content: stretch;
-  }
-
-  .drawerFooter .btn {
-    flex: 1 1 auto;
-  }
-
   .footerSpacer {
     display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .drawer,
-  .drawerOverlay {
-    animation: none;
   }
 }

@@ -364,92 +364,12 @@
 /* -------------------------------------------------------------------------- */
 
 /* -------------------------------------------------------------------------- */
-/* Drawer shell                                                                */
+/* Drawer content                                                              */
 /* -------------------------------------------------------------------------- */
-
-.drawerBackdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay, rgba(8, 20, 30, 0.45));
-  z-index: var(--z-drawer-backdrop, 60);
-  animation: drawerFade 160ms ease-out;
-}
-
-.drawerPanel {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(28rem, 100vw);
-  max-width: 100vw;
-  background: var(--paper-light);
-  box-shadow: -16px 0 48px rgba(8, 20, 30, 0.28);
-  z-index: var(--z-drawer, 70);
-  animation: drawerSlide 200ms ease-out;
-}
-
-.drawerTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-3);
-  border-bottom: 1px solid var(--line);
-}
-
-.drawerTitle {
-  margin: 0;
-  color: var(--ink);
-  font-size: 1.18rem;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.01em;
-}
-
-.drawerClose {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2rem;
-  height: 2rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--ink-soft, var(--color-text-muted));
-  cursor: pointer;
-}
-
-.drawerClose:hover {
-  background: var(--color-neutral-100, #eef2f5);
-  color: var(--ink);
-}
 
 .expandedDetails {
   background: #f8fbfc;
 }
-
-.drawerScroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-
-@keyframes drawerSlide {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-@keyframes drawerFade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-/* -------------------------------------------------------------------------- */
-/* Drawer content                                                              */
-/* -------------------------------------------------------------------------- */
 
 .detail {
   display: flex;

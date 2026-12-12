@@ -28,7 +28,6 @@ import {
   Trash2,
   UserRound,
   Users,
-  X,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
@@ -1712,48 +1711,65 @@ export default function AdminTimetable() {
       )}
 
       {drawer && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-          <aside
-            className={styles.drawer}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="timetable-drawer-title"
-          >
-            <div className={styles.drawerTop}>
-              <div className={styles.drawerHeading}>
-                <div className={styles.drawerTitleRow}>
-                  <h2 id="timetable-drawer-title" className={styles.drawerTitle}>
-                    {drawer.mode === "edit" ? "Edit Period" : "Add Period"}
-                  </h2>
-                  <span
-                    className={`${styles.slotBadge} ${slotTypeClass}`}
-                    title="Slot type follows the subject: a subject makes it a lesson"
+        <SideDrawer
+          title={drawer.mode === "edit" ? "Edit Period" : "Add Period"}
+          subtitle={`${className} · ${drawerDayLabel} · ${drawerPeriodLabel}${drawer.mode === "edit" ? " · weekly template" : ""}`}
+          onClose={closeDrawer}
+          closeLabel="Close period form"
+          closeDisabled={saving}
+          footer={
+            <div className={styles.drawerFooter}>
+              <div className={styles.footerDelete}>
+                {drawer.mode === "edit" && (
+                  <button
+                    className={styles.drawerDelete}
+                    type="button"
+                    onClick={() => setDeleteTarget(drawer.entry)}
+                    disabled={saving || removing}
                   >
-                    {drawerSlotType}
-                  </span>
-                </div>
-                <p className={styles.drawerSubtitle}>
-                  {className} · {drawerDayLabel} · {drawerPeriodLabel}
-                  {drawer.mode === "edit" ? " · weekly template" : ""}
-                </p>
+                    <Trash2 size={16} aria-hidden="true" />
+                    Delete
+                  </button>
+                )}
               </div>
-              <button
-                className={styles.drawerClose}
-                type="button"
-                onClick={closeDrawer}
-                aria-label="Close period form"
-                disabled={saving}
+              <div className={styles.footerActions}>
+                <button
+                  className={styles.drawerCancel}
+                  type="button"
+                  onClick={closeDrawer}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={styles.drawerSave}
+                  type="submit"
+                  form="timetable-period-form"
+                  disabled={saving}
+                >
+                  {saving ? (
+                    "Saving…"
+                  ) : (
+                    <>
+                      <Check size={17} aria-hidden="true" />
+                      {drawer.mode === "edit" ? "Save Changes" : "Add Period"}
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          }
+        >
+            <div className={styles.drawerTitleRow}>
+              <span
+                className={`${styles.slotBadge} ${slotTypeClass}`}
+                title="Slot type follows the subject: a subject makes it a lesson"
               >
-                <X size={20} aria-hidden="true" />
-              </button>
+                {drawerSlotType}
+              </span>
             </div>
 
-            <form className={styles.drawerForm} onSubmit={saveDrawer} noValidate>
+            <form id="timetable-period-form" className={styles.drawerForm} onSubmit={saveDrawer} noValidate>
               <div className={styles.drawerBody}>
                 <div className={styles.drawerField}>
                   <label className={styles.fieldLabel} htmlFor="tt-class">
@@ -2045,49 +2061,8 @@ export default function AdminTimetable() {
                   </div>
                 )}
               </div>
-
-              <div className={styles.drawerFooter}>
-                <div className={styles.footerDelete}>
-                  {drawer.mode === "edit" && (
-                    <button
-                      className={styles.drawerDelete}
-                      type="button"
-                      onClick={() => setDeleteTarget(drawer.entry)}
-                      disabled={saving || removing}
-                    >
-                      <Trash2 size={16} aria-hidden="true" />
-                      Delete
-                    </button>
-                  )}
-                </div>
-                <div className={styles.footerActions}>
-                  <button
-                    className={styles.drawerCancel}
-                    type="button"
-                    onClick={closeDrawer}
-                    disabled={saving}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className={styles.drawerSave}
-                    type="submit"
-                    disabled={saving}
-                  >
-                    {saving ? (
-                      "Saving…"
-                    ) : (
-                      <>
-                        <Check size={17} aria-hidden="true" />
-                        {drawer.mode === "edit" ? "Save Changes" : "Add Period"}
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
             </form>
-          </aside>
-        </>
+        </SideDrawer>
       )}
 
       <ConfirmAction

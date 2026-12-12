@@ -164,7 +164,7 @@ async function chooseSelect(page, trigger, optionLabel) {
  * role="dialog"> on mobile, so a bare role locator is ambiguous.
  */
 function periodDrawer(page) {
-  return page.locator("aside[aria-labelledby='timetable-drawer-title']");
+  return page.locator("aside[role='dialog']");
 }
 
 function assertNoBrowserErrors(errors) {

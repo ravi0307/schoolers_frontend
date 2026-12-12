@@ -130,7 +130,7 @@ test("pilot trips page renders summary tiles, filters, and a trip table that ope
   assert.match(page, /stopCount/);
   assert.match(styles, /\.expandedDetails\s*\{[^}]*background:\s*#f8fbfc/s);
   assert.match(styles, /\.detailsTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(styles, /\.drawerPanel\s*\{[^}]*position:\s*fixed/s);
+  assert.match(page, /<SideDrawer title="Trip Details" onClose=\{onClose\}>/);
   assert.match(styles, /\.stopStepper\s*\{/);
   assert.match(styles, /\.stats\s*\{[^}]*grid/s);
   assert.match(styles, /\.table\s*\{/);

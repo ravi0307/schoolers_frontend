@@ -444,10 +444,6 @@
   gap: var(--space-3);
 }
 
-.albumDialog :global(.album-dialog-header) {
-  align-items: flex-start;
-}
-
 .backBtn {
   align-items: center;
   background: transparent;
@@ -461,6 +457,15 @@
   gap: 0.35rem;
   margin-bottom: 0.35rem;
   padding: 0;
+}
+
+.albumToolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
 }
 
 .albumHeaderActions {

@@ -2,6 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 
+const sideDrawerCss = fs.readFileSync(
+  "src/components/ui/SideDrawer.module.css",
+  "utf8",
+);
+
 import {
   EXAM_STATUS_FILTERS,
   STATUS_LABELS,
@@ -194,10 +199,10 @@ test("filters, table columns and actions are all present", () => {
 
 test("details drawer is accessible and shows only configured extras", () => {
   const page = read("src/pages/parent/ParentExamSchedule.jsx");
-  assert.match(page, /role="dialog"/);
-  assert.match(page, /aria-modal="true"/);
-  assert.match(page, /aria-labelledby="exam-drawer-title"/);
-  assert.match(page, /event\.key === "Escape"/);
+  assert.match(page, /<SideDrawer/);
+  assert.match(page, /title=\{row\.subjectName\}/);
+  assert.match(page, /subtitle=\{row\.examName\}/);
+  assert.match(page, /onClose=\{onClose\}/);
   assert.match(page, /row\.reportingTime &&/);
   assert.match(page, /row\.instructions &&/);
   assert.match(page, /materials\.length > 0/);
@@ -242,10 +247,10 @@ test("stylesheet provides responsive, print and reduced-motion rules", () => {
   assert.match(css, /@media \(max-width: 34rem\)/);
   assert.match(css, /@media print/);
   assert.match(css, /prefers-reduced-motion/);
-  // The phone layout turns the table into labelled cards and the drawer
-  // into a full-screen sheet.
+  // The phone layout turns the table into labelled cards; the drawer becomes a
+  // full-screen sheet owned by the shared SideDrawer shell.
   assert.match(css, /content: attr\(data-label\)/);
-  assert.match(css, /height: 100dvh/);
+  assert.match(sideDrawerCss, /\.panel\s*\{[^}]*top:\s*0[^}]*right:\s*0[^}]*bottom:\s*0/s);
 });
 
 /* -------------------------------------------------------------------------- */

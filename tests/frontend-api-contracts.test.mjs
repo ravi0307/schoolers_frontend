@@ -1711,8 +1711,8 @@ test("payment history uses the student fee-history endpoint", () => {
   const fees = source("src/components/accounts/FeesTab.jsx");
   assert.match(fees, /studentFeeHistory\(/);
   const dialog = source("src/components/accounts/PaymentHistoryDialog.jsx");
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
+  assert.match(dialog, /SideDrawer/);
+  assert.match(dialog, /Payment History/);
 });
 
 test("no hardcoded or fabricated financial figures", () => {
@@ -2234,7 +2234,7 @@ test("Add Staff and Add Student pair fields into two-column rows without holes",
   );
   const lastStaffField = staff.slice(0, staff.indexOf("cta-row")).lastIndexOf("Emergency contact number");
   assert.ok(lastStaffField > staff.indexOf("Permanent address"), `${staffFile}: Emergency contact should close the field rows`);
-  assert.match(staff, /<div className="cta-row">[\s\S]*?Cancel[\s\S]*?Add Staff/);
+  assert.match(source(staffFile), /Cancel[\s\S]*?form="staff-form"[\s\S]*?Add Staff/);
 
   // The student create form lives in the add drawer's own two-column grid.
   const studentFile = "src/components/admin/StudentAddDrawer.jsx";
