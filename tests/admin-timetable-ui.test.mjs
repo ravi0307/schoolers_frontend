@@ -197,7 +197,7 @@ test("the period drawer makes slot type and required fields explicit", () => {
   assert.match(styles, /\.drawerBody\s*\{[\s\S]*?overflow-y:\s*auto/);
   assert.match(styles, /\.drawerFooter\s*\{[\s\S]*?border-top/);
   assert.match(styles, /env\(safe-area-inset-bottom/);
-  assert.match(sideDrawerCss, /@media \(max-width: 40rem\)\s*\{[\s\S]*?\.panel\s*\{[\s\S]*?width:\s*100vw/);
+  assert.match(sideDrawerCss, /@media \(max-width: 40rem\)\s*\{[\s\S]*?\.panel(,\s*\.panel\.wide)?\s*\{[\s\S]*?width:\s*100vw/);
 });
 
 test("editing reuses the existing entry and never creates a duplicate", () => {

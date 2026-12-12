@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useAuth } from "../../context/AuthContext";
@@ -212,6 +213,7 @@ export default function AdminStaff() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
+  const nameFieldRef = useRef(null);
   const [name, setName] = useState("");
   const [roleCategory, setRoleCategory] = useState("");
   const [customRoleTitle, setCustomRoleTitle] = useState("");
@@ -680,6 +682,7 @@ export default function AdminStaff() {
             : "Add a new staff member to your school."}
           onClose={resetForm}
           closeLabel="Close staff form"
+          initialFocusRef={nameFieldRef}
           footer={
             <div className={styles.formDrawerFooter}>
               <div className="cta-row">
@@ -715,8 +718,8 @@ export default function AdminStaff() {
                   <div className="field">
                     <label>Full name <span className={styles.required}>*</span></label>
                     <input
+                      ref={nameFieldRef}
                       required
-                      autoFocus
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Aanya Sen"

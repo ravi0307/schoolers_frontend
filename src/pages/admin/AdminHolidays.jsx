@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   AlertTriangle,
   CalendarCheck2,
@@ -132,6 +132,7 @@ export default function AdminHolidays() {
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [busy, setBusy] = useState(false);
+  const nameFieldRef = useRef(null);
   const [formError, setFormError] = useState("");
   const [confirming, setConfirming] = useState(null);
   const [conflicts, setConflicts] = useState(null);
@@ -848,6 +849,7 @@ export default function AdminHolidays() {
             : "Create a closure for one day or a continuous range."}
           onClose={closeForm}
           closeLabel="Close holiday form"
+          initialFocusRef={nameFieldRef}
           footer={
             <div className={styles.drawerFooter}>
               {editing ? (
@@ -887,7 +889,7 @@ export default function AdminHolidays() {
                   <label htmlFor="holiday-name">Holiday Name <span className={styles.required}>*</span></label>
                   <input
                     id="holiday-name"
-                    autoFocus
+                    ref={nameFieldRef}
                     required
                     maxLength={120}
                     value={draft.occasion}

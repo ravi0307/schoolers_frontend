@@ -148,7 +148,8 @@
 }
 
 @media (max-width: 40rem) {
-  .panel {
+  .panel,
+  .panel.wide {
     width: 100vw;
     border-left: 0;
     border-radius: 0;
@@ -159,5 +160,14 @@
   .footer {
     padding-left: var(--space-4);
     padding-right: var(--space-4);
+  }
+}
+
+/* The drawer is a screen-time surface: page printing (e.g. the parent exam
+   schedule's Print Schedule action) must not print the backdrop or panel. */
+@media print {
+  .backdrop,
+  .panel {
+    display: none !important;
   }
 }

@@ -20,6 +20,7 @@ export default function SideDrawer({
   closeDisabled = false,
   size = "default",
   panelClassName = "",
+  initialFocusRef,
   footer,
   children,
 }) {
@@ -38,7 +39,7 @@ export default function SideDrawer({
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
-    closeRef.current?.focus();
+    (initialFocusRef?.current ?? closeRef.current)?.focus();
 
     const onKeyDown = (event) => {
       if (event.key === "Escape") {

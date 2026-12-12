@@ -441,7 +441,8 @@ test("academic year and terms management stay reachable from the new chrome", as
   const termsModal = page.getByRole("heading", { name: "Terms in 2026-27" });
   await expect(termsModal).toBeVisible();
   await expect(page.getByText("Term 1")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Deactivate" }).first()).toBeVisible();
+  // Scoped to the terms drawer: the year's "Deactivate 2026-27" button is separate.
+  await expect(termsModal.locator("..").getByRole("button", { name: "Deactivate", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Add term" })).toBeVisible();
   await page.getByLabel("Close drawer", { exact: true }).click();
   await expect(termsModal).toBeHidden();
