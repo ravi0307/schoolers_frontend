@@ -142,10 +142,6 @@ export default function MasterSchoolOnboard({
     }
     if (stepToValidate === 1) {
       if (!form.address.trim()) return "Enter the school address";
-      if (!form.pincode.trim()) return "Enter a pincode";
-      if (!isValidPincode(form.pincode)) {
-        return "Pincode must be 6 digits and cannot start with 0";
-      }
       if (!form.country) return "Select a country";
       if (!states.includes(form.state)) {
         setLocationError("Select a country and state from the available locations.");
@@ -154,6 +150,14 @@ export default function MasterSchoolOnboard({
       if (!cities.includes(form.city)) {
         setLocationError("Select a state and city from the available locations.");
         return "Select a valid city";
+      }
+      // The 6-digit Indian PIN rule applies only to India; other offered
+      // countries keep free-form postal codes (e.g. "SW1A 1AA").
+      if (!form.pincode.trim()) {
+        return form.country === "India" ? "Enter a pincode" : "Enter a postal code";
+      }
+      if (form.country === "India" && !isValidPincode(form.pincode)) {
+        return "Pincode must be 6 digits and cannot start with 0";
       }
     }
     if (stepToValidate === 2) {
@@ -551,16 +555,23 @@ export default function MasterSchoolOnboard({
                 </div>
                 {locationError && <p className={`${styles.errorNote} ${styles.fullRow}`} role="alert">{locationError}</p>}
                 <div className="field">
-                  <label htmlFor="school-pincode">Pincode <span className="required">*</span></label>
+                  <label htmlFor="school-pincode">
+                    {form.country === "India" ? "Pincode" : "Postal code"} <span className="required">*</span>
+                  </label>
                   <input
                     id="school-pincode"
                     value={form.pincode}
-                    onChange={(event) => updateField("pincode", event.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={(event) => updateField(
+                      "pincode",
+                      form.country === "India"
+                        ? event.target.value.replace(/\D/g, "").slice(0, 6)
+                        : event.target.value.slice(0, 10)
+                    )}
                     required
-                    inputMode="numeric"
-                    maxLength={6}
-                    pattern="[1-9][0-9]{5}"
-                    title="6-digit Indian PIN code"
+                    inputMode={form.country === "India" ? "numeric" : "text"}
+                    maxLength={form.country === "India" ? 6 : 10}
+                    pattern={form.country === "India" ? "[1-9][0-9]{5}" : undefined}
+                    title={form.country === "India" ? "6-digit Indian PIN code" : "Postal code"}
                     autoComplete="postal-code"
                   />
                 </div>

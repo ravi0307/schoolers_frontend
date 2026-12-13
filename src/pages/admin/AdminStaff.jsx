@@ -28,6 +28,7 @@ import {
   isValidPhone,
   isValidEmail,
   isValidAadhaar,
+  normalizeAadhaar,
   isNotFutureDate,
 } from "../../utils/validation";
 import styles from "./AdminStaff.module.css";
@@ -508,7 +509,7 @@ export default function AdminStaff() {
         gender,
         present_address: presentAddress.trim(),
         permanent_address: permanentAddress.trim(),
-        aadhaar_card: aadhaarNumber.trim(),
+        aadhaar_card: normalizeAadhaar(aadhaarNumber),
         emergency_number: emergencyContact.trim(),
         driving_license: roleCategory === "Pilot" ? drivingLicense.trim() : null,
       };
@@ -730,9 +731,12 @@ export default function AdminStaff() {
                       ref={nameFieldRef}
                       required
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => { setName(e.target.value); clearFieldError("name"); }}
                       placeholder="e.g. Aanya Sen"
+                      aria-invalid={formErrors.name ? "true" : undefined}
+                      aria-describedby={formErrors.name ? "staff-name-error" : undefined}
                     />
+                    {formErrors.name && <span id="staff-name-error" className={styles.errorText}>{formErrors.name}</span>}
                   </div>
                   <div className="field">
                     <label>Role / Title <span className={styles.required}>*</span></label>
@@ -741,9 +745,12 @@ export default function AdminStaff() {
                       value={roleCategory}
                       onChange={(e) => {
                         setRoleCategory(e.target.value);
+                        clearFieldError("roleCategory");
                         if (e.target.value !== "Other staff") setCustomRoleTitle("");
                       }}
                       aria-label="Role / Title"
+                      aria-invalid={formErrors.roleCategory ? "true" : undefined}
+                      aria-describedby={formErrors.roleCategory ? "staff-role-error" : undefined}
                     >
                       <option value="">Select role</option>
                       <option value="Teacher">Teacher</option>
@@ -754,6 +761,7 @@ export default function AdminStaff() {
                         <option value="Sub-Admin">Sub-Admin</option>
                       ) : null}
                     </Select>
+                    {formErrors.roleCategory && <span id="staff-role-error" className={styles.errorText}>{formErrors.roleCategory}</span>}
                   </div>
                   {roleCategory === "Other staff" ? (
                     <div className="field span-2">
@@ -763,8 +771,10 @@ export default function AdminStaff() {
                         value={customRoleTitle}
                         onChange={(e) => { setCustomRoleTitle(e.target.value); clearFieldError("customRoleTitle"); }}
                         placeholder="e.g. Admin Assistant"
+                        aria-invalid={formErrors.customRoleTitle ? "true" : undefined}
+                        aria-describedby={formErrors.customRoleTitle ? "staff-title-error" : undefined}
                       />
-                      {formErrors.customRoleTitle && <span className={styles.errorText}>{formErrors.customRoleTitle}</span>}
+                      {formErrors.customRoleTitle && <span id="staff-title-error" className={styles.errorText}>{formErrors.customRoleTitle}</span>}
                     </div>
                   ) : null}
                   {roleCategory === "Pilot" ? (
@@ -775,8 +785,10 @@ export default function AdminStaff() {
                         value={drivingLicense}
                         onChange={(e) => { setDrivingLicense(e.target.value); clearFieldError("drivingLicense"); }}
                         placeholder="Enter driving license number"
+                        aria-invalid={formErrors.drivingLicense ? "true" : undefined}
+                        aria-describedby={formErrors.drivingLicense ? "staff-license-error" : undefined}
                       />
-                      {formErrors.drivingLicense && <span className={styles.errorText}>{formErrors.drivingLicense}</span>}
+                      {formErrors.drivingLicense && <span id="staff-license-error" className={styles.errorText}>{formErrors.drivingLicense}</span>}
                     </div>
                   ) : null}
                   <div className="field">
@@ -788,8 +800,10 @@ export default function AdminStaff() {
                       placeholder="e.g. 98xxxx0000"
                       inputMode="numeric"
                       maxLength={15}
+                      aria-invalid={formErrors.phone ? "true" : undefined}
+                      aria-describedby={formErrors.phone ? "staff-phone-error" : undefined}
                     />
-                    {formErrors.phone && <span className={styles.errorText}>{formErrors.phone}</span>}
+                    {formErrors.phone && <span id="staff-phone-error" className={styles.errorText}>{formErrors.phone}</span>}
                   </div>
                   <div className="field">
                     <label>Email ID <span className={styles.required}>*</span></label>
@@ -799,8 +813,10 @@ export default function AdminStaff() {
                       value={email}
                       onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }}
                       placeholder="name@example.com"
+                      aria-invalid={formErrors.email ? "true" : undefined}
+                      aria-describedby={formErrors.email ? "staff-email-error" : undefined}
                     />
-                    {formErrors.email && <span className={styles.errorText}>{formErrors.email}</span>}
+                    {formErrors.email && <span id="staff-email-error" className={styles.errorText}>{formErrors.email}</span>}
                   </div>
                   <div className="field">
                     <label>Date of birth <span className={styles.required}>*</span></label>
@@ -810,8 +826,10 @@ export default function AdminStaff() {
                       value={dateOfBirth}
                       onChange={(e) => { setDateOfBirth(e.target.value); clearFieldError("dateOfBirth"); }}
                       aria-label="Date of birth"
+                      aria-invalid={formErrors.dateOfBirth ? "true" : undefined}
+                      aria-describedby={formErrors.dateOfBirth ? "staff-dob-error" : undefined}
                     />
-                    {formErrors.dateOfBirth && <span className={styles.errorText}>{formErrors.dateOfBirth}</span>}
+                    {formErrors.dateOfBirth && <span id="staff-dob-error" className={styles.errorText}>{formErrors.dateOfBirth}</span>}
                   </div>
                   <div className="field">
                     <label>Date of joining</label>
@@ -820,9 +838,11 @@ export default function AdminStaff() {
                       value={dateOfJoining}
                       onChange={(e) => { setDateOfJoining(e.target.value); clearFieldError("dateOfJoining"); }}
                       aria-label="Date of joining"
+                      aria-invalid={formErrors.dateOfJoining ? "true" : undefined}
+                      aria-describedby={formErrors.dateOfJoining ? "staff-joining-error" : undefined}
                     />
                     {formErrors.dateOfJoining
-                      ? <span className={styles.errorText}>{formErrors.dateOfJoining}</span>
+                      ? <span id="staff-joining-error" className={styles.errorText}>{formErrors.dateOfJoining}</span>
                       : <span className={styles.fieldHint}>When this staff member started at the school.</span>}
                   </div>
                   <div className="field">
@@ -832,6 +852,8 @@ export default function AdminStaff() {
                       value={maritalStatus}
                       onChange={(e) => { setMaritalStatus(e.target.value); clearFieldError("maritalStatus"); }}
                       aria-label="Marital status"
+                      aria-invalid={formErrors.maritalStatus ? "true" : undefined}
+                      aria-describedby={formErrors.maritalStatus ? "staff-marital-error" : undefined}
                     >
                       <option value="">Select marital status</option>
                       <option value="Single">Single</option>
@@ -839,7 +861,7 @@ export default function AdminStaff() {
                       <option value="Divorced">Divorced</option>
                       <option value="Widowed">Widowed</option>
                     </Select>
-                    {formErrors.maritalStatus && <span className={styles.errorText}>{formErrors.maritalStatus}</span>}
+                    {formErrors.maritalStatus && <span id="staff-marital-error" className={styles.errorText}>{formErrors.maritalStatus}</span>}
                   </div>
                   <div className="field">
                     <label>Gender <span className={styles.required}>*</span></label>
@@ -848,13 +870,15 @@ export default function AdminStaff() {
                       value={gender}
                       onChange={(e) => { setGender(e.target.value); clearFieldError("gender"); }}
                       aria-label="Gender"
+                      aria-invalid={formErrors.gender ? "true" : undefined}
+                      aria-describedby={formErrors.gender ? "staff-gender-error" : undefined}
                     >
                       <option value="">Select gender</option>
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                       <option value="Other">Other</option>
                     </Select>
-                    {formErrors.gender && <span className={styles.errorText}>{formErrors.gender}</span>}
+                    {formErrors.gender && <span id="staff-gender-error" className={styles.errorText}>{formErrors.gender}</span>}
                   </div>
                   <div className="field">
                     <label>Aadhaar card number <span className={styles.required}>*</span></label>
@@ -865,8 +889,10 @@ export default function AdminStaff() {
                       placeholder="XXXX XXXX XXXX"
                       inputMode="numeric"
                       maxLength={14}
+                      aria-invalid={formErrors.aadhaarNumber ? "true" : undefined}
+                      aria-describedby={formErrors.aadhaarNumber ? "staff-aadhaar-error" : undefined}
                     />
-                    {formErrors.aadhaarNumber && <span className={styles.errorText}>{formErrors.aadhaarNumber}</span>}
+                    {formErrors.aadhaarNumber && <span id="staff-aadhaar-error" className={styles.errorText}>{formErrors.aadhaarNumber}</span>}
                   </div>
                   <div className="field">
                     <label>Present address <span className={styles.required}>*</span></label>
@@ -876,8 +902,10 @@ export default function AdminStaff() {
                       onChange={(e) => { setPresentAddress(e.target.value); clearFieldError("presentAddress"); }}
                       rows={3}
                       placeholder="Current residential address"
+                      aria-invalid={formErrors.presentAddress ? "true" : undefined}
+                      aria-describedby={formErrors.presentAddress ? "staff-present-address-error" : undefined}
                     />
-                    {formErrors.presentAddress && <span className={styles.errorText}>{formErrors.presentAddress}</span>}
+                    {formErrors.presentAddress && <span id="staff-present-address-error" className={styles.errorText}>{formErrors.presentAddress}</span>}
                   </div>
                   <div className="field">
                     <label>Permanent address <span className={styles.required}>*</span></label>
@@ -887,8 +915,10 @@ export default function AdminStaff() {
                       onChange={(e) => { setPermanentAddress(e.target.value); clearFieldError("permanentAddress"); }}
                       rows={3}
                       placeholder="Permanent address"
+                      aria-invalid={formErrors.permanentAddress ? "true" : undefined}
+                      aria-describedby={formErrors.permanentAddress ? "staff-permanent-address-error" : undefined}
                     />
-                    {formErrors.permanentAddress && <span className={styles.errorText}>{formErrors.permanentAddress}</span>}
+                    {formErrors.permanentAddress && <span id="staff-permanent-address-error" className={styles.errorText}>{formErrors.permanentAddress}</span>}
                   </div>
                   <div className="field">
                     <label>Emergency contact number <span className={styles.required}>*</span></label>
@@ -899,8 +929,10 @@ export default function AdminStaff() {
                       placeholder="e.g. 98xxxx0000"
                       inputMode="numeric"
                       maxLength={15}
+                      aria-invalid={formErrors.emergencyContact ? "true" : undefined}
+                      aria-describedby={formErrors.emergencyContact ? "staff-emergency-error" : undefined}
                     />
-                    {formErrors.emergencyContact && <span className={styles.errorText}>{formErrors.emergencyContact}</span>}
+                    {formErrors.emergencyContact && <span id="staff-emergency-error" className={styles.errorText}>{formErrors.emergencyContact}</span>}
                   </div>
                 </div>
               </div>

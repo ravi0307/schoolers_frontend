@@ -258,7 +258,13 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
 
   async function saveDetails(event) {
     event.preventDefault();
-    if (!isValidPincode(detailsForm.pincode)) {
+    // The 6-digit Indian PIN rule applies only to India; other offered
+    // countries keep free-form postal codes (e.g. "SW1A 1AA").
+    if (!detailsForm.pincode.trim()) {
+      toast(detailsForm.country === "India" ? "Enter a pincode" : "Enter a postal code");
+      return;
+    }
+    if (detailsForm.country === "India" && !isValidPincode(detailsForm.pincode)) {
       toast("Pincode must be 6 digits and cannot start with 0");
       return;
     }
@@ -835,16 +841,23 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
               </datalist>
             </div>
             <div className="field">
-              <label htmlFor="edit-school-pincode">Pincode <span className="required">*</span></label>
+              <label htmlFor="edit-school-pincode">
+                {detailsForm.country === "India" ? "Pincode" : "Postal code"} <span className="required">*</span>
+              </label>
               <input
                 id="edit-school-pincode"
                 value={detailsForm.pincode}
-                onChange={(event) => updateForm("pincode", event.target.value.replace(/\D/g, "").slice(0, 6))}
+                onChange={(event) => updateForm(
+                  "pincode",
+                  detailsForm.country === "India"
+                    ? event.target.value.replace(/\D/g, "").slice(0, 6)
+                    : event.target.value.slice(0, 10)
+                )}
                 required
-                inputMode="numeric"
-                maxLength={6}
-                pattern="[1-9][0-9]{5}"
-                title="6-digit Indian PIN code"
+                inputMode={detailsForm.country === "India" ? "numeric" : "text"}
+                maxLength={detailsForm.country === "India" ? 6 : 10}
+                pattern={detailsForm.country === "India" ? "[1-9][0-9]{5}" : undefined}
+                title={detailsForm.country === "India" ? "6-digit Indian PIN code" : "Postal code"}
               />
             </div>
             <div className="field">

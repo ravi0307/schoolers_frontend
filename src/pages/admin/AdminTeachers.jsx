@@ -180,8 +180,11 @@ export default function AdminTeachers() {
           <div className={styles.teacherForm}>
             <div className="field">
               <label>Full name</label>
-              <input value={name} onChange={(e) => { setName(e.target.value); clearFieldError("name"); }} placeholder="e.g. Mr. Kapoor" />
-              {formErrors.name && <span className={styles.errorText}>{formErrors.name}</span>}
+              <input value={name} onChange={(e) => { setName(e.target.value); clearFieldError("name"); }} placeholder="e.g. Mr. Kapoor"
+                aria-invalid={formErrors.name ? "true" : undefined}
+                aria-describedby={formErrors.name ? "teacher-name-error" : undefined}
+              />
+              {formErrors.name && <span id="teacher-name-error" className={styles.errorText}>{formErrors.name}</span>}
             </div>
             <div className="field">
               <label>Role / Title</label>
@@ -189,13 +192,19 @@ export default function AdminTeachers() {
             </div>
             <div className="field">
               <label>Phone</label>
-              <input value={phone} onChange={(e) => { setPhone(e.target.value); clearFieldError("phone"); }} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15} />
-              {formErrors.phone && <span className={styles.errorText}>{formErrors.phone}</span>}
+              <input value={phone} onChange={(e) => { setPhone(e.target.value); clearFieldError("phone"); }} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15}
+                aria-invalid={formErrors.phone ? "true" : undefined}
+                aria-describedby={formErrors.phone ? "teacher-phone-error" : undefined}
+              />
+              {formErrors.phone && <span id="teacher-phone-error" className={styles.errorText}>{formErrors.phone}</span>}
             </div>
             <div className="field">
               <label>Email ID</label>
-              <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }} placeholder="teacher@example.com" />
-              {formErrors.email && <span className={styles.errorText}>{formErrors.email}</span>}
+              <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }} placeholder="teacher@example.com"
+                aria-invalid={formErrors.email ? "true" : undefined}
+                aria-describedby={formErrors.email ? "teacher-email-error" : undefined}
+              />
+              {formErrors.email && <span id="teacher-email-error" className={styles.errorText}>{formErrors.email}</span>}
             </div>
             <div className={`${styles.spanTwo} field`}>
               <label>Present address</label>
@@ -207,13 +216,19 @@ export default function AdminTeachers() {
             </div>
             <div className="field">
               <label>Date of birth</label>
-              <DatePicker type="date" value={dateOfBirth} onChange={(e) => { setDateOfBirth(e.target.value); clearFieldError("dateOfBirth"); }} aria-label="Date of birth" />
-              {formErrors.dateOfBirth && <span className={styles.errorText}>{formErrors.dateOfBirth}</span>}
+              <DatePicker type="date" value={dateOfBirth} onChange={(e) => { setDateOfBirth(e.target.value); clearFieldError("dateOfBirth"); }} aria-label="Date of birth"
+                aria-invalid={formErrors.dateOfBirth ? "true" : undefined}
+                aria-describedby={formErrors.dateOfBirth ? "teacher-dob-error" : undefined}
+              />
+              {formErrors.dateOfBirth && <span id="teacher-dob-error" className={styles.errorText}>{formErrors.dateOfBirth}</span>}
             </div>
             <div className="field">
               <label>Emergency contact number</label>
-              <input value={emergencyNumber} onChange={(e) => { setEmergencyNumber(e.target.value); clearFieldError("emergencyNumber"); }} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15} />
-              {formErrors.emergencyNumber && <span className={styles.errorText}>{formErrors.emergencyNumber}</span>}
+              <input value={emergencyNumber} onChange={(e) => { setEmergencyNumber(e.target.value); clearFieldError("emergencyNumber"); }} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15}
+                aria-invalid={formErrors.emergencyNumber ? "true" : undefined}
+                aria-describedby={formErrors.emergencyNumber ? "teacher-emergency-error" : undefined}
+              />
+              {formErrors.emergencyNumber && <span id="teacher-emergency-error" className={styles.errorText}>{formErrors.emergencyNumber}</span>}
             </div>
             <div className="field">
               <label>Gender</label>
