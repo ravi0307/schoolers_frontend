@@ -20,7 +20,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminSubjects.module.css";
 import {
@@ -32,7 +32,6 @@ import {
   Edit as EditIcon,
   Trash2 as TrashIcon,
   Eye as EyeIcon,
-  X as XIcon,
   CheckCircle,
   XCircle,
   Layout,
@@ -254,27 +253,39 @@ export default function AdminSubjects() {
         }
       />
 
-      {/* Add / Edit Subject Modal */}
+      {/* Add / Edit Subject drawer */}
       {formOpen && (
-        <Modal
+        <SideDrawer
+          title={editingId ? "Edit Subject" : "Add Subject"}
           onClose={resetForm}
-          titleId="subject-modal-title"
-          panelClassName={styles.subjectModal}
+          footer={
+            <div className={styles.ctaRow}>
+              <button
+                className="btn ghost"
+                type="button"
+                onClick={resetForm}
+                disabled={formSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                className={`btn primary ${styles.saveBtn}`}
+                type="submit"
+                form="subject-form"
+                disabled={formSubmitting}
+              >
+                {formSubmitting
+                  ? editingId
+                    ? "Saving…"
+                    : "Adding…"
+                  : editingId
+                    ? "Save Changes"
+                    : "Save Subject"}
+              </button>
+            </div>
+          }
         >
-          <div className={styles.modalHeader}>
-            <h2 id="subject-modal-title" className={styles.modalTitle}>
-              {editingId ? "Edit Subject" : "Add Subject"}
-            </h2>
-            <button
-              className="btn ghost sm"
-              type="button"
-              onClick={resetForm}
-              aria-label="Close"
-            >
-              <XIcon size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <form className={`${styles.subjectForm} card`} onSubmit={submitForm}>
+          <form id="subject-form" className={styles.subjectForm} onSubmit={submitForm}>
             <div className={styles.formGrid}>
               <div className={`${styles.field} ${styles.fieldSpan2}`}>
                 <label>Subject name <span className={styles.required}>*</span></label>
@@ -309,31 +320,8 @@ export default function AdminSubjects() {
                 </span>
               </div>
             </div>
-            <div className={styles.ctaRow}>
-              <button
-                className="btn ghost"
-                type="button"
-                onClick={resetForm}
-                disabled={formSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                className={`btn primary ${styles.saveBtn}`}
-                type="submit"
-                disabled={formSubmitting}
-              >
-                {formSubmitting
-                  ? editingId
-                    ? "Saving…"
-                    : "Adding…"
-                  : editingId
-                    ? "Save Changes"
-                    : "Save Subject"}
-              </button>
-            </div>
           </form>
-        </Modal>
+        </SideDrawer>
       )}
 
       {loading && <Spinner />}

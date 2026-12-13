@@ -89,9 +89,8 @@ test("school onboarding advances through basic, address, admin, features, and re
     await fileChooser;
 
     await page.getByRole("textbox", { name: "School Name *" }).fill("Review Academy");
-    await page.getByRole("textbox", { name: "School Code *" }).fill("REVIEW01");
-    await page.getByRole("textbox", { name: "School Type *" }).fill("Co-educational");
-    await page.getByRole("textbox", { name: "School Category *" }).fill("Private");
+    await chooseOption(page, page.getByRole("combobox", { name: "School Type *" }), "Co-educational");
+    await chooseOption(page, page.getByRole("combobox", { name: "School Category *" }), "Private Unaided");
     await page.getByRole("button", { name: /Next: Address/ }).click();
     assertNoWrites(api, assert);
 
@@ -117,7 +116,7 @@ test("school onboarding advances through basic, address, admin, features, and re
     await page.getByRole("button", { name: /Next: Review & Create/ }).click();
     assertNoWrites(api, assert);
     await expect(page.getByRole("heading", { name: "Review & Create" })).toBeVisible();
-    await expect(page.getByText("Review Academy (REVIEW01)")).toBeVisible();
+    await expect(page.getByText(/Review Academy \(REV-[A-Z0-9]{3,4}\)/)).toBeVisible();
     await expect(page.getByText("Route", { exact: true })).toBeVisible();
 
     assertNoWrites(api, assert);

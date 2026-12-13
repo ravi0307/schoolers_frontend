@@ -7,6 +7,7 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./StudentEditDrawer.module.css";
 
 export default function StudentEditDrawer({ student, onClose, onSaved, open = false }) {
@@ -66,15 +67,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     }
     onClose();
   }, [dirty, onClose]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") handleClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, handleClose]);
 
   const validate = useCallback(() => {
     const errors = {};
@@ -185,21 +177,13 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
   if (!open || !student) return null;
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="edit-student-title">
+    <SideDrawer
+      title="Edit Student"
+      onClose={handleClose}
+      closeLabel="Close edit drawer"
+      size="wide"
+    >
         <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="edit-student-title" className={styles.drawerTitle}>Edit Student</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close edit drawer"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
-          </div>
           <div className={styles.studentMeta}>
             <div className={styles.avatarStack}>
               {student.photo_url ? (
@@ -388,7 +372,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
             </div>
           </div>
         )}
-      </div>
-    </>
+    </SideDrawer>
   );
 }

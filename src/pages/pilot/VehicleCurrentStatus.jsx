@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import PilotShell from "../../components/layout/PilotShell";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import PageHeader from "../../components/ui/PageHeader";
 import { useApi } from "../../hooks/useApi";
 import * as transportApi from "../../api/transport";
@@ -230,10 +230,27 @@ function ConfirmationDialog({ kind, route, journey, stops, students, pendingItem
   const title = isEnd ? "End this journey?" : "Start this journey?";
 
   return (
-    <Modal onClose={onCancel} titleId="journey-confirm-title" panelClassName={styles.confirmPanel}>
+    <SideDrawer
+      title={title}
+      subtitle={route?.name ? `${route.name} · #${route.route_id}` : undefined}
+      onClose={onCancel}
+      closeDisabled={busy}
+      icon={<Bus size={20} aria-hidden="true" />}
+      footer={
+        <div className={styles.dialogActions}>
+          <button type="button" className="btn ghost" onClick={onCancel} disabled={busy}>Cancel</button>
+          <button
+            type="button"
+            className="btn primary"
+            onClick={onConfirm}
+            disabled={busy || (isEnd && pendingItems.length > 0)}
+          >
+            {busy ? "Saving…" : isEnd ? "Confirm End Journey" : "Confirm Start Journey"}
+          </button>
+        </div>
+      }
+    >
       <div className={styles.dialog}>
-        <div className={styles.dialogIcon}><Bus size={22} aria-hidden="true" /></div>
-        <h2 id="journey-confirm-title">{title}</h2>
         <p>
           {isEnd
             ? "Confirm the vehicle has reached its destination. This journey will be locked after completion."
@@ -253,19 +270,8 @@ function ConfirmationDialog({ kind, route, journey, stops, students, pendingItem
             </ul>
           </div>
         )}
-        <div className={styles.dialogActions}>
-          <button type="button" className="btn ghost" onClick={onCancel} disabled={busy}>Cancel</button>
-          <button
-            type="button"
-            className="btn primary"
-            onClick={onConfirm}
-            disabled={busy || (isEnd && pendingItems.length > 0)}
-          >
-            {busy ? "Saving…" : isEnd ? "Confirm End Journey" : "Confirm Start Journey"}
-          </button>
-        </div>
       </div>
-    </Modal>
+    </SideDrawer>
   );
 }
 
@@ -1107,8 +1113,20 @@ export default function VehicleCurrentStatus() {
               onConfirm={confirmJourneyAction}
             />
             {dialog === "delay" && (
-              <Modal onClose={() => setDialog(null)} titleId="journey-delay-title" panelClassName={styles.confirmPanel}>
+              <SideDrawer
+                title="Mark journey delayed"
+                subtitle="Add a reason so the journey history explains the delay."
+                onClose={() => setDialog(null)}
+                closeDisabled={busy}
+                footer={
+                  <div className={styles.dialogActions}>
+                    <button type="button" className="btn ghost" onClick={() => setDialog(null)} disabled={busy}>Cancel</button>
+                    <button type="submit" form="delay-reason-form" className="btn primary" disabled={busy || !delayReason.trim()}>Save delay</button>
+                  </div>
+                }
+              >
                 <form
+                  id="delay-reason-form"
                   className={styles.dialog}
                   onSubmit={(event) => {
                     event.preventDefault();
@@ -1122,8 +1140,6 @@ export default function VehicleCurrentStatus() {
                     setDelayReason("");
                   }}
                 >
-                  <h2 id="journey-delay-title">Mark journey delayed</h2>
-                  <p>Add a reason so the journey history explains the delay.</p>
                   <label className={styles.reasonLabel} htmlFor="delay-reason">Reason</label>
                   <textarea
                     id="delay-reason"
@@ -1133,12 +1149,8 @@ export default function VehicleCurrentStatus() {
                     onChange={(event) => setDelayReason(event.target.value)}
                     required
                   />
-                  <div className={styles.dialogActions}>
-                    <button type="button" className="btn ghost" onClick={() => setDialog(null)} disabled={busy}>Cancel</button>
-                    <button type="submit" className="btn primary" disabled={busy || !delayReason.trim()}>Save delay</button>
-                  </div>
                 </form>
-              </Modal>
+              </SideDrawer>
             )}
           </>
         )}

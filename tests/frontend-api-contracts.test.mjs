@@ -1711,8 +1711,8 @@ test("payment history uses the student fee-history endpoint", () => {
   const fees = source("src/components/accounts/FeesTab.jsx");
   assert.match(fees, /studentFeeHistory\(/);
   const dialog = source("src/components/accounts/PaymentHistoryDialog.jsx");
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
+  assert.match(dialog, /SideDrawer/);
+  assert.match(dialog, /Payment History/);
 });
 
 test("no hardcoded or fabricated financial figures", () => {
@@ -1817,18 +1817,15 @@ test("searching the student list uses server-side search with filters", () => {
   assert.match(page, /No students found for the selected filters\./);
 });
 
-test("the report popup is a real dialog that closes on Escape", () => {
+test("the student report uses the shared drawer that closes on Escape", () => {
   const dialog = source("src/components/reports/StudentReportDialog.jsx");
-  const accessibility = source("src/components/reports/useReportDialogAccessibility.js");
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
-  assert.match(dialog, /import \{ useEffect, useState, useRef \} from "react"/);
-  assert.match(dialog, /useReportDialogAccessibility\(onClose\)/);
-  assert.match(accessibility, /event\.key === "Escape"[\s\S]*?closeRef\.current\(\)/, "Escape must close the report");
-  // Clicking the backdrop closes; clicking inside must not.
-  assert.match(dialog, /className.*overlay.*onMouseDown=/);
-  assert.match(dialog, /event\.target === event\.currentTarget/);
-  assert.match(dialog, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
+  const sideDrawer = source("src/components/ui/SideDrawer.jsx");
+  assert.match(dialog, /import SideDrawer from "\.\.\/ui\/SideDrawer"/);
+  assert.match(dialog, /<SideDrawer/);
+  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/, "Escape must close the report");
+  assert.match(sideDrawer, /role="dialog"/);
+  assert.match(sideDrawer, /aria-modal="true"/);
+  assert.match(dialog, /className="sr-actions"/);
 });
 
 test("the report shows details, marks and attendance in tabs", () => {
@@ -1968,16 +1965,15 @@ test("the staff list uses server-side pagination", () => {
   assert.match(page, /Pagination/, "pagination component rendered");
 });
 
-test("the staff report popup is a real dialog that closes on Escape", () => {
+test("the staff report uses the shared drawer that closes on Escape", () => {
   const dialog = source("src/components/reports/StaffReportDialog.jsx");
-  const accessibility = source("src/components/reports/useReportDialogAccessibility.js");
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
-  assert.match(dialog, /useReportDialogAccessibility\(onClose\)/);
-  assert.match(accessibility, /event\.key === "Escape"[\s\S]*?closeRef\.current\(\)/, "Escape must close the report");
-  assert.match(dialog, /className.*overlay.*onMouseDown=/);
-  assert.match(dialog, /event\.target === event\.currentTarget/);
-  assert.match(dialog, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
+  const sideDrawer = source("src/components/ui/SideDrawer.jsx");
+  assert.match(dialog, /import SideDrawer from "\.\.\/ui\/SideDrawer"/);
+  assert.match(dialog, /<SideDrawer/);
+  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/, "Escape must close the report");
+  assert.match(sideDrawer, /role="dialog"/);
+  assert.match(sideDrawer, /aria-modal="true"/);
+  assert.match(dialog, /className="sr-actions"/);
 });
 
 test("the staff report shows details, salary and attendance in tabs", () => {
@@ -2238,7 +2234,7 @@ test("Add Staff and Add Student pair fields into two-column rows without holes",
   );
   const lastStaffField = staff.slice(0, staff.indexOf("cta-row")).lastIndexOf("Emergency contact number");
   assert.ok(lastStaffField > staff.indexOf("Permanent address"), `${staffFile}: Emergency contact should close the field rows`);
-  assert.match(staff, /<div className="cta-row">[\s\S]*?Cancel[\s\S]*?Add Staff/);
+  assert.match(source(staffFile), /Cancel[\s\S]*?form="staff-form"[\s\S]*?Add Staff/);
 
   // The student create form lives in the add drawer's own two-column grid.
   const studentFile = "src/components/admin/StudentAddDrawer.jsx";

@@ -25,7 +25,7 @@ import AdminShell from "../../components/layout/AdminShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination from "../../components/ui/Pagination";
 import Select from "../../components/ui/Select";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { Spinner, ErrorBanner, ConfirmDialog } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
@@ -1675,10 +1675,40 @@ export default function AdminMarksEntry() {
 
       {/* Import preview */}
       {importPreview && (
-        <Modal onClose={() => setImportPreview(null)} titleId="marks-import-title">
-          <div className="confirm-title" id="marks-import-title">
-            Import marks preview
-          </div>
+        <SideDrawer
+          title="Import marks preview"
+          size="wide"
+          onClose={() => setImportPreview(null)}
+          closeDisabled={busy === "import"}
+          footer={
+            <div className={styles.importActions}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setImportPreview(null)}
+                disabled={busy === "import"}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                onClick={() => setCommitConfirm(true)}
+                disabled={
+                  busy === "import" ||
+                  ((importPreview.summary?.invalid || 0) > 0 && !applyPartial)
+                }
+                title={
+                  (importPreview.summary?.invalid || 0) > 0 && !applyPartial
+                    ? "Fix invalid rows or choose valid-rows-only before committing"
+                    : undefined
+                }
+              >
+                {busy === "import" ? <Spinner /> : "Review commit"}
+              </button>
+            </div>
+          }
+        >
           <div className={styles.importSummary}>
             <span className={styles.importStat}>
               Valid: {importPreview.summary?.valid || 0}
@@ -1717,33 +1747,7 @@ export default function AdminMarksEntry() {
               </span>
             </label>
           )}
-          <div className={styles.importActions}>
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => setImportPreview(null)}
-              disabled={busy === "import"}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => setCommitConfirm(true)}
-              disabled={
-                busy === "import" ||
-                ((importPreview.summary?.invalid || 0) > 0 && !applyPartial)
-              }
-              title={
-                (importPreview.summary?.invalid || 0) > 0 && !applyPartial
-                  ? "Fix invalid rows or choose valid-rows-only before committing"
-                  : undefined
-              }
-            >
-              {busy === "import" ? <Spinner /> : "Review commit"}
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
       <ConfirmDialog
         open={commitConfirm}
@@ -1763,10 +1767,21 @@ export default function AdminMarksEntry() {
 
       {/* Row actions: correction, withholding and audit history */}
       {rowMenu && (
-        <Modal onClose={() => setRowMenu(null)} titleId="marks-row-actions-title">
-          <div className="confirm-title" id="marks-row-actions-title">
-            Row actions · {rowMenu.name}
-          </div>
+        <SideDrawer
+          title={`Row actions · ${rowMenu.name}`}
+          onClose={() => setRowMenu(null)}
+          footer={
+            <div className={styles.importActions}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setRowMenu(null)}
+              >
+                Close
+              </button>
+            </div>
+          }
+        >
           <p className={styles.previewNote}>
             {rowMenu.workflow_status === "published"
               ? "This row is published. Changes are recorded as auditable corrections; the original value stays in history."
@@ -1816,24 +1831,34 @@ export default function AdminMarksEntry() {
               <History size={16} aria-hidden="true" /> Correction history
             </button>
           </div>
-          <div className={styles.importActions}>
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => setRowMenu(null)}
-            >
-              Close
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
 
       {/* Published-mark correction */}
       {correcting && (
-        <Modal onClose={() => setCorrecting(null)} titleId="correct-mark-title">
-          <div className="confirm-title" id="correct-mark-title">
-            Correct published mark · {correcting.name}
-          </div>
+        <SideDrawer
+          title={`Correct published mark · ${correcting.name}`}
+          onClose={() => setCorrecting(null)}
+          footer={
+            <div className={styles.importActions}>
+              <button
+                type="button"
+                className="btn ghost"
+                onClick={() => setCorrecting(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy === "correct"}
+                onClick={submitCorrection}
+              >
+                {busy === "correct" ? <Spinner /> : "Record correction"}
+              </button>
+            </div>
+          }
+        >
           <div className="confirm-message">
             Current:{" "}
             {isGradeFormat
@@ -1869,24 +1894,7 @@ export default function AdminMarksEntry() {
             and approval timestamps are recorded.
           </div>
           <ErrorBanner message={correctError} />
-          <div className={styles.importActions}>
-            <button
-              type="button"
-              className="btn ghost"
-              onClick={() => setCorrecting(null)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="btn primary"
-              disabled={busy === "correct"}
-              onClick={submitCorrection}
-            >
-              {busy === "correct" ? <Spinner /> : "Record correction"}
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
 
       {historyRow && (
@@ -1903,10 +1911,18 @@ export default function AdminMarksEntry() {
 function CorrectionHistoryModal({ row, isGradeFormat, onClose }) {
   const trail = useApi(() => marksApi.listCorrections(row.mark_id), [row.mark_id]);
   return (
-    <Modal onClose={onClose} titleId="correction-history-title">
-      <div className="confirm-title" id="correction-history-title">
-        Correction history · {row.name}
-      </div>
+    <SideDrawer
+      title={`Correction history · ${row.name}`}
+      size="wide"
+      onClose={onClose}
+      footer={
+        <div className={styles.importActions}>
+          <button type="button" className="btn ghost" onClick={onClose}>
+            Close
+          </button>
+        </div>
+      }
+    >
       {trail.loading && <Spinner />}
       <ErrorBanner message={friendlyApiMessage(trail.error)} />
       {!trail.loading && !trail.error && !(trail.data || []).length && (
@@ -1941,11 +1957,6 @@ function CorrectionHistoryModal({ row, isGradeFormat, onClose }) {
             </div>
           </div>
         ))}
-      <div className={styles.importActions}>
-        <button type="button" className="btn ghost" onClick={onClose}>
-          Close
-        </button>
-      </div>
-    </Modal>
+    </SideDrawer>
   );
 }

@@ -24,7 +24,7 @@ import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../../components/ui/
 import Pagination from "../../components/ui/Pagination";
 import { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import RichTextEditor from "../../components/ui/RichTextEditor";
 import Select from "../../components/ui/Select";
@@ -487,16 +487,21 @@ export default function AdminBroadcast() {
         )}
 
         {selectedBroadcast && (
-          <Modal onClose={() => setSelectedBroadcast(null)} titleId="broadcast-details-title" panelClassName={styles.detailsModal}>
-            <div className={styles.modalHeader}>
-              <div><span className={styles.modalIcon}><Megaphone size={19} /></span><div><h2 id="broadcast-details-title">Broadcast Details</h2><p>{formatDate(createdAtOf(selectedBroadcast))}</p></div></div>
-              <button className={styles.iconButton} type="button" onClick={() => setSelectedBroadcast(null)} aria-label="Close details"><X size={19} /></button>
-            </div>
+          <SideDrawer
+            title="Broadcast Details"
+            subtitle={formatDate(createdAtOf(selectedBroadcast))}
+            icon={<Megaphone size={19} />}
+            onClose={() => setSelectedBroadcast(null)}
+            footer={
+              <div className={styles.modalActions}>
+                <button className={styles.secondaryButton} type="button" onClick={() => setSelectedBroadcast(null)}>Close</button>
+              </div>
+            }
+          >
             <div className={styles.detailsSender}><strong>{senderNameOf(selectedBroadcast)}</strong><span className={styles.roleBadge}>{roleNameOf(selectedBroadcast)}</span></div>
             <div className={styles.detailsAudience}><Users size={16} />{scopeLabel(selectedBroadcast, classNames, routeNames)}</div>
             <div className={styles.detailsMessage} dangerouslySetInnerHTML={{ __html: sanitizeRichText(selectedBroadcast.message) }} />
-            <div className={styles.modalActions}><button className={styles.secondaryButton} type="button" onClick={() => setSelectedBroadcast(null)}>Close</button></div>
-          </Modal>
+          </SideDrawer>
         )}
 
         <ConfirmDialog

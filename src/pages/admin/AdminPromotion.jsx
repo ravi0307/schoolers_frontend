@@ -18,7 +18,6 @@ import {
   Settings,
   Target,
   Users,
-  X,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
@@ -28,6 +27,7 @@ import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import Pagination from "../../components/ui/Pagination";
 import Select from "../../components/ui/Select";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 
 import styles from "./AdminPromotion.module.css";
@@ -101,27 +101,16 @@ function useDebounced(value, delay = 300) {
 
 function DrawerShell({ title, subtitle, onClose, footer, size = "", children }) {
   return (
-    <>
-      <div className={styles.drawerOverlay} onClick={onClose} aria-hidden="true" />
-      <aside
-        className={`${styles.drawer} ${size === "wide" ? styles.drawerWide : ""}`.trim()}
-        role="dialog"
-        aria-modal="true"
-        aria-label={title}
-      >
-        <header className={styles.drawerHeader}>
-          <div>
-            <h2 className={styles.drawerTitle}>{title}</h2>
-            {subtitle && <p className={styles.drawerSub}>{subtitle}</p>}
-          </div>
-          <button type="button" className={styles.drawerClose} onClick={onClose} aria-label="Close drawer">
-            <X size={18} aria-hidden="true" />
-          </button>
-        </header>
-        <div className={styles.drawerBody}>{children}</div>
-        {footer && <footer className={styles.drawerFooter}>{footer}</footer>}
-      </aside>
-    </>
+    <SideDrawer
+      title={title}
+      subtitle={subtitle}
+      onClose={onClose}
+      footer={footer}
+      closeLabel="Close drawer"
+      size={size === "wide" ? "wide" : "default"}
+    >
+      {children}
+    </SideDrawer>
   );
 }
 

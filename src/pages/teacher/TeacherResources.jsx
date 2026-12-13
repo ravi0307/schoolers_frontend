@@ -35,6 +35,7 @@ import {
 import PageHeader from "../../components/ui/PageHeader";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import Pagination from "../../components/ui/Pagination";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { useTeacherContext } from "../../context/TeacherContext";
@@ -119,52 +120,6 @@ function CategoryPill({ category }) {
   return <span className={`${styles.categoryPill} ${styles[`category_${categoryTone(category)}`]}`}>{category || "Other"}</span>;
 }
 
-const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
-
-/** Modal keyboard lifecycle: move focus in on open, trap Tab, close on
- * Escape, and restore focus to the trigger on close. The lifecycle binds
- * once at mount; parent rerenders (new inline onClose callbacks) must not
- * re-run it and yank focus back to the first control. */
-function useOverlayFocus(onClose) {
-  const containerRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return undefined;
-    const previouslyFocused = document.activeElement;
-    const first = container.querySelector(FOCUSABLE);
-    if (first) first.focus();
-    function handleKeyDown(event) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusables = Array.from(container.querySelectorAll(FOCUSABLE));
-      if (!focusables.length) return;
-      const firstEl = focusables[0];
-      const lastEl = focusables[focusables.length - 1];
-      if (event.shiftKey && document.activeElement === firstEl) {
-        event.preventDefault();
-        lastEl.focus();
-      } else if (!event.shiftKey && document.activeElement === lastEl) {
-        event.preventDefault();
-        firstEl.focus();
-      }
-    }
-    container.addEventListener("keydown", handleKeyDown);
-    return () => {
-      container.removeEventListener("keydown", handleKeyDown);
-      if (previouslyFocused && typeof previouslyFocused.focus === "function") previouslyFocused.focus();
-    };
-  }, []);
-
-  return containerRef;
-}
-
 function StatCard({ icon, value, label, tone }) {
   return (
     <div className={`${styles.statCard} ${styles[`stat_${tone}`]}`}>
@@ -189,7 +144,6 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
   const meta = fileMeta(resource);
   const isPdf = meta.tone === "pdf";
   const isImage = meta.tone === "image";
-  const overlayRef = useOverlayFocus(onClose);
 
   useEffect(() => {
     let active = true;
@@ -228,12 +182,17 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
   const previewSrc = isPdf && preview ? `${preview}#page=${page}&zoom=${zoom}` : preview;
 
   return (
-    <div className={styles.overlay} role="presentation" ref={overlayRef} onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
-      <aside className={`${styles.drawer} ${expanded ? styles.drawerExpanded : ""}`} role="dialog" aria-modal="true" aria-labelledby="resource-details-title" tabIndex={-1}>
-        <header className={styles.drawerHead}>
-          <h2 id="resource-details-title">Resource &amp; Gallery Details</h2>
-          <button className={styles.closeButton} type="button" onClick={onClose} aria-label="Close details"><X /></button>
-        </header>
+    <SideDrawer
+      title="Resource & Gallery Details"
+      onClose={onClose}
+      closeLabel="Close details"
+      size={expanded ? "wide" : "default"}
+      footer={<div className={styles.drawerActions}>
+        <button className={styles.primaryButton} type="button" onClick={() => resourcesApi.downloadResource(resource).catch((err) => setError(apiErrorMessage(err)))}><Download /> Download</button>
+        {canManage && !editing && <button className={styles.secondaryButton} type="button" onClick={() => setEditing(true)}><Pencil /> Edit Details</button>}
+        {canManage && <button className={styles.dangerButton} disabled={saving} type="button" onClick={remove}><Trash2 /> Delete</button>}
+      </div>}
+    >
         <div className={styles.drawerBody}>
           <div className={styles.drawerIdentity}>
             <FileBadge item={resource} large />
@@ -283,13 +242,7 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
           </>}
           {error && !loading && <ErrorBanner message={error} />}
         </div>
-        <footer className={styles.drawerActions}>
-          <button className={styles.primaryButton} type="button" onClick={() => resourcesApi.downloadResource(resource).catch((err) => setError(apiErrorMessage(err)))}><Download /> Download</button>
-          {canManage && !editing && <button className={styles.secondaryButton} type="button" onClick={() => setEditing(true)}><Pencil /> Edit Details</button>}
-          {canManage && <button className={styles.dangerButton} disabled={saving} type="button" onClick={remove}><Trash2 /> Delete</button>}
-        </footer>
-      </aside>
-    </div>
+    </SideDrawer>
   );
 }
 

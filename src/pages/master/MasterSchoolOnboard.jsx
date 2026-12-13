@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Check, CloudUpload, School } from "lucide-react";
 import { useToast } from "../../context/ToastContext";
@@ -7,6 +7,11 @@ import { uploadImage } from "../../api/uploads";
 import { apiErrorMessage } from "../../api/client";
 import { LOCATION_DATA, countries } from "../../data/locations";
 import { isValidPhone, isValidEmail } from "../../utils/validation";
+import {
+  buildSchoolCode,
+  isDuplicateCodeError,
+  randomCodeSuffix,
+} from "../../utils/schoolCode";
 import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
 import { FEATURES } from "../../features/registry";
@@ -20,9 +25,24 @@ const STEPS = [
   { title: "Review & Create", description: "Confirm the information" },
 ];
 
+// Kept as a curated list instead of free text so every school is categorised
+// consistently and reports/filters can group schools reliably.
+const SCHOOL_TYPE_OPTIONS = ["Co-educational", "Boys", "Girls"];
+
+const SCHOOL_CATEGORY_OPTIONS = [
+  "Government",
+  "Government Aided",
+  "Private Unaided",
+  "Private Aided",
+  "Central Government",
+  "Trust / Society",
+  "Other",
+];
+
+const NO_SCHOOLS = [];
+
 const INITIAL_FORM = {
   name: "",
-  code: "",
   school_type: "",
   category: "",
   established_year: "",
@@ -52,18 +72,34 @@ function isValidYear(value) {
   return Number.isInteger(year) && year >= 1800 && year <= 2100;
 }
 
-export default function MasterSchoolOnboard({ onClose, onCreated }) {
+export default function MasterSchoolOnboard({
+  onClose,
+  onCreated,
+  existingSchools = NO_SCHOOLS,
+}) {
   const navigate = useNavigate();
   const toast = useToast();
   const [step, setStep] = useState(0);
   const [furthestStep, setFurthestStep] = useState(0);
   const [form, setForm] = useState(INITIAL_FORM);
+  const [codeSeed] = useState(() => randomCodeSuffix());
   const [logoFile, setLogoFile] = useState(null);
   const [logoPreview, setLogoPreview] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [locationError, setLocationError] = useState("");
   const formRef = useRef(null);
   const logoInputRef = useRef(null);
+
+  const existingCodes = useMemo(
+    () => (existingSchools || NO_SCHOOLS).map((school) => school.code).filter(Boolean),
+    [existingSchools],
+  );
+  const generatedCode = useMemo(
+    () => (form.name.trim()
+      ? buildSchoolCode(form.name, codeSeed, existingCodes)
+      : ""),
+    [form.name, codeSeed, existingCodes],
+  );
 
   const states = form.country ? Object.keys(LOCATION_DATA[form.country] || {}) : [];
   const cities = form.country && form.state
@@ -98,11 +134,8 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
   function validateStep(stepToValidate = step) {
     if (stepToValidate === 0) {
       if (!form.name.trim()) return "Enter a school name";
-      if (!/^[A-Za-z0-9_-]{2,20}$/.test(form.code.trim())) {
-        return "School code must be 2–20 letters, numbers, hyphens, or underscores";
-      }
-      if (!form.school_type.trim()) return "Enter a school type";
-      if (!form.category.trim()) return "Enter a school category";
+      if (!form.school_type) return "Select a school type";
+      if (!form.category) return "Select a school category";
       if (!isValidYear(form.established_year)) {
         return "Established year must be an integer between 1800 and 2100";
       }
@@ -199,9 +232,8 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
     try {
       const payload = {
         name: form.name.trim(),
-        code: form.code.trim().toUpperCase(),
-        school_type: form.school_type.trim(),
-        category: form.category.trim(),
+        school_type: form.school_type,
+        category: form.category,
         established_year: form.established_year ? Number(form.established_year) : undefined,
         status: form.status,
         address: form.address.trim(),
@@ -222,19 +254,46 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
         salary_enabled: form.salary_enabled,
         examinations_enabled: form.examinations_enabled,
       };
-      const school = await schoolsApi.createSchool(payload);
+      // The database enforces code uniqueness across every school, including
+      // rows this browser's snapshot cannot see. Retry with a fresh suffix when
+      // the server rejects the candidate as a duplicate rather than making the
+      // admin resubmit the read-only value.
+      let school = null;
+      let attemptCode = generatedCode;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          school = await schoolsApi.createSchool({ ...payload, code: attemptCode });
+          break;
+        } catch (err) {
+          if (attempt === 2 || !isDuplicateCodeError(err)) throw err;
+          attemptCode = buildSchoolCode(
+            form.name,
+            randomCodeSuffix(),
+            [...existingCodes, attemptCode],
+          );
+        }
+      }
+      if (!school) throw new Error("School creation failed");
+      // A collision retry can save a different code than the one shown on the
+      // review step, so always report the code the API persisted. A generic
+      // constraint 409 can also come from another unique field, so do not
+      // claim the reviewed code was taken.
+      const savedCode = String(school.code || attemptCode || generatedCode || "");
+      const codeNote = savedCode && savedCode !== generatedCode
+        ? ` Saved with school code ${savedCode}.`
+        : "";
       if (logoFile) {
         try {
           await uploadImage(logoFile, school.school_id);
         } catch (uploadError) {
           onCreated?.();
-          toast(`School created, but its logo could not be uploaded: ${apiErrorMessage(uploadError)}`);
+          toast(`School created, but its logo could not be uploaded: ${apiErrorMessage(uploadError)}${codeNote}`);
           navigate(`/master/schools/${school.school_id}`);
           return;
         }
       }
       onCreated?.();
-      toast("School created successfully");
+      toast(`School created successfully.${codeNote}`);
       navigate(`/master/schools/${school.school_id}`);
     } catch (err) {
       toast(apiErrorMessage(err));
@@ -308,7 +367,7 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
         </nav>
 
         <main className={styles.onboardMain}>
-          <form id="school-onboard-form" ref={formRef} onSubmit={submit}>
+          <form id="school-onboard-form" ref={formRef} onSubmit={submit} noValidate>
             <div className={styles.stepHeading}>
               <h3>{step === 0 ? "Basic School Information" : STEPS[step].title}</h3>
               <p>{step === 0 ? "Enter the key details of the school." : STEPS[step].description}</p>
@@ -329,40 +388,48 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="school-code">School Code <span className="required">*</span></label>
+                  <label htmlFor="school-code">School Code</label>
                   <input
                     id="school-code"
-                    value={form.code}
-                    onChange={(event) => updateField("code", event.target.value.toUpperCase())}
-                    required
-                    minLength={2}
-                    maxLength={20}
-                    pattern="[A-Za-z0-9_-]{2,20}"
+                    value={generatedCode}
+                    readOnly
+                    aria-readonly="true"
+                    className={styles.codeInput}
                     autoComplete="off"
-                    placeholder="e.g. BHAA01"
+                    aria-describedby="school-code-hint"
+                    placeholder="Generated from school name"
                   />
+                  <p id="school-code-hint" className={styles.fieldHint}>
+                    Generated automatically from the school name and cannot be edited.
+                  </p>
                 </div>
                 <div className="field">
                   <label htmlFor="school-type">School Type <span className="required">*</span></label>
-                  <input
+                  <Select
                     id="school-type"
                     value={form.school_type}
                     onChange={(event) => updateField("school_type", event.target.value)}
                     required
-                    maxLength={40}
-                    placeholder="e.g. Co-educational"
-                  />
+                  >
+                    <option value="">Select school type</option>
+                    {SCHOOL_TYPE_OPTIONS.map((option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </Select>
                 </div>
                 <div className="field">
                   <label htmlFor="school-category">School Category <span className="required">*</span></label>
-                  <input
+                  <Select
                     id="school-category"
                     value={form.category}
                     onChange={(event) => updateField("category", event.target.value)}
                     required
-                    maxLength={40}
-                    placeholder="e.g. Private"
-                  />
+                  >
+                    <option value="">Select school category</option>
+                    {SCHOOL_CATEGORY_OPTIONS.map((option) => (
+                      <option key={option} value={option}>{option}</option>
+                    ))}
+                  </Select>
                 </div>
                 <div className="field">
                   <label htmlFor="established-year">Establishment Year</label>
@@ -442,16 +509,15 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
                   />
                 </div>
                 <div className="field">
-                  <label htmlFor="school-city">City <span className="required">*</span></label>
+                  <label htmlFor="school-country">Country <span className="required">*</span></label>
                   <Select
-                    id="school-city"
-                    value={form.city}
-                    onChange={(event) => updateLocation("city", event.target.value)}
+                    id="school-country"
+                    value={form.country}
+                    onChange={(event) => updateLocation("country", event.target.value)}
                     required
-                    disabled={!cities.length}
                   >
-                    <option value="">Select city</option>
-                    {cities.map((option) => <option key={option} value={option}>{option}</option>)}
+                    <option value="">Select country</option>
+                    {countries.map((option) => <option key={option} value={option}>{option}</option>)}
                   </Select>
                 </div>
                 <div className="field">
@@ -467,19 +533,20 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
                     {states.map((option) => <option key={option} value={option}>{option}</option>)}
                   </Select>
                 </div>
-                {locationError && <p className={`${styles.errorNote} ${styles.fullRow}`} role="alert">{locationError}</p>}
                 <div className="field">
-                  <label htmlFor="school-country">Country <span className="required">*</span></label>
+                  <label htmlFor="school-city">City <span className="required">*</span></label>
                   <Select
-                    id="school-country"
-                    value={form.country}
-                    onChange={(event) => updateLocation("country", event.target.value)}
+                    id="school-city"
+                    value={form.city}
+                    onChange={(event) => updateLocation("city", event.target.value)}
                     required
+                    disabled={!cities.length}
                   >
-                    <option value="">Select country</option>
-                    {countries.map((option) => <option key={option} value={option}>{option}</option>)}
+                    <option value="">Select city</option>
+                    {cities.map((option) => <option key={option} value={option}>{option}</option>)}
                   </Select>
                 </div>
+                {locationError && <p className={`${styles.errorNote} ${styles.fullRow}`} role="alert">{locationError}</p>}
                 <div className="field">
                   <label htmlFor="school-pincode">Pincode <span className="required">*</span></label>
                   <input
@@ -585,7 +652,7 @@ export default function MasterSchoolOnboard({ onClose, onCreated }) {
               <div className={styles.reviewList}>
                 <section className={styles.reviewSection}>
                   <h4>Basic School Information</h4>
-                  <p><strong>School:</strong> {form.name} ({form.code})</p>
+                  <p><strong>School:</strong> {form.name} (provisional code <span title="The saved code may change if this one is already taken">{generatedCode || "unavailable"}</span>)</p>
                   <p><strong>Type / Category:</strong> {form.school_type} / {form.category}</p>
                   <p><strong>Establishment Year:</strong> {form.established_year || "Not provided"}</p>
                   <p><strong>Status:</strong> {form.status}</p>

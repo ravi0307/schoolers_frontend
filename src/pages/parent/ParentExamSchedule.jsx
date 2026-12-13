@@ -26,13 +26,13 @@ import {
   RotateCcw,
   Search,
   Timer,
-  X,
 } from "lucide-react";
 import Card from "../../components/ui/Card";
 import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import Skeleton from "../../components/ui/Skeleton";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { ErrorBanner } from "../../components/ui/Primitives";
 import { useParentContext } from "../../context/ParentContext";
 import { useApi } from "../../hooks/useApi";
@@ -127,45 +127,6 @@ function DetailRow({ icon: Icon, label, value }) {
 }
 
 function DetailsDrawer({ row, onClose, onPrint, onDownloadCsv }) {
-  const panelRef = useRef(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    const previouslyFocused = document.activeElement;
-    const focusable = () =>
-      Array.from(
-        panelRef.current?.querySelectorAll(
-          'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
-        ) || []
-      );
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") closeRef.current();
-      if (event.key !== "Tab") return;
-      const items = focusable();
-      if (!items.length) {
-        event.preventDefault();
-      } else if (event.shiftKey && document.activeElement === items[0]) {
-        event.preventDefault();
-        items.at(-1).focus();
-      } else if (!event.shiftKey && document.activeElement === items.at(-1)) {
-        event.preventDefault();
-        items[0].focus();
-      }
-    };
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", onKeyDown);
-    focusable()[0]?.focus();
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-      if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) {
-        previouslyFocused.focus();
-      }
-    };
-  }, []);
-
   if (!row) return null;
 
   const materials = Array.isArray(row.requiredMaterials)
@@ -175,48 +136,34 @@ function DetailsDrawer({ row, onClose, onPrint, onDownloadCsv }) {
       : [];
 
   return (
-    <div
-      className={styles.drawerOverlay}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <SideDrawer
+      title={row.subjectName}
+      subtitle={row.examName}
+      onClose={onClose}
+      closeLabel="Close examination details"
+      footer={<div className={styles.drawerFoot}>
+        <button type="button" className={styles.secondaryButton} onClick={onDownloadCsv}>
+          <Download className={styles.btnIcon} aria-hidden="true" />
+          Download CSV
+        </button>
+        <button type="button" className={styles.primaryButton} onClick={onPrint}>
+          <Printer className={styles.btnIcon} aria-hidden="true" />
+          Print Schedule
+        </button>
+      </div>}
     >
-      <aside
-        ref={panelRef}
-        className={styles.drawerPanel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="exam-drawer-title"
-      >
-        <header className={styles.drawerHead}>
-          <div className={styles.drawerHeadCopy}>
-            <p className={styles.drawerEyebrow}>{row.examName}</p>
-            <h2 id="exam-drawer-title" className={styles.drawerTitle}>
-              {row.subjectName}
-            </h2>
-            <div className={styles.drawerBadges}>
-              <StatusPill status={row.status} />
-              {row.rescheduled && (
-                <span className={`${styles.statusPill} ${styles.toneWarn}`.trim()}>Rescheduled</span>
-              )}
-              {row.examStatus && row.examStatus !== "published" && (
-                <span className={`${styles.statusPill} ${styles.toneMute}`.trim()}>
-                  {row.examStatus === "cancelled" ? "Examination cancelled" : "Draft schedule"}
-                </span>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={onClose}
-            aria-label="Close examination details"
-          >
-            <X aria-hidden="true" />
-          </button>
-        </header>
-
         <div className={styles.drawerBody}>
+          <div className={styles.drawerBadges}>
+            <StatusPill status={row.status} />
+            {row.rescheduled && (
+              <span className={`${styles.statusPill} ${styles.toneWarn}`.trim()}>Rescheduled</span>
+            )}
+            {row.examStatus && row.examStatus !== "published" && (
+              <span className={`${styles.statusPill} ${styles.toneMute}`.trim()}>
+                {row.examStatus === "cancelled" ? "Examination cancelled" : "Draft schedule"}
+              </span>
+            )}
+          </div>
           <dl className={styles.detailList}>
             <DetailRow icon={FileText} label="Examination" value={row.examName} />
             <DetailRow icon={BookOpen} label="Subject" value={row.subjectName} />
@@ -273,19 +220,7 @@ function DetailsDrawer({ row, onClose, onPrint, onDownloadCsv }) {
             </p>
           )}
         </div>
-
-        <footer className={styles.drawerFoot}>
-          <button type="button" className={styles.secondaryButton} onClick={onDownloadCsv}>
-            <Download className={styles.btnIcon} aria-hidden="true" />
-            Download CSV
-          </button>
-          <button type="button" className={styles.primaryButton} onClick={onPrint}>
-            <Printer className={styles.btnIcon} aria-hidden="true" />
-            Print Schedule
-          </button>
-        </footer>
-      </aside>
-    </div>
+    </SideDrawer>
   );
 }
 

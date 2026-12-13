@@ -1374,59 +1374,6 @@
 /* Details drawer                                                             */
 /* -------------------------------------------------------------------------- */
 
-.drawerOverlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-drawer-backdrop);
-  display: flex;
-  justify-content: flex-end;
-  background: var(--color-overlay-soft);
-}
-
-.drawerPanel {
-  display: flex;
-  width: 30rem;
-  max-width: 100vw;
-  height: 100dvh;
-  flex-direction: column;
-  background: var(--color-surface-raised);
-  box-shadow: var(--shadow-lg);
-  overflow: hidden;
-}
-
-.drawerHead {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border-bottom: 0.0625rem solid var(--color-border);
-}
-
-.drawerHeadCopy {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-width: 0;
-}
-
-.drawerEyebrow {
-  margin: 0;
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-semibold);
-  letter-spacing: var(--letter-spacing-label);
-  text-transform: uppercase;
-}
-
-.drawerTitle {
-  margin: 0;
-  color: var(--color-text);
-  font-size: var(--font-size-xl);
-  font-weight: var(--font-weight-extrabold);
-  line-height: var(--line-height-tight);
-}
-
 .drawerBadges {
   display: flex;
   flex-wrap: wrap;
@@ -1635,10 +1582,6 @@
   .bottomRow > :last-child {
     grid-column: auto;
   }
-
-  .drawerPanel {
-    width: 24rem;
-  }
 }
 
 @media (max-width: 34rem) {
@@ -1787,12 +1730,6 @@
   }
 
   /* Drawer becomes full-screen on phones. */
-  .drawerPanel {
-    width: 100%;
-    max-width: 100%;
-    height: 100dvh;
-  }
-
   .drawerFoot {
     flex-direction: column-reverse;
   }
@@ -1817,7 +1754,6 @@
   .resetButton,
   .listControls,
   .panelControls,
-  .drawerOverlay,
   .noPrint {
     display: none;
   }

@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useAuth } from "../../context/AuthContext";
@@ -21,6 +22,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import {
   isValidPhone,
@@ -37,7 +39,6 @@ import {
   Edit as EditIcon,
   Trash2 as TrashIcon,
   Eye as EyeIcon,
-  X as XIcon,
   CheckCircle,
   XCircle,
   Clock,
@@ -212,6 +213,7 @@ export default function AdminStaff() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
+  const nameFieldRef = useRef(null);
   const [name, setName] = useState("");
   const [roleCategory, setRoleCategory] = useState("");
   const [customRoleTitle, setCustomRoleTitle] = useState("");
@@ -673,48 +675,51 @@ export default function AdminStaff() {
 
       {/* Add / Edit Staff Drawer */}
       {formOpen && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={resetForm}
-            aria-hidden="true"
-          />
-          <aside
-            className={`${styles.drawer} ${styles.formDrawer}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="staff-form-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={`${styles.drawerTop} ${styles.formDrawerTop}`}>
-              <div className={styles.formHeading}>
-                <h2 id="staff-form-title" className={styles.drawerTitle}>
-                  {editingId ? "Edit Staff" : "Add Staff"}
-                </h2>
-                <p className={styles.formSubtitle}>
-                  {editingId
-                    ? "Update this staff member's details."
-                    : "Add a new staff member to your school."}
-                </p>
+        <SideDrawer
+          title={editingId ? "Edit Staff" : "Add Staff"}
+          subtitle={editingId
+            ? "Update this staff member's details."
+            : "Add a new staff member to your school."}
+          onClose={resetForm}
+          closeLabel="Close staff form"
+          initialFocusRef={nameFieldRef}
+          footer={
+            <div className={styles.formDrawerFooter}>
+              <div className="cta-row">
+                <button
+                  className={`btn ${styles.cancelButton}`}
+                  type="button"
+                  onClick={resetForm}
+                  disabled={formSubmitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={`btn primary ${styles.saveBtn}`}
+                  type="submit"
+                  form="staff-form"
+                  disabled={formSubmitting}
+                >
+                  {formSubmitting
+                    ? editingId
+                      ? "Saving…"
+                      : "Adding…"
+                    : editingId
+                      ? "Save Changes"
+                      : "Add Staff"}
+                </button>
               </div>
-              <button
-                className={styles.closeButton}
-                type="button"
-                onClick={resetForm}
-                aria-label="Close staff form"
-              >
-                <XIcon size={18} aria-hidden="true" />
-              </button>
             </div>
-
-            <form className={styles.staffForm} onSubmit={submitForm}>
+          }
+        >
+            <form id="staff-form" className={styles.staffForm} onSubmit={submitForm}>
               <div className={styles.formDrawerBody}>
                 <div className="grid2 form-grid">
                   <div className="field">
                     <label>Full name <span className={styles.required}>*</span></label>
                     <input
+                      ref={nameFieldRef}
                       required
-                      autoFocus
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Aanya Sen"
@@ -867,35 +872,8 @@ export default function AdminStaff() {
                   </div>
                 </div>
               </div>
-
-              <div className={styles.formDrawerFooter}>
-                <div className="cta-row">
-                  <button
-                    className={`btn ${styles.cancelButton}`}
-                    type="button"
-                    onClick={resetForm}
-                    disabled={formSubmitting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className={`btn primary ${styles.saveBtn}`}
-                    type="submit"
-                    disabled={formSubmitting}
-                  >
-                    {formSubmitting
-                      ? editingId
-                        ? "Saving…"
-                        : "Adding…"
-                      : editingId
-                        ? "Save Changes"
-                        : "Add Staff"}
-                  </button>
-                </div>
-              </div>
             </form>
-          </aside>
-        </>
+        </SideDrawer>
       )}
 
       {loading && <Spinner />}
@@ -1174,31 +1152,11 @@ export default function AdminStaff() {
 
       {/* Staff Details Drawer */}
       {drawerOpen && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-          <aside
-            className={styles.drawer}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="staff-drawer-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={styles.drawerTop}>
-              <h2 id="staff-drawer-title" className={styles.drawerTitle}>Staff Details</h2>
-              <button
-                className={styles.closeButton}
-                type="button"
-                onClick={closeDrawer}
-                aria-label="Close staff details"
-              >
-                <XIcon size={18} aria-hidden="true" />
-              </button>
-            </div>
-
+        <SideDrawer
+          title="Staff Details"
+          onClose={closeDrawer}
+          closeLabel="Close staff details"
+        >
             <div className={styles.drawerIdentity}>
               <div className={styles.drawerAvatar}>
                 {drawerStaff ? initials(drawerStaff.name) : "…"}
@@ -1402,8 +1360,7 @@ export default function AdminStaff() {
                 </div>
               )}
             </div>
-          </aside>
-        </>
+        </SideDrawer>
       )}
     </AdminShell>
   );

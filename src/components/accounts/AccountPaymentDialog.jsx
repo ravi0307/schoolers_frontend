@@ -13,10 +13,11 @@
  * already holds a figure the dialog says so before saving, so a correction is
  * never a silent overwrite.
  */
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Button from "../../components/ui/Button";
 import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import FormField from "../../components/ui/FormField";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { paymentProblem, todayIso } from "../../utils/accountsPayment";
 import { formatCurrency, shortMonth } from "../../utils/accountsOverview";
 import * as accountsApi from "../../api/accounts";
@@ -24,16 +25,6 @@ import { apiErrorMessage } from "../../api/client";
 import styles from "./AccountPaymentDialog.module.css";
 
 export const ACCOUNT_PAYMENT_DIALOG_ID = "account-payment-dialog";
-
-function initials(name) {
-  return String(name || "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0])
-    .join("")
-    .toUpperCase() || "—";
-}
 
 export function AccountPaymentDialog({
   open,
@@ -43,60 +34,15 @@ export function AccountPaymentDialog({
   month,             // 'YYYY-MM' — the month being paid
   recorded = null,   // the amount already recorded for this month, if any
   onSaved,           // () => void
-  // "modal" centers the panel; "drawer" slides in from the right
-  mode = "modal",
 }) {
   const [amount, setAmount] = useState("");
   const [paidOn, setPaidOn] = useState(todayIso());
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const saving = useRef(false);
-  const boxRef = useRef(null);
 
   const problem = paymentProblem({ month, amount, paidOn });
   const hasRecorded = recorded !== null && recorded !== undefined;
-
-  useEffect(() => {
-    if (!open) return;
-    const first = boxRef.current?.querySelector(
-      'input:not([disabled]), button:not([disabled]), select:not([disabled])',
-    );
-    (first || boxRef.current)?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    function onKey(event) {
-      if (event.key === "Escape") onClose();
-    }
-    if (!open) return undefined;
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  useEffect(() => {
-    function trap(event) {
-      if (event.key !== "Tab") return;
-      const box = boxRef.current;
-      if (!box) return;
-      const focusable = [...box.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )].filter((element) => element.getClientRects().length > 0);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) {
-        event.preventDefault();
-        box.focus();
-      } else if (event.shiftKey && (document.activeElement === first || document.activeElement === box)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === box)) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", trap);
-    return () => document.removeEventListener("keydown", trap);
-  }, []);
 
   async function submit() {
     if (problem || saving.current) return;
@@ -127,32 +73,25 @@ export function AccountPaymentDialog({
   const typeLine = person.designation || person.class_name || "";
   const amountValue = Number(amount) || 0;
 
-  // Choose panel class based on mode: "modal" centers, "drawer" slides from right
-  const panelClass = mode === "drawer" ? styles.drawerPanel : styles.panel;
-
   return (
-    <div className={styles.overlay} onMouseDown={(event) => {
-      if (event.target === event.currentTarget) onClose();
-    }}>
-      <section ref={boxRef} className={panelClass} role="dialog" aria-modal="true" aria-labelledby="account-payment-title">
-        <header className={styles.head}>
-          <span className={styles.avatar} aria-hidden="true">{initials(person.name)}</span>
-          <div className={styles.headCopy}>
-            <h2 id="account-payment-title" className={styles.title}>
-              {kind === "salary" ? "Record salary" : "Record fee payment"}
-            </h2>
-            <p className={styles.name}>{person.name}</p>
-            <p className={styles.sub}>
-              {personLine}
-              {typeLine && <> &nbsp;·&nbsp; {typeLine}</>}
-              {month && <> &nbsp;·&nbsp; {shortMonth(month)}</>}
-            </p>
-          </div>
-          <button type="button" className={styles.close} onClick={onClose} aria-label="Close payment dialog">
-            ×
-          </button>
-        </header>
-
+    <SideDrawer
+      title={kind === "salary" ? "Record salary" : "Record fee payment"}
+      subtitle={[person.name, personLine, typeLine, shortMonth(month)]
+        .filter(Boolean)
+        .join(" · ")}
+      onClose={onClose}
+      closeLabel="Close payment dialog"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={saving.current}>
+            Cancel
+          </Button>
+          <Button variant="primary" type="submit" onClick={submit} loading={saving.current} disabled={saving.current || Boolean(problem)}>
+            {kind === "salary" ? "Record salary" : "Record fee"}
+          </Button>
+        </>
+      }
+    >
         <div className={styles.body}>
           {error && <ErrorBanner message={error} />}
 
@@ -236,17 +175,7 @@ export function AccountPaymentDialog({
           )}
         </div>
 
-        <footer className={styles.actions}>
-          <Button variant="outline" onClick={onClose} disabled={saving.current}>
-            Cancel
-          </Button>
-          <Button variant="primary" type="submit" onClick={submit} loading={saving.current} disabled={saving.current || Boolean(problem)}>
-            {kind === "salary" ? "Record salary" : "Record fee"}
-          </Button>
-        </footer>
-
         {saving.current && <Spinner label="Recording…" />}
-      </section>
-    </div>
+    </SideDrawer>
   );
 }

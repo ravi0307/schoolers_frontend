@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import * as accountsApi from "../../api/accounts";
 import { apiErrorMessage } from "../../api/client";
 import { ErrorBanner, Spinner } from "../ui/Primitives";
+import SideDrawer from "../ui/SideDrawer";
 import {
   depositProblem,
   depositRangeLabel,
@@ -24,7 +25,7 @@ import MonthYearPicker from "../ui/MonthYearPicker";
  * named before the admin can replace it -- a deposit is allowed to land on a
  * month that is already paid (that is a correction), but never by surprise.
  */
-export default function FeeDepositDialog({ student, plans, anchor, busy, onClose, onSaved, mode = "modal" }) {
+export default function FeeDepositDialog({ student, plans, anchor, busy, onClose, onSaved }) {
   const [plan, setPlan] = useState("");
   const [startMonth, setStartMonth] = useState(() => toMonthInputValue(anchor));
   const [amount, setAmount] = useState("");
@@ -33,7 +34,6 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
   const [previewing, setPreviewing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
-  const boxRef = useRef(null);
 
   const choices = planChoices(plans);
   const problem = depositProblem({ plan, startMonth, amount });
@@ -74,40 +74,6 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
     };
   }, [plan, startMonth, amount, note, problem, student.studentId]);
 
-  useEffect(() => {
-    function onKey(e) {
-      if (e.key === "Escape") {
-        onClose();
-        return;
-      }
-
-      if (e.key !== "Tab") return;
-      const box = boxRef.current;
-      if (!box) return;
-      const focusable = [...box.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )].filter((element) => element.getClientRects().length > 0);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) {
-        e.preventDefault();
-        box.focus();
-      } else if (e.shiftKey && (document.activeElement === first || document.activeElement === box)) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && (document.activeElement === last || document.activeElement === box)) {
-        e.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", onKey);
-    const firstField = boxRef.current?.querySelector(
-      'input:not([disabled]), button:not([disabled]), select:not([disabled]), textarea:not([disabled])',
-    );
-    (firstField || boxRef.current)?.focus();
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
   async function submit() {
     if (problem || saving || busy) return;
     setSaving(true);
@@ -128,29 +94,27 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
   }
 
   return (
-    <div
-      className={mode === "drawer" ? "confirm-overlay fd-overlay-drawer" : "confirm-overlay"}
-      onClick={onClose}
+    <SideDrawer
+      title="Record fee deposit"
+      subtitle={[student.name, student.secondary].filter(Boolean).join(" · ")}
+      onClose={onClose}
+      closeLabel="Close fee deposit"
+      footer={
+        <>
+          <button className="btn ghost" type="button" onClick={onClose} disabled={saving}>
+            Cancel
+          </button>
+          <button
+            className="btn gold"
+            type="button"
+            onClick={submit}
+            disabled={!preview || !!problem || saving || busy}
+          >
+            {saving ? "Recording..." : "Record deposit"}
+          </button>
+        </>
+      }
     >
-      <div
-        className={mode === "drawer" ? "confirm-box fd-box fd-box-drawer" : "confirm-box fd-box"}
-        onClick={(e) => e.stopPropagation()}
-        ref={boxRef}
-        tabIndex={-1}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Record a fee deposit for ${student.name}`}
-      >
-        <div className="sr-head">
-          <div className="sr-head-text">
-            <div className="sr-name">Record fee deposit</div>
-            <div className="sr-sub">
-              {[student.name, student.secondary].filter(Boolean).join(" · ")}
-            </div>
-          </div>
-          <button className="btn ghost" type="button" onClick={onClose}>Close</button>
-        </div>
-
         <div className="fd-body">
           {error && <ErrorBanner message={error} />}
 
@@ -263,21 +227,6 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
             <p className="fd-hint">{depositResultText(preview)}</p>
           )}
         </div>
-
-        <div className="fd-actions">
-          <button className="btn ghost" type="button" onClick={onClose} disabled={saving}>
-            Cancel
-          </button>
-          <button
-            className="btn gold"
-            type="button"
-            onClick={submit}
-            disabled={!preview || !!problem || saving || busy}
-          >
-            {saving ? "Recording..." : "Record deposit"}
-          </button>
-        </div>
-      </div>
-    </div>
+    </SideDrawer>
   );
 }

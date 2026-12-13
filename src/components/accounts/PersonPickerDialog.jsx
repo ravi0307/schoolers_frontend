@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
+import SideDrawer from "../../components/ui/SideDrawer";
 import styles from "./PersonPickerDialog.module.css";
 
 function initials(name) {
@@ -25,48 +26,12 @@ export default function PersonPickerDialog({
   people,
   onClose,
   onPick,
-  // "modal" centers the panel; "drawer" slides in from the right
-  mode = "modal",
 }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef(null);
-  const boxRef = useRef(null);
 
   useEffect(() => {
     inputRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    function onKey(event) {
-      if (event.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  useEffect(() => {
-    function trap(event) {
-      if (event.key !== "Tab") return;
-      const box = boxRef.current;
-      if (!box) return;
-      const focusable = [...box.querySelectorAll(
-        'button:not([disabled]), input:not([disabled])',
-      )].filter((element) => element.getClientRects().length > 0);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) {
-        event.preventDefault();
-        box.focus();
-      } else if (event.shiftKey && (document.activeElement === first || document.activeElement === box)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === box)) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", trap);
-    return () => document.removeEventListener("keydown", trap);
   }, []);
 
   const visible = useMemo(() => {
@@ -79,35 +44,8 @@ export default function PersonPickerDialog({
     );
   }, [people, query]);
 
-  // Choose panel class based on mode: "modal" centers, "drawer" slides from right
-  const panelClass = mode === "drawer" ? styles.drawerPanel : styles.panel;
-
   return (
-    <div
-      className={styles.overlay}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section
-        ref={boxRef}
-        className={panelClass}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="person-picker-title"
-      >
-        <header className={styles.head}>
-          <h2 id="person-picker-title" className={styles.title}>{title}</h2>
-          <button
-            type="button"
-            className={styles.close}
-            onClick={onClose}
-            aria-label="Close person picker"
-          >
-            ×
-          </button>
-        </header>
-
+    <SideDrawer title={title} onClose={onClose} closeLabel="Close person picker">
         <div className={styles.searchWrap}>
           <Search size={16} aria-hidden="true" />
           <input
@@ -143,7 +81,6 @@ export default function PersonPickerDialog({
             ))
           )}
         </div>
-      </section>
-    </div>
+    </SideDrawer>
   );
 }

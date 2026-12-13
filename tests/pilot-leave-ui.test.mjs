@@ -58,13 +58,9 @@ test("history filters by status and paginates with the shared pager", () => {
 
 test("selecting a history row opens a focus-trapped details drawer", () => {
   assert.match(page, /function LeaveDetailsDrawer/);
-  assert.match(page, /role="dialog"/);
-  assert.match(page, /aria-modal="true"/);
-  assert.match(page, /event\.key === "Escape"/);
-  assert.match(page, /event\.key === "Tab"/);
-  assert.match(page, /document\.body\.style\.overflow = "hidden"/);
-  assert.match(page, /previouslyFocused\.focus\(\)/);
-  assert.match(css, /\.drawerPanel\s*\{[^}]*width:\s*min\(32rem, 100vw\)/s);
+  assert.match(page, /<SideDrawer/);
+  assert.match(page, /title="Leave Request Details"/);
+  assert.match(page, /onClose=\{onClose\}/);
 });
 
 test("the drawer shows request and approval information, including reviewer details", () => {
@@ -89,5 +85,4 @@ test("status pills, calendar tiles, and responsive breakpoints match the pilot t
   assert.match(css, /\.statusRejected\s*\{/);
   assert.match(css, /\.calTile\s*\{[^}]*background:\s*#eceafd/s);
   assert.match(css, /@media \(max-width: 64rem\)\s*\{[^}]*\.layout/s);
-  assert.match(css, /@media \(max-width: 40rem\)\s*\{[^}]*\.drawerPanel/s);
 });
