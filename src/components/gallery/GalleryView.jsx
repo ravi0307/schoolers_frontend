@@ -158,6 +158,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
   // is showing. Held together so opening a different album resets to its first
   // photo instead of carrying an index across.
   const [viewer, setViewer] = useState(null);
+  const viewerTriggerRef = useRef(null);
   const closeViewer = useCallback(() => setViewer(null), []);
   const navigateViewer = useCallback(
     (index) => setViewer((current) => (current ? { ...current, index } : current)),
@@ -190,9 +191,21 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
     return () => urls.forEach((url) => URL.revokeObjectURL(url));
   }, [files]);
 
-  function openViewer(items, index) {
+  function openViewer(items, index, trigger) {
+    // The album drawer goes inert while the viewer is open, so remember the
+    // thumbnail that launched it and put focus back there on close.
+    viewerTriggerRef.current = trigger || document.activeElement;
     setViewer({ items, index });
   }
+
+  useEffect(() => {
+    if (viewer) return;
+    const trigger = viewerTriggerRef.current;
+    viewerTriggerRef.current = null;
+    if (trigger instanceof HTMLElement && trigger.isConnected) {
+      trigger.focus({ preventScroll: true });
+    }
+  }, [viewer]);
 
   function pickFiles(event) {
     const chosen = Array.from(event.target.files || []);
@@ -528,7 +541,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
         <button
           type="button"
           className={`album-open ${styles.previewHit}`}
-          onClick={() => openViewer([it], 0)}
+          onClick={(event) => openViewer([it], 0, event.currentTarget)}
           aria-label={`Open ${it.title || "media"} full size`}
         >
           <span className={styles.preview}>
@@ -563,7 +576,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
           </span>
         </div>
         <div className={styles.actions}>
-          <ActionIcon label={`View ${it.title || "media"}`} onClick={() => openViewer([it], 0)}>
+          <ActionIcon label={`View ${it.title || "media"}`} onClick={(event) => openViewer([it], 0, event.currentTarget)}>
             <Eye size={15} />
           </ActionIcon>
           {canManageItem(it) && (
@@ -896,7 +909,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                   <button
                     type="button"
                     className="album-open"
-                    onClick={() => openViewer(openAlbum.items, itemIndex)}
+                    onClick={(event) => openViewer(openAlbum.items, itemIndex, event.currentTarget)}
                     aria-label={`Open ${it.title || "photo"} full size`}
                   >
                     <span className={styles.preview}>

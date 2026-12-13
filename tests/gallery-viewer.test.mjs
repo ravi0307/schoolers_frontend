@@ -280,9 +280,22 @@ test("manage controls are gated per item, not by role alone", () => {
 
 test("both album items and single tiles open the full-size viewer", () => {
   const text = source("src/components/gallery/GalleryView.jsx");
-  assert.match(text, /openViewer\(openAlbum\.items,\s*itemIndex\)/);
-  assert.match(text, /openViewer\(\[it\],\s*0\)/);
+  assert.match(text, /openViewer\(openAlbum\.items,\s*itemIndex,\s*event\.currentTarget\)/);
+  assert.match(text, /openViewer\(\[it\],\s*0,\s*event\.currentTarget\)/);
   assert.match(text, /<MediaLightbox/);
+});
+
+test("the album stays mounted but inert under the media viewer", () => {
+  const text = source("src/components/gallery/GalleryView.jsx");
+  assert.match(text, /suspended=\{Boolean\(viewer\)\}/);
+  assert.match(text, /viewerTriggerRef\.current = trigger/);
+  assert.match(text, /trigger\.focus\(\{ preventScroll: true \}\)/);
+
+  const drawer = source("src/components/ui/SideDrawer.jsx");
+  assert.match(drawer, /inert=\{suspended\}/);
+  assert.match(drawer, /aria-hidden=\{suspended \? "true" : undefined\}/);
+  assert.match(drawer, /\{!suspended && \([\s\S]*?data-drawer-sentinel="start"/);
+  assert.match(drawer, /\{!suspended && \([\s\S]*?data-drawer-sentinel="end"/);
 });
 
 test("the album heading is a keyboard button and opens a labelled dialog", () => {

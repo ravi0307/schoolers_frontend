@@ -693,6 +693,9 @@ export default function AdminAcademicCalendar() {
                   className={styles.mobileRailToggle}
                   onClick={() => setShowSidebar(true)}
                   aria-label="Open filters"
+                  // The terms drawer closes the mobile rail, so its opener can no
+                  // longer receive focus. Fall back to this visible control.
+                  data-drawer-return-focus
                 >
                   <Filter size={15} aria-hidden="true" /> <span>Filters</span>
                 </button>

@@ -28,8 +28,7 @@ export default function SideDrawer({
   const closeRef = useRef(null);
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
-  const suspendedRef = useRef(suspended);
-  const generatedId = useId();
+  const suspendedRef = useRef(suspended);  const generatedId = useId();
   const titleId = `${generatedId}-title`;
   const subtitleId = `${generatedId}-subtitle`;
 
@@ -67,13 +66,15 @@ export default function SideDrawer({
     return () => {
       document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", onKeyDown);
+      // A drawer can hide its own opener (the mobile academic-year rail closes
+      // when the terms drawer opens). Skip targets that are no longer rendered
+      // so focus lands on a visible control instead of a display:none button.
+      const isVisible = (element) =>
+        element instanceof HTMLElement && element.isConnected && element.getClientRects().length > 0;
       const fallback = document.querySelector(
         "[data-drawer-return-focus], main h1",
       );
-      const target =
-        previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected
-          ? previouslyFocused
-          : fallback;
+      const target = isVisible(previouslyFocused) ? previouslyFocused : fallback;
       if (target instanceof HTMLElement) {
         if (!target.hasAttribute("tabindex")) {
           target.setAttribute("tabindex", "-1");
@@ -92,23 +93,30 @@ export default function SideDrawer({
     <>
       <div
         className={styles.backdrop}
-        onClick={closeDisabled ? undefined : onClose}
+        onClick={closeDisabled || suspended ? undefined : onClose}
         aria-hidden="true"
       />
-      <span
-        tabIndex={0}
-        className={styles.sentinel}
-        data-drawer-sentinel="start"
-        onFocus={() => focusEdge("last")}
-      />
+      {!suspended && (
+        <span
+          tabIndex={0}
+          className={styles.sentinel}
+          data-drawer-sentinel="start"
+          onFocus={() => focusEdge("last")}
+        />
+      )}
       <aside
         ref={panelRef}
         className={`${styles.panel} ${size === "wide" ? styles.wide : ""} ${panelClassName}`.trim()}
         role="dialog"
         aria-modal="true"
+        aria-hidden={suspended ? "true" : undefined}
         aria-labelledby={titleId}
         aria-describedby={subtitle ? subtitleId : undefined}
         data-ui-surface="light"
+        // When a second drawer covers this one (album under the media viewer),
+        // keep it mounted for scroll state but inert so it is not a second live
+        // modal for pointer or assistive-technology users.
+        inert={suspended}
       >
         <header className={styles.top}>
           <div className={styles.headingRow}>
@@ -132,12 +140,14 @@ export default function SideDrawer({
         <div className={styles.scroll} tabIndex={0}>{children}</div>
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </aside>
-      <span
-        tabIndex={0}
-        className={styles.sentinel}
-        data-drawer-sentinel="end"
-        onFocus={() => focusEdge("first")}
-      />
+      {!suspended && (
+        <span
+          tabIndex={0}
+          className={styles.sentinel}
+          data-drawer-sentinel="end"
+          onFocus={() => focusEdge("first")}
+        />
+      )}
     </>
   );
 }

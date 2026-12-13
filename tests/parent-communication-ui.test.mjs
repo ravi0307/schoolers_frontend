@@ -202,7 +202,7 @@ test("shared Input puts label targets on the native input", () => {
 });
 
 test("side drawer restores focus to a connected trigger or logical fallback", () => {
-  assert.ok(sideDrawer.includes("previouslyFocused.isConnected"));
+  assert.ok(sideDrawer.includes("element.getClientRects().length > 0"));
   assert.ok(sideDrawer.includes("data-drawer-return-focus"));
   assert.ok(sideDrawer.includes("target.focus()"));
   assert.ok(announcements.includes("data-drawer-return-focus"));

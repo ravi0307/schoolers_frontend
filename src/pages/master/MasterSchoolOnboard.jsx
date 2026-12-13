@@ -7,6 +7,11 @@ import { uploadImage } from "../../api/uploads";
 import { apiErrorMessage } from "../../api/client";
 import { LOCATION_DATA, countries } from "../../data/locations";
 import { isValidPhone, isValidEmail } from "../../utils/validation";
+import {
+  buildSchoolCode,
+  isDuplicateCodeError,
+  randomCodeSuffix,
+} from "../../utils/schoolCode";
 import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
 import { FEATURES } from "../../features/registry";
@@ -35,84 +40,6 @@ const SCHOOL_CATEGORY_OPTIONS = [
 ];
 
 const NO_SCHOOLS = [];
-
-// The code is a short human-readable identifier, so it is generated from the
-// school name (initials, padded to at least three characters) plus a random
-// suffix that keeps new schools apart even when their names match.
-const CODE_SUFFIX_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-
-function randomCodeSuffix(length = 4) {
-  let suffix = "";
-  for (let index = 0; index < length; index += 1) {
-    suffix += CODE_SUFFIX_ALPHABET[Math.floor(Math.random() * CODE_SUFFIX_ALPHABET.length)];
-  }
-  return suffix;
-}
-
-// School names are often written in Devanagari. Codes stay ASCII, so transliterate
-// the name before deriving initials instead of falling back to the generic SCH.
-const DEVANAGARI_LATIN = {
-  "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ऋ": "ri",
-  "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
-  "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "n",
-  "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "n",
-  "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",
-  "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
-  "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
-  "य": "y", "र": "r", "ल": "l", "व": "v", "ळ": "l",
-  "श": "sh", "ष": "sh", "स": "s", "ह": "h",
-  "क़": "q", "ख़": "kh", "ग़": "g", "ज़": "z", "ड़": "r", "ढ़": "rh", "फ़": "f",
-  "ा": "a", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri",
-  "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e",
-  "ं": "n", "ँ": "n", "ः": "h", "्": "",
-  "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
-  "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
-  "।": " ", "॥": " ",
-};
-
-function transliterateName(name) {
-  return Array.from(name)
-    .map((char) => {
-      if (char in DEVANAGARI_LATIN) return DEVANAGARI_LATIN[char];
-      const code = char.codePointAt(0);
-      return code >= 0x0900 && code <= 0x097f ? "" : char;
-    })
-    .join("");
-}
-
-function schoolCodeBase(name) {
-  const words = transliterateName(name)
-    .toUpperCase()
-    .replace(/[^A-Z0-9\s]/g, " ")
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (!words.length) return "SCH";
-
-  let base = words.map((word) => word[0]).join("");
-  if (base.length < 3) base = words.join("").slice(0, 3);
-  return base.slice(0, 6) || "SCH";
-}
-
-function isDuplicateCodeError(err) {
-  const status = err?.response?.status;
-  if (status !== 400 && status !== 409) return false;
-  const message = String(err?.response?.data?.detail || err?.message || "").toLowerCase();
-  return message.includes("code")
-    && ["duplicate", "already", "exist", "unique", "taken"].some((word) => message.includes(word));
-}
-
-function buildSchoolCode(name, seed, existingCodes) {
-  const base = schoolCodeBase(name);
-  const taken = new Set((existingCodes || []).map((code) => String(code).toUpperCase()));
-  let candidate = `${base}-${seed}`;
-  let counter = 2;
-  while (taken.has(candidate)) {
-    candidate = `${base}-${seed}${counter}`;
-    counter += 1;
-  }
-  return candidate.slice(0, 20);
-}
 
 const INITIAL_FORM = {
   name: "",
@@ -347,18 +274,24 @@ export default function MasterSchoolOnboard({
         }
       }
       if (!school) throw new Error("School creation failed");
+      // A collision retry can save a different code than the one shown on the
+      // review step, so always report the code the API persisted.
+      const savedCode = String(school.code || attemptCode || generatedCode || "");
+      const codeNote = savedCode && savedCode !== generatedCode
+        ? ` Saved with school code ${savedCode} because the reviewed code was already taken.`
+        : "";
       if (logoFile) {
         try {
           await uploadImage(logoFile, school.school_id);
         } catch (uploadError) {
           onCreated?.();
-          toast(`School created, but its logo could not be uploaded: ${apiErrorMessage(uploadError)}`);
+          toast(`School created, but its logo could not be uploaded: ${apiErrorMessage(uploadError)}${codeNote}`);
           navigate(`/master/schools/${school.school_id}`);
           return;
         }
       }
       onCreated?.();
-      toast("School created successfully");
+      toast(`School created successfully.${codeNote}`);
       navigate(`/master/schools/${school.school_id}`);
     } catch (err) {
       toast(apiErrorMessage(err));
@@ -717,7 +650,7 @@ export default function MasterSchoolOnboard({
               <div className={styles.reviewList}>
                 <section className={styles.reviewSection}>
                   <h4>Basic School Information</h4>
-                  <p><strong>School:</strong> {form.name} ({generatedCode || "code unavailable"})</p>
+                  <p><strong>School:</strong> {form.name} (provisional code <span title="The saved code may change if this one is already taken">{generatedCode || "unavailable"}</span>)</p>
                   <p><strong>Type / Category:</strong> {form.school_type} / {form.category}</p>
                   <p><strong>Establishment Year:</strong> {form.established_year || "Not provided"}</p>
                   <p><strong>Status:</strong> {form.status}</p>
