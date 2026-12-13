@@ -843,7 +843,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
               )}
           </Empty>
         ))}
-      {openAlbum && !viewer && (
+      {openAlbum && (
         <SideDrawer
           title={openAlbum.title}
           subtitle={[
@@ -854,6 +854,9 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
           onClose={() => setOpenAlbumKey(null)}
           closeLabel="Close album"
           size="wide"
+          // Keep the album mounted under the viewer so closing a photo returns
+          // to the same scroll position and thumbnail instead of a fresh album.
+          suspended={Boolean(viewer)}
         >
             <div className={styles.albumToolbar}>
               <button

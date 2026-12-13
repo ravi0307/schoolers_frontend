@@ -386,6 +386,17 @@ export default function AdminTripHistory() {
     ? `${appliedFilters.from_date ? displayDate(appliedFilters.from_date) : "Any date"} – ${appliedFilters.to_date ? displayDate(appliedFilters.to_date) : "Any date"}`
     : "All dates";
 
+  // Cancelling the reopen confirmation returns to the trip details drawer the
+  // admin opened it from, instead of dropping them back on the list and losing
+  // the trip they were reviewing.
+  function closeReopen() {
+    if (reopenLoading) return;
+    const trip = reopenTrip;
+    setReopenTrip(null);
+    setReopenError("");
+    if (trip) setSelectedTrip((current) => current ?? trip);
+  }
+
   async function handleReopen(event) {
     event.preventDefault();
     if (!reopenTrip) return;
@@ -660,11 +671,11 @@ export default function AdminTripHistory() {
       {reopenTrip && (
         <SideDrawer
           title="Reopen cancelled trip"
-          onClose={() => !reopenLoading && setReopenTrip(null)}
+          onClose={closeReopen}
           closeDisabled={reopenLoading}
           footer={
             <div className={styles.modalActions}>
-              <button type="button" className={styles.cancelButton} disabled={reopenLoading} onClick={() => setReopenTrip(null)}>Cancel</button>
+              <button type="button" className={styles.cancelButton} disabled={reopenLoading} onClick={closeReopen}>Cancel</button>
               <button type="submit" form="reopen-trip-form" className={styles.modalReopenButton} disabled={reopenLoading}>{reopenLoading ? "Reopening…" : "Reopen"}</button>
             </div>
           }

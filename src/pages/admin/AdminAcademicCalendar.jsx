@@ -375,6 +375,9 @@ export default function AdminAcademicCalendar() {
   function openEventDrawer(event) {
     setEditingEvent(null);
     setSelectedEvent(event);
+    // On mobile the year rail is a fixed overlay at the same stacking level as
+    // the drawer; close it so it cannot sit above the drawer backdrop.
+    setShowSidebar(false);
     setDrawerOpen(true);
   }
 
@@ -382,6 +385,7 @@ export default function AdminAcademicCalendar() {
     setEditingEvent(null);
     setSelectedEvent(null);
     setEventDraft({ ...EMPTY_EVENT, ...seed });
+    setShowSidebar(false);
     setDrawerOpen(true);
   }
 
@@ -627,7 +631,10 @@ export default function AdminAcademicCalendar() {
                 <button
                   type="button"
                   className={styles.termsLink}
-                  onClick={() => setTermsModalYear(openYearRow)}
+                  onClick={() => {
+                    setShowSidebar(false);
+                    setTermsModalYear(openYearRow);
+                  }}
                 >
                   <FileText size={13} aria-hidden="true" /> Terms & events in {openYearRow.name}
                 </button>

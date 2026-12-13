@@ -222,6 +222,9 @@
 .modalGrid { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .modalForm { display: grid; gap: .85rem; }
 .modalForm label { display: grid; gap: .3rem; color: var(--color-text); font-size: .8rem; font-weight: 700; }
+.modalForm label b { color: #d7474d; font-style: normal; }
+.modalForm input, .modalForm select, .modalForm textarea { width: 100%; min-height: 38px; border: 1px solid #c1d4e1; border-radius: 7px; padding: .52rem .62rem; color: #1c334f; background: #fff; font: inherit; font-size: .8rem; }
+.modalForm textarea { resize: vertical; }
 .spin { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 

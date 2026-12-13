@@ -21,12 +21,14 @@ export default function SideDrawer({
   size = "default",
   panelClassName = "",
   initialFocusRef,
+  suspended = false,
   footer,
   children,
 }) {
   const closeRef = useRef(null);
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
+  const suspendedRef = useRef(suspended);
   const generatedId = useId();
   const titleId = `${generatedId}-title`;
   const subtitleId = `${generatedId}-subtitle`;
@@ -36,29 +38,30 @@ export default function SideDrawer({
   }, [onClose]);
 
   useEffect(() => {
+    suspendedRef.current = suspended;
+  }, [suspended]);
+
+  // Focus boundaries: a sentinel on each side redirects focus back into the
+  // panel. Unlike cancelling Tab on the last element, this lets native video
+  // controls receive Tab and keep their own internal focus movement.
+  function focusEdge(edge) {
+    const focusable = getFocusableElements(panelRef.current);
+    if (!focusable.length) return;
+    const target = edge === "last" ? focusable[focusable.length - 1] : focusable[0];
+    target.focus();
+  }
+
+  useEffect(() => {
     /* oxlint-disable react-hooks/exhaustive-deps */
+    if (suspendedRef.current) return undefined;
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
     document.body.style.overflow = "hidden";
     (initialFocusRef?.current ?? closeRef.current)?.focus();
 
     const onKeyDown = (event) => {
-      if (event.key === "Escape") {
-        onCloseRef.current();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const focusable = getFocusableElements(panelRef.current);
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
+      if (suspendedRef.current) return;
+      if (event.key === "Escape") onCloseRef.current();
     };
 
     document.addEventListener("keydown", onKeyDown);
@@ -93,6 +96,12 @@ export default function SideDrawer({
         onClick={closeDisabled ? undefined : onClose}
         aria-hidden="true"
       />
+      <span
+        tabIndex={0}
+        className={styles.sentinel}
+        data-drawer-sentinel="start"
+        onFocus={() => focusEdge("last")}
+      />
       <aside
         ref={panelRef}
         className={`${styles.panel} ${size === "wide" ? styles.wide : ""} ${panelClassName}`.trim()}
@@ -124,6 +133,12 @@ export default function SideDrawer({
         <div className={styles.scroll} tabIndex={0}>{children}</div>
         {footer && <footer className={styles.footer}>{footer}</footer>}
       </aside>
+      <span
+        tabIndex={0}
+        className={styles.sentinel}
+        data-drawer-sentinel="end"
+        onFocus={() => focusEdge("first")}
+      />
     </>
   );
 }

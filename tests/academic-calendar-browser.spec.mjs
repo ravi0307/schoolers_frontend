@@ -438,14 +438,14 @@ test("academic year and terms management stay reachable from the new chrome", as
   await expect(yearModal).toBeHidden();
 
   await page.getByRole("button", { name: /Terms & events in 2026-27/ }).click();
-  const termsModal = page.getByRole("heading", { name: "Terms in 2026-27" });
-  await expect(termsModal).toBeVisible();
-  await expect(page.getByText("Term 1")).toBeVisible();
+  const termsDrawer = page.getByRole("dialog", { name: "Terms in 2026-27", exact: true });
+  await expect(termsDrawer).toBeVisible();
+  await expect(termsDrawer.getByText("Term 1")).toBeVisible();
   // Scoped to the terms drawer: the year's "Deactivate 2026-27" button is separate.
-  await expect(termsModal.locator("..").getByRole("button", { name: "Deactivate", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add term" })).toBeVisible();
+  await expect(termsDrawer.getByRole("button", { name: "Deactivate", exact: true })).toBeVisible();
+  await expect(termsDrawer.getByRole("button", { name: "Add term" })).toBeVisible();
   await page.getByLabel("Close drawer", { exact: true }).click();
-  await expect(termsModal).toBeHidden();
+  await expect(termsDrawer).toBeHidden();
 });
 
 test("month navigation and the week/list views still work after the restyle", async ({ page }) => {

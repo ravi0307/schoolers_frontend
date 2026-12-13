@@ -38,8 +38,12 @@ test("light cards and report dialogs establish their own light text surface", ()
 
 test("student and staff report drawers trap focus, close on Escape, and restore focus", () => {
   assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/);
-  assert.match(sideDrawer, /event\.shiftKey && document\.activeElement === first/);
-  assert.match(sideDrawer, /document\.activeElement === last/);
+  // Focus stay is enforced by boundary sentinels rather than cancelling Tab,
+  // so native video controls keep their own keyboard traversal.
+  assert.match(sideDrawer, /data-drawer-sentinel="start"/);
+  assert.match(sideDrawer, /data-drawer-sentinel="end"/);
+  assert.match(sideDrawer, /onFocus=\{\(\) => focusEdge\("last"\)\}/);
+  assert.match(sideDrawer, /onFocus=\{\(\) => focusEdge\("first"\)\}/);
   assert.match(sideDrawer, /target\.focus\(\)/);
   for (const file of [
     "src/components/reports/StudentReportDialog.jsx",

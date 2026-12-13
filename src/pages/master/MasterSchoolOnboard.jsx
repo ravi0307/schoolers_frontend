@@ -41,7 +41,7 @@ const NO_SCHOOLS = [];
 // suffix that keeps new schools apart even when their names match.
 const CODE_SUFFIX_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-function randomCodeSuffix(length = 3) {
+function randomCodeSuffix(length = 4) {
   let suffix = "";
   for (let index = 0; index < length; index += 1) {
     suffix += CODE_SUFFIX_ALPHABET[Math.floor(Math.random() * CODE_SUFFIX_ALPHABET.length)];
@@ -49,8 +49,39 @@ function randomCodeSuffix(length = 3) {
   return suffix;
 }
 
+// School names are often written in Devanagari. Codes stay ASCII, so transliterate
+// the name before deriving initials instead of falling back to the generic SCH.
+const DEVANAGARI_LATIN = {
+  "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo", "ऋ": "ri",
+  "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
+  "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "n",
+  "च": "ch", "छ": "chh", "ज": "j", "झ": "jh", "ञ": "n",
+  "ट": "t", "ठ": "th", "ड": "d", "ढ": "dh", "ण": "n",
+  "त": "t", "थ": "th", "द": "d", "ध": "dh", "न": "n",
+  "प": "p", "फ": "ph", "ब": "b", "भ": "bh", "म": "m",
+  "य": "y", "र": "r", "ल": "l", "व": "v", "ळ": "l",
+  "श": "sh", "ष": "sh", "स": "s", "ह": "h",
+  "क़": "q", "ख़": "kh", "ग़": "g", "ज़": "z", "ड़": "r", "ढ़": "rh", "फ़": "f",
+  "ा": "a", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri",
+  "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ॉ": "o", "ॅ": "e",
+  "ं": "n", "ँ": "n", "ः": "h", "्": "",
+  "०": "0", "१": "1", "२": "2", "३": "3", "४": "4",
+  "५": "5", "६": "6", "७": "7", "८": "8", "९": "9",
+  "।": " ", "॥": " ",
+};
+
+function transliterateName(name) {
+  return Array.from(name)
+    .map((char) => {
+      if (char in DEVANAGARI_LATIN) return DEVANAGARI_LATIN[char];
+      const code = char.codePointAt(0);
+      return code >= 0x0900 && code <= 0x097f ? "" : char;
+    })
+    .join("");
+}
+
 function schoolCodeBase(name) {
-  const words = name
+  const words = transliterateName(name)
     .toUpperCase()
     .replace(/[^A-Z0-9\s]/g, " ")
     .trim()
@@ -61,6 +92,14 @@ function schoolCodeBase(name) {
   let base = words.map((word) => word[0]).join("");
   if (base.length < 3) base = words.join("").slice(0, 3);
   return base.slice(0, 6) || "SCH";
+}
+
+function isDuplicateCodeError(err) {
+  const status = err?.response?.status;
+  if (status !== 400 && status !== 409) return false;
+  const message = String(err?.response?.data?.detail || err?.message || "").toLowerCase();
+  return message.includes("code")
+    && ["duplicate", "already", "exist", "unique", "taken"].some((word) => message.includes(word));
 }
 
 function buildSchoolCode(name, seed, existingCodes) {
@@ -266,7 +305,6 @@ export default function MasterSchoolOnboard({
     try {
       const payload = {
         name: form.name.trim(),
-        code: generatedCode,
         school_type: form.school_type,
         category: form.category,
         established_year: form.established_year ? Number(form.established_year) : undefined,
@@ -289,7 +327,26 @@ export default function MasterSchoolOnboard({
         salary_enabled: form.salary_enabled,
         examinations_enabled: form.examinations_enabled,
       };
-      const school = await schoolsApi.createSchool(payload);
+      // The database enforces code uniqueness across every school, including
+      // rows this browser's snapshot cannot see. Retry with a fresh suffix when
+      // the server rejects the candidate as a duplicate rather than making the
+      // admin resubmit the read-only value.
+      let school = null;
+      let attemptCode = generatedCode;
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          school = await schoolsApi.createSchool({ ...payload, code: attemptCode });
+          break;
+        } catch (err) {
+          if (attempt === 2 || !isDuplicateCodeError(err)) throw err;
+          attemptCode = buildSchoolCode(
+            form.name,
+            randomCodeSuffix(),
+            [...existingCodes, attemptCode],
+          );
+        }
+      }
+      if (!school) throw new Error("School creation failed");
       if (logoFile) {
         try {
           await uploadImage(logoFile, school.school_id);

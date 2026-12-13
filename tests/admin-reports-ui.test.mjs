@@ -4,12 +4,12 @@ import test from "node:test";
 
 const page = fs.readFileSync("src/pages/admin/AdminReports.jsx", "utf8");
 const styles = fs.readFileSync("src/pages/admin/AdminReports.module.css", "utf8");
-const studentDialogStyles = fs.readFileSync(
-  "src/components/reports/StudentReportDialog.module.css",
+const studentDialog = fs.readFileSync(
+  "src/components/reports/StudentReportDialog.jsx",
   "utf8"
 );
-const staffDialogStyles = fs.readFileSync(
-  "src/components/reports/StaffReportDialog.module.css",
+const staffDialog = fs.readFileSync(
+  "src/components/reports/StaffReportDialog.jsx",
   "utf8"
 );
 
@@ -143,15 +143,12 @@ test("styles use design tokens and responsive layout", () => {
 });
 
 test("student and staff report details open as right-side drawers", () => {
-  for (const [name, css] of [
-    ["student", studentDialogStyles],
-    ["staff", staffDialogStyles],
+  for (const [name, jsx] of [
+    ["student", studentDialog],
+    ["staff", staffDialog],
   ]) {
-    assert.match(css, /\.overlay\s*\{[^}]*justify-content: flex-end/, `${name} overlay anchors right`);
-    assert.match(css, /\.overlay\s*\{[^}]*align-items: stretch/, `${name} overlay stretches full height`);
-    assert.match(css, /\.dialog\s*\{[^}]*height: 100dvh/, `${name} dialog is full height`);
-    assert.match(css, /\.dialog\s*\{[^}]*border-radius: 0/, `${name} dialog is flush with the edge`);
-    assert.match(css, /@keyframes drawerIn/, `${name} dialog slides in`);
-    assert.match(css, /@media \(prefers-reduced-motion: reduce\)/, `${name} respects reduced motion`);
+    assert.match(jsx, /<SideDrawer/, `${name} report uses the shared drawer`);
+    assert.match(jsx, /size="wide"/, `${name} report uses the wide variant`);
+    assert.match(jsx, /className="sr-actions"/, `${name} report keeps its action row`);
   }
 });

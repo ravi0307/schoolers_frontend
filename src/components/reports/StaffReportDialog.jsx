@@ -6,7 +6,6 @@ import * as reportsApi from "../../api/reports";
 import {
   attendanceLabel,
   attendanceRangeLabel,
-  attendanceTone,
   formatAmount,
   formatDay,
   monthLabel,
@@ -314,6 +313,7 @@ export function StaffReportDialog({ staffId, onClose, schoolName, schoolLogoUrl,
           : "Building report..."
       }
       onClose={onClose}
+      size="wide"
       footer={
         <div className="sr-actions">
           {data ? (
