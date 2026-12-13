@@ -52,7 +52,6 @@ export default function SideDrawer({
   }
 
   useEffect(() => {
-    /* oxlint-disable react-hooks/exhaustive-deps */
     if (suspendedRef.current) return undefined;
     const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
@@ -87,7 +86,7 @@ export default function SideDrawer({
         target.focus();
       }
     };
-  }, []);
+  }, [initialFocusRef]);
 
   return (
     <>
