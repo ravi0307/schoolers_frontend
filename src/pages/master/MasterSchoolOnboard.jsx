@@ -275,10 +275,12 @@ export default function MasterSchoolOnboard({
       }
       if (!school) throw new Error("School creation failed");
       // A collision retry can save a different code than the one shown on the
-      // review step, so always report the code the API persisted.
+      // review step, so always report the code the API persisted. A generic
+      // constraint 409 can also come from another unique field, so do not
+      // claim the reviewed code was taken.
       const savedCode = String(school.code || attemptCode || generatedCode || "");
       const codeNote = savedCode && savedCode !== generatedCode
-        ? ` Saved with school code ${savedCode} because the reviewed code was already taken.`
+        ? ` Saved with school code ${savedCode}.`
         : "";
       if (logoFile) {
         try {

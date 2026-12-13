@@ -3,6 +3,28 @@ import { X } from "lucide-react";
 import styles from "./SideDrawer.module.css";
 import getFocusableElements from "./focusableElements";
 
+// The body scroll lock is shared by every drawer. Stacked drawers (an album
+// under the media viewer) each hold a lock; the first lock captures the page's
+// original overflow and only the last release restores it, so a route change
+// that unmounts both in either order cannot leave the page stuck at "hidden".
+let bodyScrollLocks = 0;
+let bodyOverflowBeforeLock = "";
+
+function lockBodyScroll() {
+  if (bodyScrollLocks === 0) {
+    bodyOverflowBeforeLock = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+  }
+  bodyScrollLocks += 1;
+}
+
+function releaseBodyScroll() {
+  bodyScrollLocks = Math.max(0, bodyScrollLocks - 1);
+  if (bodyScrollLocks === 0) {
+    document.body.style.overflow = bodyOverflowBeforeLock;
+  }
+}
+
 /**
  * Right-side drawer shell shared by the Parent Portal.
  *
@@ -28,7 +50,8 @@ export default function SideDrawer({
   const closeRef = useRef(null);
   const panelRef = useRef(null);
   const onCloseRef = useRef(onClose);
-  const suspendedRef = useRef(suspended);  const generatedId = useId();
+  const suspendedRef = useRef(suspended);
+  const generatedId = useId();
   const titleId = `${generatedId}-title`;
   const subtitleId = `${generatedId}-subtitle`;
 
@@ -52,9 +75,8 @@ export default function SideDrawer({
 
   useEffect(() => {
     if (suspendedRef.current) return undefined;
-    const previousOverflow = document.body.style.overflow;
     const previouslyFocused = document.activeElement;
-    document.body.style.overflow = "hidden";
+    lockBodyScroll();
     (initialFocusRef?.current ?? closeRef.current)?.focus();
 
     const onKeyDown = (event) => {
@@ -64,16 +86,21 @@ export default function SideDrawer({
 
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseBodyScroll();
       document.removeEventListener("keydown", onKeyDown);
       // A drawer can hide its own opener (the mobile academic-year rail closes
       // when the terms drawer opens). Skip targets that are no longer rendered
       // so focus lands on a visible control instead of a display:none button.
       const isVisible = (element) =>
         element instanceof HTMLElement && element.isConnected && element.getClientRects().length > 0;
-      const fallback = document.querySelector(
-        "[data-drawer-return-focus], main h1",
-      );
+      // Query the marked return control separately: a comma-separated selector
+      // returns the first match in document order, which would pick the page
+      // heading ahead of the explicitly marked Filters button.
+      const marked = Array.from(
+        document.querySelectorAll("[data-drawer-return-focus]"),
+      ).find(isVisible);
+      const heading = document.querySelector("main h1");
+      const fallback = marked ?? (isVisible(heading) ? heading : null);
       const target = isVisible(previouslyFocused) ? previouslyFocused : fallback;
       if (target instanceof HTMLElement) {
         if (!target.hasAttribute("tabindex")) {

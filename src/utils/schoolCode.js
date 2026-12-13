@@ -63,6 +63,10 @@ export function transliterateName(name) {
     }
     const code = char.codePointAt(0);
     if (code === 0x093c) continue; // stray nukta
+    // NFD leaves combining marks behind for accented Latin letters. If they
+    // survive, schoolCodeBase turns them into spaces and splits the word, so
+    // "École Nationale" would become ECN instead of EN.
+    if (code >= 0x0300 && code <= 0x036f) continue;
     result += code >= 0x0900 && code <= 0x097f ? "" : char;
   }
   return result;

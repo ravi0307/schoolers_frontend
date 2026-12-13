@@ -32,6 +32,17 @@ test("precomposed and decomposed nukta spellings produce the same code", () => {
   assert.equal(schoolCodeBase("ज़ीनत"), "ZEE");
 });
 
+test("accented Latin letters keep their word rather than splitting it", () => {
+  // NFD splits É into E + combining acute; the mark must not act as a word break.
+  assert.equal(transliterateName("École Nationale"), "Ecole Nationale");
+  assert.equal(schoolCodeBase("École Nationale"), "ECO");
+  assert.equal(schoolCodeBase("École Public School"), "EPS");
+  assert.equal(
+    schoolCodeBase("École Public School".normalize("NFD")),
+    "EPS",
+  );
+});
+
 test("generated codes stay unique against known codes and respect the length cap", () => {
   const code = buildSchoolCode("Green Valley", "ABCD", []);
   assert.equal(code, "GRE-ABCD");

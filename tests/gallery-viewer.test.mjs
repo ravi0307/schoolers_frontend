@@ -296,6 +296,16 @@ test("the album stays mounted but inert under the media viewer", () => {
   assert.match(drawer, /aria-hidden=\{suspended \? "true" : undefined\}/);
   assert.match(drawer, /\{!suspended && \([\s\S]*?data-drawer-sentinel="start"/);
   assert.match(drawer, /\{!suspended && \([\s\S]*?data-drawer-sentinel="end"/);
+
+  // Stacked drawers share one body scroll lock, so unmounting the album and
+  // viewer in either order still restores the original overflow.
+  assert.match(drawer, /let bodyScrollLocks = 0/);
+  assert.match(drawer, /function lockBodyScroll\(\)/);
+  assert.match(drawer, /function releaseBodyScroll\(\)/);
+  assert.match(drawer, /bodyScrollLocks = Math\.max\(0, bodyScrollLocks - 1\)/);
+  assert.match(drawer, /lockBodyScroll\(\)/);
+  assert.match(drawer, /releaseBodyScroll\(\)/);
+  assert.doesNotMatch(drawer, /previousOverflow/);
 });
 
 test("the album heading is a keyboard button and opens a labelled dialog", () => {
