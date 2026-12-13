@@ -6,7 +6,7 @@ import * as schoolsApi from "../../api/schools";
 import { uploadImage } from "../../api/uploads";
 import { apiErrorMessage } from "../../api/client";
 import { LOCATION_DATA, countries } from "../../data/locations";
-import { isValidPhone, isValidEmail } from "../../utils/validation";
+import { isValidPhone, isValidEmail, isValidPincode } from "../../utils/validation";
 import {
   buildSchoolCode,
   isDuplicateCodeError,
@@ -143,6 +143,9 @@ export default function MasterSchoolOnboard({
     if (stepToValidate === 1) {
       if (!form.address.trim()) return "Enter the school address";
       if (!form.pincode.trim()) return "Enter a pincode";
+      if (!isValidPincode(form.pincode)) {
+        return "Pincode must be 6 digits and cannot start with 0";
+      }
       if (!form.country) return "Select a country";
       if (!states.includes(form.state)) {
         setLocationError("Select a country and state from the available locations.");
@@ -552,10 +555,12 @@ export default function MasterSchoolOnboard({
                   <input
                     id="school-pincode"
                     value={form.pincode}
-                    onChange={(event) => updateField("pincode", event.target.value)}
+                    onChange={(event) => updateField("pincode", event.target.value.replace(/\D/g, "").slice(0, 6))}
                     required
                     inputMode="numeric"
-                    maxLength={12}
+                    maxLength={6}
+                    pattern="[1-9][0-9]{5}"
+                    title="6-digit Indian PIN code"
                     autoComplete="postal-code"
                   />
                 </div>

@@ -8,6 +8,7 @@ import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
 import SideDrawer from "../../components/ui/SideDrawer";
+import { isValidPhone, isValidEmail, isValidAadhaar } from "../../utils/validation";
 import styles from "./StudentEditDrawer.module.css";
 
 export default function StudentEditDrawer({ student, onClose, onSaved, open = false }) {
@@ -87,24 +88,21 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
         errors.dateOfBirth = "Date of birth cannot be in the future";
       }
     }
-    if (parentEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail.trim())) {
-      errors.parentEmail = "Invalid email address";
+    if (parentEmail && !isValidEmail(parentEmail)) {
+      errors.parentEmail = "Enter a valid email address";
     }
-    if (parentPhone) {
-      const digits = parentPhone.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) {
-        errors.parentPhone = "Phone must have 10 to 15 digits";
-      }
+    if (parentPhone && !isValidPhone(parentPhone)) {
+      errors.parentPhone = "Phone must have 10 to 15 digits";
     }
-    if (parentEmergencyNumber) {
-      const digits = parentEmergencyNumber.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) {
-        errors.parentEmergencyNumber = "Emergency number must have 10 to 15 digits";
-      }
+    if (parentEmergencyNumber && !isValidPhone(parentEmergencyNumber)) {
+      errors.parentEmergencyNumber = "Emergency number must have 10 to 15 digits";
+    }
+    if (aadhaarNumber && !isValidAadhaar(aadhaarNumber)) {
+      errors.aadhaarNumber = "Aadhaar must be exactly 12 digits";
     }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
-  }, [name, classId, dateOfBirth, parentEmail, parentPhone, parentEmergencyNumber]);
+  }, [name, classId, dateOfBirth, parentEmail, parentPhone, parentEmergencyNumber, aadhaarNumber]);
 
   const handleSave = useCallback(async () => {
     if (!validate()) return;
@@ -264,6 +262,7 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
                   placeholder="12-digit Aadhaar number"
                   aria-label="Aadhaar card number"
                 />
+                {formErrors.aadhaarNumber && <span className={styles.errorText}>{formErrors.aadhaarNumber}</span>}
               </div>
 
               <div className={`${styles.field} span-2`}>

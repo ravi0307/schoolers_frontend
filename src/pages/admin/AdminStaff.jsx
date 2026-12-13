@@ -28,6 +28,7 @@ import {
   isValidPhone,
   isValidEmail,
   isValidAadhaar,
+  isNotFutureDate,
 } from "../../utils/validation";
 import styles from "./AdminStaff.module.css";
 import {
@@ -221,12 +222,14 @@ export default function AdminStaff() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [dateOfJoining, setDateOfJoining] = useState("");
   const [maritalStatus, setMaritalStatus] = useState("");
   const [gender, setGender] = useState("");
   const [presentAddress, setPresentAddress] = useState("");
   const [permanentAddress, setPermanentAddress] = useState("");
   const [aadhaarNumber, setAadhaarNumber] = useState("");
   const [emergencyContact, setEmergencyContact] = useState("");
+  const [formErrors, setFormErrors] = useState({});
 
   // Remove dialog state
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -411,12 +414,14 @@ export default function AdminStaff() {
     setPhone("");
     setEmail("");
     setDateOfBirth("");
+    setDateOfJoining("");
     setMaritalStatus("");
     setGender("");
     setPresentAddress("");
     setPermanentAddress("");
     setAadhaarNumber("");
     setEmergencyContact("");
+    setFormErrors({});
   }
 
   function startEdit(person) {
@@ -429,61 +434,64 @@ export default function AdminStaff() {
     setPhone(person.phone || "");
     setEmail(normalized.email || "");
     setDateOfBirth(getStaffValue(person, ["date_of_birth", "dob"]));
+    setDateOfJoining(getStaffValue(person, ["date_of_joining", "joining_date"]));
     setMaritalStatus(getStaffValue(person, ["marital_status"]));
     setGender(getStaffValue(person, ["gender"]));
     setPresentAddress(getStaffValue(person, ["present_address", "current_address"]) || "");
     setPermanentAddress(getStaffValue(person, ["permanent_address"]) || "");
     setAadhaarNumber(normalized.aadhaar_number || "");
     setEmergencyContact(normalized.emergency_contact || "");
+    setFormErrors({});
     setFormOpen(true);
+  }
+
+  function clearFieldError(field) {
+    setFormErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateStaffForm() {
+    const errors = {};
+    if (!name.trim()) errors.name = "Full name is required";
+    if (!roleCategory) errors.roleCategory = "Select a role";
+    if (roleCategory === "Other staff" && !customRoleTitle.trim()) {
+      errors.customRoleTitle = "Staff title is required";
+    }
+    if (roleCategory === "Pilot" && !drivingLicense.trim()) {
+      errors.drivingLicense = "Driving license number is required";
+    }
+    if (!phone.trim()) errors.phone = "Phone number is required";
+    else if (!isValidPhone(phone)) errors.phone = "Phone must have 10 to 15 digits";
+    if (!email.trim()) errors.email = "Email ID is required";
+    else if (!isValidEmail(email)) errors.email = "Enter a valid email address";
+    if (!dateOfBirth) errors.dateOfBirth = "Date of birth is required";
+    else if (!isNotFutureDate(dateOfBirth)) errors.dateOfBirth = "Date of birth cannot be in the future";
+    if (dateOfJoining && !isNotFutureDate(dateOfJoining)) {
+      errors.dateOfJoining = "Joining date cannot be in the future";
+    } else if (dateOfJoining && dateOfBirth && dateOfJoining < dateOfBirth) {
+      errors.dateOfJoining = "Joining date cannot be before the date of birth";
+    }
+    if (!maritalStatus) errors.maritalStatus = "Select a marital status";
+    if (!gender) errors.gender = "Select a gender";
+    if (!aadhaarNumber.trim()) errors.aadhaarNumber = "Aadhaar number is required";
+    else if (!isValidAadhaar(aadhaarNumber)) errors.aadhaarNumber = "Aadhaar must be exactly 12 digits";
+    if (!presentAddress.trim()) errors.presentAddress = "Present address is required";
+    if (!permanentAddress.trim()) errors.permanentAddress = "Permanent address is required";
+    if (!emergencyContact.trim()) errors.emergencyContact = "Emergency contact number is required";
+    else if (!isValidPhone(emergencyContact)) errors.emergencyContact = "Emergency number must have 10 to 15 digits";
+    return errors;
   }
 
   async function submitForm(e) {
     e.preventDefault();
-    if (!name.trim()) {
-      toast("Enter a name");
-      return;
-    }
-    if (!roleCategory) {
-      toast("Select a role");
-      return;
-    }
-    if (roleCategory === "Other staff" && !customRoleTitle.trim()) {
-      toast("Enter the staff title");
-      return;
-    }
-    if (roleCategory === "Pilot" && !drivingLicense.trim()) {
-      toast("Enter the driving license number");
-      return;
-    }
-    if (
-      !dateOfBirth ||
-      !maritalStatus ||
-      !gender ||
-      !phone.trim() ||
-      !email.trim() ||
-      !presentAddress.trim() ||
-      !permanentAddress.trim() ||
-      !aadhaarNumber.trim() ||
-      !emergencyContact.trim()
-    ) {
-      toast("Complete all required staff fields");
-      return;
-    }
-    if (phone && !isValidPhone(phone)) {
-      toast("Enter a valid phone number");
-      return;
-    }
-    if (email && !isValidEmail(email)) {
-      toast("Enter a valid email ID");
-      return;
-    }
-    if (aadhaarNumber && !isValidAadhaar(aadhaarNumber)) {
-      toast("Enter a valid Aadhaar number (12 digits)");
-      return;
-    }
-    if (emergencyContact && !isValidPhone(emergencyContact)) {
-      toast("Enter a valid emergency contact number");
+    const errors = validateStaffForm();
+    setFormErrors(errors);
+    if (Object.keys(errors).length) {
+      toast("Please fix the highlighted fields before saving");
       return;
     }
 
@@ -495,6 +503,7 @@ export default function AdminStaff() {
         phone: phone.trim(),
         email: email.trim(),
         date_of_birth: dateOfBirth,
+        date_of_joining: dateOfJoining || null,
         marital_status: maritalStatus,
         gender,
         present_address: presentAddress.trim(),
@@ -752,9 +761,10 @@ export default function AdminStaff() {
                       <input
                         required
                         value={customRoleTitle}
-                        onChange={(e) => setCustomRoleTitle(e.target.value)}
+                        onChange={(e) => { setCustomRoleTitle(e.target.value); clearFieldError("customRoleTitle"); }}
                         placeholder="e.g. Admin Assistant"
                       />
+                      {formErrors.customRoleTitle && <span className={styles.errorText}>{formErrors.customRoleTitle}</span>}
                     </div>
                   ) : null}
                   {roleCategory === "Pilot" ? (
@@ -763,9 +773,10 @@ export default function AdminStaff() {
                       <input
                         required
                         value={drivingLicense}
-                        onChange={(e) => setDrivingLicense(e.target.value)}
+                        onChange={(e) => { setDrivingLicense(e.target.value); clearFieldError("drivingLicense"); }}
                         placeholder="Enter driving license number"
                       />
+                      {formErrors.drivingLicense && <span className={styles.errorText}>{formErrors.drivingLicense}</span>}
                     </div>
                   ) : null}
                   <div className="field">
@@ -773,11 +784,12 @@ export default function AdminStaff() {
                     <input
                       required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => { setPhone(e.target.value); clearFieldError("phone"); }}
                       placeholder="e.g. 98xxxx0000"
                       inputMode="numeric"
                       maxLength={15}
                     />
+                    {formErrors.phone && <span className={styles.errorText}>{formErrors.phone}</span>}
                   </div>
                   <div className="field">
                     <label>Email ID <span className={styles.required}>*</span></label>
@@ -785,9 +797,10 @@ export default function AdminStaff() {
                       required
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }}
                       placeholder="name@example.com"
                     />
+                    {formErrors.email && <span className={styles.errorText}>{formErrors.email}</span>}
                   </div>
                   <div className="field">
                     <label>Date of birth <span className={styles.required}>*</span></label>
@@ -795,16 +808,29 @@ export default function AdminStaff() {
                       required
                       type="date"
                       value={dateOfBirth}
-                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      onChange={(e) => { setDateOfBirth(e.target.value); clearFieldError("dateOfBirth"); }}
                       aria-label="Date of birth"
                     />
+                    {formErrors.dateOfBirth && <span className={styles.errorText}>{formErrors.dateOfBirth}</span>}
+                  </div>
+                  <div className="field">
+                    <label>Date of joining</label>
+                    <DatePicker
+                      type="date"
+                      value={dateOfJoining}
+                      onChange={(e) => { setDateOfJoining(e.target.value); clearFieldError("dateOfJoining"); }}
+                      aria-label="Date of joining"
+                    />
+                    {formErrors.dateOfJoining
+                      ? <span className={styles.errorText}>{formErrors.dateOfJoining}</span>
+                      : <span className={styles.fieldHint}>When this staff member started at the school.</span>}
                   </div>
                   <div className="field">
                     <label>Marital status <span className={styles.required}>*</span></label>
                     <Select
                       required
                       value={maritalStatus}
-                      onChange={(e) => setMaritalStatus(e.target.value)}
+                      onChange={(e) => { setMaritalStatus(e.target.value); clearFieldError("maritalStatus"); }}
                       aria-label="Marital status"
                     >
                       <option value="">Select marital status</option>
@@ -813,13 +839,14 @@ export default function AdminStaff() {
                       <option value="Divorced">Divorced</option>
                       <option value="Widowed">Widowed</option>
                     </Select>
+                    {formErrors.maritalStatus && <span className={styles.errorText}>{formErrors.maritalStatus}</span>}
                   </div>
                   <div className="field">
                     <label>Gender <span className={styles.required}>*</span></label>
                     <Select
                       required
                       value={gender}
-                      onChange={(e) => setGender(e.target.value)}
+                      onChange={(e) => { setGender(e.target.value); clearFieldError("gender"); }}
                       aria-label="Gender"
                     >
                       <option value="">Select gender</option>
@@ -827,48 +854,53 @@ export default function AdminStaff() {
                       <option value="Female">Female</option>
                       <option value="Other">Other</option>
                     </Select>
+                    {formErrors.gender && <span className={styles.errorText}>{formErrors.gender}</span>}
                   </div>
                   <div className="field">
                     <label>Aadhaar card number <span className={styles.required}>*</span></label>
                     <input
                       required
                       value={aadhaarNumber}
-                      onChange={(e) => setAadhaarNumber(e.target.value)}
+                      onChange={(e) => { setAadhaarNumber(e.target.value); clearFieldError("aadhaarNumber"); }}
                       placeholder="XXXX XXXX XXXX"
                       inputMode="numeric"
                       maxLength={14}
                     />
+                    {formErrors.aadhaarNumber && <span className={styles.errorText}>{formErrors.aadhaarNumber}</span>}
                   </div>
                   <div className="field">
                     <label>Present address <span className={styles.required}>*</span></label>
                     <textarea
                       required
                       value={presentAddress}
-                      onChange={(e) => setPresentAddress(e.target.value)}
+                      onChange={(e) => { setPresentAddress(e.target.value); clearFieldError("presentAddress"); }}
                       rows={3}
                       placeholder="Current residential address"
                     />
+                    {formErrors.presentAddress && <span className={styles.errorText}>{formErrors.presentAddress}</span>}
                   </div>
                   <div className="field">
                     <label>Permanent address <span className={styles.required}>*</span></label>
                     <textarea
                       required
                       value={permanentAddress}
-                      onChange={(e) => setPermanentAddress(e.target.value)}
+                      onChange={(e) => { setPermanentAddress(e.target.value); clearFieldError("permanentAddress"); }}
                       rows={3}
                       placeholder="Permanent address"
                     />
+                    {formErrors.permanentAddress && <span className={styles.errorText}>{formErrors.permanentAddress}</span>}
                   </div>
                   <div className="field">
                     <label>Emergency contact number <span className={styles.required}>*</span></label>
                     <input
                       required
                       value={emergencyContact}
-                      onChange={(e) => setEmergencyContact(e.target.value)}
+                      onChange={(e) => { setEmergencyContact(e.target.value); clearFieldError("emergencyContact"); }}
                       placeholder="e.g. 98xxxx0000"
                       inputMode="numeric"
                       maxLength={15}
                     />
+                    {formErrors.emergencyContact && <span className={styles.errorText}>{formErrors.emergencyContact}</span>}
                   </div>
                 </div>
               </div>
@@ -1233,7 +1265,7 @@ export default function AdminStaff() {
                   <DetailCard icon={Briefcase} title="Employment Information">
                     <DetailRow label="Staff ID" value={`STAFF${String(drawerStaffId).padStart(3, "0")}`} />
                     <DetailRow label="Role / Designation" value={drawerStaff?.role_title || drawerStaff?.role_category} />
-                    <DetailRow label="Joining Date" value={null} />
+                    <DetailRow label="Joining Date" value={formatDateShort(drawerStaff?.date_of_joining)} />
                     <DetailRow label="Employment Status">
                       <span className={`${styles.employmentStatus} ${drawerStaff?.is_active === false ? styles.employmentInactive : styles.employmentActive}`}>
                         {drawerStaff?.is_active === false ? "Inactive" : "Active"}

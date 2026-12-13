@@ -107,3 +107,10 @@
   .teacherRole { flex: none; }
   .teacherActions { align-self: flex-start; }
 }
+
+.errorText {
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  margin-top: var(--space-1);
+  display: block;
+}

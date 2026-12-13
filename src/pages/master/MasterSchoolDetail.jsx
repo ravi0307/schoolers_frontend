@@ -23,7 +23,7 @@ import { Spinner, ErrorBanner, Pill, Empty } from "../../components/ui/Primitive
 import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
-import { isValidPhone, isValidEmail } from "../../utils/validation";
+import { isValidPhone, isValidEmail, isValidPincode } from "../../utils/validation";
 import { FEATURES } from "../../features/registry";
 import { LOCATION_DATA, countries } from "../../data/locations";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
@@ -258,6 +258,10 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
 
   async function saveDetails(event) {
     event.preventDefault();
+    if (!isValidPincode(detailsForm.pincode)) {
+      toast("Pincode must be 6 digits and cannot start with 0");
+      return;
+    }
     if (!isValidPhone(detailsForm.primary_contact)) {
       toast("Enter a valid primary contact number");
       return;
@@ -835,9 +839,12 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
               <input
                 id="edit-school-pincode"
                 value={detailsForm.pincode}
-                onChange={(event) => updateForm("pincode", event.target.value)}
+                onChange={(event) => updateForm("pincode", event.target.value.replace(/\D/g, "").slice(0, 6))}
                 required
-                maxLength={12}
+                inputMode="numeric"
+                maxLength={6}
+                pattern="[1-9][0-9]{5}"
+                title="6-digit Indian PIN code"
               />
             </div>
             <div className="field">
