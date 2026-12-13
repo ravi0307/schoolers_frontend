@@ -172,6 +172,7 @@ function normalizeStaffPerson(person) {
     custom_role_title: roleCategory === "Other staff" && storedRole !== "Other staff" ? storedRole : "",
     email: getStaffValue(person, ["email", "email_id"]) || "",
     date_of_birth: getStaffValue(person, ["date_of_birth", "dob"]) || "",
+    date_of_joining: getStaffValue(person, ["date_of_joining", "joining_date"]) || "",
     marital_status: getStaffValue(person, ["marital_status"]) || "",
     driving_license: getStaffValue(person, ["driving_license", "dl_number"]) || "",
     gender: getStaffValue(person, ["gender"]) || "",
@@ -722,7 +723,9 @@ export default function AdminStaff() {
             </div>
           }
         >
-            <form id="staff-form" className={styles.staffForm} onSubmit={submitForm}>
+            {/* Custom validation is the single submit gate; native required
+                checks would block submit before inline errors can render. */}
+            <form id="staff-form" className={styles.staffForm} onSubmit={submitForm} noValidate>
               <div className={styles.formDrawerBody}>
                 <div className="grid2 form-grid">
                   <div className="field">
@@ -1297,7 +1300,7 @@ export default function AdminStaff() {
                   <DetailCard icon={Briefcase} title="Employment Information">
                     <DetailRow label="Staff ID" value={`STAFF${String(drawerStaffId).padStart(3, "0")}`} />
                     <DetailRow label="Role / Designation" value={drawerStaff?.role_title || drawerStaff?.role_category} />
-                    <DetailRow label="Joining Date" value={formatDateShort(drawerStaff?.date_of_joining)} />
+                    <DetailRow label="Joining Date" value={formatDateShort(drawerStaff?.date_of_joining || getStaffValue(drawerStaff, ["joining_date"]))} />
                     <DetailRow label="Employment Status">
                       <span className={`${styles.employmentStatus} ${drawerStaff?.is_active === false ? styles.employmentInactive : styles.employmentActive}`}>
                         {drawerStaff?.is_active === false ? "Inactive" : "Active"}

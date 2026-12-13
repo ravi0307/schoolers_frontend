@@ -423,6 +423,39 @@
   box-shadow: none;
 }
 
+/* Drawer form body/footer, matching AdminStaff's form drawer layout. */
+.formDrawerBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+.formDrawerFooter {
+  flex-shrink: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-neutral-0);
+  border-top: 1px solid var(--color-border);
+}
+
+/* The drawer sits inside `.web-content`, whose ghost button style is
+   light-on-dark. Give the form footer Cancel an explicit light surface so it
+   stays visible against the white footer. */
+.formDrawerFooter .cancelButton {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-50);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.formDrawerFooter .cancelButton:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-neutral-100);
+  color: var(--color-primary);
+}
+
 .optional {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);

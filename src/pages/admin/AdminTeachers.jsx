@@ -176,7 +176,7 @@ export default function AdminTeachers() {
       />
 
       {formOpen && (
-        <form className={`card white ${styles.formCard}`} onSubmit={submit}>
+        <form className={`card white ${styles.formCard}`} onSubmit={submit} noValidate>
           <div className={styles.teacherForm}>
             <div className="field">
               <label>Full name</label>
