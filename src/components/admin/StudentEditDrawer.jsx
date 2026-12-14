@@ -93,13 +93,13 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
       errors.parentEmergencyNumber = "Emergency number must have 10 to 15 digits";
     }
     // Only changed Aadhaar input must pass the 12-digit rule. Stored values
-    // from older data may not be 12 digits; leaving them untouched must not
-    // block an unrelated save. Any new or cleared value still gets checked.
-    const nextAadhaar = normalizeAadhaar(aadhaarNumber);
-    if (
-      nextAadhaar !== (student?.aadhaar_number ?? "") &&
-      !isValidAadhaar(nextAadhaar)
-    ) {
+    // from older data may not be 12 digits (or may be formatted with spaces
+    // or dashes); leaving them untouched must not block an unrelated save.
+    // Compare the raw input against the raw stored value so the changed
+    // decision matches the PATCH logic, and validate before normalizing so
+    // separator-only input like "----" cannot silently clear the value.
+    const aadhaarChanged = aadhaarNumber.trim() !== (student?.aadhaar_number ?? "").trim();
+    if (aadhaarChanged && !isValidAadhaar(aadhaarNumber)) {
       errors.aadhaarNumber = "Aadhaar must be exactly 12 digits";
     }
     setFormErrors(errors);
@@ -114,13 +114,15 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     const same = (a, b) => (a ?? "") === (b ?? "");
     const updates = {};
     const nextName = name.trim();
-    const nextAadhaar = normalizeAadhaar(aadhaarNumber);
+    // Same raw comparison as validate(): an untouched formatted legacy value
+    // is neither validated nor included in the PATCH.
+    const aadhaarChanged = aadhaarNumber.trim() !== (student.aadhaar_number ?? "").trim();
     if (!same(nextName, student.name)) updates.name = nextName;
     if (!same(classId, student.class_id)) updates.class_id = Number(classId);
     if (!same(dateOfBirth, student.date_of_birth)) updates.date_of_birth = dateOfBirth || null;
     if (!same(gender, student.gender)) updates.gender = gender || null;
     if (!same(photoUrl, student.photo_url)) updates.photo_url = photoUrl || null;
-    if (!same(nextAadhaar, student.aadhaar_number)) updates.aadhaar_number = nextAadhaar || null;
+    if (aadhaarChanged) updates.aadhaar_number = normalizeAadhaar(aadhaarNumber) || null;
     if (!same(birthCertificateNumber, student.birth_certificate_number)) updates.birth_certificate_number = birthCertificateNumber || null;
     if (JSON.stringify(documents) !== JSON.stringify(Array.isArray(student.documents) ? student.documents : [])) {
       updates.documents = documents.length ? documents : null;

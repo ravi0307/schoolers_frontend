@@ -158,8 +158,10 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
 
   // Country is free-form text from the API or user input; trim and compare
   // case-insensitively (datalist does not restrict typed values) so the PIN
-  // rule, input constraints, and payload all share one comparison.
-  const isIndia = detailsForm.country.trim().toLocaleLowerCase() === "india";
+  // rule, input constraints, and payload all share one comparison. Use
+  // locale-insensitive toLowerCase(): locale-aware casing (e.g. Turkish)
+  // would map "India" to "ındia" and skip the Indian PIN rule.
+  const isIndia = detailsForm.country.trim().toLowerCase() === "india";
   const states = detailsForm.country
     ? Object.keys(LOCATION_DATA[detailsForm.country] || {})
     : [];
@@ -264,9 +266,10 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
     event.preventDefault();
     // The 6-digit Indian PIN rule applies only to India; other offered
     // countries keep free-form postal codes (e.g. "SW1A 1AA"). Compare
-    // case-insensitively because the country field is free-form text.
+    // case-insensitively (locale-insensitive toLowerCase) because the
+    // country field is free-form text.
     const normalizedCountry = detailsForm.country.trim();
-    const isIndiaCountry = normalizedCountry.toLocaleLowerCase() === "india";
+    const isIndiaCountry = normalizedCountry.toLowerCase() === "india";
     if (!detailsForm.pincode.trim()) {
       toast(isIndiaCountry ? "Enter a pincode" : "Enter a postal code");
       return;
