@@ -75,6 +75,19 @@ test("Drawer states distinguish loading and failure from empty results", async (
   assert.match(page, /!dirty && supplier/, "pristine supplier form adopts late data");
 });
 
+test("Invoice refresh is independent, retryable and pauses payment entry", async () => {
+  const page = await read("../src/pages/master/BillingDashboard.jsx");
+  const drawer = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(page, /setInvoiceRefreshing\(true\)/, "refresh state must be tracked");
+  assert.match(page, /setInvoiceRefreshError\(apiErrorMessage\(e\)\)/, "refresh failures must surface");
+  assert.match(page, /onRefresh=\{refreshSelectedInvoice\} refreshing=\{invoiceRefreshing\} refreshError=\{invoiceRefreshError\}/);
+  assert.doesNotMatch(page, /await Promise\.all\(\[reload\(\), loadInvoices\(\)\]\)/, "details must not wait for summary reloads");
+  assert.match(drawer, /const balanceStale = refreshing \|\| Boolean\(refreshError\);/);
+  assert.match(drawer, /disabled=\{balanceStale \|\| !invoice\.outstanding_amount\}/);
+  assert.match(drawer, /if \(balanceStale\) return;/);
+  assert.match(drawer, /onClick=\{onRefresh\}>Retry/);
+});
+
 test("Shared drawer keeps focus inside when the focused control leaves the focus list", async () => {
   const drawer = await read("../src/components/ui/RightDrawer.jsx");
   assert.match(drawer, /const outside = !panelRef\.current\?\.contains\(active\);/);

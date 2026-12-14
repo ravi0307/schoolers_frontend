@@ -189,12 +189,15 @@ export function InvoiceCreateDrawer({ schools, initialSchool, onClose, onCreated
   </RightDrawer>;
 }
 
-export function InvoiceDetailsDrawer({ invoice, onClose, onRefresh }) {
+export function InvoiceDetailsDrawer({ invoice, onClose, onRefresh, refreshing = false, refreshError = "" }) {
   const [payments, setPayments] = useState([]);
   const [history, setHistory] = useState({ loading: true, error: "" }); const [historyAttempt, setHistoryAttempt] = useState(0);
   const [error, setError] = useState("");
   const [amount, setAmount] = useState(String(invoice.outstanding_amount)); const [date, setDate] = useState(localDate());
   const [reference, setReference] = useState(""); const [remarks, setRemarks] = useState(""); const [saving, setSaving] = useState(false);
+  // A payment must never be recorded against a balance that is being refreshed
+  // or that failed to refresh — the shown outstanding amount would be stale.
+  const balanceStale = refreshing || Boolean(refreshError);
   useEffect(() => {
     let active = true;
     setHistory({ loading: true, error: "" });
@@ -205,7 +208,7 @@ export function InvoiceDetailsDrawer({ invoice, onClose, onRefresh }) {
     return () => { active = false; };
   }, [invoice.invoice_id, invoice.amount_paid, historyAttempt]);
   async function recordPayment(event) {
-    event.preventDefault(); setSaving(true); setError("");
+    event.preventDefault(); if (balanceStale) return; setSaving(true); setError("");
     try { const result = await billingApi.addPayment(invoice.invoice_id, { amount: Number(amount), payment_date: date, payment_reference: reference || null, remarks: remarks || null }); setPayments(result.items); setAmount(""); setReference(""); setRemarks(""); onRefresh(); }
     catch (e) { setError(apiErrorMessage(e)); }
     finally { setSaving(false); }
@@ -218,7 +221,9 @@ export function InvoiceDetailsDrawer({ invoice, onClose, onRefresh }) {
     <section className={styles.invoiceIdentity}><div><h3>{invoice.school_snapshot.name}</h3><p>{invoice.school_snapshot.address}, {invoice.school_snapshot.city}, {invoice.school_snapshot.state} {invoice.school_snapshot.pincode}</p><p>GSTIN: {invoice.school_snapshot.gstin || "—"}</p></div><span className={`${styles.status} ${styles[invoice.payment_status]}`}>{invoice.payment_status}</span></section>
     <dl className={styles.detailsList}>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     <section className={styles.paymentSection}><h3>Record payment</h3><p>Partial payments keep the invoice Unpaid until settled; past due invoices with a balance are Overdue.</p>
-      <form className={styles.paymentForm} onSubmit={recordPayment}><Field label="Amount (INR)"><input required type="number" min="0.01" max={Number(invoice.outstanding_amount)} step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} /></Field><Field label="Payment date"><input type="date" required value={date} onChange={(e) => setDate(e.target.value)} /></Field><Field label="Reference / transaction ID"><input maxLength="120" value={reference} onChange={(e) => setReference(e.target.value)} /></Field><Field label="Remarks"><input maxLength="500" value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field><Button type="submit" loading={saving} disabled={!invoice.outstanding_amount}><Save size={16} /> Record payment</Button></form>
+      {refreshing && <p role="status">Refreshing the invoice balance…</p>}
+      {refreshError && <div className={styles.error} role="alert"><p>Could not refresh the invoice balance. Payment entry is paused until the current outstanding amount is loaded.</p><p>{refreshError}</p><Button variant="outline" onClick={onRefresh}>Retry</Button></div>}
+      <form className={styles.paymentForm} onSubmit={recordPayment}><Field label="Amount (INR)"><input required type="number" min="0.01" max={Number(invoice.outstanding_amount)} step="0.01" disabled={balanceStale} value={amount} onChange={(e) => setAmount(e.target.value)} /></Field><Field label="Payment date"><input type="date" required disabled={balanceStale} value={date} onChange={(e) => setDate(e.target.value)} /></Field><Field label="Reference / transaction ID"><input maxLength="120" disabled={balanceStale} value={reference} onChange={(e) => setReference(e.target.value)} /></Field><Field label="Remarks"><input maxLength="500" disabled={balanceStale} value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Field><Button type="submit" loading={saving} disabled={balanceStale || !invoice.outstanding_amount}><Save size={16} /> Record payment</Button></form>
     </section>
     <section className={styles.paymentSection}><h3>Payment history</h3>
       {history.loading && <p>Loading payment history…</p>}

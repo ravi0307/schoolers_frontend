@@ -27,6 +27,7 @@ export default function BillingDashboard() {
   const [loadError, setLoadError] = useState(""); const [listError, setListError] = useState(""); const [openError, setOpenError] = useState("");
   const [configSchool, setConfigSchool] = useState(null); const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [supplierOpen, setSupplierOpen] = useState(false); const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [invoiceRefreshing, setInvoiceRefreshing] = useState(false); const [invoiceRefreshError, setInvoiceRefreshError] = useState("");
 
   // Request generations: only the most recent dashboard/invoice request may
   // commit, and the newest selection wins over any in-flight invoice read.
@@ -69,13 +70,22 @@ export default function BillingDashboard() {
   const refreshSelectedInvoice = async () => {
     const seq = ++selectionSeq.current;
     const id = selectedIdRef.current;
-    await Promise.all([reload(), loadInvoices()]);
-    if (id == null || seq !== selectionSeq.current || selectedIdRef.current !== id) return;
+    if (id == null) return;
+    setInvoiceRefreshing(true); setInvoiceRefreshError("");
     try {
+      // Refresh the drawer's own snapshot first and independently: waiting for
+      // the dashboard/list reloads would leave a stale balance visible (and
+      // payable) for as long as those requests take.
       const data = await billingApi.getInvoice(id);
       if (seq !== selectionSeq.current || selectedIdRef.current !== id) return;
       setSelectedInvoice(data);
-    } catch { /* keep the snapshot already on screen */ }
+    } catch (e) {
+      if (seq !== selectionSeq.current || selectedIdRef.current !== id) return;
+      setInvoiceRefreshError(apiErrorMessage(e));
+    } finally {
+      if (seq === selectionSeq.current && selectedIdRef.current === id) setInvoiceRefreshing(false);
+    }
+    reload(); loadInvoices();
   };
   const openInvoice = async (id) => {
     const seq = ++selectionSeq.current;
@@ -91,7 +101,8 @@ export default function BillingDashboard() {
   };
   const closeInvoice = () => {
     // Invalidate any pending selection request so it cannot reopen the drawer.
-    selectionSeq.current += 1; selectedIdRef.current = null; setSelectedInvoice(null);
+    selectionSeq.current += 1; selectedIdRef.current = null;
+    setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
   };
   const pageCount = Math.max(1, Math.ceil(list.total / list.page_size));
 
@@ -144,7 +155,7 @@ export default function BillingDashboard() {
     {configSchool && <BillingConfigDrawer school={configSchool} onClose={() => setConfigSchool(null)} onSaved={() => { setConfigSchool(null); reload(); }} />}
     {supplierOpen && <SupplierSettingsDrawer supplier={supplier} onClose={() => setSupplierOpen(false)} onSaved={() => { setSupplierOpen(false); reload(); }} />}
     {invoiceOpen && <InvoiceCreateDrawer schools={schools} onClose={() => setInvoiceOpen(false)} onCreated={() => { setInvoiceOpen(false); reload(); loadInvoices(); }} />}
-    {selectedInvoice && <InvoiceDetailsDrawer invoice={selectedInvoice} onClose={closeInvoice} onRefresh={refreshSelectedInvoice} />}
+    {selectedInvoice && <InvoiceDetailsDrawer invoice={selectedInvoice} onClose={closeInvoice} onRefresh={refreshSelectedInvoice} refreshing={invoiceRefreshing} refreshError={invoiceRefreshError} />}
   </main></MasterShell>;
 }
 
