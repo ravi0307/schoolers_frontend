@@ -156,9 +156,10 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
     return () => URL.revokeObjectURL(preview);
   }, [logoFile]);
 
-  // Country is free-form text from the API or user input; trim for consistent
-  // comparison with PIN validation, input constraints, and payload.
-  const isIndia = detailsForm.country.trim() === "India";
+  // Country is free-form text from the API or user input; trim and compare
+  // case-insensitively (datalist does not restrict typed values) so the PIN
+  // rule, input constraints, and payload all share one comparison.
+  const isIndia = detailsForm.country.trim().toLocaleLowerCase() === "india";
   const states = detailsForm.country
     ? Object.keys(LOCATION_DATA[detailsForm.country] || {})
     : [];
@@ -262,13 +263,15 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
   async function saveDetails(event) {
     event.preventDefault();
     // The 6-digit Indian PIN rule applies only to India; other offered
-    // countries keep free-form postal codes (e.g. "SW1A 1AA").
+    // countries keep free-form postal codes (e.g. "SW1A 1AA"). Compare
+    // case-insensitively because the country field is free-form text.
     const normalizedCountry = detailsForm.country.trim();
+    const isIndiaCountry = normalizedCountry.toLocaleLowerCase() === "india";
     if (!detailsForm.pincode.trim()) {
-      toast(normalizedCountry === "India" ? "Enter a pincode" : "Enter a postal code");
+      toast(isIndiaCountry ? "Enter a pincode" : "Enter a postal code");
       return;
     }
-    if (normalizedCountry === "India" && !isValidPincode(detailsForm.pincode)) {
+    if (isIndiaCountry && !isValidPincode(detailsForm.pincode)) {
       toast("Pincode must be 6 digits and cannot start with 0");
       return;
     }

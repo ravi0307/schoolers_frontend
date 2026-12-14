@@ -92,12 +92,19 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
     if (parentEmergencyNumber && !isValidPhone(parentEmergencyNumber)) {
       errors.parentEmergencyNumber = "Emergency number must have 10 to 15 digits";
     }
-    if (aadhaarNumber && !isValidAadhaar(aadhaarNumber)) {
+    // Only changed Aadhaar input must pass the 12-digit rule. Stored values
+    // from older data may not be 12 digits; leaving them untouched must not
+    // block an unrelated save. Any new or cleared value still gets checked.
+    const nextAadhaar = normalizeAadhaar(aadhaarNumber);
+    if (
+      nextAadhaar !== (student?.aadhaar_number ?? "") &&
+      !isValidAadhaar(nextAadhaar)
+    ) {
       errors.aadhaarNumber = "Aadhaar must be exactly 12 digits";
     }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
-  }, [name, classId, dateOfBirth, parentEmail, parentPhone, parentEmergencyNumber, aadhaarNumber]);
+  }, [name, classId, dateOfBirth, parentEmail, parentPhone, parentEmergencyNumber, aadhaarNumber, student]);
 
   const handleSave = useCallback(async () => {
     if (!validate()) return;
