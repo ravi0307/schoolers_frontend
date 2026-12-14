@@ -260,11 +260,12 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
     event.preventDefault();
     // The 6-digit Indian PIN rule applies only to India; other offered
     // countries keep free-form postal codes (e.g. "SW1A 1AA").
+    const normalizedCountry = detailsForm.country.trim();
     if (!detailsForm.pincode.trim()) {
-      toast(detailsForm.country === "India" ? "Enter a pincode" : "Enter a postal code");
+      toast(normalizedCountry === "India" ? "Enter a pincode" : "Enter a postal code");
       return;
     }
-    if (detailsForm.country === "India" && !isValidPincode(detailsForm.pincode)) {
+    if (normalizedCountry === "India" && !isValidPincode(detailsForm.pincode)) {
       toast("Pincode must be 6 digits and cannot start with 0");
       return;
     }

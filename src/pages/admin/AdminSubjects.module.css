@@ -492,6 +492,7 @@
 
 .saveBtn:hover:not(:disabled) {
   background: color-mix(in srgb, var(--color-accent) 82%, var(--color-primary));
+  color: var(--color-background);
 }
 
 /* ===== Responsive ===== */

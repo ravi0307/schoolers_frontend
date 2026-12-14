@@ -199,8 +199,8 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
                 <input
                   value={aadhaarNumber}
                   onChange={(e) => setAadhaarNumber(e.target.value)}
-                  maxLength="14"
-                  placeholder="12-digit Aadhaar number"
+                  maxLength="20"
+                  placeholder="1234 5678 9012 or 1234-5678-9012"
                   aria-label="Aadhaar card number"
                   aria-invalid={formErrors.aadhaarNumber ? "true" : undefined}
                   aria-describedby={formErrors.aadhaarNumber ? "add-student-aadhaar-error" : undefined}

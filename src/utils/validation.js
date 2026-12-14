@@ -6,7 +6,12 @@ export function isValidPhone(value) {
 
 export function isValidEmail(value) {
   if (!value) return true;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+  const trimmed = value.trim();
+  // Reject invalid characters like commas, semicolons, and multiple @ signs
+  if (/[,\s;]/.test(trimmed) || (trimmed.match(/@/g) || []).length !== 1) {
+    return false;
+  }
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed);
 }
 
 // Aadhaar: 12 digits, with optional spaces or hyphens as separators
