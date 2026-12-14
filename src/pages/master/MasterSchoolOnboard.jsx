@@ -101,6 +101,9 @@ export default function MasterSchoolOnboard({
     [form.name, codeSeed, existingCodes],
   );
 
+  // The country select only offers exact option values, but trim anyway so
+  // the PIN rule, input constraints, and payload all share one comparison.
+  const isIndia = form.country.trim() === "India";
   const states = form.country ? Object.keys(LOCATION_DATA[form.country] || {}) : [];
   const cities = form.country && form.state
     ? LOCATION_DATA[form.country]?.[form.state] || []
@@ -154,9 +157,9 @@ export default function MasterSchoolOnboard({
       // The 6-digit Indian PIN rule applies only to India; other offered
       // countries keep free-form postal codes (e.g. "SW1A 1AA").
       if (!form.pincode.trim()) {
-        return form.country === "India" ? "Enter a pincode" : "Enter a postal code";
+        return isIndia ? "Enter a pincode" : "Enter a postal code";
       }
-      if (form.country === "India" && !isValidPincode(form.pincode)) {
+      if (isIndia && !isValidPincode(form.pincode)) {
         return "Pincode must be 6 digits and cannot start with 0";
       }
     }
@@ -556,22 +559,22 @@ export default function MasterSchoolOnboard({
                 {locationError && <p className={`${styles.errorNote} ${styles.fullRow}`} role="alert">{locationError}</p>}
                 <div className="field">
                   <label htmlFor="school-pincode">
-                    {form.country === "India" ? "Pincode" : "Postal code"} <span className="required">*</span>
+                    {isIndia ? "Pincode" : "Postal code"} <span className="required">*</span>
                   </label>
                   <input
                     id="school-pincode"
                     value={form.pincode}
                     onChange={(event) => updateField(
                       "pincode",
-                      form.country === "India"
+                      isIndia
                         ? event.target.value.replace(/\D/g, "").slice(0, 6)
                         : event.target.value.slice(0, 10)
                     )}
                     required
-                    inputMode={form.country === "India" ? "numeric" : "text"}
-                    maxLength={form.country === "India" ? 6 : 10}
-                    pattern={form.country === "India" ? "[1-9][0-9]{5}" : undefined}
-                    title={form.country === "India" ? "6-digit Indian PIN code" : "Postal code"}
+                    inputMode={isIndia ? "numeric" : "text"}
+                    maxLength={isIndia ? 6 : 10}
+                    pattern={isIndia ? "[1-9][0-9]{5}" : undefined}
+                    title={isIndia ? "6-digit Indian PIN code" : "Postal code"}
                     autoComplete="postal-code"
                   />
                 </div>

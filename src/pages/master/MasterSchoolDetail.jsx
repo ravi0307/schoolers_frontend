@@ -156,6 +156,9 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
     return () => URL.revokeObjectURL(preview);
   }, [logoFile]);
 
+  // Country is free-form text from the API or user input; trim for consistent
+  // comparison with PIN validation, input constraints, and payload.
+  const isIndia = detailsForm.country.trim() === "India";
   const states = detailsForm.country
     ? Object.keys(LOCATION_DATA[detailsForm.country] || {})
     : [];
@@ -843,22 +846,22 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
             </div>
             <div className="field">
               <label htmlFor="edit-school-pincode">
-                {detailsForm.country === "India" ? "Pincode" : "Postal code"} <span className="required">*</span>
+                {isIndia ? "Pincode" : "Postal code"} <span className="required">*</span>
               </label>
               <input
                 id="edit-school-pincode"
                 value={detailsForm.pincode}
                 onChange={(event) => updateForm(
                   "pincode",
-                  detailsForm.country === "India"
+                  isIndia
                     ? event.target.value.replace(/\D/g, "").slice(0, 6)
                     : event.target.value.slice(0, 10)
                 )}
                 required
-                inputMode={detailsForm.country === "India" ? "numeric" : "text"}
-                maxLength={detailsForm.country === "India" ? 6 : 10}
-                pattern={detailsForm.country === "India" ? "[1-9][0-9]{5}" : undefined}
-                title={detailsForm.country === "India" ? "6-digit Indian PIN code" : "Postal code"}
+                inputMode={isIndia ? "numeric" : "text"}
+                maxLength={isIndia ? 6 : 10}
+                pattern={isIndia ? "[1-9][0-9]{5}" : undefined}
+                title={isIndia ? "6-digit Indian PIN code" : "Postal code"}
               />
             </div>
             <div className="field">
