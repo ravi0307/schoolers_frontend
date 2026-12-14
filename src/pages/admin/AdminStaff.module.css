@@ -688,6 +688,20 @@
   color: var(--color-danger);
 }
 
+.errorText {
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  margin-top: var(--space-1);
+  display: block;
+}
+
+.fieldHint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  margin-top: var(--space-1);
+  display: block;
+}
+
 .saveBtn {
   min-height: var(--control-height);
   padding: 0 var(--space-5);

@@ -23,7 +23,7 @@ import { Spinner, ErrorBanner, Pill, Empty } from "../../components/ui/Primitive
 import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
-import { isValidPhone, isValidEmail } from "../../utils/validation";
+import { isValidPhone, isValidEmail, isValidPincode } from "../../utils/validation";
 import { FEATURES } from "../../features/registry";
 import { LOCATION_DATA, countries } from "../../data/locations";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
@@ -156,6 +156,12 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
     return () => URL.revokeObjectURL(preview);
   }, [logoFile]);
 
+  // Country is free-form text from the API or user input; trim and compare
+  // case-insensitively (datalist does not restrict typed values) so the PIN
+  // rule, input constraints, and payload all share one comparison. Use
+  // locale-insensitive toLowerCase(): locale-aware casing (e.g. Turkish)
+  // would map "India" to "ındia" and skip the Indian PIN rule.
+  const isIndia = detailsForm.country.trim().toLowerCase() === "india";
   const states = detailsForm.country
     ? Object.keys(LOCATION_DATA[detailsForm.country] || {})
     : [];
@@ -258,6 +264,20 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
 
   async function saveDetails(event) {
     event.preventDefault();
+    // The 6-digit Indian PIN rule applies only to India; other offered
+    // countries keep free-form postal codes (e.g. "SW1A 1AA"). Compare
+    // case-insensitively (locale-insensitive toLowerCase) because the
+    // country field is free-form text.
+    const normalizedCountry = detailsForm.country.trim();
+    const isIndiaCountry = normalizedCountry.toLowerCase() === "india";
+    if (!detailsForm.pincode.trim()) {
+      toast(isIndiaCountry ? "Enter a pincode" : "Enter a postal code");
+      return;
+    }
+    if (isIndiaCountry && !isValidPincode(detailsForm.pincode)) {
+      toast("Pincode must be 6 digits and cannot start with 0");
+      return;
+    }
     if (!isValidPhone(detailsForm.primary_contact)) {
       toast("Enter a valid primary contact number");
       return;
@@ -831,13 +851,23 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
               </datalist>
             </div>
             <div className="field">
-              <label htmlFor="edit-school-pincode">Pincode <span className="required">*</span></label>
+              <label htmlFor="edit-school-pincode">
+                {isIndia ? "Pincode" : "Postal code"} <span className="required">*</span>
+              </label>
               <input
                 id="edit-school-pincode"
                 value={detailsForm.pincode}
-                onChange={(event) => updateForm("pincode", event.target.value)}
+                onChange={(event) => updateForm(
+                  "pincode",
+                  isIndia
+                    ? event.target.value.replace(/\D/g, "").slice(0, 6)
+                    : event.target.value.slice(0, 10)
+                )}
                 required
-                maxLength={12}
+                inputMode={isIndia ? "numeric" : "text"}
+                maxLength={isIndia ? 6 : 10}
+                pattern={isIndia ? "[1-9][0-9]{5}" : undefined}
+                title={isIndia ? "6-digit Indian PIN code" : "Postal code"}
               />
             </div>
             <div className="field">

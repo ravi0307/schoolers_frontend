@@ -10,7 +10,7 @@ import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
 import DatePicker from "../../components/ui/DatePicker";
 import { apiErrorMessage } from "../../api/client";
-import { isValidPhone, isValidEmail } from "../../utils/validation";
+import { isValidPhone, isValidEmail, isNotFutureDate } from "../../utils/validation";
 import styles from "./AdminTeachers.module.css";
 
 function getValue(obj, keys) {
@@ -51,6 +51,7 @@ export default function AdminTeachers() {
   const [emergencyNumber, setEmergencyNumber] = useState("");
   const [gender, setGender] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [formErrors, setFormErrors] = useState({});
 
   const filteredData = (data || []).map(normalizeTeacher).filter((teacher) => {
     const q = search.trim().toLowerCase();
@@ -70,6 +71,7 @@ export default function AdminTeachers() {
     setDateOfBirth("");
     setEmergencyNumber("");
     setGender("");
+    setFormErrors({});
     setFormOpen(false);
   }
 
@@ -85,25 +87,35 @@ export default function AdminTeachers() {
     setDateOfBirth(normalized.date_of_birth || "");
     setEmergencyNumber(normalized.emergency_number || "");
     setGender(normalized.gender || "");
+    setFormErrors({});
     setFormOpen(true);
+  }
+
+  function clearFieldError(field) {
+    setFormErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateTeacherForm() {
+    const errors = {};
+    if (!name.trim()) errors.name = "Full name is required";
+    if (phone && !isValidPhone(phone)) errors.phone = "Phone must have 10 to 15 digits";
+    if (email && !isValidEmail(email)) errors.email = "Enter a valid email address";
+    if (dateOfBirth && !isNotFutureDate(dateOfBirth)) errors.dateOfBirth = "Date of birth cannot be in the future";
+    if (emergencyNumber && !isValidPhone(emergencyNumber)) errors.emergencyNumber = "Emergency number must have 10 to 15 digits";
+    return errors;
   }
 
   async function submit(e) {
     e.preventDefault();
-    if (!name.trim()) {
-      toast("Enter a name");
-      return;
-    }
-    if (phone && !isValidPhone(phone)) {
-      toast("Enter a valid phone number");
-      return;
-    }
-    if (email && !isValidEmail(email)) {
-      toast("Enter a valid email ID");
-      return;
-    }
-    if (emergencyNumber && !isValidPhone(emergencyNumber)) {
-      toast("Enter a valid emergency contact number");
+    const errors = validateTeacherForm();
+    setFormErrors(errors);
+    if (Object.keys(errors).length) {
+      toast("Please fix the highlighted fields before saving");
       return;
     }
 
@@ -164,11 +176,15 @@ export default function AdminTeachers() {
       />
 
       {formOpen && (
-        <form className={`card white ${styles.formCard}`} onSubmit={submit}>
+        <form className={`card white ${styles.formCard}`} onSubmit={submit} noValidate>
           <div className={styles.teacherForm}>
             <div className="field">
               <label>Full name</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Mr. Kapoor" />
+              <input value={name} onChange={(e) => { setName(e.target.value); clearFieldError("name"); }} placeholder="e.g. Mr. Kapoor"
+                aria-invalid={formErrors.name ? "true" : undefined}
+                aria-describedby={formErrors.name ? "teacher-name-error" : undefined}
+              />
+              {formErrors.name && <span id="teacher-name-error" className={styles.errorText}>{formErrors.name}</span>}
             </div>
             <div className="field">
               <label>Role / Title</label>
@@ -176,11 +192,19 @@ export default function AdminTeachers() {
             </div>
             <div className="field">
               <label>Phone</label>
-              <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15} />
+              <input value={phone} onChange={(e) => { setPhone(e.target.value); clearFieldError("phone"); }} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15}
+                aria-invalid={formErrors.phone ? "true" : undefined}
+                aria-describedby={formErrors.phone ? "teacher-phone-error" : undefined}
+              />
+              {formErrors.phone && <span id="teacher-phone-error" className={styles.errorText}>{formErrors.phone}</span>}
             </div>
             <div className="field">
               <label>Email ID</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="teacher@example.com" />
+              <input type="email" value={email} onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }} placeholder="teacher@example.com"
+                aria-invalid={formErrors.email ? "true" : undefined}
+                aria-describedby={formErrors.email ? "teacher-email-error" : undefined}
+              />
+              {formErrors.email && <span id="teacher-email-error" className={styles.errorText}>{formErrors.email}</span>}
             </div>
             <div className={`${styles.spanTwo} field`}>
               <label>Present address</label>
@@ -192,11 +216,19 @@ export default function AdminTeachers() {
             </div>
             <div className="field">
               <label>Date of birth</label>
-              <DatePicker type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} aria-label="Date of birth" />
+              <DatePicker type="date" value={dateOfBirth} onChange={(e) => { setDateOfBirth(e.target.value); clearFieldError("dateOfBirth"); }} aria-label="Date of birth"
+                aria-invalid={formErrors.dateOfBirth ? "true" : undefined}
+                aria-describedby={formErrors.dateOfBirth ? "teacher-dob-error" : undefined}
+              />
+              {formErrors.dateOfBirth && <span id="teacher-dob-error" className={styles.errorText}>{formErrors.dateOfBirth}</span>}
             </div>
             <div className="field">
               <label>Emergency contact number</label>
-              <input value={emergencyNumber} onChange={(e) => setEmergencyNumber(e.target.value)} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15} />
+              <input value={emergencyNumber} onChange={(e) => { setEmergencyNumber(e.target.value); clearFieldError("emergencyNumber"); }} placeholder="e.g. 98xxxx0000" inputMode="numeric" maxLength={15}
+                aria-invalid={formErrors.emergencyNumber ? "true" : undefined}
+                aria-describedby={formErrors.emergencyNumber ? "teacher-emergency-error" : undefined}
+              />
+              {formErrors.emergencyNumber && <span id="teacher-emergency-error" className={styles.errorText}>{formErrors.emergencyNumber}</span>}
             </div>
             <div className="field">
               <label>Gender</label>
