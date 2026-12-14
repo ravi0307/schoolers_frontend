@@ -150,7 +150,7 @@ async function layoutMetrics(page) {
       ),
       tableCard: rect("[class*='tableCard']"),
       tableCardOverflowX: style("[class*='tableCard']")?.overflowX,
-      pager: rect("[class*='paginationFooter']"),
+      pager: rect(".pager"),
       formFieldRow: rect("[class*='fieldRow']"),
       subject: rect("#support-subject"),
       category: rect("form[class*='raiseCard'] [role='combobox']"),
@@ -232,21 +232,22 @@ async function layoutMetrics(page) {
         const r = td.getBoundingClientRect();
         return { x: Math.round(r.x), w: Math.round(r.width), align: getComputedStyle(td).textAlign, overflow: td.scrollWidth > td.clientWidth + 1 };
       }),
-      pagerInfoText: document.querySelector("[class*='paginationFooter'] .pager-info")?.textContent.trim() ?? null,
-      pagerSizeSelect: rect("[class*='paginationFooter'] .pager-size select"),
+      pagerInfoText: document.querySelector(".pager .pager-info")?.textContent.trim() ?? null,
+      pagerSizeSelect: rect(".pager .pager-size select"),
       pagerActive: (() => {
-        const node = document.querySelector("[class*='paginationFooter'] .pager-num.is-active");
+        const node = document.querySelector(".pager .pager-num.is-active");
         if (!node) return null;
         const s = getComputedStyle(node);
         return { text: node.textContent.trim(), background: s.backgroundColor, color: s.color };
       })(),
       pagerButton: (() => {
-        const node = document.querySelector("[class*='paginationFooter'] .pager-controls .btn.ghost");
+        const node = document.querySelector(".pager .pager-controls .btn.ghost:not(:disabled)");
         if (!node) return null;
         const s = getComputedStyle(node);
         return { text: node.getAttribute("aria-label") || node.textContent.trim(), color: s.color, background: s.backgroundColor, borderColor: s.borderColor };
       })(),
-      pagerBackground: style("[class*='paginationFooter']")?.backgroundColor,
+      pagerBackground: style(".pager")?.backgroundColor,
+      pagerSurface: document.querySelector(".pager")?.getAttribute("data-ui-surface") ?? null,
       submitStyle: (() => {
         const node = document.querySelector("form[class*='raiseCard'] button[type='submit']");
         if (!node) return null;
@@ -459,7 +460,7 @@ test.describe("Contact Support — visual layout", () => {
       assert.ok(m.pagerSizeSelect && m.pagerSizeSelect.w > 0, "rows-per-page selector renders");
       assert.equal(m.pagerActive?.background, "rgb(16, 72, 99)", "active page control is clearly visible");
       assert.ok(m.pagerButton, "page navigation controls render");
-      assert.equal(m.pagerBackground, "rgb(247, 250, 251)", "pagination footer uses a light surface");
+      assert.equal(m.pagerSurface, "light", "pagination footer uses a light surface");
 
       // Teal submit, high-contrast upload dropzone, guided empty details panel.
       assert.equal(m.submitStyle?.background, "rgb(14, 116, 144)", "submit uses the teal primary colour");
@@ -756,7 +757,7 @@ test.describe("Contact Support — functional", () => {
     const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
     const list = page.locator("[class*='ticketsSection']");
     const rows = page.locator("table tbody tr");
-    const pager = page.locator("[class*='paginationFooter']");
+    const pager = page.getByRole("navigation", { name: "Pagination" });
 
     await expect(pager).toContainText(/Showing 1–\d+ of \d+/);
     const total = Number((await pager.locator(".pager-info").innerText()).match(/of (\d+)/)[1]);

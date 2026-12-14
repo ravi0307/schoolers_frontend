@@ -1,0 +1,24 @@
+.tooltip {
+  position: absolute;
+  z-index: 1000;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-neutral-50);
+  background: var(--color-neutral-900);
+  border-radius: var(--radius-md);
+  white-space: nowrap;
+  box-shadow: var(--shadow-lg);
+  pointer-events: none;
+  animation: fadeIn 0.1s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.top { margin-bottom: 8px; }
+.bottom { margin-top: 8px; }
+.left { margin-right: 8px; }
+.right { margin-left: 8px; }

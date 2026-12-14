@@ -387,61 +387,6 @@
   text-align: center;
 }
 
-/* ===== Pagination Footer ===== */
-.paginationFooter {
-  margin-top: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  background: var(--color-neutral-50);
-  border-top: 1px solid var(--color-neutral-200);
-}
-
-.paginationFooter :global(.pager) {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-  justify-content: space-between;
-  gap: var(--space-3);
-  align-items: center;
-  flex-wrap: wrap;
-}
-
-.paginationFooter :global(.pager-info) {
-  color: var(--color-neutral-700);
-  font-size: var(--font-size-meta);
-  font-weight: var(--font-weight-semibold);
-}
-
-.paginationFooter :global(.pager-size) {
-  color: var(--color-neutral-700);
-}
-
-.paginationFooter :global(.pager-size select) {
-  border-color: var(--color-border);
-  background: var(--color-neutral-0);
-}
-
-.paginationFooter :global(.btn.ghost.sm) {
-  background: var(--color-neutral-0);
-  border-color: var(--color-border);
-  color: var(--color-text);
-}
-
-.paginationFooter :global(.btn.ghost.sm):hover:not(:disabled) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.paginationFooter :global(.btn.ghost.sm:disabled) {
-  opacity: 0.45;
-}
-
-.paginationFooter :global(.pager-num.is-active) {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: var(--color-neutral-0);
-}
-
 /* ===== Modal ===== */
 .subjectModal {
   max-width: min(92vw, 56rem);
@@ -466,34 +411,49 @@
 }
 
 .subjectForm {
-  padding: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
   margin: 0;
+  padding: 0;
   background: transparent;
   border: none;
   border-radius: 0;
   box-shadow: none;
 }
 
-.formGrid {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: var(--space-3);
+/* Drawer form body/footer, matching AdminStaff's form drawer layout. */
+.formDrawerBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
 }
 
-.fieldSpan2 {
-  grid-column: 1 / -1;
+.formDrawerFooter {
+  flex-shrink: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-neutral-0);
+  border-top: 1px solid var(--color-border);
 }
 
-.field {
-  min-width: 0;
-}
-
-.field label {
-  display: block;
-  font-size: var(--font-size-label);
-  font-weight: var(--font-weight-semibold);
+/* The drawer sits inside `.web-content`, whose ghost button style is
+   light-on-dark. Give the form footer Cancel an explicit light surface so it
+   stays visible against the white footer. */
+.formDrawerFooter .cancelButton {
+  min-height: var(--control-height);
+  padding: 0 var(--space-4);
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-50);
   color: var(--color-text);
-  margin-bottom: var(--space-1);
+  font-weight: var(--font-weight-semibold);
+}
+
+.formDrawerFooter .cancelButton:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  background: var(--color-neutral-100);
+  color: var(--color-primary);
 }
 
 .optional {
@@ -509,7 +469,7 @@
 
 .fieldHint {
   font-size: var(--font-size-xs);
-  color: var(--color-text-subtle);
+  color: var(--color-text-muted);
   margin-top: var(--space-1);
   display: block;
 }
@@ -520,24 +480,19 @@
   cursor: not-allowed;
 }
 
-.ctaRow {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-
 .saveBtn {
-  min-height: 2.75rem;
+  min-height: var(--control-height);
   padding: 0 var(--space-5);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
   background: var(--color-accent);
   color: var(--color-background);
   font-weight: var(--font-weight-semibold);
 }
 
 .saveBtn:hover:not(:disabled) {
-  background: #287486;
+  background: color-mix(in srgb, var(--color-accent) 82%, var(--color-primary));
+  color: var(--color-background);
 }
 
 /* ===== Responsive ===== */
@@ -616,10 +571,6 @@
   .actionsWrap :global(.btn.ghost.sm) {
     padding: 3px 6px;
     font-size: var(--font-size-xs);
-  }
-
-  .formGrid {
-    grid-template-columns: 1fr;
   }
 
   .subjectModal {

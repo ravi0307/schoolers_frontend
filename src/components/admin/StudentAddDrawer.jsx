@@ -6,6 +6,8 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
+import { isValidPhone, isValidEmail, isValidAadhaar, normalizeAadhaar, isNotFutureDate } from "../../utils/validation";
 import styles from "./StudentAddDrawer.module.css";
 
 export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
@@ -47,15 +49,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
     onClose();
   }, [isDirty, onClose]);
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") handleClose();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [open, handleClose]);
-
   const validate = useCallback(() => {
     const errors = {};
     const nameTrimmed = name.trim();
@@ -67,32 +60,24 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
     if (!classId) {
       errors.classId = "Please select a class";
     }
-    if (dateOfBirth) {
-      const dob = new Date(dateOfBirth);
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      if (dob > today) {
-        errors.dateOfBirth = "Date of birth cannot be in the future";
-      }
+    if (dateOfBirth && !isNotFutureDate(dateOfBirth)) {
+      errors.dateOfBirth = "Date of birth cannot be in the future";
     }
-    if (parentEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(parentEmail.trim())) {
-      errors.parentEmail = "Invalid email address";
+    if (parentEmail && !isValidEmail(parentEmail)) {
+      errors.parentEmail = "Enter a valid email address";
     }
-    if (parentPhone) {
-      const digits = parentPhone.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) {
-        errors.parentPhone = "Phone must have 10 to 15 digits";
-      }
+    if (parentPhone && !isValidPhone(parentPhone)) {
+      errors.parentPhone = "Phone must have 10 to 15 digits";
     }
-    if (parentEmergencyNumber) {
-      const digits = parentEmergencyNumber.replace(/\D/g, "");
-      if (digits.length < 10 || digits.length > 15) {
-        errors.parentEmergencyNumber = "Emergency number must have 10 to 15 digits";
-      }
+    if (parentEmergencyNumber && !isValidPhone(parentEmergencyNumber)) {
+      errors.parentEmergencyNumber = "Emergency number must have 10 to 15 digits";
+    }
+    if (aadhaarNumber && !isValidAadhaar(aadhaarNumber)) {
+      errors.aadhaarNumber = "Aadhaar must be exactly 12 digits";
     }
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
-  }, [name, classId, dateOfBirth, parentEmail, parentPhone, parentEmergencyNumber]);
+  }, [name, classId, dateOfBirth, parentEmail, parentPhone, parentEmergencyNumber, aadhaarNumber]);
 
   const reset = useCallback(() => {
     setName("");
@@ -121,7 +106,7 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
         date_of_birth: dateOfBirth || null,
         gender: gender || null,
         photo_url: photoUrl || null,
-        aadhaar_number: aadhaarNumber || null,
+        aadhaar_number: normalizeAadhaar(aadhaarNumber) || null,
         birth_certificate_number: birthCertificateNumber || null,
         documents: documents.length ? documents : null,
         parent_name: parentName || null,
@@ -144,23 +129,12 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
   if (!open) return null;
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={handleClose} aria-hidden="true" />
-      <div className={styles.drawer} role="dialog" aria-modal="true" aria-labelledby="add-student-title">
-        <div className={styles.drawerHeader}>
-          <div className={styles.drawerHeadline}>
-            <h2 id="add-student-title" className={styles.drawerTitle}>Add Student</h2>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label="Close add drawer"
-              onClick={handleClose}
-            >
-              ✕
-            </button>
-          </div>
-        </div>
-
+    <SideDrawer
+      title="Add Student"
+      onClose={handleClose}
+      closeLabel="Close add drawer"
+      size="wide"
+    >
         <div className={styles.drawerBody}>
           <form onSubmit={(e) => { e.preventDefault(); handleSave(); }} noValidate>
             <div className={styles.formGrid}>
@@ -171,25 +145,33 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Aisha Verma"
                   aria-label="Full name"
+                  aria-invalid={formErrors.name ? "true" : undefined}
+                  aria-describedby={formErrors.name ? "add-student-name-error" : undefined}
                 />
-                {formErrors.name && <span className={styles.errorText}>{formErrors.name}</span>}
+                {formErrors.name && <span id="add-student-name-error" className={styles.errorText}>{formErrors.name}</span>}
               </div>
 
               <div className={styles.field}>
                 <label>Class</label>
-                <Select value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class">
+                <Select value={classId} onChange={(e) => setClassId(e.target.value)} aria-label="Class"
+                  aria-invalid={formErrors.classId ? "true" : undefined}
+                  aria-describedby={formErrors.classId ? "add-student-class-error" : undefined}
+                >
                   <option value="">Select a class</option>
                   {(classes || []).map((c) => (
                     <option key={c.class_id} value={c.class_id}>{c.name}</option>
                   ))}
                 </Select>
-                {formErrors.classId && <span className={styles.errorText}>{formErrors.classId}</span>}
+                {formErrors.classId && <span id="add-student-class-error" className={styles.errorText}>{formErrors.classId}</span>}
               </div>
 
               <div className={styles.field}>
                 <label>Date of birth</label>
-                <DatePicker type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} aria-label="Date of birth" />
-                {formErrors.dateOfBirth && <span className={styles.errorText}>{formErrors.dateOfBirth}</span>}
+                <DatePicker type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} aria-label="Date of birth"
+                  aria-invalid={formErrors.dateOfBirth ? "true" : undefined}
+                  aria-describedby={formErrors.dateOfBirth ? "add-student-dob-error" : undefined}
+                />
+                {formErrors.dateOfBirth && <span id="add-student-dob-error" className={styles.errorText}>{formErrors.dateOfBirth}</span>}
               </div>
 
               <div className={styles.field}>
@@ -218,8 +200,12 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
                   value={aadhaarNumber}
                   onChange={(e) => setAadhaarNumber(e.target.value)}
                   maxLength="20"
-                  placeholder="12-digit Aadhaar number"
+                  placeholder="1234 5678 9012 or 1234-5678-9012"
+                  aria-label="Aadhaar card number"
+                  aria-invalid={formErrors.aadhaarNumber ? "true" : undefined}
+                  aria-describedby={formErrors.aadhaarNumber ? "add-student-aadhaar-error" : undefined}
                 />
+                {formErrors.aadhaarNumber && <span id="add-student-aadhaar-error" className={styles.errorText}>{formErrors.aadhaarNumber}</span>}
               </div>
 
               <div className={`${styles.field} span-2`}>
@@ -258,8 +244,11 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
                       value={parentPhone}
                       onChange={(e) => setParentPhone(e.target.value)}
                       placeholder="e.g. 98xxxx0000"
+                      aria-label="Parent phone"
+                      aria-invalid={formErrors.parentPhone ? "true" : undefined}
+                      aria-describedby={formErrors.parentPhone ? "add-student-parent-phone-error" : undefined}
                     />
-                    {formErrors.parentPhone && <span className={styles.errorText}>{formErrors.parentPhone}</span>}
+                    {formErrors.parentPhone && <span id="add-student-parent-phone-error" className={styles.errorText}>{formErrors.parentPhone}</span>}
                   </div>
                   <div className={styles.field}>
                     <label>Parent email</label>
@@ -267,8 +256,11 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
                       value={parentEmail}
                       onChange={(e) => setParentEmail(e.target.value)}
                       placeholder="parent@example.com"
+                      aria-label="Parent email"
+                      aria-invalid={formErrors.parentEmail ? "true" : undefined}
+                      aria-describedby={formErrors.parentEmail ? "add-student-parent-email-error" : undefined}
                     />
-                    {formErrors.parentEmail && <span className={styles.errorText}>{formErrors.parentEmail}</span>}
+                    {formErrors.parentEmail && <span id="add-student-parent-email-error" className={styles.errorText}>{formErrors.parentEmail}</span>}
                   </div>
                   <div className={styles.field}>
                     <label>Emergency number</label>
@@ -276,8 +268,11 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
                       value={parentEmergencyNumber}
                       onChange={(e) => setParentEmergencyNumber(e.target.value)}
                       placeholder="e.g. 98xxxx0000"
+                      aria-label="Emergency number"
+                      aria-invalid={formErrors.parentEmergencyNumber ? "true" : undefined}
+                      aria-describedby={formErrors.parentEmergencyNumber ? "add-student-emergency-error" : undefined}
                     />
-                    {formErrors.parentEmergencyNumber && <span className={styles.errorText}>{formErrors.parentEmergencyNumber}</span>}
+                    {formErrors.parentEmergencyNumber && <span id="add-student-emergency-error" className={styles.errorText}>{formErrors.parentEmergencyNumber}</span>}
                   </div>
                   <div className={`${styles.field} span-2 full-width`}>
                     <label>Address</label>
@@ -322,7 +317,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
             </div>
           </div>
         )}
-      </div>
-    </>
+    </SideDrawer>
   );
 }

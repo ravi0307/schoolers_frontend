@@ -10,11 +10,25 @@
  * cells, not one amount.
  */
 
-/** One CSV cell: quoted only when it carries a comma, a quote or a newline. */
+/**
+ * One CSV cell: quoted only when it carries a comma, a quote or a newline.
+ *
+ * Formula injection protection: prepend a single quote to string values that
+ * start with characters spreadsheet programs interpret as formulas (=, +, -, @).
+ * This is per OWASP CSV Injection prevention recommendations. Finite numbers
+ * stay numeric; only formula-leading strings are neutralized.
+ */
 export function csvCell(value) {
+  const numeric = typeof value === "number" && Number.isFinite(value);
   const text = value === null || value === undefined ? "" : String(value);
-  if (/[",\r\n]/.test(text)) return `"${text.replaceAll('"', '""')}"`;
-  return text;
+  // Prefix formula-like strings with a single quote so spreadsheets treat them
+  // as text. Quoting alone does not neutralize a formula.
+  const formulaChars = /^[=+\-@\t\r]/;
+  const needsFormulaPrefix = !numeric && formulaChars.test(text);
+  const escaped = text.replaceAll('"', '""');
+  const safe = needsFormulaPrefix ? `'${escaped}` : escaped;
+  if (/[",\r\n]/.test(text)) return `"${safe}"`;
+  return safe;
 }
 
 /**

@@ -16,6 +16,8 @@
   color-scheme: light;
 }
 
+.input[aria-invalid="true"] { border-color: var(--color-danger); }
+
 .input::-webkit-calendar-picker-indicator {
   display: none;
   width: 0;

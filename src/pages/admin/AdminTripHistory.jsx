@@ -21,9 +21,10 @@ import {
 import { useApi } from "../../hooks/useApi";
 import * as transportApi from "../../api/transport";
 import PageHeader from "../../components/ui/PageHeader";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import Pagination from "../../components/ui/Pagination";
 import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
@@ -385,6 +386,17 @@ export default function AdminTripHistory() {
     ? `${appliedFilters.from_date ? displayDate(appliedFilters.from_date) : "Any date"} – ${appliedFilters.to_date ? displayDate(appliedFilters.to_date) : "Any date"}`
     : "All dates";
 
+  // Cancelling the reopen confirmation returns to the trip details drawer the
+  // admin opened it from, instead of dropping them back on the list and losing
+  // the trip they were reviewing.
+  function closeReopen() {
+    if (reopenLoading) return;
+    const trip = reopenTrip;
+    setReopenTrip(null);
+    setReopenError("");
+    if (trip) setSelectedTrip((current) => current ?? trip);
+  }
+
   async function handleReopen(event) {
     event.preventDefault();
     if (!reopenTrip) return;
@@ -622,57 +634,61 @@ export default function AdminTripHistory() {
               </tbody>
             </table>
           </div>
-          <div className={styles.pagination}>
-            <span>Showing {currentRangeStart}–{currentRangeEnd} of {pageData.total}</span>
-            <div>
-              <button type="button" className={styles.pageButton} disabled={page <= 1 || loading} onClick={() => setPage((current) => current - 1)}>Previous</button>
-              <span>Page {page} of {totalPages || 1}</span>
-              <button type="button" className={styles.pageButton} disabled={page >= totalPages || loading} onClick={() => setPage((current) => current + 1)}>Next</button>
-            </div>
-          </div>
+          <Pagination
+            page={page}
+            setPage={setPage}
+            pageCount={Math.max(totalPages, 1)}
+            total={pageData.total}
+            start={pageData.total ? (page - 1) * pageSize : 0}
+            end={currentRangeEnd}
+            pageSize={pageSize}
+            disabled={loading}
+            label="trips"
+            summary={`Showing ${currentRangeStart}–${currentRangeEnd} of ${pageData.total} trips · Page ${page} of ${totalPages || 1}`}
+            alwaysShow
+          />
         </section>
       )}
 
       {selectedTrip && (
-        <Modal
+        <SideDrawer
+          title="Trip Details"
+          size="wide"
           onClose={() => setSelectedTrip(null)}
-          titleId="trip-details-title"
-          panelClassName={styles.detailDrawer}
-          overlayClassName={styles.drawerOverlay}
         >
-          <header className={styles.drawerHeader}>
-            <h2 id="trip-details-title">Trip Details</h2>
-            <button type="button" className={styles.closeButton} onClick={() => setSelectedTrip(null)} aria-label="Close trip details"><X size={20} /></button>
-          </header>
-          <div className={styles.drawerBody}>
-            <TripDetails
-              trip={selectedTrip}
-              onReopen={(details) => {
-                setReopenTrip(details);
-                setReopenReason("");
-                setReopenError("");
-              }}
-            />
-          </div>
-        </Modal>
+          <TripDetails
+            trip={selectedTrip}
+            onReopen={(details) => {
+              setSelectedTrip(null);
+              setReopenTrip(details);
+              setReopenReason("");
+              setReopenError("");
+            }}
+          />
+        </SideDrawer>
       )}
 
       {reopenTrip && (
-        <Modal onClose={() => !reopenLoading && setReopenTrip(null)} titleId="reopen-trip-title" panelClassName={styles.reopenModal}>
-          <form onSubmit={handleReopen}>
-            <h2 id="reopen-trip-title">Reopen cancelled trip</h2>
+        <SideDrawer
+          title="Reopen cancelled trip"
+          onClose={closeReopen}
+          closeDisabled={reopenLoading}
+          footer={
+            <div className={styles.modalActions}>
+              <button type="button" className={styles.cancelButton} disabled={reopenLoading} onClick={closeReopen}>Cancel</button>
+              <button type="submit" form="reopen-trip-form" className={styles.modalReopenButton} disabled={reopenLoading}>{reopenLoading ? "Reopening…" : "Reopen"}</button>
+            </div>
+          }
+        >
+          <form id="reopen-trip-form" onSubmit={handleReopen}>
             <p className={styles.reopenDescription}>
               Reopen the {reopenTrip.direction || "trip"} trip on {displayDate(reopenTrip.trip_date)} for {reopenTrip.route_name || "this route"}? This correction is recorded on the existing trip.
             </p>
             <label className={styles.reasonLabel} htmlFor="reopen-reason">Reason (optional)</label>
             <input id="reopen-reason" className={styles.reasonInput} type="text" value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} placeholder="Add a note for the trip record" />
             {reopenError && <p className={styles.reopenError} role="alert">{reopenError}</p>}
-            <div className={styles.modalActions}>
-              <button type="button" className={styles.cancelButton} disabled={reopenLoading} onClick={() => setReopenTrip(null)}>Cancel</button>
-              <button type="submit" className={styles.modalReopenButton} disabled={reopenLoading}>{reopenLoading ? "Reopening…" : "Reopen"}</button>
-            </div>
           </form>
-        </Modal>
+        </SideDrawer>
       )}
     </div>
   );

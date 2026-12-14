@@ -3,6 +3,7 @@ import TeacherShell from "../../components/layout/TeacherShell";
 import ClassPicker from "../../components/ui/ClassPicker";
 import Select from "../../components/ui/Select";
 import { useTeacherContext } from "../../context/TeacherContext";
+import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
 import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
@@ -14,12 +15,34 @@ import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 
 const SESSION_STATUSES = ["present", "absent", "missing", "exempt"];
 
+const MARKS_TIMEOUT_MS = 20000;
+
+// The marks API client has no cancellation, so a stalled request would keep
+// the term grid hidden behind an indefinite spinner. Bound the wait with a
+// timer: a stalled request becomes a visible, retryable error instead.
+function withTimeout(promise, ms = MARKS_TIMEOUT_MS) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error("Loading marks timed out. Check your connection and try again.")),
+      ms,
+    );
+    promise.then(
+      (value) => { clearTimeout(timer); resolve(value); },
+      (error) => { clearTimeout(timer); reject(error); },
+    );
+  });
+}
+
 export default function TeacherMarks() {
+  const { user } = useAuth();
   const { load, classIds, selectedClassId, setSelectedClassId, subjectsForSelectedClass, loading: loadLoading } =
     useTeacherContext();
   const toast = useToast();
   const [editing, setEditing] = useState(null); // {studentId, subjectId}
   const [scoreInput, setScoreInput] = useState("");
+  // Legacy term marks have no examination context, so the period name always
+  // comes from the school's configured academic periods — never a guess.
+  const [term, setTerm] = useState("");
   const [extraScores, setExtraScores] = useState({});
   // Session mode (Phase 6): examination-based entry alongside the legacy
   // term grid below. The legacy path is untouched.
@@ -33,11 +56,31 @@ export default function TeacherMarks() {
     [selectedClassId]
   );
 
-  const { data: subjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: subjects, error: subjectsError, refetch: refetchSubjects } = useApi(() => academicsApi.listSubjects(), []);
+  const { data: years, error: yearsError, refetch: refetchYears } = useApi(() => academicsApi.listAcademicYears(), []);
+  // Periods are year-scoped on the server; default to the school's active
+  // year so the legacy term picker still reflects configured periods.
+  const periodYearId = useMemo(() => {
+    const yearRows = Array.isArray(years) ? years : [];
+    return (yearRows.find((year) => year.is_active !== false) || yearRows[0])?.year_id ?? null;
+  }, [years]);
+  const { data: periods, error: periodsError, refetch: refetchPeriods } = useApi(
+    () => (periodYearId != null
+      ? academicsApi.listAcademicPeriods(Number(periodYearId))
+      : Promise.resolve([])),
+    [periodYearId]
+  );
+  const termOptions = useMemo(
+    () => (Array.isArray(periods) ? periods : []).map((period) => period.name).filter(Boolean),
+    [periods]
+  );
 
-  const { data: marks, error: marksError, refetch: refetchMarks } = useApi(
-    () => (selectedClassId ? marksApi.classMarks(selectedClassId, "Term 1") : Promise.resolve([])),
-    [selectedClassId]
+  const { data: marks, loading: marksLoading, error: marksError, refetch: refetchMarks } = useApi(
+    () => (selectedClassId && term
+      ? withTimeout(marksApi.classMarks(selectedClassId, term))
+      : Promise.resolve([])),
+    [selectedClassId, term],
+    { clearOnChange: true, clearOnError: true }
   );
 
   const subjectName = useMemo(() => {
@@ -49,10 +92,19 @@ export default function TeacherMarks() {
   const scores = useMemo(() => {
     const map = {};
     if (marks) for (const m of marks) map[`${m.student_id}:${m.subject_id}`] = m.score;
-    return { ...map, ...extraScores };
-  }, [marks, extraScores]);
+    // Apply overrides for the active term only
+    for (const [key, score] of Object.entries(extraScores)) {
+      const [t, sId, subId] = key.split(":");
+      if (t === term) map[`${sId}:${subId}`] = score;
+    }
+    return map;
+  }, [marks, extraScores, term]);
 
   async function save(studentId, subjectId) {
+    if (!term) {
+      toast("Choose an academic period before saving marks");
+      return;
+    }
     const raw = Number(scoreInput);
     if (scoreInput.trim() === "" || Number.isNaN(raw) || raw < 0 || raw > 100) {
       toast("Enter a score between 0 and 100");
@@ -60,8 +112,8 @@ export default function TeacherMarks() {
     }
     const score = Math.round(raw); // the API stores whole marks
     try {
-      await marksApi.upsertMark(studentId, subjectId, "Term 1", score);
-      setExtraScores((prev) => ({ ...prev, [`${studentId}:${subjectId}`]: score }));
+      await marksApi.upsertMark(studentId, subjectId, term, score);
+      setExtraScores((prev) => ({ ...prev, [`${term}:${studentId}:${subjectId}`]: score }));
       toast("Marks updated");
       setEditing(null);
       refetchMarks();
@@ -109,7 +161,7 @@ export default function TeacherMarks() {
     // Gate on the chosen session: fetching at exam selection 403s for exams
     // this teacher isn't in and shows a raw error instead of the empty state.
     () => (mode === "session" && activeSession
-      ? marksApi.examinationResults(examId, "entry")
+      ? marksApi.examinationResults(examId, "entry", user?.schoolId)
       : Promise.resolve(null)),
     [mode, activeSession?.session_id]
   );
@@ -128,9 +180,16 @@ export default function TeacherMarks() {
       : Promise.resolve([])),
     [activeSession?.session_id]
   );
+  const catalogError = friendlyApiMessage(subjectsError || yearsError || periodsError);
   const sessionError = friendlyApiMessage(
     exams.error || examSessions.error || sessionResults.error || sessionStudents.error
   );
+
+  async function refetchCatalog() {
+    if (subjectsError) refetchSubjects().catch(() => {});
+    if (yearsError) refetchYears().catch(() => {});
+    if (periodsError) refetchPeriods().catch(() => {});
+  }
 
   async function saveSessionCell(studentId) {
     const raw = sessionDrafts[studentId];
@@ -200,6 +259,13 @@ export default function TeacherMarks() {
       </div>
 
       {!loadLoading && <ClassPicker classIds={classIds} selectedClassId={selectedClassId} onSelect={changeClass} />}
+
+      {catalogError && (
+        <div className="card" style={{ marginBottom: 16 }}>
+          <ErrorBanner message={catalogError} />
+          <button type="button" className="btn ghost sm" onClick={refetchCatalog}>Retry loading periods/subjects</button>
+        </div>
+      )}
 
       <div className="meta" style={{ margin: "8px 0" }}>
         <button type="button" className={mode === "term" ? "btn primary sm" : "btn ghost sm"} onClick={() => setMode("term")}>
@@ -307,9 +373,35 @@ export default function TeacherMarks() {
         </div>
       )}
 
-      {mode === "term" && loading && <Spinner />}
-      {mode === "term" && <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />}
-      {mode === "term" && !loading && !error && !marksError && (
+      {mode === "term" && (
+        <div className="meta" style={{ margin: "8px 0" }}>
+          <label htmlFor="legacy-marks-period">Academic period</label>
+          <select
+            id="legacy-marks-period"
+            value={term}
+            onChange={(event) => { setEditing(null); setTerm(event.target.value); }}
+          >
+            <option value="">Select period</option>
+            {termOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+          </select>
+        </div>
+      )}
+      {mode === "term" && !term && (
+        <ErrorBanner message="Select an academic period to view legacy term marks." />
+      )}
+
+      {mode === "term" && (loading || marksLoading) && !marksError && !error && <Spinner />}
+      {mode === "term" && (friendlyApiMessage(error) || friendlyApiMessage(marksError)) && (
+        <div style={{ display: "grid", gap: 8, justifyItems: "start" }}>
+          <ErrorBanner message={friendlyApiMessage(error) || friendlyApiMessage(marksError)} />
+          {friendlyApiMessage(marksError) && (
+            <button type="button" className="btn ghost sm" onClick={() => refetchMarks().catch(() => {})}>
+              Retry marks
+            </button>
+          )}
+        </div>
+      )}
+      {mode === "term" && !loading && !marksLoading && !error && !marksError && (
         <div className="card white table-scroll">
           <table className="data-table">
             <thead>

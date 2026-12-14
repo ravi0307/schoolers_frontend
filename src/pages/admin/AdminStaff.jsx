@@ -3,6 +3,7 @@ import {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useAuth } from "../../context/AuthContext";
@@ -21,11 +22,14 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import {
   isValidPhone,
   isValidEmail,
   isValidAadhaar,
+  normalizeAadhaar,
+  isNotFutureDate,
 } from "../../utils/validation";
 import styles from "./AdminStaff.module.css";
 import {
@@ -37,7 +41,6 @@ import {
   Edit as EditIcon,
   Trash2 as TrashIcon,
   Eye as EyeIcon,
-  X as XIcon,
   CheckCircle,
   XCircle,
   Clock,
@@ -169,6 +172,7 @@ function normalizeStaffPerson(person) {
     custom_role_title: roleCategory === "Other staff" && storedRole !== "Other staff" ? storedRole : "",
     email: getStaffValue(person, ["email", "email_id"]) || "",
     date_of_birth: getStaffValue(person, ["date_of_birth", "dob"]) || "",
+    date_of_joining: getStaffValue(person, ["date_of_joining", "joining_date"]) || "",
     marital_status: getStaffValue(person, ["marital_status"]) || "",
     driving_license: getStaffValue(person, ["driving_license", "dl_number"]) || "",
     gender: getStaffValue(person, ["gender"]) || "",
@@ -212,6 +216,7 @@ export default function AdminStaff() {
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
+  const nameFieldRef = useRef(null);
   const [name, setName] = useState("");
   const [roleCategory, setRoleCategory] = useState("");
   const [customRoleTitle, setCustomRoleTitle] = useState("");
@@ -219,12 +224,14 @@ export default function AdminStaff() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
+  const [dateOfJoining, setDateOfJoining] = useState("");
   const [maritalStatus, setMaritalStatus] = useState("");
   const [gender, setGender] = useState("");
   const [presentAddress, setPresentAddress] = useState("");
   const [permanentAddress, setPermanentAddress] = useState("");
   const [aadhaarNumber, setAadhaarNumber] = useState("");
   const [emergencyContact, setEmergencyContact] = useState("");
+  const [formErrors, setFormErrors] = useState({});
 
   // Remove dialog state
   const [removeOpen, setRemoveOpen] = useState(false);
@@ -409,12 +416,14 @@ export default function AdminStaff() {
     setPhone("");
     setEmail("");
     setDateOfBirth("");
+    setDateOfJoining("");
     setMaritalStatus("");
     setGender("");
     setPresentAddress("");
     setPermanentAddress("");
     setAadhaarNumber("");
     setEmergencyContact("");
+    setFormErrors({});
   }
 
   function startEdit(person) {
@@ -427,61 +436,64 @@ export default function AdminStaff() {
     setPhone(person.phone || "");
     setEmail(normalized.email || "");
     setDateOfBirth(getStaffValue(person, ["date_of_birth", "dob"]));
+    setDateOfJoining(getStaffValue(person, ["date_of_joining", "joining_date"]));
     setMaritalStatus(getStaffValue(person, ["marital_status"]));
     setGender(getStaffValue(person, ["gender"]));
     setPresentAddress(getStaffValue(person, ["present_address", "current_address"]) || "");
     setPermanentAddress(getStaffValue(person, ["permanent_address"]) || "");
     setAadhaarNumber(normalized.aadhaar_number || "");
     setEmergencyContact(normalized.emergency_contact || "");
+    setFormErrors({});
     setFormOpen(true);
+  }
+
+  function clearFieldError(field) {
+    setFormErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function validateStaffForm() {
+    const errors = {};
+    if (!name.trim()) errors.name = "Full name is required";
+    if (!roleCategory) errors.roleCategory = "Select a role";
+    if (roleCategory === "Other staff" && !customRoleTitle.trim()) {
+      errors.customRoleTitle = "Staff title is required";
+    }
+    if (roleCategory === "Pilot" && !drivingLicense.trim()) {
+      errors.drivingLicense = "Driving license number is required";
+    }
+    if (!phone.trim()) errors.phone = "Phone number is required";
+    else if (!isValidPhone(phone)) errors.phone = "Phone must have 10 to 15 digits";
+    if (!email.trim()) errors.email = "Email ID is required";
+    else if (!isValidEmail(email)) errors.email = "Enter a valid email address";
+    if (!dateOfBirth) errors.dateOfBirth = "Date of birth is required";
+    else if (!isNotFutureDate(dateOfBirth)) errors.dateOfBirth = "Date of birth cannot be in the future";
+    if (dateOfJoining && !isNotFutureDate(dateOfJoining)) {
+      errors.dateOfJoining = "Joining date cannot be in the future";
+    } else if (dateOfJoining && dateOfBirth && dateOfJoining < dateOfBirth) {
+      errors.dateOfJoining = "Joining date cannot be before the date of birth";
+    }
+    if (!maritalStatus) errors.maritalStatus = "Select a marital status";
+    if (!gender) errors.gender = "Select a gender";
+    if (!aadhaarNumber.trim()) errors.aadhaarNumber = "Aadhaar number is required";
+    else if (!isValidAadhaar(aadhaarNumber)) errors.aadhaarNumber = "Aadhaar must be exactly 12 digits";
+    if (!presentAddress.trim()) errors.presentAddress = "Present address is required";
+    if (!permanentAddress.trim()) errors.permanentAddress = "Permanent address is required";
+    if (!emergencyContact.trim()) errors.emergencyContact = "Emergency contact number is required";
+    else if (!isValidPhone(emergencyContact)) errors.emergencyContact = "Emergency number must have 10 to 15 digits";
+    return errors;
   }
 
   async function submitForm(e) {
     e.preventDefault();
-    if (!name.trim()) {
-      toast("Enter a name");
-      return;
-    }
-    if (!roleCategory) {
-      toast("Select a role");
-      return;
-    }
-    if (roleCategory === "Other staff" && !customRoleTitle.trim()) {
-      toast("Enter the staff title");
-      return;
-    }
-    if (roleCategory === "Pilot" && !drivingLicense.trim()) {
-      toast("Enter the driving license number");
-      return;
-    }
-    if (
-      !dateOfBirth ||
-      !maritalStatus ||
-      !gender ||
-      !phone.trim() ||
-      !email.trim() ||
-      !presentAddress.trim() ||
-      !permanentAddress.trim() ||
-      !aadhaarNumber.trim() ||
-      !emergencyContact.trim()
-    ) {
-      toast("Complete all required staff fields");
-      return;
-    }
-    if (phone && !isValidPhone(phone)) {
-      toast("Enter a valid phone number");
-      return;
-    }
-    if (email && !isValidEmail(email)) {
-      toast("Enter a valid email ID");
-      return;
-    }
-    if (aadhaarNumber && !isValidAadhaar(aadhaarNumber)) {
-      toast("Enter a valid Aadhaar number (12 digits)");
-      return;
-    }
-    if (emergencyContact && !isValidPhone(emergencyContact)) {
-      toast("Enter a valid emergency contact number");
+    const errors = validateStaffForm();
+    setFormErrors(errors);
+    if (Object.keys(errors).length) {
+      toast("Please fix the highlighted fields before saving");
       return;
     }
 
@@ -493,11 +505,12 @@ export default function AdminStaff() {
         phone: phone.trim(),
         email: email.trim(),
         date_of_birth: dateOfBirth,
+        date_of_joining: dateOfJoining || null,
         marital_status: maritalStatus,
         gender,
         present_address: presentAddress.trim(),
         permanent_address: permanentAddress.trim(),
-        aadhaar_card: aadhaarNumber.trim(),
+        aadhaar_card: normalizeAadhaar(aadhaarNumber),
         emergency_number: emergencyContact.trim(),
         driving_license: roleCategory === "Pilot" ? drivingLicense.trim() : null,
       };
@@ -673,52 +686,60 @@ export default function AdminStaff() {
 
       {/* Add / Edit Staff Drawer */}
       {formOpen && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={resetForm}
-            aria-hidden="true"
-          />
-          <aside
-            className={`${styles.drawer} ${styles.formDrawer}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="staff-form-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={`${styles.drawerTop} ${styles.formDrawerTop}`}>
-              <div className={styles.formHeading}>
-                <h2 id="staff-form-title" className={styles.drawerTitle}>
-                  {editingId ? "Edit Staff" : "Add Staff"}
-                </h2>
-                <p className={styles.formSubtitle}>
-                  {editingId
-                    ? "Update this staff member's details."
-                    : "Add a new staff member to your school."}
-                </p>
+        <SideDrawer
+          title={editingId ? "Edit Staff" : "Add Staff"}
+          subtitle={editingId
+            ? "Update this staff member's details."
+            : "Add a new staff member to your school."}
+          onClose={resetForm}
+          closeLabel="Close staff form"
+          initialFocusRef={nameFieldRef}
+          footer={
+            <div className={styles.formDrawerFooter}>
+              <div className="cta-row">
+                <button
+                  className={`btn ${styles.cancelButton}`}
+                  type="button"
+                  onClick={resetForm}
+                  disabled={formSubmitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={`btn primary ${styles.saveBtn}`}
+                  type="submit"
+                  form="staff-form"
+                  disabled={formSubmitting}
+                >
+                  {formSubmitting
+                    ? editingId
+                      ? "Saving…"
+                      : "Adding…"
+                    : editingId
+                      ? "Save Changes"
+                      : "Add Staff"}
+                </button>
               </div>
-              <button
-                className={styles.closeButton}
-                type="button"
-                onClick={resetForm}
-                aria-label="Close staff form"
-              >
-                <XIcon size={18} aria-hidden="true" />
-              </button>
             </div>
-
-            <form className={styles.staffForm} onSubmit={submitForm}>
+          }
+        >
+            {/* Custom validation is the single submit gate; native required
+                checks would block submit before inline errors can render. */}
+            <form id="staff-form" className={styles.staffForm} onSubmit={submitForm} noValidate>
               <div className={styles.formDrawerBody}>
                 <div className="grid2 form-grid">
                   <div className="field">
                     <label>Full name <span className={styles.required}>*</span></label>
                     <input
+                      ref={nameFieldRef}
                       required
-                      autoFocus
                       value={name}
-                      onChange={(e) => setName(e.target.value)}
+                      onChange={(e) => { setName(e.target.value); clearFieldError("name"); }}
                       placeholder="e.g. Aanya Sen"
+                      aria-invalid={formErrors.name ? "true" : undefined}
+                      aria-describedby={formErrors.name ? "staff-name-error" : undefined}
                     />
+                    {formErrors.name && <span id="staff-name-error" className={styles.errorText}>{formErrors.name}</span>}
                   </div>
                   <div className="field">
                     <label>Role / Title <span className={styles.required}>*</span></label>
@@ -727,9 +748,12 @@ export default function AdminStaff() {
                       value={roleCategory}
                       onChange={(e) => {
                         setRoleCategory(e.target.value);
+                        clearFieldError("roleCategory");
                         if (e.target.value !== "Other staff") setCustomRoleTitle("");
                       }}
                       aria-label="Role / Title"
+                      aria-invalid={formErrors.roleCategory ? "true" : undefined}
+                      aria-describedby={formErrors.roleCategory ? "staff-role-error" : undefined}
                     >
                       <option value="">Select role</option>
                       <option value="Teacher">Teacher</option>
@@ -740,6 +764,7 @@ export default function AdminStaff() {
                         <option value="Sub-Admin">Sub-Admin</option>
                       ) : null}
                     </Select>
+                    {formErrors.roleCategory && <span id="staff-role-error" className={styles.errorText}>{formErrors.roleCategory}</span>}
                   </div>
                   {roleCategory === "Other staff" ? (
                     <div className="field span-2">
@@ -747,9 +772,12 @@ export default function AdminStaff() {
                       <input
                         required
                         value={customRoleTitle}
-                        onChange={(e) => setCustomRoleTitle(e.target.value)}
+                        onChange={(e) => { setCustomRoleTitle(e.target.value); clearFieldError("customRoleTitle"); }}
                         placeholder="e.g. Admin Assistant"
+                        aria-invalid={formErrors.customRoleTitle ? "true" : undefined}
+                        aria-describedby={formErrors.customRoleTitle ? "staff-title-error" : undefined}
                       />
+                      {formErrors.customRoleTitle && <span id="staff-title-error" className={styles.errorText}>{formErrors.customRoleTitle}</span>}
                     </div>
                   ) : null}
                   {roleCategory === "Pilot" ? (
@@ -758,9 +786,12 @@ export default function AdminStaff() {
                       <input
                         required
                         value={drivingLicense}
-                        onChange={(e) => setDrivingLicense(e.target.value)}
+                        onChange={(e) => { setDrivingLicense(e.target.value); clearFieldError("drivingLicense"); }}
                         placeholder="Enter driving license number"
+                        aria-invalid={formErrors.drivingLicense ? "true" : undefined}
+                        aria-describedby={formErrors.drivingLicense ? "staff-license-error" : undefined}
                       />
+                      {formErrors.drivingLicense && <span id="staff-license-error" className={styles.errorText}>{formErrors.drivingLicense}</span>}
                     </div>
                   ) : null}
                   <div className="field">
@@ -768,11 +799,14 @@ export default function AdminStaff() {
                     <input
                       required
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
+                      onChange={(e) => { setPhone(e.target.value); clearFieldError("phone"); }}
                       placeholder="e.g. 98xxxx0000"
                       inputMode="numeric"
                       maxLength={15}
+                      aria-invalid={formErrors.phone ? "true" : undefined}
+                      aria-describedby={formErrors.phone ? "staff-phone-error" : undefined}
                     />
+                    {formErrors.phone && <span id="staff-phone-error" className={styles.errorText}>{formErrors.phone}</span>}
                   </div>
                   <div className="field">
                     <label>Email ID <span className={styles.required}>*</span></label>
@@ -780,9 +814,12 @@ export default function AdminStaff() {
                       required
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }}
                       placeholder="name@example.com"
+                      aria-invalid={formErrors.email ? "true" : undefined}
+                      aria-describedby={formErrors.email ? "staff-email-error" : undefined}
                     />
+                    {formErrors.email && <span id="staff-email-error" className={styles.errorText}>{formErrors.email}</span>}
                   </div>
                   <div className="field">
                     <label>Date of birth <span className={styles.required}>*</span></label>
@@ -790,17 +827,36 @@ export default function AdminStaff() {
                       required
                       type="date"
                       value={dateOfBirth}
-                      onChange={(e) => setDateOfBirth(e.target.value)}
+                      onChange={(e) => { setDateOfBirth(e.target.value); clearFieldError("dateOfBirth"); }}
                       aria-label="Date of birth"
+                      aria-invalid={formErrors.dateOfBirth ? "true" : undefined}
+                      aria-describedby={formErrors.dateOfBirth ? "staff-dob-error" : undefined}
                     />
+                    {formErrors.dateOfBirth && <span id="staff-dob-error" className={styles.errorText}>{formErrors.dateOfBirth}</span>}
+                  </div>
+                  <div className="field">
+                    <label>Date of joining</label>
+                    <DatePicker
+                      type="date"
+                      value={dateOfJoining}
+                      onChange={(e) => { setDateOfJoining(e.target.value); clearFieldError("dateOfJoining"); }}
+                      aria-label="Date of joining"
+                      aria-invalid={formErrors.dateOfJoining ? "true" : undefined}
+                      aria-describedby={formErrors.dateOfJoining ? "staff-joining-error" : undefined}
+                    />
+                    {formErrors.dateOfJoining
+                      ? <span id="staff-joining-error" className={styles.errorText}>{formErrors.dateOfJoining}</span>
+                      : <span className={styles.fieldHint}>When this staff member started at the school.</span>}
                   </div>
                   <div className="field">
                     <label>Marital status <span className={styles.required}>*</span></label>
                     <Select
                       required
                       value={maritalStatus}
-                      onChange={(e) => setMaritalStatus(e.target.value)}
+                      onChange={(e) => { setMaritalStatus(e.target.value); clearFieldError("maritalStatus"); }}
                       aria-label="Marital status"
+                      aria-invalid={formErrors.maritalStatus ? "true" : undefined}
+                      aria-describedby={formErrors.maritalStatus ? "staff-marital-error" : undefined}
                     >
                       <option value="">Select marital status</option>
                       <option value="Single">Single</option>
@@ -808,94 +864,83 @@ export default function AdminStaff() {
                       <option value="Divorced">Divorced</option>
                       <option value="Widowed">Widowed</option>
                     </Select>
+                    {formErrors.maritalStatus && <span id="staff-marital-error" className={styles.errorText}>{formErrors.maritalStatus}</span>}
                   </div>
                   <div className="field">
                     <label>Gender <span className={styles.required}>*</span></label>
                     <Select
                       required
                       value={gender}
-                      onChange={(e) => setGender(e.target.value)}
+                      onChange={(e) => { setGender(e.target.value); clearFieldError("gender"); }}
                       aria-label="Gender"
+                      aria-invalid={formErrors.gender ? "true" : undefined}
+                      aria-describedby={formErrors.gender ? "staff-gender-error" : undefined}
                     >
                       <option value="">Select gender</option>
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
                       <option value="Other">Other</option>
                     </Select>
+                    {formErrors.gender && <span id="staff-gender-error" className={styles.errorText}>{formErrors.gender}</span>}
                   </div>
                   <div className="field">
                     <label>Aadhaar card number <span className={styles.required}>*</span></label>
                     <input
                       required
                       value={aadhaarNumber}
-                      onChange={(e) => setAadhaarNumber(e.target.value)}
+                      onChange={(e) => { setAadhaarNumber(e.target.value); clearFieldError("aadhaarNumber"); }}
                       placeholder="XXXX XXXX XXXX"
                       inputMode="numeric"
                       maxLength={14}
+                      aria-invalid={formErrors.aadhaarNumber ? "true" : undefined}
+                      aria-describedby={formErrors.aadhaarNumber ? "staff-aadhaar-error" : undefined}
                     />
+                    {formErrors.aadhaarNumber && <span id="staff-aadhaar-error" className={styles.errorText}>{formErrors.aadhaarNumber}</span>}
                   </div>
                   <div className="field">
                     <label>Present address <span className={styles.required}>*</span></label>
                     <textarea
                       required
                       value={presentAddress}
-                      onChange={(e) => setPresentAddress(e.target.value)}
+                      onChange={(e) => { setPresentAddress(e.target.value); clearFieldError("presentAddress"); }}
                       rows={3}
                       placeholder="Current residential address"
+                      aria-invalid={formErrors.presentAddress ? "true" : undefined}
+                      aria-describedby={formErrors.presentAddress ? "staff-present-address-error" : undefined}
                     />
+                    {formErrors.presentAddress && <span id="staff-present-address-error" className={styles.errorText}>{formErrors.presentAddress}</span>}
                   </div>
                   <div className="field">
                     <label>Permanent address <span className={styles.required}>*</span></label>
                     <textarea
                       required
                       value={permanentAddress}
-                      onChange={(e) => setPermanentAddress(e.target.value)}
+                      onChange={(e) => { setPermanentAddress(e.target.value); clearFieldError("permanentAddress"); }}
                       rows={3}
                       placeholder="Permanent address"
+                      aria-invalid={formErrors.permanentAddress ? "true" : undefined}
+                      aria-describedby={formErrors.permanentAddress ? "staff-permanent-address-error" : undefined}
                     />
+                    {formErrors.permanentAddress && <span id="staff-permanent-address-error" className={styles.errorText}>{formErrors.permanentAddress}</span>}
                   </div>
                   <div className="field">
                     <label>Emergency contact number <span className={styles.required}>*</span></label>
                     <input
                       required
                       value={emergencyContact}
-                      onChange={(e) => setEmergencyContact(e.target.value)}
+                      onChange={(e) => { setEmergencyContact(e.target.value); clearFieldError("emergencyContact"); }}
                       placeholder="e.g. 98xxxx0000"
                       inputMode="numeric"
                       maxLength={15}
+                      aria-invalid={formErrors.emergencyContact ? "true" : undefined}
+                      aria-describedby={formErrors.emergencyContact ? "staff-emergency-error" : undefined}
                     />
+                    {formErrors.emergencyContact && <span id="staff-emergency-error" className={styles.errorText}>{formErrors.emergencyContact}</span>}
                   </div>
                 </div>
               </div>
-
-              <div className={styles.formDrawerFooter}>
-                <div className="cta-row">
-                  <button
-                    className={`btn ${styles.cancelButton}`}
-                    type="button"
-                    onClick={resetForm}
-                    disabled={formSubmitting}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    className={`btn primary ${styles.saveBtn}`}
-                    type="submit"
-                    disabled={formSubmitting}
-                  >
-                    {formSubmitting
-                      ? editingId
-                        ? "Saving…"
-                        : "Adding…"
-                      : editingId
-                        ? "Save Changes"
-                        : "Add Staff"}
-                  </button>
-                </div>
-              </div>
             </form>
-          </aside>
-        </>
+        </SideDrawer>
       )}
 
       {loading && <Spinner />}
@@ -1155,7 +1200,6 @@ export default function AdminStaff() {
                 setPageSize(size);
                 pager.setPage(1);
               }}
-              className={styles.paginationFooter}
             />
           </div>
         </>
@@ -1175,31 +1219,11 @@ export default function AdminStaff() {
 
       {/* Staff Details Drawer */}
       {drawerOpen && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-          <aside
-            className={styles.drawer}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="staff-drawer-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className={styles.drawerTop}>
-              <h2 id="staff-drawer-title" className={styles.drawerTitle}>Staff Details</h2>
-              <button
-                className={styles.closeButton}
-                type="button"
-                onClick={closeDrawer}
-                aria-label="Close staff details"
-              >
-                <XIcon size={18} aria-hidden="true" />
-              </button>
-            </div>
-
+        <SideDrawer
+          title="Staff Details"
+          onClose={closeDrawer}
+          closeLabel="Close staff details"
+        >
             <div className={styles.drawerIdentity}>
               <div className={styles.drawerAvatar}>
                 {drawerStaff ? initials(drawerStaff.name) : "…"}
@@ -1276,7 +1300,7 @@ export default function AdminStaff() {
                   <DetailCard icon={Briefcase} title="Employment Information">
                     <DetailRow label="Staff ID" value={`STAFF${String(drawerStaffId).padStart(3, "0")}`} />
                     <DetailRow label="Role / Designation" value={drawerStaff?.role_title || drawerStaff?.role_category} />
-                    <DetailRow label="Joining Date" value={null} />
+                    <DetailRow label="Joining Date" value={formatDateShort(drawerStaff?.date_of_joining || getStaffValue(drawerStaff, ["joining_date"]))} />
                     <DetailRow label="Employment Status">
                       <span className={`${styles.employmentStatus} ${drawerStaff?.is_active === false ? styles.employmentInactive : styles.employmentActive}`}>
                         {drawerStaff?.is_active === false ? "Inactive" : "Active"}
@@ -1403,8 +1427,7 @@ export default function AdminStaff() {
                 </div>
               )}
             </div>
-          </aside>
-        </>
+        </SideDrawer>
       )}
     </AdminShell>
   );

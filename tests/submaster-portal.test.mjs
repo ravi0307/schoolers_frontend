@@ -7,6 +7,7 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 const app = read("src/App.jsx");
 const login = read("src/pages/Login.jsx");
 const profile = read("src/pages/UserProfile.jsx");
+const profileConfig = read("src/pages/profile/profileConfig.js");
 const webLayout = read("src/components/layout/WebLayout.jsx");
 const mobileLayout = read("src/components/layout/MobileLayout.jsx");
 const masterShell = read("src/components/layout/MasterShell.jsx");
@@ -27,7 +28,7 @@ test("every role map lands a sub-master on the shared master portal home", () =>
   assert.match(login, /submaster: "\/master\/schools"/);
   assert.match(profile, /submaster: "\/master\/schools"/);
   // Labels and shells: the Sub-Master renders as itself inside MasterShell.
-  assert.match(profile, /submaster: "Sub-Master"/);
+  assert.match(profileConfig, /submaster: "Sub-Master"/);
   assert.match(profile, /submaster: MasterShell/);
   // Profile lives under the master portal prefix in both layouts.
   for (const layout of [webLayout, mobileLayout]) {
@@ -74,10 +75,8 @@ test("the privileged accounts client covers the full lifecycle", () => {
 });
 
 test("sub-master keeps master's session semantics, not a school admin's", () => {
-  // No staff row: the profile summary must not try to mount one for it.
-  const staffLinked = /const STAFF_LINKED_ROLES = new Set\(\[([^\]]*)\]\)/.exec(profile);
-  assert.ok(staffLinked, "staff-linked role set is missing");
-  assert.ok(!staffLinked[1].includes("submaster"), "submaster must not be treated as staff-linked");
+  // No staff row: the profile page never mounts a staff self-summary for anyone.
+  assert.doesNotMatch(profile, /StaffSelfSummary/);
   // No school of its own: feature flags stay a school-admin-tier concern and
   // the submaster is deliberately absent from that tier's role set.
   assert.match(

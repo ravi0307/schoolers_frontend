@@ -8,6 +8,12 @@ export function AuthProvider({ children }) {
     const raw = localStorage.getItem("schoolers_user");
     return raw ? JSON.parse(raw) : null;
   });
+  // /auth/me can fail without ending the session. Expose that state so a page
+  // that needs its settings can show a failure and retry instead of an endless
+  // "loading" label.
+  const [meStatus, setMeStatus] = useState("idle");
+  const [meReloadKey, setMeReloadKey] = useState(0);
+  const retryMe = useCallback(() => setMeReloadKey((key) => key + 1), []);
 
   // The school name, logo and the user's own display name come from /auth/me
   // rather than the login response, and only once per session. It has to be a
@@ -18,8 +24,12 @@ export function AuthProvider({ children }) {
   // A failure here must not log anyone out — the cached user still works, the
   // header just falls back to the portal label.
   useEffect(() => {
-    if (!user?.userId) return;
+    if (!user?.userId) {
+      setMeStatus("idle");
+      return;
+    }
     let cancelled = false;
+    setMeStatus("loading");
     (async () => {
       try {
         const me = await authApi.me();
@@ -31,7 +41,9 @@ export function AuthProvider({ children }) {
             prev.schoolLogoUrl === me.school_logo_url &&
             prev.displayName === me.display_name &&
             prev.username === me.username &&
-            prev.email === me.email
+            prev.email === me.email &&
+            prev.features?.examinations_enabled === me.features?.examinations_enabled &&
+            prev.markingSystem === me.marking_system
           ) {
             return prev;
           }
@@ -42,18 +54,22 @@ export function AuthProvider({ children }) {
             displayName: me.display_name,
             username: me.username,
             email: me.email,
+            features: me.features,
+            markingSystem: me.marking_system,
           };
           localStorage.setItem("schoolers_user", JSON.stringify(next));
           return next;
         });
+        setMeStatus("success");
       } catch {
-        /* keep the cached session */
+        /* keep the cached session, but surface the failed settings load */
+        if (!cancelled) setMeStatus("error");
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user?.userId]);
+  }, [user?.userId, meReloadKey]);
 
   const login = useCallback(async (username, password) => {
     const data = await authApi.login(username, password);
@@ -80,7 +96,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, login, logout, isAuthenticated: !!user }}>
+    <AuthContext.Provider value={{ user, login, logout, isAuthenticated: !!user, meStatus, retryMe }}>
       {children}
     </AuthContext.Provider>
   );

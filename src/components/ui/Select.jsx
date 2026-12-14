@@ -90,6 +90,7 @@ const Select = forwardRef(function Select(
     onChange,
     disabled = false,
     required = false,
+    size = "md",
     id,
     className = "",
     name,
@@ -447,6 +448,7 @@ const Select = forwardRef(function Select(
   const activeOption = options[activeIndex];
   const triggerClassName = [
     styles.trigger,
+    styles[size] || styles.md,
     isOpen ? styles.triggerOpen : "",
     className,
   ].filter(Boolean).join(" ");

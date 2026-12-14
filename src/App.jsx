@@ -8,7 +8,7 @@ import ProtectedRoute from "./components/layout/ProtectedRoute";
 import FeatureRoute from "./components/layout/FeatureRoute";
 import AdminShell from "./components/layout/AdminShell";
 import ParentShell from "./components/layout/ParentShell";
-import TeacherShell from "./components/layout/TeacherShell";
+import TeacherShell, { TeacherNotificationProvider } from "./components/layout/TeacherShell";
 import StaffShell from "./components/layout/StaffShell";
 
 import Login from "./pages/Login";
@@ -24,7 +24,13 @@ import ParentBarter from "./pages/parent/ParentBarter";
 import ParentGallery from "./pages/parent/ParentGallery";
 import ParentTimetable from "./pages/parent/ParentTimetable";
 import ParentReport from "./pages/parent/ParentReport";
+import ParentPerformance from "./pages/parent/ParentPerformance";
+import ParentExamSchedule from "./pages/parent/ParentExamSchedule";
 import ParentTripHistory from "./pages/parent/ParentTripHistory";
+import ParentCommunicationOverview from "./pages/parent/ParentCommunicationOverview";
+import ParentAnnouncements from "./pages/parent/ParentAnnouncements";
+import ParentNotifications from "./pages/parent/ParentNotifications";
+import ParentNotificationPreferences from "./pages/parent/ParentNotificationPreferences";
 
 import TeacherDashboard from "./pages/teacher/TeacherDashboard";
 import TeacherAttendance from "./pages/teacher/TeacherAttendance";
@@ -32,7 +38,32 @@ import TeacherMarks from "./pages/teacher/TeacherMarks";
 import TeacherTimetable from "./pages/teacher/TeacherTimetable";
 import TeacherBroadcast from "./pages/teacher/TeacherBroadcast";
 import TeacherGallery from "./pages/teacher/TeacherGallery";
+import TeacherResources from "./pages/teacher/TeacherResources";
 import TeacherReport from "./pages/teacher/TeacherReport";
+import TeacherProfile from "./pages/teacher/profile/TeacherProfile";
+// My Reports redesign
+import MyReportsDashboard from "./pages/teacher/reports/MyReportsDashboard";
+import MyReportsAttendance from "./pages/teacher/reports/MyReportsAttendance";
+import MyReportsSalary from "./pages/teacher/reports/MyReportsSalary";
+import MyReportsLeave from "./pages/teacher/reports/MyReportsLeave";
+import MyReportsTeaching from "./pages/teacher/reports/MyReportsTeaching";
+import TeacherCommunication from "./pages/teacher/TeacherCommunication";
+import TeacherBroadcasts from "./pages/teacher/TeacherBroadcasts";
+// Teacher Portal redesign. Legacy routes above stay registered so saved
+// links, tests and existing browser sessions keep working unchanged.
+import TeacherWorkspace from "./pages/teacher/TeacherWorkspace";
+import ClassWorkspace from "./pages/teacher/ClassWorkspace";
+import SubjectWorkspace from "./pages/teacher/SubjectWorkspace";
+import TeacherAttendanceWorkspace from "./pages/teacher/TeacherAttendanceWorkspace";
+import TeacherMarksWorkspace from "./pages/teacher/TeacherMarksWorkspace";
+// The redesigned Marks & Examinations workspace replaces both legacy entry
+// screens on the visible routes; hidden aliases below keep old deep links to
+// the original components addressable without changing their behavior.
+import TeacherMarksDashboard from "./pages/teacher/TeacherMarksDashboard";
+import TeacherMarksEntry from "./pages/teacher/TeacherMarksEntry";
+import TeacherNotifications from "./pages/teacher/TeacherNotifications";
+import TeacherClasses from "./pages/teacher/TeacherClasses";
+import StudentDirectory from "./pages/teacher/StudentDirectory";
 
 import StaffBroadcast from "./pages/staff/StaffBroadcast";
 import StaffGallery from "./pages/staff/StaffGallery";
@@ -40,6 +71,7 @@ import StaffReport from "./pages/staff/StaffReport";
 
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminClasses from "./pages/admin/AdminClasses";
+import AdminAttendance from "./pages/admin/AdminAttendance";
 import AdminTimetable from "./pages/admin/AdminTimetable";
 import AdminHolidays from "./pages/admin/AdminHolidays";
 import AdminGallery from "./pages/admin/AdminGallery";
@@ -70,7 +102,6 @@ import PilotTrips from "./pages/pilot/PilotTrips";
 import VehicleCurrentStatus from "./pages/pilot/VehicleCurrentStatus";
 
 import MasterSchools from "./pages/master/MasterSchools";
-import MasterSchoolDetail from "./pages/master/MasterSchoolDetail";
 import MasterSystemHealth from "./pages/master/MasterSystemHealth";
 import BillingDashboard from "./pages/master/BillingDashboard";
 import MasterSupport from "./pages/master/MasterSupport";
@@ -124,9 +155,16 @@ export default function App() {
               <Route path="timetable" element={<ParentTimetable />} />
               <Route path="marks" element={<ParentMarks />} />
               <Route path="report" element={<ParentReport />} />
+              <Route path="exams" element={<ParentExamSchedule />} />
+              <Route path="performance" element={<ParentPerformance />} />
               <Route path="leave" element={<ParentLeave />} />
               <Route path="barter" element={<ParentBarter />} />
               <Route path="gallery" element={<ParentGallery />} />
+              <Route path="communication" element={<ParentCommunicationOverview />} />
+              <Route path="communication/overview" element={<ParentCommunicationOverview />} />
+              <Route path="announcements" element={<ParentAnnouncements />} />
+              <Route path="notifications" element={<ParentNotifications />} />
+              <Route path="notification-preferences" element={<ParentNotificationPreferences />} />
               <Route path="profile" element={<UserProfile />} />
               <Route path="*" element={<Navigate to="/parent/home" replace />} />
             </Route>
@@ -137,20 +175,46 @@ export default function App() {
               element={
                 <ProtectedRoute roles={["teacher"]}>
                   <TeacherProvider>
-                    <TeacherShell />
+                    <TeacherNotificationProvider>
+                      <TeacherShell />
+                    </TeacherNotificationProvider>
                   </TeacherProvider>
                 </ProtectedRoute>
               }
             >
               <Route index element={<Navigate to="dashboard" replace />} />
+              <Route path="workspace" element={<TeacherWorkspace />} />
+              <Route path="classes" element={<TeacherClasses />} />
+              <Route path="classes/:classId" element={<ClassWorkspace />} />
+              <Route path="students" element={<StudentDirectory />} />
+              <Route path="students/:studentId" element={<StudentDirectory />} />
+              <Route path="subjects/:classId/:subjectId" element={<SubjectWorkspace />} />
+              <Route path="academics/attendance" element={<TeacherAttendanceWorkspace />} />
+              <Route path="academics/marks" element={<TeacherMarksDashboard />} />
+              <Route path="academics/marks/entry/:sessionId" element={<TeacherMarksEntry />} />
+              <Route path="notifications" element={<TeacherNotifications />} />
               <Route path="dashboard" element={<TeacherDashboard />} />
               <Route path="attendance" element={<TeacherAttendance />} />
-              <Route path="marks" element={<TeacherMarks />} />
+              <Route path="marks" element={<TeacherMarksDashboard />} />
+              <Route path="legacy/marks" element={<TeacherMarks />} />
+              <Route path="legacy/marks-workspace" element={<TeacherMarksWorkspace />} />
               <Route path="timetable" element={<TeacherTimetable />} />
               <Route path="broadcast" element={<TeacherBroadcast />} />
+              <Route path="broadcasts" element={<TeacherBroadcasts />} />
+              <Route path="communication" element={<TeacherCommunication />} />
               <Route path="gallery" element={<TeacherGallery />} />
+              <Route path="gallery/albums" element={<TeacherGallery view="albums" />} />
+              <Route path="resources" element={<TeacherResources view="dashboard" />} />
+              <Route path="resources/library" element={<TeacherResources view="library" />} />
+              <Route path="resources/upload" element={<TeacherResources view="upload" />} />
+              <Route path="resources/uploads" element={<TeacherResources view="uploads" />} />
               <Route path="report" element={<TeacherReport />} />
-              <Route path="profile" element={<UserProfile />} />
+              <Route path="reports" element={<MyReportsDashboard />} />
+              <Route path="reports/attendance" element={<MyReportsAttendance />} />
+              <Route path="reports/salary" element={<MyReportsSalary />} />
+              <Route path="reports/leave" element={<MyReportsLeave />} />
+              <Route path="reports/teaching" element={<MyReportsTeaching />} />
+              <Route path="profile" element={<TeacherProfile />} />
               <Route path="*" element={<Navigate to="/teacher/dashboard" replace />} />
             </Route>
 
@@ -183,6 +247,7 @@ export default function App() {
               <Route index element={<Navigate to="dashboard" replace />} />
               <Route path="dashboard" element={<AdminDashboard />} />
               <Route path="classes" element={<AdminClasses />} />
+              <Route path="attendance" element={<AdminAttendance />} />
               <Route path="timetable" element={<AdminTimetable />} />
               <Route path="holidays" element={<AdminHolidays />} />
               <Route path="subjects" element={<AdminSubjects />} />
@@ -238,7 +303,8 @@ export default function App() {
                 <ProtectedRoute roles={["master", "submaster"]}>
                   <Routes>
                     <Route path="schools" element={<MasterSchools />} />
-                    <Route path="schools/:schoolId" element={<MasterSchoolDetail />} />
+                    <Route path="schools/new" element={<MasterSchools initialAddSchoolOpen />} />
+                    <Route path="schools/:schoolId" element={<MasterSchools />} />
                     <Route path="billing" element={<BillingDashboard />} />
                     <Route path="system-health" element={<MasterSystemHealth />} />
                     <Route path="support" element={<MasterSupport />} />

@@ -442,8 +442,7 @@
 
 .actionButton svg,
 .primaryButton svg,
-.secondaryButton svg,
-.pageButton svg {
+.secondaryButton svg {
   width: 1rem;
   height: 1rem;
   flex: 0 0 auto;
@@ -452,73 +451,6 @@
 .deleteButton {
   border-color: color-mix(in srgb, var(--color-danger) 48%, var(--color-border));
   color: var(--color-danger);
-}
-
-.pagination {
-  display: flex;
-  min-height: 3rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: var(--border-width-thin) solid var(--color-border);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-}
-
-.paginationSummary {
-  color: var(--color-text-muted);
-  white-space: nowrap;
-}
-
-.paginationControls {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-
-.pageButton {
-  display: inline-flex;
-  min-width: 6rem;
-  min-height: 2.25rem;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-1);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
-  padding: 0 var(--space-2);
-  background: var(--color-surface);
-  color: var(--color-text);
-  font: inherit;
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.pageButton:hover:not(:disabled) {
-  border-color: var(--color-primary);
-  background: var(--color-surface-raised);
-}
-
-.pageButton:focus-visible {
-  outline: 3px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.pageButton:disabled {
-  color: var(--color-text-subtle);
-  cursor: not-allowed;
-  opacity: 0.55;
-}
-
-.pageIndicator {
-  min-width: 5.5rem;
-  color: var(--color-text);
-  font-size: var(--font-size-xs);
-  font-weight: 600;
-  text-align: center;
 }
 
 .formCard {
@@ -783,23 +715,6 @@
 
   .actionButton {
     padding: 0 var(--space-2);
-  }
-
-  .pagination {
-    flex-wrap: wrap;
-  }
-
-  .paginationControls {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .paginationSummary {
-    width: 100%;
-  }
-
-  .pageButton {
-    min-width: 0;
   }
 
   .formCard {

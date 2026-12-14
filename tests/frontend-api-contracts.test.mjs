@@ -16,6 +16,58 @@ function assertContains(file, patterns) {
   }
 }
 
+test("shared Button keeps disabled actions visually distinct", () => {
+  assert.match(
+    source("src/components/ui/Button.module.css"),
+    /\.button:disabled\s*\{[^}]*cursor:\s*not-allowed;[^}]*opacity:\s*0\.6;/s,
+  );
+});
+
+test("shared pager keeps enabled, active, and disabled button colors distinct", () => {
+  const styles = source("src/styles/global.css");
+  assert.match(styles, /data-ui-surface="light"\].*?color:\s*var\(--color-neutral-700\)/s);
+  assert.ok(styles.includes("not(.pager-num.is-active):disabled"));
+  assert.match(styles, /color:\s*var\(--color-neutral-600\)/);
+  assert.match(styles, /\.pager \.btn\.ghost\.pager-num\.is-active,[\s\S]*color: var\(--color-neutral-0\)/s);
+  assert.match(styles, /\.pager\s*\{[^}]*padding:\s*var\(--space-3\) var\(--space-1\) var\(--space-1\)/s);
+});
+
+test("Pagination exposes surface and navigation labels", () => {
+  const pagination = source("src/components/ui/Pagination.jsx");
+  assert.match(pagination, /navigationLabel = "Pagination"/);
+  assert.match(pagination, /surface = "light"/);
+  assert.match(pagination, /aria-label=\{navigationLabel\}/);
+  assert.match(pagination, /data-ui-surface=\{surface\}/);
+  assert.match(source("src/components/gallery/GalleryView.jsx"), /surface="dark"/);
+  assert.match(source("src/pages/admin/AdminLeave.jsx"), /"Pending leave requests pagination"/);
+  assert.match(source("src/pages/admin/AdminLeave.jsx"), /"Leave history pagination"/);
+});
+
+test("global metadata font remains smaller than labels", () => {
+  assert.match(source("src/styles/tokens.css"), /--font-size-meta:\s*0\.75rem;/);
+});
+
+test("FormField connects a single custom control through DOM and Fragment wrappers", () => {
+  const field = source("src/components/ui/FormField.jsx");
+  assert.match(field, /function countCustomControls\(children\)/);
+  assert.match(field, /child\.type === Fragment \|\| typeof child\.type === "string"/);
+  assert.match(field, /const wrappedCustomControl =[\s\S]*nativeControlCount === 0[\s\S]*customControlCount === 1/);
+  assert.match(field, /const directCustomControl = topLevelChildren\.length === 1/);
+  assert.match(field, /const canAssignCustomId = directCustomControl \|\| wrappedCustomControl/);
+  assert.match(field, /customControl && canAssignCustomId/);
+});
+
+test("profile InfoCards identify their light UI surface", () => {
+  assert.match(
+    source("src/pages/profile/cards/InfoCard.jsx"),
+    /<section[^>]*data-ui-surface="light"/,
+  );
+  assert.match(
+    source("src/pages/profile/cards/ProfileSummaryCard.jsx"),
+    /<section[^>]*data-ui-surface="light"/,
+  );
+});
+
 function tokenColor(styles, name) {
   const value = styles.match(new RegExp(`${name}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
   assert.ok(value, `missing hex color token ${name}`);
@@ -127,7 +179,7 @@ test("trip history API paths are relative to the versioned API base URL", () => 
 
 test("admin and parent trip history are registered in portal navigation and routes", () => {
   assert.match(source("src/components/layout/AdminShell.jsx"), /to: "\/admin\/trips", icon: History, label: "Trip History"/);
-  assert.match(source("src/components/layout/ParentShell.jsx"), /to: "\/parent\/trips", icon: History, label: "Transport History"/);
+  assert.match(source("src/components/layout/ParentShell.jsx"), /to: "\/parent\/trips", icon: History, label: "Trip History"/);
   assert.match(source("src/App.jsx"), /path="trips" element=\{\s*<FeatureRoute feature="route_enabled">\s*<AdminTripHistory \/>\s*<\/FeatureRoute>\s*\}/);
   assert.match(source("src/App.jsx"), /path="trips" element=\{<ParentTripHistory \/>\}/);
   assert.match(source("src/api/trips.js"), /getChildTripHistory = \(studentId, params\)/);
@@ -285,6 +337,18 @@ test("authentication persists and clears the complete session lifecycle", () => 
   assert.match(auth, /setUser\(null\)/);
 });
 
+test("stale access tokens are refreshed before protected requests start", () => {
+  const clientSource = source("src/api/client.js");
+  assert.match(clientSource, /const REFRESH_SKEW_MS = 30_000/);
+  assert.match(clientSource, /function tokenNeedsRefresh\(token\)/);
+  assert.match(clientSource, /client\.interceptors\.request\.use\(async/);
+  assert.match(clientSource, /await refreshAccessToken\(\)/);
+  // The reactive 401 retry remains as the fallback for a token that expires
+  // between the request interceptor and the server handling the call.
+  assert.match(clientSource, /original\._retry = true/);
+  assert.match(clientSource, /status === 401/);
+});
+
 test("pilot broadcast is a routed tab that sends school-scoped broadcasts", () => {
   assertContains("src/App.jsx", [/import PilotBroadcast from/, /path="broadcast" element=\{<PilotBroadcast \/>\}/]);
   assertContains("src/pages/pilot/PilotBroadcast.jsx", [
@@ -346,7 +410,7 @@ test("parent vehicle status is selected-child scoped and shows persisted route a
   const shell = source("src/components/layout/ParentShell.jsx");
   assert.match(shell, /to: "\/parent\/vehicle-status"/, "ParentShell lacks Vehicle Status");
   const home = source("src/pages/parent/ParentHome.jsx");
-  assert.match(home, /to: "\/parent\/vehicle-status"/);
+  assert.match(home, /\/parent\/vehicle-status/);
 });
 
 test("parent vehicle status is read-only and has no sibling roster or operations", () => {
@@ -380,12 +444,13 @@ test("pilot and parent shells use the shared drawer-based web layout on every sc
   assertContains("src/hooks/useIsWide.js", [/min-width: \$\{breakpoint\}px/]);
   for (const file of ["src/components/layout/PilotShell.jsx", "src/components/layout/ParentShell.jsx"]) {
     const shell = source(file);
-    assert.match(shell, /<WebLayout navItems=\{TABS\} portalLabel="(?:PILOT|PARENT) PORTAL">/);
+    assert.match(shell, /<WebLayout[^>]*navItems=\{/);
+    assert.match(shell, /portalLabel="(?:PILOT|PARENT) PORTAL"/);
     assert.doesNotMatch(shell, /MobileLayout/);
     assert.doesNotMatch(shell, /useIsWide\(\)/);
   }
   assertContains("src/components/layout/PilotShell.jsx", [/WebLayout/, /portalLabel="PILOT PORTAL"/]);
-  assertContains("src/components/layout/ParentShell.jsx", [/WebLayout/, /portalLabel="PARENT PORTAL"/, /TABS/]);
+  assertContains("src/components/layout/ParentShell.jsx", [/WebLayout/, /portalLabel="PARENT PORTAL"/, /NAV/]);
 });
 
 test("parent pages keep per-child selection in every layout", () => {
@@ -394,7 +459,7 @@ test("parent pages keep per-child selection in every layout", () => {
   assert.match(shell, /selectedChildId/);
 });
 
-test("admin broadcast history uses direction tabs while teacher history keeps its two columns", () => {
+test("admin broadcast history uses direction tabs and teacher history separates sent, drafts and received", () => {
   assertContains("src/pages/admin/AdminBroadcast.jsx", [
     /Posted by Me \/ School/,
     /Received Broadcasts/,
@@ -407,55 +472,44 @@ test("admin broadcast history uses direction tabs while teacher history keeps it
     /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
     /@media \(max-width: 48rem\)/,
   ]);
-  for (const file of ["src/pages/teacher/TeacherBroadcast.jsx"]) {
-    assertContains(file, [
-      /Posted \(Outgoing\)/,
-      /Received \(Incoming\)/,
-      /postedPager\.pageItems\.map\(\(item\) => renderBroadcastRow\(item, true\)\)/,
-      /receivedPager\.pageItems\.map\(\(item\) => renderBroadcastRow\(item, false\)\)/,
-      // Ownership is decided by the author's user id in the shared helper, not
-      // by comparing the sender's display name against the signed-in user's.
-      /splitBroadcastsByAuthor\(filteredBroadcasts, user\)/,
-      /\{(?:editable|canManage) &&/,
-    ]);
-    // The name comparison that put every message in Received is gone, and with
-    // it the local sender-name helper it needed.
-    const text = source(file);
-    assert.doesNotMatch(text, /senderNameOf\(item\) === myName/,
-      `${file} still decides ownership by display name`);
-    assert.doesNotMatch(text, /senderNameForUser/);
-  }
+  assertContains("src/pages/teacher/TeacherBroadcasts.jsx", [
+    /const activeTab/,
+    /receivedItems/,
+    /activeTab === "received"/,
+    /publication_status === "draft"/,
+    /isOwnBroadcast\(item, user\)/,
+    /Continue editing/,
+    /<SideDrawer/,
+    /PAGE_SIZE = 10/,
+  ]);
+  const history = source("src/pages/teacher/TeacherBroadcasts.jsx");
+  assert.doesNotMatch(history, /senderNameOf\(item\) === myName/);
+  assert.doesNotMatch(history, /senderNameForUser/);
   assertContains("src/pages/admin/AdminBroadcast.module.css", [
-    /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/,
+    /grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/,
     /@media \(max-width: 48rem\)/,
   ]);
-  assertContains("src/pages/teacher/TeacherBroadcast.module.css", [
-    /grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/,
-    /@media \(max-width: 48rem\)/,
-  ]);
+  assertContains("src/pages/teacher/TeacherBroadcasts.module.css", [/@media \(max-width: 46rem\)/]);
 });
 
-test("teacher and parent homes render the broadcast feed", () => {
+test("parent home renders school announcements from the parent feed", () => {
   assertContains("src/components/ui/BroadcastFeed.jsx", [/listitem/, /sender_name/, /broadcast_id/]);
-  assertContains("src/pages/parent/ParentHome.jsx", [/BroadcastFeed/, /communicationApi\.listBroadcasts\(\)/]);
+  assertContains("src/pages/parent/ParentHome.jsx", [
+    /communicationApi\.parentAnnouncements\(\{/,
+    /announcementView/,
+    /School Announcements/,
+  ]);
 });
 
-test("parent home shows the selected child's timetable as an admin-style weekly summary", () => {
+test("parent home shows the selected child's timetable for today", () => {
   assertContains("src/pages/parent/ParentHome.jsx", [
-    /timetableApi\.classTimetable\(selectedChild\.class_id\)/,
-    /Announcements & timetable/,
-    /TIMETABLE_DAYS as DAYS/,
-    /summaryEntryTimes\(entry, periodById\)/,
-    /styles\.timetableCard/,
-    /styles\.timetableTable/,
-    /styles\.activeCell/,
-    /displayTime\(start\)/,
-    /toTimeInput/,
-    /subjectNames\.get\(String\(entry\.subject_id\)\)/,
+    /timetableApi\.classTimetableDay\(selectedChild\.class_id, todayKey\)/,
     /academicsApi\.listSubjects\(\)/,
     /academicsApi\.listPeriods\(\)/,
-    /day === today/,
-    /toLocaleDateString\("en-US", \{ weekday: "short" \}\)/,
+    /todaySchedule\(day, subjectNames, periodById\)/,
+    /nextClass\(schedule, now\)/,
+    /Today's Timetable/,
+    /row\.timeLabel/,
     /No timetable has been published for this class yet\./,
   ]);
 });
@@ -464,95 +518,109 @@ test("parent timetable page shows the selected child's class week", () => {
   assertContains("src/pages/parent/ParentTimetable.jsx", [
     /useParentContext/,
     /selectedChild\?\.class_id/,
-    /timetableApi\.classTimetableWeek\(classId, weekStart\)/,
+    /\.classTimetableWeek\(classId, weekStart\)/,
     /mergeWeekColumns\(buildWeekColumns\(weekStart\), week\)/,
     /TimetableWeekHeader/,
-    /WeekSelector/,
+    /<TimetableWeekToolbar\b/,
     /No timetable has been published for this class yet\./,
   ]);
   const shell = source("src/components/layout/ParentShell.jsx");
   assert.match(shell, /to: "\/parent\/timetable"/, "ParentShell lacks the Timetable tab");
 });
 
-test("parent home groups announcements with the timetable and stretches the gallery beside both", () => {
-  assertContains("src/components/ui/BroadcastFeed.jsx", [/bare = false/]);
-  const home = source("src/pages/parent/ParentHome.jsx");
-  assert.match(home, /<Megaphone/);
-  assert.match(home, /limit=\{12\}/);
-  assert.match(home, /\bbare\b/);
-  // Announcements flow under the quick links, then the timetable joins the same grid.
-  assert.ok(
-    home.indexOf('title: "Leave Request"') < home.indexOf("> Announcements"),
-    "announcements must follow the Leave Request card"
-  );
-  assert.ok(
-    home.indexOf("Announcements & timetable") < home.indexOf("> Announcements"),
-    "announcements sit inside the combined section"
-  );
-  // Timetable is pinned to the left column; gallery spans both rows on the right,
-  // so its height equals Announcements + Timetable.
-  const styles = source("src/pages/parent/ParentHome.module.css");
-  assert.match(styles, /\.updatesGrid\s*\{[^}]*grid-template-rows:\s*auto auto/s);
-  assert.match(styles, /\.timetable\s*\{[^}]*grid-column:\s*1/s, "timetable must sit on the left column");
-  assert.match(styles, /\.timetableTable\s*\{[^}]*min-width:/s, "weekly timetable needs its own scrollable table sizing");
-  assert.match(styles, /\.gallery\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1 \/ 3/s, "gallery must span announcements + timetable rows");
-  assert.match(home, /<GalleryCard[\s\S]*<\/div>\s+<\/>\s+\);/, "gallery card closes the timetable row");
+test("parent timetable review fixes keep scope, breaks, views and PDF aligned", () => {
+  const page = source("src/pages/parent/ParentTimetable.jsx");
+  const styles = source("src/pages/parent/ParentTimetable.module.css");
+  const datePicker = source("src/components/ui/DatePicker.jsx");
+  for (const token of [
+    "const timetableScope = `${classId}:${weekStart}`;",
+    "weekResult?.scope === timetableScope",
+    "if (column.isHoliday && !entry.is_holiday_override) return;",
+    "isHolidayOverride: Boolean(column.isHoliday && entry.is_holiday_override)",
+    "const breakPeriodIds = useMemo(() => {",
+    "if (breakPeriodIds.has(String(lesson.entry.period_id))) return;",
+    "(lesson.date === todayIso && lesson.endMinutes <= nowMinutes)",
+    "formatWeekRangeLabel(weekStart, visibleColumns.length)",
+    "if (!entry || (column.isHoliday && !entry.is_holiday_override)) return null;",
+    "entryTimeLabel: (entry, periodId) => {",
+    "periodLabel: (periodId) => {",
+    "setExportError(\"Could not export the timetable PDF. Please try again.\");",
+    "role=\"group\" aria-label=\"Timetable view\"",
+    "aria-pressed={view === \"week\"}",
+    "triggerLabel=\"Open week calendar\"",
+    "tabIndex={-1}",
+  ]) {
+    assert.ok(page.includes(token), `${token} is required`);
+  }
+  assert.match(styles, /\.weekRange :global\(\[data-date-picker-root\]\) > button \{[\s\S]*opacity: 0/);
+  assert.ok(!/display:\s*none/.test(
+    styles.match(/\.weekRange :global\(\[data-date-picker-root\]\) > button \{[\s\S]*?\}/)?.[0] || ""
+  ), "the date picker trigger must remain keyboard reachable");
+  assert.match(datePicker, /triggerLabel = "Open calendar"/);
 });
 
-test("parent home quick access cards show live summary + history for each portal", () => {
+test("parent home lays out the timetable, performance and leave panels beside announcements and notifications", () => {
   const home = source("src/pages/parent/ParentHome.jsx");
   const styles = source("src/pages/parent/ParentHome.module.css");
-  // Every card converges on real API data for the selected child.
+  for (const heading of [
+    "Today's Timetable",
+    "Latest Academic Performance",
+    "Pending Leave Requests",
+    "School Announcements",
+    "Recent Notifications",
+  ]) {
+    assert.ok(home.includes(heading), `parent home is missing the ${heading} panel`);
+  }
+  // The mid row carries timetable + performance + leave, the bottom row pairs
+  // announcements with notifications.
+  assert.match(home, /styles\.midRow/);
+  assert.match(home, /styles\.bottomRow/);
+  assert.match(styles, /\.midRow\s*\{[^}]*grid-template-columns:/s);
+  assert.match(
+    styles,
+    /\.bottomRow\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1\.2fr\)\s+minmax\(0,\s*1fr\)/s
+  );
+  // "View All" expands the in-card list instead of routing to a page that the
+  // parent portal does not have.
+  assert.match(home, /showAllAnnouncements/);
+  assert.match(home, /showAllNotifications/);
+  assert.match(styles, /@media \(max-width: 68rem\)/);
+  assert.match(styles, /@media \(max-width: 48rem\)/);
+});
+
+test("parent home status cards and panels derive live data for the selected child", () => {
+  const home = source("src/pages/parent/ParentHome.jsx");
+  const helpers = source("src/utils/parentDashboard.js");
+  // Every panel converges on real API data for the selected child.
   assert.match(home, /attendanceApi\.getAttendance\(selectedChild\.student_id\)/);
   assert.match(home, /marksApi\.studentMarks\(selectedChild\.student_id\)/);
-  assert.match(home, /galleryApi\.listGallery\(\)/);
+  assert.match(home, /communicationApi\.parentNotifications\(\{/);
   assert.match(home, /leaveApi\.listMine\(\)/);
   assert.match(home, /transportApi\.getMyPickdropStatus\(\)/);
-  // Barter is no longer on the home page.
+  // Barter is not part of the dashboard.
   assert.doesNotMatch(home, /barter|Barter/);
-  // Summaries derive from fetched records, not static copy.
-  assert.match(home, /\.filter\(\(a\) => a\.status === "Present"\)\.length/);
-  assert.match(home, /\.filter\(\(m\) => m\.term === terms\[terms\.length - 1\]\)/);
-  assert.match(home, /childLeaves\.filter\(\(l\) => l\.status === "Pending"\)\.length/);
-  assert.match(home, /pickdrop\.find\(\(r\) => r\.student_id === selectedChild\.student_id\)/);
-  // History lists derive from the same records (sorted, capped, scrollable).
-  assert.match(home, /\.sort\(\(a, b\) => String\(b\.date\)\.localeCompare\(String\(a\.date\)\)\)/);
-  assert.match(home, /\.sort\(\(a, b\) => b\.term\.localeCompare\(a\.term\)\)/);
-  assert.match(home, /\.slice\(0, 100\)/);
-  assert.match(styles, /\.previewList,\s*\.historyList\s*\{[^}]*max-height:/s, "cards need a max-height scroll area");
-  assert.match(styles, /\.previewList,\s*\.historyList\s*\{[^}]*overflow-y:\s*auto/s, "cards need a vertical scrollbar");
-  // Announcements scroll too.
-  assert.match(home, /limit=\{12\}/);
-  assert.match(home, /childLeaves\.slice\(0, 100\)/);
-  assert.match(
-    home,
-    /label: `\$\{l\.from_date\} → \$\{l\.to_date\}`/,
-    "leave history must show request dates"
-  );
-  assert.match(home, /\.filter\(\(r\) => r\.student_id === selectedChild\?\.student_id\)/);
-  assert.match(home, /PICKDROP_LABEL\[r\.status\]/);
-  // Summary + Recent list render together in each card, and the gallery shows ALL media.
-  assert.match(home, /function QuickCard/);
-  assert.match(home, /function GalleryCard/);
-  assert.match(home, /<QuickCard\n            key=\{q\.to\}/);
-  assert.match(home, /<GalleryCard/);
-  assert.match(home, /items=\{galleryLoading \? \[\] : galleryItems\}/, "gallery card must list every media item");
-  assert.doesNotMatch(home, /slice\(0, 4\)/, "gallery must not cap its thumbnails");
-  assert.match(home, /Recent/);
-  assert.match(home, /onNavigate=\{\(\) => navigate\(q\.to\)\}/);
-  assert.match(home, /resolveMediaUrl\(item\.file_url\)/);
-  assert.match(home, /media_kind === "video"/);
-  assert.match(styles, /\.previewList,\s*\.historyList\s*\{[^}]*flex-direction:\s*column/s, "gallery media list must stack vertically");
-  // Each card keeps navigating to its portal section.
+  // Summaries are computed from fetched records, never static copy.
+  assert.match(home, /attendanceOverview\(attendance, selectedChild, now\)/);
+  assert.match(home, /academicPerformance\(marks, subjectNames\)/);
+  assert.match(home, /leaveOverview\(leaves, selectedChild\?\.name\)/);
+  assert.match(home, /transportStatus\(pickdropRow\)/);
+  assert.match(home, /formatRelativeTime\(item\.created_at, now\)/);
+  assert.match(home, /pickdropStopText\(pickdropRow, now\)/);
+  assert.match(helpers, /\.filter\(\(row\) => normalizeAttendance\(row\.status\) === "Present"\)/);
+  assert.match(helpers, /typeof mark\.score !== "number"/);
+  assert.match(helpers, /leave\.status === "Pending"/);
+  // Each panel links to the real parent route that owns the full record.
   for (const route of [
     "/parent/vehicle-status",
     "/parent/attendance",
-    "/parent/marks",
+    "/parent/timetable",
+    "/parent/report",
     "/parent/leave",
-    "/parent/gallery",
   ]) {
-    assert.ok(home.includes(`navigate("${route}")`) || home.includes(`to: "${route}"`), `missing quick links to ${route}`);
+    assert.ok(home.includes(route), `missing dashboard link to ${route}`);
   }
+  assert.match(helpers, /\/parent\/gallery/);
+  assert.match(home, /resolveMediaUrl\(selectedChild\.photo_url\)/);
 });
 
 test("parent leave history reads the parent-scoped /leave/mine endpoint", () => {
@@ -573,55 +641,192 @@ test("marks API loads class marks and upserts scores", () => {
 test("teacher marks page preloads subject names and saved scores before editing", () => {
   assertContains("src/pages/teacher/TeacherMarks.jsx", [
     /academicsApi\.listSubjects\(\)/,
-    /marksApi\.classMarks\(selectedClassId, "Term 1"\)/,
+    /marksApi\.classMarks\(selectedClassId, term\)/,
+    /academicsApi\.listAcademicPeriods\(Number\(periodYearId\)\)/,
     /subjectName\[subId\]/,
     /`\$\{m\.student_id\}:\$\{m\.subject_id\}`/,
     /current != null \? current : "—"/,
     /setScoreInput\(current != null \? String\(current\) : ""\)/,
-    /marksApi\.upsertMark\(studentId, subjectId, "Term 1", score\)/,
+    /marksApi\.upsertMark\(studentId, subjectId, term, score\)/,
   ]);
   const page = source("src/pages/teacher/TeacherMarks.jsx");
+  assert.doesNotMatch(page, /"Term 1"/);
   assert.doesNotMatch(page, /Subj #\{subId\}\s*<\/th>/);
   assert.match(page, /subjectName\[id\] \|\| `Subj #\$\{id\}`/);
 });
 
 test("teacher marks save shows the new score immediately and refreshes server data", () => {
   assertContains("src/pages/teacher/TeacherMarks.jsx", [
-    /return \{ \.\.\.map, \.\.\.extraScores \}/,
+    /if \(t === term\) map\[`\$\{sId\}:\$\{subId\}`\] = score;/,
     /refetchMarks\(\)/,
     /setExtraScores\(\(prev\) => \(\{ \.\.\.prev,/,
   ]);
 });
 
-test("teacher student list expands an accordion with details, attendance %, and marks", () => {
-  assertContains("src/pages/teacher/TeacherDashboard.jsx", [
-    /div className="section-label">Personal Details</,
-    /Detail label="Parent"/,
-    /Detail label="Parent Phone"/,
-    /attendanceApi\.getAttendance\(openId\)/,
-    /status === "Present"/,
-    /marksApi\.studentMarks\(openId\)/,
-    /academicsApi\.listSubjects\(\)/,
-    /className="section-label" style=\{\{ marginTop: 14 \}\}>Attendance</,
-    /attStats\.percent/,
-    /marks\.map\(\(m\) => \(/,
-    /subjectName\[m\.subject_id\]/,
-    /margin: "0 12px 12px"/,
-    /setOpenId\(open \? null : s\.student_id\)/,
+test("teacher marks redesign replaces visible marks routes but keeps legacy aliases", () => {
+  assertContains("src/App.jsx", [
+    /import TeacherMarksDashboard from "\.\/pages\/teacher\/TeacherMarksDashboard"/,
+    /import TeacherMarksEntry from "\.\/pages\/teacher\/TeacherMarksEntry"/,
+    /<Route path="academics\/marks" element=\{<TeacherMarksDashboard \/>\} \/>/,
+    /<Route path="academics\/marks\/entry\/:sessionId" element=\{<TeacherMarksEntry \/>\} \/>/,
+    /<Route path="marks" element=\{<TeacherMarksDashboard \/>\} \/>/,
+    /<Route path="legacy\/marks" element=\{<TeacherMarks \/>\} \/>/,
+    /<Route path="legacy\/marks-workspace" element=\{<TeacherMarksWorkspace \/>\} \/>/,
   ]);
 });
 
-test("teacher timetable shows subject names and times from the weekly grid", () => {
+test("teacher marks dashboard reads server rows and keeps corrections read-only", () => {
+  assertContains("src/pages/teacher/TeacherMarksDashboard.jsx", [
+    /marksApi\.teacherExaminations\(apiFilters\)/,
+    /academicsApi\.listAcademicYears\(\)/,
+    /academicsApi\.listAcademicPeriods\(Number\(periodYearId\)\)/,
+    /academicsApi\.listExaminationTypes\(\)/,
+    /const SUMMARY_CARDS = \[[\s\S]*?"upcoming"[\s\S]*?"pending_marks"[\s\S]*?"pending_corrections"[\s\S]*?\];/,
+    /examinationRows\(examData\)/,
+    /filterExaminationRows\(sessionRows, apiFilters, search\)/,
+    /usePagination\(visibleRows, PAGE_SIZE\)/,
+    /marksApi\.listMarkCorrectionRequests\(\)/,
+    /Correction decisions are admin-only\. This view is read-only for teachers\./,
+    /marksApi\.examResultsOverview\(resultsExamId, user\?\.schoolId\)/,
+    /marksApi\.examResultsListing\(resultsExamId, listingParams\)/,
+    /distributionFromRows\(items, "grade"\)/,
+    /downloadResultBlob\(/,
+  ]);
+  const dashboard = source("src/pages/teacher/TeacherMarksDashboard.jsx");
+  for (const forbidden of [
+    /decideMarkCorrectionRequest/,
+    /approveMarkCorrectionRequest/,
+    /rejectMarkCorrectionRequest/,
+    /\bApprove\b/,
+    /\bReject\b/,
+    /attachment/i,
+    /Term 1/,
+    /score >= 90/,
+    /gradeFor/,
+  ]) {
+    assert.doesNotMatch(dashboard, forbidden, `dashboard must not contain ${forbidden}`);
+  }
+});
+
+test("teacher marks entry gates submission, corrections, and import commits", () => {
+  assertContains("src/pages/teacher/TeacherMarksEntry.jsx", [
+    /marksApi\.sessionRoster\(sessionId\)/,
+    /examinationRows\(examData\)\.find/,
+    /academicsApi\.listGradeLevels\(gradeScaleId\)/,
+    /rosterCounters\(roster\)/,
+    /const COUNTER_CARDS = \[[\s\S]*?"passed"[\s\S]*?"failed"[\s\S]*?"average"[\s\S]*?\];/,
+    /validateEntry\(row, draft\)/,
+    /marksApi\.createSessionMark\(\{/,
+    /marksApi\.updateSessionMark\(row\.mark_id, validated\)/,
+    /setSubmitPrompt\(true\)/,
+    /Students are still missing marks/,
+    /marksApi\.submitSessionMarks\(sessionId\)/,
+    /marksApi\.createMarkCorrectionRequest\(\{/,
+    /Your proposed value is recorded as a request\. The mark stays unchanged/,
+    /a teacher never decides requests/,
+    /marksApi\.importTemplate\(sessionId\)/,
+    /marksApi\.previewImport\(currentSessionId, currentFile\)/,
+    /const previewValid = Boolean\(preview\?\.batch_id\) && previewInvalid === 0/,
+    // The extra guard disables import commits while Review Marks is saving drafts.
+    /disabled=\{!previewValid \|\| committing \|\| reviewing \|\| submittingPrep\}/,
+    /marksApi\.commitImport\(preview\.batch_id\)/,
+  ]);
+  const entry = source("src/pages/teacher/TeacherMarksEntry.jsx");
+  for (const forbidden of [
+    /decideMarkCorrectionRequest/,
+    /withholdMarks/,
+    /\bApprove\b/,
+    /\bReject\b/,
+    /attachment/i,
+    /Term 1/,
+    /score >= 90/,
+    /gradeFor/,
+  ]) {
+    assert.doesNotMatch(entry, forbidden, `marks entry must not contain ${forbidden}`);
+  }
+});
+
+test("teacher marks redesign uses the shared tokenized responsive stylesheet", () => {
+  for (const page of [
+    "src/pages/teacher/TeacherMarksDashboard.jsx",
+    "src/pages/teacher/TeacherMarksEntry.jsx",
+  ]) {
+    const text = source(page);
+    assert.match(text, /import styles from "\.\/TeacherMarksRedesign\.module\.css"/);
+  }
+  const styles = source("src/pages/teacher/TeacherMarksRedesign.module.css");
+  assert.match(styles, /var\(--(?:color|space|font|radius)-/);
+  assert.match(styles, /@media \(max-width: 48rem\)/);
+  assert.doesNotMatch(styles, /!important/);
+});
+
+test("teacher dashboard reads one session-scoped aggregate and covers every responsibility", () => {
+  assertContains("src/api/reports.js", [
+    /export const teacherDashboard = \(\) =>/,
+    /client\.get\("\/reports\/teachers\/me\/dashboard"\)/,
+  ]);
+  assertContains("src/pages/teacher/TeacherDashboard.jsx", [
+    /reportsApi\.teacherDashboard\(\)/,
+    /Today's timetable/,
+    /My classes/,
+    /Attendance overview/,
+    /Academic performance/,
+    /Pending attendance/,
+    /Pending marks/,
+    /Class insights/,
+    /Leave visibility/,
+    /Upcoming activities/,
+    /Recent Broadcasts/,
+    /communicationApi\.listBroadcasts\(\)/,
+    /useTeacherNotifications\(\)/,
+    /user\?\.features\?\.examinations_enabled/,
+    /snapshot\.marking_system/,
+  ]);
+  const dashboard = source("src/pages/teacher/TeacherDashboard.jsx");
+  assert.doesNotMatch(dashboard, /BroadcastFeed|Announcements/);
+  // It is a read-only snapshot: none of the workflow write calls may leak in.
+  for (const forbidden of [
+    "saveAttendanceSession",
+    "submitAttendanceSession",
+    "upsertMark",
+    "createBroadcast",
+    "timetableApi.updateEntry",
+  ]) {
+    assert.ok(!dashboard.includes(forbidden), `dashboard must not call ${forbidden}`);
+  }
+});
+
+test("teacher timetable reads only the signed-in teacher's authorized schedules", () => {
+  assertContains("src/api/timetable.js", [
+    /export const teacherWeek = \(weekStart\) =>/,
+    /client\.get\("\/timetable\/teacher\/me\/week", \{ params: weekStart \? \{ week_start: weekStart \} : \{\} \}\)/,
+    /export const teacherDay = \(day\) =>/,
+    /client\.get\("\/timetable\/teacher\/me\/day", \{ params: \{ day \} \}\)/,
+    /export const classTimetableWeek = \(classId, weekStart\) =>/,
+    /export const classTimetableDay = \(classId, day\) =>/,
+  ]);
   assertContains("src/pages/teacher/TeacherTimetable.jsx", [
-    /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/,
+    /timetableApi\.teacherWeek\(weekStart\)/,
+    /timetableApi\.teacherDay\(day\)/,
+    /timetableApi\.classTimetableWeek\(authorizedClassId, weekStart\)/,
     /academicsApi\.listSubjects\(\)/,
     /academicsApi\.listPeriods\(\)/,
-    /getEntryTime\(entry, periodById\)/,
-    /subjectNames\.get\(String\(entry\.subject_id\)\)/,
+    /peopleApi\.listTeachers\(\)/,
+    /subject_name \|\| subjectNameById/,
+    /teacher_name \|\| teacherNameById/,
     /column\.entries\.map/,
   ]);
   const page = source("src/pages/teacher/TeacherTimetable.jsx");
+  assert.doesNotMatch(page, /TeacherShell/);
   assert.doesNotMatch(page, /Subj #\{e\.subject_id\}/);
+  // A response must belong to the selection that requested it; failures must
+  // never leave a previous week/day/class visible under new controls.
+  assert.equal((page.match(/clearOnChange: true, clearOnError: true/g) || []).length, 3);
+  assert.match(page, /RequestError message=\{weekError\} onRetry=\{refetchWeek\}/);
+  assert.match(page, /RequestError message=\{dayError\} onRetry=\{refetchDay\}/);
+  assert.match(page, /RequestError message=\{classError\} onRetry=\{refetchClass\}/);
+  assert.match(page, /!classEntries\.length/);
+  assert.doesNotMatch(page, /!classPeriodRows\.length/);
 });
 
 test("teacher timetable is read-only while admin keeps write controls", () => {
@@ -636,7 +841,8 @@ test("teacher timetable is read-only while admin keeps write controls", () => {
   ]) {
     assert.ok(!teacher.includes(forbidden), `teacher timetable must not contain ${forbidden}`);
   }
-  assert.match(teacher, /timetableApi\.classTimetableWeek\(selectedClassId, weekStart\)/);
+  assert.match(teacher, /timetableApi\.teacherWeek\(weekStart\)/);
+  assert.match(teacher, /timetableApi\.teacherDay\(day\)/);
   assertContains("src/pages/admin/AdminTimetable.jsx", [
     /timetableApi\.createWeekPeriod/,
     /timetableApi\.updateEntry/,
@@ -645,11 +851,63 @@ test("teacher timetable is read-only while admin keeps write controls", () => {
   ]);
 });
 
+test("teacher timetable has four tabs, a shared drawer and no derived completion", () => {
+  assertContains("src/pages/teacher/TeacherTimetable.jsx", [
+    /import Tabs from "\.\.\/\.\.\/components\/ui\/Tabs"/,
+    /import SideDrawer from "\.\.\/\.\.\/components\/ui\/SideDrawer"/,
+    /label: "My Timetable"/,
+    /label: "Daily Schedule"/,
+    /label: "Class Timetable"/,
+    /label: "Workload"/,
+    /aria-label="View"/,
+    /aria-label="Subject filter"/,
+    /aria-label="Search timetable"/,
+    /<SideDrawer/,
+    /teacherEntryStatus\(entry, now\)/,
+    /unfilteredEntryAt/,
+    /Filtered out/,
+    /entryTiming/,
+    /countStatus\("Free"\)/,
+    /role="tabpanel"/,
+    /aria-labelledby="tab-/,
+    /buildTimetablePdfModel\(/,
+    /await downloadTimetablePdf\(model\)/,
+    /disabled=\{exporting \|\| weekLoading \|\| Boolean\(weekError\)\}/,
+    /window\.print\(\)/,
+  ]);
+  const page = source("src/pages/teacher/TeacherTimetable.jsx");
+  assert.doesNotMatch(page, /Completed/);
+  assert.match(page, /Earlier/);
+  assert.match(page, /Upcoming/);
+  assert.match(page, />Free</);
+  assert.match(page, /Breaks not configured/);
+});
+
+test("teacher timetable uses a tokenized responsive stylesheet with print rules", () => {
+  assertContains("src/pages/teacher/TeacherTimetable.jsx", [
+    /import styles from "\.\/TeacherTimetable\.module\.css"/,
+    /import \{ useAuth \} from "\.\.\/\.\.\/context\/AuthContext"/,
+    /academicsApi\.listAcademicYears\(\)/,
+    /className=\{`\$\{styles\.page\} printArea`\}/,
+    /\{schoolLabel\} · \{teacherLabel\}/,
+    /academicYearLabel \? `\$\{academicYearLabel\} · ` : ""/,
+  ]);
+  const css = source("src/pages/teacher/TeacherTimetable.module.css");
+  assert.match(css, /var\(--font-sans\)/);
+  assert.match(css, /var\(--color-accent\)/);
+  assert.match(css, /@media \(max-width: 48rem\)/);
+  assert.match(css, /grid-template-areas:/);
+  assert.doesNotMatch(css, /\.timelineTime,\s*\.timelineMarker\s*\{\s*display: none/);
+  assert.match(css, /@media print/);
+  assert.match(css, /:global\(\.noPrint\)\s*\{[^}]*display: none/);
+  assert.match(css, /:global\(\.printArea\)[\s\S]*?visibility: visible/);
+});
+
 test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", () => {
   assertContains("src/components/layout/TeacherShell.jsx", [
     /to: "\/teacher\/broadcast"/,
     /icon:\s*Megaphone/,
-    /label: "Broadcast"/,
+    /label: "Sent Broadcasts"/,
   ]);
   assertContains("src/App.jsx", [/import TeacherBroadcast from/, /path="broadcast" element=\{<TeacherBroadcast \/>\}/]);
   assertContains("src/pages/teacher/TeacherBroadcast.jsx", [
@@ -658,9 +916,11 @@ test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", (
     /communicationApi\.listBroadcasts\(\)/,
     /RichTextEditor/,
     /useTeacherContext\(\)/,
-    /classIds\.includes/,
-    /\(myClasses \|\| \[\]\)\.map/,
-    /myClasses\.some/,
+    /classIds\.some\(/,
+    /classes\.map/,
+    /communicationApi\.uploadBroadcastAttachment/,
+    /publication_status: "draft"/,
+    /ConfirmDialog/,
   ]);
   const dashboard = source("src/pages/teacher/TeacherDashboard.jsx");
   assert.doesNotMatch(dashboard, /BroadcastFeed|Announcements/);
@@ -669,9 +929,12 @@ test("teacher broadcasts follow the admin flow on a dedicated Broadcast page", (
 test("pagination caps every list at 25 records per page", () => {
   assertContains("src/components/ui/Pagination.jsx", [
     /export const PAGE_SIZE = 25/,
-    /export function usePagination\(items, pageSize = PAGE_SIZE\)/,
+    // The optional reset key lets callers with briefly-clearing data keep the
+    // current page; the two-argument contract remains unchanged.
+    /export function usePagination\(items, pageSize = PAGE_SIZE(?:, resetKey)?\)/,
     /list\.slice\(start, start \+ pageSize\)/,
-    /Showing \{start \+ 1\}–\{end\} of \{total\}/,
+    /const firstItem = total \? start \+ 1 : 0/,
+    /Showing \$\{formatNumber\(firstItem\)\}–\$\{formatNumber\(end\)\} of \$\{formatNumber\(total\)\}/,
     /pageCount <= 1/,
   ]);
 
@@ -683,11 +946,9 @@ test("pagination caps every list at 25 records per page", () => {
     "src/pages/admin/AdminNotifications.jsx",
     "src/components/gallery/GalleryView.jsx",
     "src/pages/master/MasterSchools.jsx",
-    "src/pages/master/MasterSchoolDetail.jsx",
-    "src/pages/teacher/TeacherDashboard.jsx",
     "src/pages/teacher/TeacherAttendance.jsx",
     "src/pages/teacher/TeacherMarks.jsx",
-    "src/pages/teacher/TeacherBroadcast.jsx",
+    "src/pages/teacher/TeacherBroadcasts.jsx",
     "src/pages/parent/ParentAttendance.jsx",
     "src/pages/parent/ParentMarks.jsx",
     "src/pages/parent/ParentLeave.jsx",
@@ -696,32 +957,37 @@ test("pagination caps every list at 25 records per page", () => {
   ];
 
   for (const file of paginatedPages) {
-    assertContains(file, [
-      /usePagination\(/,
-      /\.pageItems\.map\(/,
-      /<Pagination \{\.\.\./,
-    ]);
+    // The marketplace is server-paged so records beyond the first page are
+    // reachable; other lists still use the in-memory hook.
+    if (file === "src/pages/teacher/TeacherBroadcasts.jsx") {
+      assertContains(file, [/PAGE_SIZE = 10/, /pageItems\.map\(/, /<Pagination/]);
+      continue;
+    }
+    const hook = file === "src/pages/parent/ParentBarter.jsx"
+      ? /useServerPagination\(/
+      : /usePagination\(/;
+    assertContains(file, [hook, /\.pageItems\.map\(/, /<Pagination \{\.\.\./]);
   }
 
-  // AdminStudents renders its own directory pager (10/20/50 rows, page numbers,
-  // "Showing … of … students") because the list exposes per-row attendance.
+  // AdminStudents uses the shared directory pager with its 10/20/50 row options.
   assertContains("src/pages/admin/AdminStudents.jsx", [
     /usePagination\(/,
     /pager\.pageItems\.map/,
-    /<option value=\{10\}>10<\/option>/,
-    /<option value=\{20\}>20<\/option>/,
-    /<option value=\{50\}>50<\/option>/,
-    /Showing \{students\.length \? pager\.start \+ 1 : 0\}–\{pager\.end\} of \{pager\.total\} students/,
+    /pageSizeOptions=\{\[10, 20, 50\]\}/,
+    /total=\{pager\.total\}/,
+  ]);
+  assertContains("src/pages/admin/AdminClasses.jsx", [
+    /drawerStudentPager\.pageItems\.map/,
+    /drawerStudentPager\.start \+ idx \+ 1/,
   ]);
 
-  // AdminLeave renders its own pager (page numbers + rows-per-page selector)
-  // for the Pending and History lists, but keeps the same 25-record ceiling.
+  // AdminLeave uses the shared pager for its independent Pending and History lists.
   assertContains("src/pages/admin/AdminLeave.jsx", [
     /usePagination\(/,
     /\.pageItems\.map\(/,
-    /renderPagination\(pendingPager\)/,
-    /renderPagination\(historyPager\)/,
-    /<option value="25">25<\/option>/,
+    /renderPagination\(pendingPager,/,
+    /renderPagination\(historyPager,/,
+    /pageSizeOptions=\{\[5, 10, 25\]\}/,
   ]);
   assert.doesNotMatch(
     source("src/pages/admin/AdminLeave.jsx"),
@@ -771,7 +1037,13 @@ test("admin, teacher, and parent portals each expose the gallery route", () => {
   // Teachers upload, admins can also remove, parents only view.
   assertContains("src/pages/admin/AdminGallery.jsx", [/<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/]);
   assertContains("src/pages/teacher/TeacherGallery.jsx", [/<GalleryView canUpload canManage formOpen=\{formOpen\} onFormOpenChange=\{setFormOpen\}/]);
-  assertContains("src/pages/parent/ParentGallery.jsx", [/<GalleryView empty=/]);
+  // Parents get a dedicated read-only gallery rather than the shared staff view.
+  assertContains("src/pages/parent/ParentGallery.jsx", [
+    /parentGalleryMedia/,
+    /parentGalleryAlbums/,
+    /MediaDetailsDrawer/,
+    /ReportDrawer/,
+  ]);
 });
 
 test("gallery role matrix keeps write controls off the read-only and teacher pages", () => {
@@ -855,7 +1127,7 @@ test("gallery drops fileless media, then renders thumbnails that open in the vie
   assertContains("src/components/gallery/GalleryView.jsx", [
     /buildGalleryCards\(data\)/,
     /kind=\{it\.media_kind\}/,
-    /resolveMediaUrl\(it\.file_url\)/,
+    /resolveMediaUrl\(it\.preview_url \|\| it\.file_url\)/,
     /key=\{it\.media_id\}/,
     /gallery-tile-meta/,
     /it\.posted_by/,
@@ -1022,6 +1294,7 @@ const ADMIN_NAV = [
   "/admin/support",
   "/admin/students",
   "/admin/classes",
+  "/admin/attendance",
   "/admin/subjects",
   "/admin/staff",
   "/admin/academic-calendar",
@@ -1139,20 +1412,21 @@ test("parent, teacher, pilot and master sidebars stay flat", () => {
 // Parent transport status: child-specific route progress and activity.
 // ---------------------------------------------------------------------------
 
-test("parent home pairs pick & drop status with a stop and time", () => {
+test("parent dashboard pairs pick & drop status with a stop and time", () => {
   const home = source("src/pages/parent/ParentHome.jsx");
-  // The card summary must include the stop, not just the status label.
-  assert.match(home, /pickdropStopText/);
+  const helpers = source("src/utils/parentDashboard.js");
+  assert.match(helpers, /pickdropStopText/);
   assert.match(
-    home,
+    helpers,
     /\$\{stop\.stop_name\} · \$\{when\}/,
     "the pick & drop summary must name the stop and its time"
   );
-  assert.match(home, /stop\.pickup_time/);
+  assert.match(helpers, /stop\.pickup_time/);
+  assert.match(home, /transportStatus\(pickdropRow\)/);
   assert.match(
     home,
-    /PICKDROP_LABEL\[pickdropRow\.status\][\s\S]{0,200}pickdropStopText\(pickdropRow\)/,
-    "status and stop must be shown together on the quick card"
+    /transportStatus\(pickdropRow\)[\s\S]{0,400}pickdropStopText\(pickdropRow, now\)/,
+    "status and stop must be shown together on the transport card"
   );
 });
 
@@ -1246,8 +1520,8 @@ test("the session hydrates the school name and logo from /auth/me", () => {
   // A failure here must not sign the user out: the cached session still
   // works, the header just falls back to the portal label.
   assert.match(auth, /catch\s*\{[^}]*keep the cached session/s);
-  // It runs once per session, not on every render.
-  assert.match(auth, /\[user\?\.userId\]/);
+  // It runs once per session, plus an explicit retry, not on every render.
+  assert.match(auth, /\[user\?\.userId, meReloadKey\]/);
 });
 
 test("the branding does not add a request per page", () => {
@@ -1437,8 +1711,8 @@ test("payment history uses the student fee-history endpoint", () => {
   const fees = source("src/components/accounts/FeesTab.jsx");
   assert.match(fees, /studentFeeHistory\(/);
   const dialog = source("src/components/accounts/PaymentHistoryDialog.jsx");
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
+  assert.match(dialog, /SideDrawer/);
+  assert.match(dialog, /Payment History/);
 });
 
 test("no hardcoded or fabricated financial figures", () => {
@@ -1543,18 +1817,15 @@ test("searching the student list uses server-side search with filters", () => {
   assert.match(page, /No students found for the selected filters\./);
 });
 
-test("the report popup is a real dialog that closes on Escape", () => {
+test("the student report uses the shared drawer that closes on Escape", () => {
   const dialog = source("src/components/reports/StudentReportDialog.jsx");
-  const accessibility = source("src/components/reports/useReportDialogAccessibility.js");
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
-  assert.match(dialog, /import \{ useEffect, useState, useRef \} from "react"/);
-  assert.match(dialog, /useReportDialogAccessibility\(onClose\)/);
-  assert.match(accessibility, /event\.key === "Escape"[\s\S]*?closeRef\.current\(\)/, "Escape must close the report");
-  // Clicking the backdrop closes; clicking inside must not.
-  assert.match(dialog, /className.*overlay.*onMouseDown=/);
-  assert.match(dialog, /event\.target === event\.currentTarget/);
-  assert.match(dialog, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
+  const sideDrawer = source("src/components/ui/SideDrawer.jsx");
+  assert.match(dialog, /import SideDrawer from "\.\.\/ui\/SideDrawer"/);
+  assert.match(dialog, /<SideDrawer/);
+  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/, "Escape must close the report");
+  assert.match(sideDrawer, /role="dialog"/);
+  assert.match(sideDrawer, /aria-modal="true"/);
+  assert.match(dialog, /className="sr-actions"/);
 });
 
 test("the report shows details, marks and attendance in tabs", () => {
@@ -1694,16 +1965,15 @@ test("the staff list uses server-side pagination", () => {
   assert.match(page, /Pagination/, "pagination component rendered");
 });
 
-test("the staff report popup is a real dialog that closes on Escape", () => {
+test("the staff report uses the shared drawer that closes on Escape", () => {
   const dialog = source("src/components/reports/StaffReportDialog.jsx");
-  const accessibility = source("src/components/reports/useReportDialogAccessibility.js");
-  assert.match(dialog, /role="dialog"/);
-  assert.match(dialog, /aria-modal="true"/);
-  assert.match(dialog, /useReportDialogAccessibility\(onClose\)/);
-  assert.match(accessibility, /event\.key === "Escape"[\s\S]*?closeRef\.current\(\)/, "Escape must close the report");
-  assert.match(dialog, /className.*overlay.*onMouseDown=/);
-  assert.match(dialog, /event\.target === event\.currentTarget/);
-  assert.match(dialog, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/);
+  const sideDrawer = source("src/components/ui/SideDrawer.jsx");
+  assert.match(dialog, /import SideDrawer from "\.\.\/ui\/SideDrawer"/);
+  assert.match(dialog, /<SideDrawer/);
+  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/, "Escape must close the report");
+  assert.match(sideDrawer, /role="dialog"/);
+  assert.match(sideDrawer, /aria-modal="true"/);
+  assert.match(dialog, /className="sr-actions"/);
 });
 
 test("the staff report shows details, salary and attendance in tabs", () => {
@@ -1761,36 +2031,54 @@ test("attendance heatmap is included in the staff attendance tab", () => {
   assert.match(dialog, /<AttendanceHeatmap/);
 });
 
-test("the profile page shows the caller's own details read-only", () => {
-  // Details are shown, not edited: a name lives on the linked staff/parent
-  // row that whoever administers that record owns, and editing it here would
-  // fork two sources of truth. Only the password is editable.
-  assertContains("src/pages/UserProfile.jsx", [
-    /authApi\.me\(\)/,
-    /display_name/,
-    /data\?\.username/,
-    /data\?\.email/,
-    /data\?\.school_name/,
+test("My Profile reads the caller's own record from a session-scoped endpoint", () => {
+  assertContains("src/api/profile.js", [
+    /\.get\("\/auth\/me\/profile"\)/,
+    /\.patch\("\/auth\/me\/profile", fields\)/,
+    /\.post\("\/auth\/me\/avatar"/,
+    /\.delete\("\/auth\/me\/avatar"\)/,
   ]);
-  const page = source("src/pages/UserProfile.jsx");
-  // Every detail is rendered through DetailRow, and no input is bound to one.
-  // Matching only <input> matters: a DetailRow's `value` prop is read-only
-  // markup, so a naive search would flag it as an editable field.
-  for (const field of ["username", "email", "display_name", "school_name"]) {
+  assertContains("src/pages/profile/ProfileWorkspace.jsx", [
+    /profileApi\.getMyProfile\(\)/,
+    /<ProfileSummaryCard/,
+    /<PersonalInformationCard/,
+  ]);
+  const summary = source("src/pages/profile/cards/ProfileSummaryCard.jsx");
+  for (const field of ["display_name", "username", "email", "school_name"]) {
+    assert.match(summary, new RegExp(`profile\\.${field}`), `${field} must be shown`);
+  }
+  // Identity fields are display-only. The edit drawer is built only from the
+  // server's editable_fields list, so it cannot grow a role/email/school input.
+  const fieldConfig = source("src/pages/profile/profileFieldConfig.js");
+  assert.match(fieldConfig, /profile\?\.editable_fields/);
+  assert.match(fieldConfig, /export function editableFields/);
+  const drawer = source("src/pages/profile/cards/drawers/EditProfileDrawer.jsx");
+  assert.match(drawer, /editableFields\(profile, order\)/);
+  const editFields = source("src/pages/profile/cards/drawers/ProfileEditFields.jsx");
+  for (const field of ["username", "email", "role", "school_id", "user_id"]) {
     assert.doesNotMatch(
-      page,
-      new RegExp(`<input[^>]*value=\\{[^}]*${field}`),
+      fieldConfig,
+      new RegExp(`^\\s{2}${field}:`, "m"),
+      `${field} must not have an editable field config`
+    );
+    assert.doesNotMatch(
+      editFields,
+      new RegExp(`name="${field}"|value=\\{\\s*profile\\.${field}`),
       `${field} must not be an editable input`
     );
   }
 });
 
-test("the profile page changes only the password, and demands the current one", () => {
-  assertContains("src/pages/UserProfile.jsx", [
+test("the profile page changes the password through the security drawer", () => {
+  assertContains("src/pages/profile/cards/drawers/ChangePasswordDrawer.jsx", [
     /authApi\.changePassword\(form\.currentPassword, form\.newPassword\)/,
     /autoComplete="current-password"/,
     /newPassword\.length < 8/,
     /newPassword !== confirmPassword/,
+  ]);
+  assertContains("src/pages/profile/cards/AccountSecurityCard.jsx", [
+    /Two-Factor Authentication/,
+    /Not available/,
   ]);
   assertContains("src/components/ui/PasswordInput.jsx", [
     /visible \? "text" : "password"/,
@@ -1884,7 +2172,8 @@ test("shared form grids and table scroll hosts shrink safely on narrow viewports
   const tokens = source("src/styles/tokens.css");
   assert.match(tokens, /--table-min-width:\s*38\.75rem/);
   assert.match(tokens, /--filter-col-min:\s*10rem/);
-  assert.match(tokens, /--control-height:\s*2\.75rem/);
+  assert.match(tokens, /--control-height-default:\s*2\.75rem/);
+  assert.match(tokens, /--control-height:\s*var\(--control-height-default\)/);
   assert.match(css, /\.grid2 \{ grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); \}/);
   assert.match(css, /\.grid2 > \*, \.grid3 > \*, \.grid4 > \* \{ min-width: 0; \}/);
   assert.match(css, /@media \(max-width: 640px\) \{\s*\.grid2, \.grid3, \.grid4 \{ grid-template-columns: minmax\(0, 1fr\); \}/);
@@ -1945,7 +2234,7 @@ test("Add Staff and Add Student pair fields into two-column rows without holes",
   );
   const lastStaffField = staff.slice(0, staff.indexOf("cta-row")).lastIndexOf("Emergency contact number");
   assert.ok(lastStaffField > staff.indexOf("Permanent address"), `${staffFile}: Emergency contact should close the field rows`);
-  assert.match(staff, /<div className="cta-row">[\s\S]*?Cancel[\s\S]*?Add Staff/);
+  assert.match(source(staffFile), /Cancel[\s\S]*?form="staff-form"[\s\S]*?Add Staff/);
 
   // The student create form lives in the add drawer's own two-column grid.
   const studentFile = "src/components/admin/StudentAddDrawer.jsx";
@@ -1969,60 +2258,60 @@ test("Add Staff and Add Student pair fields into two-column rows without holes",
   assert.match(student, /\{styles\.ctaRow\}[\s\S]*?Cancel[\s\S]*?Add Student/);
 });
 
-test("the profile page lays its cards out in a grid, not one tall stack", () => {
-  // Four stacked cards on one page is a long scroll with nothing beside
-  // anything. Row 1 is the account beside the password form, row 2 is the
-  // attendance summary beside the pay summary, and a single-column fallback has
-  // to exist for a phone -- otherwise the grid overflows the viewport instead
-  // of stacking.
-  assertContains("src/pages/UserProfile.jsx", [/<div className="profile-grid">/]);
-  const css = source("src/styles/global.css");
-  assert.match(css, /\.profile-grid \{[^}]*display: grid/);
-  assert.match(css, /\.profile-grid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  // The cards fill the content width: a max-width cap left them narrower than
-  // the page title above them on a wide screen.
-  assert.match(css, /\.profile-grid \{[^}]*width: 100%/);
-  assert.doesNotMatch(css, /\.profile-grid \{[^}]*max-width/);
-  assert.match(css, /@media \(max-width: 860px\) \{\s*\.profile-grid, \.profile-summary \{ grid-template-columns: minmax\(0, 1fr\); \}/);
-  // A grid item defaults to min-width:auto, so the salary table's min-width
-  // would widen the track and overflow the page instead of scrolling.
-  assert.match(css, /\.profile-grid > \* \{ min-width: 0; \}/);
-  assertContains("src/components/profile/StaffSelfSummary.jsx", [/<div className="table-scroll">/]);
+test("the profile cards keep a responsive two-column grid", () => {
+  const page = source("src/pages/profile/ProfileWorkspace.jsx");
+  assert.match(page, /className=\{styles\.cardGrid\}/);
+  const css = source("src/pages/profile/cards/ProfileCards.module.css");
+  assert.match(css, /\.cardGrid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/s);
+  assert.match(
+    css,
+    /@media \(max-width: 56\.25rem\) \{[\s\S]*\.cardGrid \{\s*grid-template-columns: minmax\(0, 1fr\)/
+  );
+  assert.match(
+    css,
+    /@media \(max-width: 40rem\) \{[\s\S]*\.profileDrawer\.profileDrawer \{\s*width: 100vw/
+  );
+  const summaryCss = source("src/components/profile/StaffSelfSummary.module.css");
+  // The salary table keeps a min-width so its columns stay readable; the card
+  // scrolls it internally rather than letting it widen the page.
+  assert.match(summaryCss, /\.tableScroll \{[^}]*overflow-x: auto/);
+  assertContains("src/components/profile/StaffSelfSummary.jsx", [
+    /<div className=\{styles\.tableScroll\}>/,
+  ]);
 });
 
-test("the account and details are one card, with the password form beside it", () => {
-  // The identity header is a heading for the details list, not a separate
-  // card -- two cards stacked on the left column just adds a seam.
-  const page = source("src/pages/UserProfile.jsx");
-  assert.match(page, /<Card className="card white profile-account">/);
-  assertContains("src/pages/UserProfile.jsx", [/<div className="section-label">Your account<\/div>/]);
-  assert.match(page, /<div className="profile-identity">/);
-  assert.match(page, /<DescriptionList/);
-  assertContains("src/pages/UserProfile.jsx", [/<Card as="form" className="card white password-form"/]);
-  // Order is what places them: account then password, in the first grid row.
-  // `<PasswordForm />` rather than "password-form", which also matches the
-  // component's own definition further up the file.
-  assert.ok(
-    page.indexOf("profile-account") < page.indexOf("<PasswordForm />"),
-    "the account card must come before the password form in the markup"
-  );
+test("the profile workspace combines identity, cards and the drawers", () => {
+  assertContains("src/pages/profile/ProfileWorkspace.jsx", [
+    /<ProfileSummaryCard/,
+    /<AccountSecurityCard/,
+    /<EditProfileDrawer/,
+    /<ChangePasswordDrawer/,
+    /<ProfilePhotoDrawer/,
+  ]);
+  assertContains("src/pages/profile/cards/ProfileSummaryCard.jsx", [
+    /<h2/,
+    /Edit Profile/,
+    /Change Password/,
+    /derivedAccountId/,
+  ]);
 });
 
 test("attendance and pay are two separate sections side by side", () => {
-  // The pay section carries the history table; attendance is the summary only.
+  // The two summary cards sit side by side above the calendar, then the
+  // calendar and its legend split the row below.
   const component = source("src/components/profile/StaffSelfSummary.jsx");
-  assert.match(component, /<div className="profile-summary">/);
+  assert.match(component, /<div className=\{styles\.summaryGrid\}>/);
   assertContains("src/components/profile/StaffSelfSummary.jsx", [
-    /<div className="section-label">Your attendance<\/div>/,
-    /<div className="section-label">Your pay<\/div>/,
+    /<h2 id="report-attendance-title"/,
+    /<h2 id="report-salary-title"/,
   ]);
-  // Spanning the page grid is what puts them beside each other rather than in
-  // the left column alone.
-  const css = source("src/styles/global.css");
-  assert.match(css, /\.profile-summary \{[^}]*grid-column: 1 \/ -1/);
-  assert.match(css, /\.profile-summary \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
-  // The day list is the pay table's job now; attendance shows figures only.
-  assert.match(component, /<h5 className="sr-h5">History<\/h5>/);
+  const css = source("src/components/profile/StaffSelfSummary.module.css");
+  assert.match(css, /\.summaryGrid \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
+  assert.match(css, /@media \(max-width: 900px\) \{[\s\S]*\.summaryGrid \{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  // Calendar on the left, legend on the right, stacking below 1080px.
+  assert.match(css, /\.calendarLayout \{[^}]*grid-template-columns: minmax\(0, 1fr\) 17rem/);
+  assert.match(css, /@media \(max-width: 1080px\) \{[\s\S]*\.calendarLayout \{\s*grid-template-columns: minmax\(0, 1fr\)/);
+  assert.match(component, /<h2 className=\{styles\.cardTitle\}>Salary History<\/h2>/);
   assert.doesNotMatch(component, /attendanceDays|profile-avatar/);
 });
 

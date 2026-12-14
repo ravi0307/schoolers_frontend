@@ -36,10 +36,18 @@ test("parent navigation keeps every destination inside the shared responsive she
     "/parent/gallery",
     "/parent/leave",
     "/parent/barter",
+    "/parent/exams",
+    "/parent/performance",
+    "/parent/vehicle-status",
+    "/parent/trips",
+    "/parent/communication",
+    "/parent/announcements",
+    "/parent/notifications",
+    "/parent/notification-preferences",
   ]) {
     assert.ok(shell.includes(`to: "${route}"`), `ParentShell lost ${route}`);
   }
-  assert.match(shell, /<WebLayout navItems=\{TABS\} portalLabel="PARENT PORTAL">/);
+  assert.match(shell, /<WebLayout navItems=\{navItems\} portalLabel="PARENT PORTAL" collapsible>/);
   assert.match(shell, /label: "Transport"/);
   assert.match(shell, /to: "\/parent\/vehicle-status"/);
   assert.match(shell, /to: "\/parent\/trips"/);
@@ -54,7 +62,7 @@ test("admin and parent trip history sidebar entries open registered pages", () =
   const app = read("src/App.jsx");
 
   assert.match(admin, /to: "\/admin\/trips", icon: History, label: "Trip History"/);
-  assert.match(parent, /to: "\/parent\/trips", icon: History, label: "Transport History"/);
+  assert.match(parent, /to: "\/parent\/trips", icon: History, label: "Trip History"/);
   assert.match(app, /path="trips" element=\{\s*<FeatureRoute feature="route_enabled">\s*<AdminTripHistory \/>\s*<\/FeatureRoute>\s*\}/);
   assert.match(app, /path="trips" element=\{<ParentTripHistory \/>\}/);
 });
@@ -145,7 +153,9 @@ test("the desktop sidebar collapses to an icon rail with tooltips and a flyout",
 
   // Icon-only rail keeps labels at hand through aria-label + tooltip, and the
   // nested group opens as a fixed flyout instead of inline children.
-  assert.match(layout, /aria-label=\{compact \? item\.label : undefined\}/);
+  assert.match(layout, /function navAriaLabel\(item\)/);
+  assert.match(layout, /aria-label=\{navAriaLabel\(item\)\}/);
+  assert.match(layout, /`\$\{item\.label\}, \$\{item\.badge\} unread`/);
   assert.match(layout, /className=\{styles\.tooltip\}/);
   assert.match(layout, /className=\{styles\.flyout\}/);
   assert.match(layout, /data-nav-flyout-trigger/);
@@ -168,10 +178,22 @@ test("staff navigation and profile/sign-out use the shared shell configuration",
 });
 
 test("staff and parent screens use semantic shared page headers", () => {
+  // A page may compose a shared profile/report component that renders the
+  // header itself; that keeps one <h1> and one Download action rather than a
+  // duplicate header at the route and in the component.
+  const selfSummary = read("src/components/profile/StaffSelfSummary.jsx");
   for (const page of pageFiles) {
-    assert.match(read(page), /<PageHeader\b/, `${page} should render the shared page header`);
+    const text = read(page);
+    const delegatesHeader = /<StaffSelfSummary\b/.test(text) && /<PageHeader\b/.test(selfSummary);
+    assert.ok(
+      /<PageHeader\b/.test(text) || delegatesHeader,
+      `${page} should render the shared page header`
+    );
   }
-  assert.match(read("src/pages/UserProfile.jsx"), /<PageHeader\b/);
+  // The shared profile page renders its own heading, so it still ships one
+  // semantic <h1> without the route duplicating it.
+  assert.match(read("src/pages/UserProfile.jsx"), /<ProfileWorkspace\b/);
+  assert.match(read("src/pages/profile/ProfileWorkspace.jsx"), /<h1\b/);
 });
 
 test("Staff and Parent code has no inline styles, hard-coded colors, px values, overrides or emoji icons", () => {
@@ -182,6 +204,8 @@ test("Staff and Parent code has no inline styles, hard-coded colors, px values, 
     "src/components/layout/ParentShell.jsx",
     "src/components/layout/ParentShell.module.css",
     "src/components/layout/StaffShell.jsx",
+    ...filesIn("src/components/parent", ".jsx"),
+    ...filesIn("src/components/parent", ".module.css"),
     "src/components/ui/RichTextEditor.jsx",
     "src/components/ui/RichTextEditor.module.css",
   ];

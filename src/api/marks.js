@@ -26,6 +26,16 @@ export const unwithholdMarks = (markIds) =>
   client.post("/marks/unwithhold", { mark_ids: markIds }).then((r) => r.data);
 export const correctMark = (markId, data) =>
   client.post(`/marks/${markId}/correct`, data).then((r) => r.data);
+
+// A teacher proposes a published-mark correction; the mark stays untouched
+// until an admin decides the request. The actor comes from the JWT server-side.
+export const createMarkCorrectionRequest = (data) =>
+  client.post("/marks/correction-requests", data).then((r) => r.data);
+export const listMarkCorrectionRequests = (status) =>
+  client.get("/marks/correction-requests", { params: status ? { status } : undefined }).then((r) => r.data);
+export const decideMarkCorrectionRequest = (requestId, data) =>
+  client.post(`/marks/correction-requests/${requestId}/decide`, data).then((r) => r.data);
+
 // Read-only correction audit trail: old/new values, reason, actor names,
 // and both timestamps (admin-only, school-scoped server-side).
 export const listCorrections = (markId) =>
@@ -55,7 +65,55 @@ export const studentResults = (studentId, params) =>
 // view=published (default): parent/result consumers. view=entry: staff
 // entry grids — includes drafts, submitted rows, and withheld flags so
 // work in progress is visible instead of silently "missing".
-export const examinationResults = (examId, view) =>
+// The view is the second argument so legacy callers cannot silently send a
+// view string as `school_id`; pass an explicit third schoolId when needed.
+export const examinationResults = (examId, view = "published", schoolId) =>
   client
-    .get(`/marks/results/examination/${examId}`, { params: view ? { view } : undefined })
+    .get(`/marks/results/examination/${examId}`, {
+      params: { school_id: schoolId, view },
+    })
     .then((r) => r.data);
+
+// Teacher-scoped examination/session list for the Marks & Examinations
+// workspace. The server derives scope from the JWT; only the documented read
+// filters are forwarded so a typo can never widen or break a query.
+const TEACHER_EXAMINATION_FILTERS = [
+  "year_id",
+  "period_id",
+  "type_id",
+  "class_id",
+  "subject_id",
+  "status",
+];
+
+export const teacherExaminations = (filters = {}) => {
+  const params = {};
+  for (const key of TEACHER_EXAMINATION_FILTERS) {
+    const value = filters?.[key];
+    if (value != null && value !== "") params[key] = value;
+  }
+  return client.get("/marks/teacher/examinations", { params }).then((r) => r.data);
+};
+
+// Exam Results Dashboard (Phase 7): KPI overview, paginated listing,
+// student detail, history, export, and report card.
+export const examResultsOverview = (examId, schoolId) =>
+  client.get(`/marks/exam-results/overview/${examId}`, { params: { school_id: schoolId } }).then((r) => r.data);
+
+export const examResultsListing = (examId, params) =>
+  client.get(`/marks/exam-results/${examId}`, { params }).then((r) => r.data);
+
+export const examResultsStudentDetail = (examId, studentId, schoolId) =>
+  client.get(`/marks/exam-results/${examId}/student/${studentId}`, { params: { school_id: schoolId } }).then((r) => r.data);
+
+export const examResultsHistory = (studentId, schoolId) =>
+  client.get(`/marks/exam-results/student/${studentId}/history`, { params: { school_id: schoolId } }).then((r) => r.data);
+
+export const exportExamResults = (examId, params) =>
+  client.get(`/marks/exam-results/${examId}/export`, { params, responseType: "blob" }).then((r) => r.data);
+
+export const examResultsReportCard = (examId, studentId, schoolId) =>
+  client.get(`/marks/exam-results/${examId}/student/${studentId}/report-card`, {
+    params: { school_id: schoolId },
+    responseType: "blob",
+  }).then((r) => r.data);

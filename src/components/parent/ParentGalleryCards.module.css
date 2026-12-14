@@ -1,0 +1,444 @@
+/* Parent gallery cards — white surfaces with tinted metadata on the light portal. */
+
+.card,
+.activityRow {
+  display: flex;
+  min-width: 0;
+  overflow: hidden;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--transition-fast), transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.card {
+  flex-direction: column;
+}
+
+.card:hover,
+.activityRow:hover {
+  border-color: var(--color-primary);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-0.125rem);
+}
+
+.previewButton,
+.thumbButton {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  background: var(--color-neutral-100);
+  cursor: pointer;
+}
+
+.previewButton::after,
+.thumbButton::after {
+  position: absolute;
+  inset: 55% 0 0;
+  background: linear-gradient(to top, var(--color-overlay-control), transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--transition-normal);
+}
+
+.previewButton:hover .preview,
+.thumbButton:hover .preview {
+  transform: scale(1.04);
+}
+
+.previewFallback,
+.albumFallback {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.albumFallback {
+  background: linear-gradient(135deg, var(--color-primary-light), var(--color-info-light));
+  color: var(--color-primary-dark);
+  font-weight: var(--font-weight-semibold);
+}
+
+.playBadge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  transform: translate(-50%, -50%);
+  border: var(--border-width-thin) solid var(--color-neutral-0);
+  border-radius: var(--radius-full);
+  background: var(--color-overlay-control);
+  color: var(--color-neutral-0);
+  transition: transform var(--transition-normal);
+}
+
+.previewButton:hover .playBadge,
+.thumbButton:hover .playBadge {
+  transform: translate(-50%, -50%) scale(1.08);
+}
+
+.duration {
+  position: absolute;
+  right: var(--space-2);
+  bottom: var(--space-2);
+  z-index: 1;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--color-overlay-control);
+  color: var(--color-neutral-0);
+  font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--font-weight-semibold);
+}
+
+.cardBody {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+}
+
+.cardTitleRow {
+  display: flex;
+  min-width: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.cardTitle,
+.activityTitle {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text);
+  font-size: var(--font-size-card-title);
+  font-weight: var(--font-weight-bold);
+  line-height: var(--line-height-tight);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.metaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.metaItem {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.metaItem svg {
+  flex-shrink: 0;
+}
+
+.cardDate {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+}
+
+.albumCounts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.countItem {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.category {
+  overflow: hidden;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Overflow menu */
+.menuWrap {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.menuButton {
+  display: grid;
+  width: 2rem;
+  height: 2rem;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
+}
+
+.menuButton:hover {
+  background: var(--color-neutral-100);
+  color: var(--color-text);
+}
+
+.menuList {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: var(--z-sidebar);
+  display: flex;
+  min-width: 11rem;
+  flex-direction: column;
+  padding: var(--space-1);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-neutral-0);
+  box-shadow: var(--shadow-md);
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.menuItem:hover {
+  background: var(--color-neutral-100);
+}
+
+.menuItem:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.menuItem svg {
+  color: var(--color-text-muted);
+}
+
+/* Child activity rows */
+.activityRow {
+  position: relative;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3);
+}
+
+.thumbButton,
+.activityCover {
+  width: 7.5rem;
+  height: 5.5rem;
+  flex: 0 0 auto;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 0;
+  overflow: hidden;
+  background: var(--color-neutral-100);
+  cursor: pointer;
+}
+
+.activityCover {
+  display: block;
+}
+
+.activityCover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform var(--transition-normal);
+}
+
+.activityCover:hover img {
+  transform: scale(1.04);
+}
+
+.activityCoverFallback {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  background: var(--color-primary-light);
+  color: var(--color-primary-dark);
+}
+
+.thumbButton .previewFallback {
+  font-size: var(--font-size-xs);
+}
+
+.thumbButton .previewFallback span {
+  display: none;
+}
+
+.thumbButton .playBadge {
+  width: 2rem;
+  height: 2rem;
+}
+
+.activityInfo {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.activityTitle {
+  -webkit-line-clamp: 1;
+}
+
+.activityDescription {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+  line-height: var(--line-height-normal);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.activityMetaRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.activityItems {
+  flex: 0 0 auto;
+  color: var(--color-text);
+  font-size: var(--font-size-label);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.rowButton {
+  display: grid;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background: var(--color-neutral-0);
+  color: var(--color-primary);
+  cursor: pointer;
+  transition: background var(--transition-fast), border-color var(--transition-fast);
+}
+
+.rowButton:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+@media (max-width: 62rem) {
+  .previewButton {
+    aspect-ratio: 16 / 10;
+  }
+
+  .activityRow {
+    gap: var(--space-3);
+  }
+
+  .thumbButton,
+  .activityCover {
+    width: 6.5rem;
+    height: 4.75rem;
+  }
+}
+
+@media (max-width: 40rem) {
+  .previewButton {
+    aspect-ratio: 4 / 3;
+  }
+
+  .cardBody {
+    padding: var(--space-3);
+  }
+
+  .activityRow {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .thumbButton,
+  .activityCover {
+    width: 5.5rem;
+    height: 4.25rem;
+  }
+
+  .activityInfo {
+    flex-basis: calc(100% - 7rem);
+  }
+
+  .activityItems {
+    padding-left: calc(5.5rem + var(--space-3));
+  }
+
+  .rowButton {
+    position: absolute;
+    right: var(--space-3);
+    bottom: var(--space-3);
+  }
+}

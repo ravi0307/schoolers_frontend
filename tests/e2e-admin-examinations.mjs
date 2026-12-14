@@ -137,14 +137,14 @@ async function runTests() {
 
     // Test 7: Pagination
     console.log("\n📋 Test 7: Pagination");
-    const paginationInfo = await page.locator('[class*="paginationInfo"]').textContent();
+    const paginationInfo = await page.locator('.pager-info').textContent();
     console.log(`  ✅ Pagination info: ${paginationInfo}`);
     
-    const rowsPerPageSelect = await page.locator('[class*="rowsPerPageSelect"]');
+    const rowsPerPageSelect = page.getByLabel('Rows per page');
     await assert.doesNotReject(rowsPerPageSelect.waitFor({ state: "visible" }), "Rows per page select not found");
     console.log("  ✅ Rows per page selector visible");
     
-    const pageButtons = await page.locator('[class*="pageBtn"]').all();
+    const pageButtons = await page.locator('.pager-num').all();
     console.log(`  ✅ Found ${pageButtons.length} pagination buttons`);
 
     // Test 8: Create Examination drawer

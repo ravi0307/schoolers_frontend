@@ -7,6 +7,10 @@ import {
   ClipboardList,
   Wallet,
   FileText,
+  Award,
+  AlertTriangle,
+  BarChart2,
+  Trophy,
 } from "lucide-react";
 import styles from "./SummaryCard.module.css";
 
@@ -19,6 +23,10 @@ const ICON_MAP = {
   fees: ClipboardList,
   payroll: Wallet,
   reports: FileText,
+  award: Award,
+  "alert-triangle": AlertTriangle,
+  "bar-chart-2": BarChart2,
+  trophy: Trophy,
 };
 
 const TONE_MAP = {
@@ -30,6 +38,10 @@ const TONE_MAP = {
   fees: styles.fees,
   payroll: styles.payroll,
   reports: styles.reports,
+  award: styles.academic,
+  "alert-triangle": styles.attendance,
+  "bar-chart-2": styles.academic,
+  trophy: styles.students,
 };
 
 function SummaryCard({ label, value, subtitle, iconKey, ...rest }) {

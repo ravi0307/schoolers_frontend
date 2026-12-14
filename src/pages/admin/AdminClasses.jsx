@@ -21,7 +21,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminClasses.module.css";
 import {
@@ -79,6 +79,7 @@ export default function AdminClasses() {
   const [drawerLoading, setDrawerLoading] = useState(false);
   const [drawerClass, setDrawerClass] = useState(null);
   const [drawerStudents, setDrawerStudents] = useState([]);
+  const drawerStudentPager = usePagination(drawerStudents, 10, drawerClassId);
   const [drawerSubjects, setDrawerSubjects] = useState([]);
 
   // Add / Edit class modal state
@@ -207,20 +208,8 @@ export default function AdminClasses() {
     return () => { cancelled = true; };
   }, [drawerOpen, drawerClassId]);
 
-  // Lock body scroll and handle Escape when drawer is open
-  useEffect(() => {
-    if (!drawerOpen) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") closeDrawer();
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [drawerOpen]);
+  // Body scroll lock and Escape handling are owned by the shared SideDrawer
+  // shell; a page-level effect here would restore a stale "hidden" on close.
 
   async function reassignTeacher(teacherId) {
     if (!drawerClassId) return;
@@ -376,25 +365,37 @@ export default function AdminClasses() {
         )}
       />
       {formOpen && (
-        <form className={`${styles.classForm} card`} onSubmit={submitForm}>
-          <Modal
-            onClose={resetForm}
-            titleId="class-modal-title"
-            panelClassName={styles.classModal}
-          >
-            <div className={styles.modalHeader}>
-              <h2 id="class-modal-title" className={styles.modalTitle}>
-                {editingId ? "Edit Class" : "Add Class"}
-              </h2>
+        <SideDrawer
+          title={editingId ? "Edit Class" : "Add Class"}
+          onClose={resetForm}
+          footer={
+            <div className={styles.ctaRow}>
               <button
-                className="btn ghost sm"
+                className="btn ghost"
                 type="button"
                 onClick={resetForm}
-                aria-label="Close"
+                disabled={formSubmitting}
               >
-                <XIcon size={16} aria-hidden="true" />
+                Cancel
+              </button>
+              <button
+                className={`btn primary ${styles.saveBtn}`}
+                type="submit"
+                form="class-form"
+                disabled={formSubmitting}
+              >
+                {formSubmitting
+                  ? editingId
+                    ? "Saving\u2026"
+                    : "Creating\u2026"
+                  : editingId
+                    ? "Save Changes"
+                    : "Add Class"}
               </button>
             </div>
+          }
+        >
+          <form id="class-form" className={styles.classForm} onSubmit={submitForm}>
             <div className={styles.formGrid}>
               <div className={`${styles.field} ${styles.fieldSpan2}`}>
                 <label>Class name <span className={styles.required}>*</span></label>
@@ -422,31 +423,8 @@ export default function AdminClasses() {
                 </Select>
               </div>
             </div>
-            <div className={styles.ctaRow}>
-              <button
-                className="btn ghost"
-                type="button"
-                onClick={resetForm}
-                disabled={formSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                className={`btn primary ${styles.saveBtn}`}
-                type="submit"
-                disabled={formSubmitting}
-              >
-                {formSubmitting
-                  ? editingId
-                    ? "Saving\u2026"
-                    : "Creating\u2026"
-                  : editingId
-                    ? "Save Changes"
-                    : "Add Class"}
-              </button>
-            </div>
-          </Modal>
-        </form>
+          </form>
+        </SideDrawer>
       )}
 
       {loading && <Spinner />}
@@ -704,7 +682,7 @@ export default function AdminClasses() {
             )}
 
             {/* Pagination Footer */}
-            <Pagination {...pager} pageSize={10} pageSizeOptions={[5, 10, 20, 50]} onPageSizeChange={(size) => pager.setPage(1)} className={styles.paginationFooter} />
+            <Pagination {...pager} pageSize={10} pageSizeOptions={[5, 10, 20, 50]} onPageSizeChange={(size) => pager.setPage(1)} />
           </div>
         </>
       )}
@@ -724,19 +702,13 @@ export default function AdminClasses() {
 
       {/* Class Details Drawer */}
       {drawerOpen && (
-        <>
-          <div
-            className={styles.drawerBackdrop}
-            onClick={closeDrawer}
-            aria-hidden="true"
-          />
-          <div
-            className={`${styles.drawerPanel} ${drawerLoading ? styles.drawerLoading : ""}`}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="drawer-title"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <SideDrawer
+          title={drawerClass?.name || "Class Details"}
+          subtitle={drawerClass ? `#${String(drawerClassId).padStart(3, "0")}` : undefined}
+          onClose={closeDrawer}
+          closeLabel="Close drawer"
+          size="wide"
+        >
             <div className={styles.drawerHeader}>
               <div className={styles.drawerHeaderContent}>
                 <div className={styles.drawerBadgeWrap}>
@@ -923,9 +895,9 @@ export default function AdminClasses() {
                           </tr>
                         </thead>
                         <tbody>
-                          {(drawerStudents || []).map((student, idx) => (
+                          {drawerStudentPager.pageItems.map((student, idx) => (
                             <tr key={student.student_id} className={styles.drawerStudentRow}>
-                              <td className={styles.drawerTableTd}>{idx + 1}</td>
+                              <td className={styles.drawerTableTd}>{drawerStudentPager.start + idx + 1}</td>
                               <td className={styles.drawerTableTd}>
                                 <div className={styles.drawerStudentCell}>
                                   <div className={styles.drawerStudentAvatar}>{initials(student.name)}</div>
@@ -947,18 +919,7 @@ export default function AdminClasses() {
                         </tbody>
                       </table>
                     </div>
-                    <div className={styles.drawerPagination}>
-                      <span>Showing 1\u2013{Math.min(10, drawerStudents.length)} of {drawerStudents.length} students</span>
-                      <div className={styles.drawerPageControls}>
-                        <button className="btn ghost sm" disabled={true}>
-                          <ArrowRight size={14} rotate={180} aria-hidden="true" />
-                        </button>
-                        <button className="btn ghost sm pager-num is-active">1</button>
-                        <button className="btn ghost sm" disabled={true}>
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </button>
-                      </div>
-                    </div>
+                    <Pagination {...drawerStudentPager} alwaysShow label="students" />
                   </div>
                 ) : drawerTab === "teacher" ? (
                   <div className={styles.drawerSection}>
@@ -1037,8 +998,7 @@ export default function AdminClasses() {
                   </div>
                 )}
               </div>
-            </div>
-          </>
+        </SideDrawer>
       )}
     </AdminShell>
   );

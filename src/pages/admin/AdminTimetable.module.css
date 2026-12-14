@@ -1399,73 +1399,11 @@
 }
 
 /* ===== Period drawer ===== */
-.drawerBackdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay-soft);
-  z-index: var(--z-drawer-backdrop);
-}
-
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(32rem, 100vw);
-  max-width: 100vw;
-  border-left: var(--border-width-thin) solid #dfeaed;
-  background: var(--color-neutral-0);
-  box-shadow: var(--shadow-lg);
-  z-index: var(--z-drawer);
-  animation: drawerIn 200ms ease-out;
-}
-
-@keyframes drawerIn {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
-.drawerTop {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: 1.25rem 1.5rem 1.125rem;
-  border-bottom: var(--border-width-thin) solid #dfeaed;
-  background: #f2f7f9;
-}
-
-.drawerHeading {
-  min-width: 0;
-}
-
 .drawerTitleRow {
   display: flex;
   align-items: center;
   gap: 0.625rem;
   flex-wrap: wrap;
-}
-
-.drawerTitle {
-  margin: 0;
-  color: var(--color-primary);
-  font-size: 1.5rem;
-  font-weight: var(--font-weight-bold);
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
-
-.drawerSubtitle {
-  margin: 0.3rem 0 0;
-  color: var(--color-text-muted);
-  font-size: 0.8125rem;
-  line-height: 1.4;
 }
 
 .slotBadge {
@@ -1497,36 +1435,6 @@
   border-color: #f3dfba;
   background: #fdf3e3;
   color: #8a5a12;
-}
-
-.drawerClose {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-primary);
-  cursor: pointer;
-  transition: background var(--transition-fast), color var(--transition-fast);
-}
-
-.drawerClose:hover:not(:disabled) {
-  background: #e2edf0;
-}
-
-.drawerClose:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-
-.drawerClose:disabled {
-  cursor: not-allowed;
-  opacity: 0.55;
 }
 
 .drawerForm {
@@ -2037,16 +1945,6 @@
 }
 
 @media (max-width: 48rem) {
-  .drawer {
-    width: 100%;
-    max-width: 100%;
-    border-left: 0;
-  }
-
-  .drawerTop {
-    padding: 1rem;
-  }
-
   .drawerBody {
     gap: 1rem;
     padding: 1.125rem 1rem;

@@ -635,98 +635,9 @@
   text-align: center;
 }
 
-/* ===== Pagination footer ===== */
-.paginationFooter {
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-neutral-50);
-}
-
-.paginationFooter :global(.pager) {
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  border-top: 0;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.paginationFooter :global(.pager-info) {
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.paginationFooter :global(.pager-controls) {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  flex-wrap: wrap;
-}
-
-.paginationFooter :global(.pager-size) {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
-}
-
-.paginationFooter :global(.pager-size select) {
-  min-height: 2.25rem;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-0);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-}
-
-.paginationFooter :global(.btn.ghost.sm) {
-  min-width: 2.25rem;
-  min-height: 2.25rem;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-0);
-  color: var(--color-text);
-}
-
-.paginationFooter :global(.btn.ghost.sm):hover:not(:disabled) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.paginationFooter :global(.btn.ghost.sm:disabled) {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.paginationFooter :global(.pager-num.is-active) {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-neutral-0);
-}
-
 /* ===== Add / Edit drawer ===== */
-.drawer.formDrawer {
-  width: min(40rem, 96vw);
-}
-
-.formDrawerTop {
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-border);
-}
-
 .formHeading {
   min-width: 0;
-}
-
-.formSubtitle {
-  margin: 2px 0 0;
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
 }
 
 .staffForm {
@@ -777,6 +688,20 @@
   color: var(--color-danger);
 }
 
+.errorText {
+  color: var(--color-danger);
+  font-size: var(--font-size-xs);
+  margin-top: var(--space-1);
+  display: block;
+}
+
+.fieldHint {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  margin-top: var(--space-1);
+  display: block;
+}
+
 .saveBtn {
   min-height: var(--control-height);
   padding: 0 var(--space-5);
@@ -792,67 +717,6 @@
 }
 
 /* ===== Staff details drawer ===== */
-.drawerBackdrop {
-  position: fixed;
-  inset: 0;
-  background: var(--color-overlay);
-  z-index: var(--z-drawer-backdrop);
-}
-
-.drawer {
-  position: fixed;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  width: min(30rem, 92vw);
-  max-width: 92vw;
-  background: var(--color-neutral-0);
-  box-shadow: var(--shadow-lg);
-  z-index: var(--z-drawer);
-  animation: drawerSlideIn 220ms ease-out;
-}
-
-@keyframes drawerSlideIn {
-  from { transform: translateX(100%); }
-  to { transform: translateX(0); }
-}
-
-.drawerTop {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-2);
-}
-
-.drawerTitle {
-  margin: 0;
-  font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-bold);
-  color: var(--color-text);
-}
-
-.closeButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: 1px solid transparent;
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text-muted);
-  cursor: pointer;
-}
-
-.closeButton:hover {
-  background: var(--color-neutral-100);
-  color: var(--color-primary);
-}
-
 .drawerIdentity {
   display: flex;
   align-items: flex-start;
@@ -1239,14 +1103,6 @@
     flex: 1 1 100%;
     justify-content: flex-end;
   }
-
-  .drawer {
-    width: min(28rem, 96vw);
-  }
-
-  .drawer.formDrawer {
-    width: min(36rem, 96vw);
-  }
 }
 
 @media (max-width: 48rem) {
@@ -1281,16 +1137,6 @@
 
   .markAllButton {
     width: 100%;
-  }
-
-  .drawer {
-    width: 100vw;
-    max-width: 100vw;
-  }
-
-  .drawer.formDrawer {
-    width: 100vw;
-    max-width: 100vw;
   }
 }
 

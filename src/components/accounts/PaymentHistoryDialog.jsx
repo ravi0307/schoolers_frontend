@@ -10,7 +10,6 @@
  * the drawer shows only what was recorded: the amount, the month it belongs to,
  * the day it was paid and the note. No balance, status or reference is derived.
  */
-import { useEffect, useRef } from "react";
 import {
   CalendarDays,
   CalendarRange,
@@ -19,9 +18,9 @@ import {
   NotebookPen,
   Plus,
   Wallet,
-  X,
 } from "lucide-react";
 import Button from "../../components/ui/Button";
+import SideDrawer from "../../components/ui/SideDrawer";
 import {
   formatCount,
   formatCurrency,
@@ -68,7 +67,6 @@ export function PaymentHistoryDialog({
   onExport,    // () => void
   onRecord,    // () => void — opens the record-payment flow for this person
 }) {
-  const boxRef = useRef(null);
   const list = entries || [];
 
   const total = list.reduce(
@@ -82,59 +80,6 @@ export function PaymentHistoryDialog({
     list.map((entry) => entry.month).filter(Boolean),
   ).size;
 
-  useEffect(() => {
-    if (!open) return;
-    const first = boxRef.current?.querySelector(
-      'input:not([disabled]), button:not([disabled])',
-    );
-    (first || boxRef.current)?.focus();
-  }, [open]);
-
-  useEffect(() => {
-    function onKey(event) {
-      if (event.key === "Escape") onClose();
-    }
-    if (!open) return undefined;
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  useEffect(() => {
-    function trap(event) {
-      if (event.key !== "Tab") return;
-      const box = boxRef.current;
-      if (!box) return;
-      const focusable = [...box.querySelectorAll(
-        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      )].filter((element) => element.getClientRects().length > 0);
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (!first || !last) {
-        event.preventDefault();
-        box.focus();
-      } else if (event.shiftKey && (document.activeElement === first || document.activeElement === box)) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && (document.activeElement === last || document.activeElement === box)) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-    document.addEventListener("keydown", trap);
-    return () => document.removeEventListener("keydown", trap);
-  }, []);
-
-  // A drawer owns the viewport while it is open; the page behind it must not
-  // scroll on a wheel or a touch drag.
-  useEffect(() => {
-    if (!open) return undefined;
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = previous;
-    };
-  }, [open]);
-
   if (!open) return null;
 
   const kindLabel = kind === "salary" ? "Salary" : "Fee";
@@ -143,36 +88,24 @@ export function PaymentHistoryDialog({
   const fallbackMeta = kind === "salary" ? "Staff member" : "Student";
 
   return (
-    <>
-      <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />
-      <aside
-        ref={boxRef}
-        className={styles.drawer}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="payment-history-title"
-        tabIndex={-1}
-      >
-        <header className={styles.head}>
-          <div className={styles.headTop}>
-            <div className={styles.headCopy}>
-              <h2 id="payment-history-title" className={styles.title}>
-                Payment History
-              </h2>
-              <span className={styles.kicker}>
-                {kind === "salary" ? "Staff salary" : "Student fees"}
-              </span>
-            </div>
-            <button
-              type="button"
-              className={styles.close}
-              onClick={onClose}
-              aria-label="Close payment history"
-            >
-              <X size={18} aria-hidden="true" />
-            </button>
-          </div>
-
+    <SideDrawer
+      title="Payment History"
+      subtitle={kind === "salary" ? "Staff salary" : "Student fees"}
+      onClose={onClose}
+      closeLabel="Close payment history"
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose}>Close</Button>
+          {onRecord && (
+            <Button variant="teal" onClick={onRecord}>
+              <Plus size={16} aria-hidden="true" />
+              Record payment
+            </Button>
+          )}
+        </>
+      }
+    >
+        <div className={styles.head}>
           <div className={styles.person}>
             <span className={styles.avatar} aria-hidden="true">
               {initials(person.name)}
@@ -208,7 +141,7 @@ export function PaymentHistoryDialog({
             Recorded payments only. The service holds no expected amount, so no
             balance is shown.
           </p>
-        </header>
+        </div>
 
         <div className={styles.body}>
           <div className={styles.bodyHead}>
@@ -276,17 +209,6 @@ export function PaymentHistoryDialog({
             </div>
           )}
         </div>
-
-        <footer className={styles.foot}>
-          <Button variant="outline" onClick={onClose}>Close</Button>
-          {onRecord && (
-            <Button variant="teal" onClick={onRecord}>
-              <Plus size={16} aria-hidden="true" />
-              Record payment
-            </Button>
-          )}
-        </footer>
-      </aside>
-    </>
+    </SideDrawer>
   );
 }

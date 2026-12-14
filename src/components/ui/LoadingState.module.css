@@ -8,4 +8,4 @@
   width: 1.125rem;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .indicator { animation-duration: 2s; } }
+@media (prefers-reduced-motion: reduce) { .indicator { animation: none; } }

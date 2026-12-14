@@ -41,15 +41,24 @@ export const staffReport = (staffId, params = {}) =>
  *
  * There is deliberately no staff id: the server resolves the record from the
  * session, so a staff member cannot read a colleague's pay by editing the URL.
- * `attendanceMonth` narrows the register to one month and `salaryEnd` pages the
- * six-month pay window; both are omitted so the server uses its defaults.
+ * `attendanceMonth` narrows the register to one month, `salaryEnd` anchors the
+ * pay window, `months` sets how many months the window spans, and `salaryAll`
+ * asks for every payment on record instead of a window. Omitted values let the
+ * server use its defaults.
  */
-export const myStaffSummary = ({ attendanceMonth, salaryEnd } = {}) =>
+export const myStaffSummary = ({
+  attendanceMonth,
+  salaryEnd,
+  months,
+  salaryAll,
+} = {}) =>
   client
     .get("/reports/staff/me", {
       params: {
         ...(attendanceMonth ? { attendance_month: attendanceMonth } : {}),
         ...(salaryEnd ? { salary_end: salaryEnd } : {}),
+        ...(months ? { months } : {}),
+        ...(salaryAll ? { salary_all: true } : {}),
       },
     })
     .then((r) => r.data);
@@ -73,4 +82,43 @@ export const studentReports = (params = {}) =>
 export const staffReports = (params = {}) =>
   client
     .get("/reports/staff", { params: reportParams(params) })
+    .then((r) => r.data);
+
+/**
+ * The signed-in teacher's dashboard snapshot.
+ *
+ * There are deliberately no ids here: the server resolves the teacher, school
+ * and responsibilities from the session, so a teacher cannot point the page at
+ * another teacher's classes by editing a query string.
+ */
+export const teacherDashboard = () =>
+  client.get("/reports/teachers/me/dashboard").then((r) => r.data);
+
+/**
+ * My Reports: the signed-in teacher's personal reports.
+ *
+ * No ids are accepted -- the server resolves the teacher from the session, so
+ * filters can only narrow that teacher's own records.
+ */
+export const myReportDashboard = () =>
+  client.get("/reports/teacher/dashboard").then((r) => r.data);
+
+export const myReportAttendance = (params = {}) =>
+  client
+    .get("/reports/teacher/attendance", { params: reportParams(params) })
+    .then((r) => r.data);
+
+export const myReportSalaryHistory = (params = {}) =>
+  client
+    .get("/reports/teacher/salary/history", { params: reportParams(params) })
+    .then((r) => r.data);
+
+export const myReportLeave = (params = {}) =>
+  client
+    .get("/reports/teacher/leave", { params: reportParams(params) })
+    .then((r) => r.data);
+
+export const myReportTeaching = (params = {}) =>
+  client
+    .get("/reports/teacher/teaching", { params: reportParams(params) })
     .then((r) => r.data);

@@ -93,16 +93,14 @@ test("list view carries the required columns, filters, sorting and pagination", 
 });
 
 test("add and edit use a right-side drawer rather than an inline table row", () => {
-  assert.match(page, /role="dialog"/);
-  assert.match(page, /aria-modal="true"/);
-  assert.match(page, /styles\.drawerBackdrop/);
+  assert.match(page, /<SideDrawer/);
+  assert.match(page, /onClose=\{closeForm\}/);
   assert.match(page, /styles\.drawerFooter/);
+  assert.match(page, /form="holiday-form"/);
   assert.match(page, /Edit Holiday/);
   assert.match(page, /Add Holiday/);
   assert.doesNotMatch(page, /editingId/);
-  // Closing on Escape and locking page scroll match the other admin drawers.
-  assert.match(page, /event\.key === "Escape"/);
-  assert.match(page, /document\.body\.style\.overflow = "hidden"/);
+  // Escape, scroll locking and focus are owned by the shared drawer shell.
 });
 
 test("drawer validates the range and previews the inclusive duration", () => {

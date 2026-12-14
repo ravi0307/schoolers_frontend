@@ -448,7 +448,6 @@ export default function PayrollTab({ salarySheet, month, onMonthChange, onSaved 
           people={pickerPeople}
           onClose={() => setPickerOpen(false)}
           onPick={handlePick}
-          mode="drawer"
         />
       )}
       {paymentFor && (
@@ -460,7 +459,6 @@ export default function PayrollTab({ salarySheet, month, onMonthChange, onSaved 
           recorded={paymentFor.recorded}
           onClose={() => setPaymentFor(null)}
           onSaved={handleSaved}
-          mode="drawer"
         />
       )}
       {historyFor && (

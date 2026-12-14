@@ -15,7 +15,14 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-3);
 }
-.titleRow .scr-title { margin-bottom: 0; }
+.title {
+  color: var(--color-text-on-dark);
+  font-size: var(--font-size-page-title);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+  margin: 0;
+}
 .titleIcon {
   align-items: center;
   background: var(--color-surface-raised);
@@ -23,9 +30,9 @@
   color: var(--color-primary);
   display: inline-flex;
   flex-shrink: 0;
-  height: 2.75rem;
+  height: var(--control-height-default);
   justify-content: center;
-  width: 2.75rem;
+  width: var(--control-height-default);
 }
 .titleIcon svg { color: currentColor; }
 .badge {
@@ -39,7 +46,14 @@
   padding: 0.4rem 0.7rem;
   white-space: nowrap;
 }
-.subtitle { margin-bottom: 0; max-width: 65ch; }
+.subtitle {
+  color: var(--color-text-muted-on-dark);
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-normal);
+  margin: 0;
+  max-width: 65ch;
+  overflow-wrap: anywhere;
+}
 .action { align-self: flex-start; flex: 0 1 auto; margin-left: auto; min-width: 0; }
 
 @media (max-width: 40rem) {

@@ -96,6 +96,27 @@ test("an unassigned period is labelled, not left blank", () => {
   assert.deepEqual(model.body[1].slice(2), ["Unassigned", "—"]);
 });
 
+test("optional callbacks preserve on-screen period numbers and override times", () => {
+  const model = buildTimetablePdfModel({
+    className: "Grade 1",
+    weekLabel: "week",
+    weekStart: "2026-11-09",
+    columns,
+    rows,
+    entryAt: (periodId, day) => entries[`${day}|${periodId}`],
+    subjectName: (id) => (id === 1 ? "Mathematics" : "English"),
+    teacherName: (id) => (id === 2 ? "Asha Rao" : "Vikram Sen"),
+    periodLabel: (periodId) => (periodId === 332 ? 7 : 8),
+    entryTimeLabel: (entry, periodId) =>
+      periodId === 332 && entry.entry_id === 1 ? "9:00 AM – 9:45 AM" : null,
+  });
+
+  assert.equal(model.body[0][0], "P7");
+  assert.equal(model.body[1][0], "P8");
+  assert.ok(model.body[0][2].includes("Moved to 9:00 AM – 9:45 AM"));
+  assert.equal(model.body[0][3], "English\nVikram Sen");
+});
+
 test("filenames are stable and safe for any class name", () => {
   assert.equal(
     timetablePdfFilename("Grade 1 / A", "2026-11-09"),

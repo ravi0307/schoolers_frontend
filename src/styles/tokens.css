@@ -51,6 +51,27 @@
   --color-warning-border: #b7791f;
   --color-warning-text: #713f12;
 
+  /* Semantic light/dark surface pairs used by admin page modules. */
+  --color-success-light: #d9f2e5;
+  --color-success-dark: #0f5132;
+  --color-info-light: #dceef7;
+  --color-info-dark: #0b4f6c;
+  --color-error-light: #fbe3e1;
+  --color-error-dark: #7a1f1b;
+  --color-primary-light: #d7e8f0;
+  --color-primary-dark: #0b3a50;
+
+  /* Parent gallery accent tints used by the summary and media cards. */
+  --color-gallery-photo-light: #f1e9fb;
+  --color-gallery-photo-dark: #5b3a9e;
+  --color-gallery-video-light: #e1f0fd;
+  --color-gallery-video-dark: #14639e;
+  --color-gallery-album-light: #e3f6ea;
+  --color-gallery-album-dark: #197a44;
+  --color-gallery-recent-light: #fdf2da;
+  --color-gallery-recent-dark: #8f6100;
+  --color-gallery-surface: #f7fafc;
+
   --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-size-page-title: clamp(1.5rem, 1.35rem + 0.45vw, 1.875rem);
   --font-size-section-title: clamp(1.125rem, 1.05rem + 0.2vw, 1.25rem);
@@ -78,11 +99,13 @@
   --line-height-body: 1.55;
   --line-height-control: 1.35;
   --letter-spacing-label: 0.04em;
+  --letter-spacing-tight: -0.015em;
 
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
   --space-4: 1rem;
+  --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
   --space-12: 3rem;
@@ -111,7 +134,14 @@
   --content-padding: clamp(1rem, 3vw, 2.5rem);
   --table-min-width: 38.75rem;
   --filter-col-min: 10rem;
-  --control-height: 2.75rem;
+  --control-height-compact: 2.25rem;
+  --control-height-default: 2.75rem;
+  --control-height-large: 3rem;
+  --control-hit-target: var(--control-height-default);
+  --control-height: var(--control-height-default);
+
+  /* Standard media-query breakpoints: 480px, 640px, 768px, 1024px, 1280px.
+     CSS custom properties cannot be substituted into @media conditions. */
 
   /* Compatibility names used by the existing page stylesheet. */
   --paper: var(--color-surface);
@@ -132,4 +162,53 @@
   --ok-green-light: #dff3ec;
   --gold: var(--color-accent);
   --shadow: 0 12px 30px -12px rgb(7 28 47 / 40%);
+
+  /* Academic calendar palette (light workspace on the dark admin shell). */
+  --cal-surface: #f4f8fb;
+  --cal-card: #ffffff;
+  --cal-card-soft: #ecf6fe;
+  --cal-border: #e2ebf1;
+  --cal-border-soft: #eef3f7;
+  --cal-text: #10283a;
+  --cal-muted: #61798a;
+  --cal-faint: #a9bcc8;
+  --cal-cyan: #67f6f9;
+  --cal-cyan-ink: #062330;
+  --cal-teal: #05637b;
+  --cal-teal-hover: #044e61;
+  --cal-active-surface: #bdf1f6;
+  --cal-active-border: #8fe6ef;
+  --cal-selected-surface: #e6fdff;
+  --cal-selected-border: #3ed6e0;
+  --cal-out-surface: #f2f8fb;
+  --cal-tile-blue: #cfeafe;
+  --cal-tile-indigo: #dcdffe;
+  --cal-tile-green: #cdf5d8;
+  --cal-tile-purple: #e6d9fe;
+  --cal-icon-blue: #2f7fe0;
+  --cal-icon-indigo: #5b57d9;
+  --cal-icon-green: #1f9a52;
+  --cal-icon-purple: #8153e6;
+  --cal-exam-surface: #e9e2fe;
+  --cal-exam-text: #4b2bb5;
+  --cal-result-surface: #cdf9d8;
+  --cal-result-text: #12693a;
+  --cal-event-surface: #d8ecfe;
+  --cal-event-text: #14589c;
+  --cal-holiday-surface: #fde4ea;
+  --cal-holiday-text: #a83450;
+  --cal-revision-surface: #fdf0d2;
+  --cal-revision-text: #815300;
+  --cal-dot-exam: #4b2bb5;
+  --cal-dot-result: #22a55a;
+  --cal-dot-holiday: #ef4d74;
+  --cal-dot-event: #1673e6;
+  --cal-dot-other: #d9a405;
+  --cal-pill-active-surface: #d9f8e2;
+  --cal-pill-active-text: #12703a;
+  --cal-pill-muted-surface: #e9eef3;
+  --cal-pill-muted-text: #56697a;
+  --cal-danger-surface: #feecee;
+  --cal-danger-border: #f6bcc4;
+  --cal-danger-text: #b3263f;
 }

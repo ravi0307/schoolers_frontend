@@ -5,7 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
   GraduationCap,
@@ -280,25 +280,78 @@ export default function WebLayout({
     setOpenGroups((prev) => ({ ...prev, [item.label]: !prev[item.label] }));
   }
 
+  function renderBadge(item) {
+    if (item.badge == null || item.badge === "") return null;
+    return (
+      <span className={styles.navBadge} aria-label={`${item.badge} unread`}>
+        {item.badge}
+      </span>
+    );
+  }
+
+  function navAriaLabel(item) {
+    if (!compact) return undefined;
+    return item.badge == null || item.badge === ""
+      ? item.label
+      : `${item.label}, ${item.badge} unread`;
+  }
+
+  // Entries whose destination encodes a query (e.g. /teacher/broadcasts?tab=sent)
+  // share a pathname, so NavLink's pathname match cannot distinguish them.
+  // Their active state is query-aware only, and that same result must drive
+  // both the styling and aria-current so screen readers announce one link.
+  function tabLinkActive(item) {
+    const [path, query] = item.to.split("?");
+    if (!query) return false;
+    if (!item.exactSearch) return location.pathname === path && location.search.includes(query);
+    const requested = new URLSearchParams(location.search).get("tab");
+    const activeTab = ["sent", "drafts", "received"].includes(requested) ? requested : "sent";
+    return location.pathname === path && activeTab === new URLSearchParams(query).get("tab");
+  }
+
   function renderLink(item, { child = false } = {}) {
+    const children = (
+      <>
+        <item.icon className={styles.navIcon} aria-hidden="true" />
+        <span className={styles.navLabel}>{item.label}</span>
+        {renderBadge(item)}
+      </>
+    );
+    const shared = {
+      to: item.to,
+      onClick: closeDrawer,
+      "aria-label": navAriaLabel(item),
+      onMouseEnter: (event) => showTooltip(event, item.label),
+      onMouseLeave: hideTooltip,
+      onFocus: (event) => showTooltip(event, item.label),
+      onBlur: hideTooltip,
+    };
+    if (item.to.includes("?")) {
+      const active = tabLinkActive(item);
+      return (
+        <Link
+          key={item.to}
+          {...shared}
+          aria-current={active ? "page" : undefined}
+          className={`${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${active ? ` ${styles.navLinkActive} active` : ""}`}
+        >
+          {children}
+        </Link>
+      );
+    }
     return (
       <NavLink
         key={item.to}
-        to={item.to}
-        onClick={closeDrawer}
-        aria-label={compact ? item.label : undefined}
-        onMouseEnter={(event) => showTooltip(event, item.label)}
-        onMouseLeave={hideTooltip}
-        onFocus={(event) => showTooltip(event, item.label)}
-        onBlur={hideTooltip}
+        {...shared}
+        end={item.end}
         className={({ isActive }) =>
-          `${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${
-            isActive ? ` ${styles.navLinkActive} active` : ""
-          }`
+          // `end` opts an item out of NavLink's default prefix match, so
+          // parent paths like /teacher/resources stay inactive on child
+          // pages while still highlighting on the parent route itself.
+          `${styles.navLink}${child ? ` ${styles.navChildLink}` : ""}${isActive ? ` ${styles.navLinkActive} active` : ""}`
         }
       >
-        <item.icon className={styles.navIcon} aria-hidden="true" />
-        <span className={styles.navLabel}>{item.label}</span>
+        {children}
       </NavLink>
     );
   }
@@ -318,7 +371,7 @@ export default function WebLayout({
           aria-expanded={compact ? flyout?.label === item.label : expanded}
           aria-controls={compact ? undefined : groupId}
           aria-haspopup={compact ? "true" : undefined}
-          aria-label={compact ? item.label : undefined}
+          aria-label={navAriaLabel(item)}
           onMouseEnter={(event) => showTooltip(event, item.label)}
           onMouseLeave={hideTooltip}
           onFocus={(event) => showTooltip(event, item.label)}
@@ -327,6 +380,7 @@ export default function WebLayout({
         >
           <item.icon className={styles.navIcon} aria-hidden="true" />
           <span className={styles.navLabel}>{item.label}</span>
+          {renderBadge(item)}
           <ChevronDown
             className={`${styles.navChevron}${
               expanded && !compact ? ` ${styles.navChevronOpen}` : ""

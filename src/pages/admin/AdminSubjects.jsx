@@ -20,7 +20,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminSubjects.module.css";
 import {
@@ -32,7 +32,6 @@ import {
   Edit as EditIcon,
   Trash2 as TrashIcon,
   Eye as EyeIcon,
-  X as XIcon,
   CheckCircle,
   XCircle,
   Layout,
@@ -254,86 +253,81 @@ export default function AdminSubjects() {
         }
       />
 
-      {/* Add / Edit Subject Modal */}
+      {/* Add / Edit Subject drawer */}
       {formOpen && (
-        <Modal
+        <SideDrawer
+          title={editingId ? "Edit Subject" : "Add Subject"}
+          subtitle={editingId ? "Update this subject's details." : "Add a new subject to your school."}
           onClose={resetForm}
-          titleId="subject-modal-title"
-          panelClassName={styles.subjectModal}
-        >
-          <div className={styles.modalHeader}>
-            <h2 id="subject-modal-title" className={styles.modalTitle}>
-              {editingId ? "Edit Subject" : "Add Subject"}
-            </h2>
-            <button
-              className="btn ghost sm"
-              type="button"
-              onClick={resetForm}
-              aria-label="Close"
-            >
-              <XIcon size={16} aria-hidden="true" />
-            </button>
-          </div>
-          <form className={`${styles.subjectForm} card`} onSubmit={submitForm}>
-            <div className={styles.formGrid}>
-              <div className={`${styles.field} ${styles.fieldSpan2}`}>
-                <label>Subject name <span className={styles.required}>*</span></label>
-                <input
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g. Mathematics"
-                />
-              </div>
-              <div className={styles.field}>
-                <label>Subject code <span className={styles.optional}>Optional</span></label>
-                <input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="e.g. MATH"
-                />
-                <span className={styles.fieldHint}>
-                  Short subject identifier (max 20 chars).
-                </span>
-              </div>
-              <div className={`${styles.field} ${styles.fieldSpan2}`}>
-                <label>Description <span className={styles.optional}>Optional</span></label>
-                <textarea
-                  value={description}
-                  onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Brief description about the subject..."
-                  rows={3}
-                />
-                <span className={styles.fieldHint}>
-                  Free-text subject summary (max 200 chars).
-                </span>
+          closeLabel="Close subject form"
+          footer={
+            <div className={styles.formDrawerFooter}>
+              <div className="cta-row">
+                <button
+                  className={`btn ${styles.cancelButton}`}
+                  type="button"
+                  onClick={resetForm}
+                  disabled={formSubmitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  className={`btn primary ${styles.saveBtn}`}
+                  type="submit"
+                  form="subject-form"
+                  disabled={formSubmitting}
+                >
+                  {formSubmitting
+                    ? editingId
+                      ? "Saving…"
+                      : "Adding…"
+                    : editingId
+                      ? "Save Changes"
+                      : "Save Subject"}
+                </button>
               </div>
             </div>
-            <div className={styles.ctaRow}>
-              <button
-                className="btn ghost"
-                type="button"
-                onClick={resetForm}
-                disabled={formSubmitting}
-              >
-                Cancel
-              </button>
-              <button
-                className={`btn primary ${styles.saveBtn}`}
-                type="submit"
-                disabled={formSubmitting}
-              >
-                {formSubmitting
-                  ? editingId
-                    ? "Saving…"
-                    : "Adding…"
-                  : editingId
-                    ? "Save Changes"
-                    : "Save Subject"}
-              </button>
+          }
+        >
+          <form id="subject-form" className={styles.subjectForm} onSubmit={submitForm}>
+            <div className={styles.formDrawerBody}>
+              <div className="grid2 form-grid">
+                <div className="field">
+                  <label>Subject name <span className={styles.required}>*</span></label>
+                  <input
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. Mathematics"
+                  />
+                </div>
+                <div className="field">
+                  <label>Subject code <span className={styles.optional}>Optional</span></label>
+                  <input
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="e.g. MATH"
+                  />
+                  <span className={styles.fieldHint}>
+                    Short subject identifier (max 20 chars).
+                  </span>
+                </div>
+                <div className="field span-2">
+                  <label>Description <span className={styles.optional}>Optional</span></label>
+                  <textarea
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    placeholder="Brief description about the subject..."
+                    rows={3}
+                  />
+                  <span className={styles.fieldHint}>
+                    Free-text subject summary (max 200 chars).
+                  </span>
+                </div>
+              </div>
             </div>
           </form>
-        </Modal>
+        </SideDrawer>
       )}
 
       {loading && <Spinner />}
@@ -547,7 +541,6 @@ export default function AdminSubjects() {
                 setPageSize(size);
                 pager.setPage(1);
               }}
-              className={styles.paginationFooter}
             />
           </div>
         </>

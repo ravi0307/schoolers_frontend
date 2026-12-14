@@ -102,3 +102,38 @@ test("route timeline and student activity remain usable on mobile", () => {
   assert.match(styles, /@media \(max-width:\s*36rem\)[\s\S]*?\.studentFilters\s*\{/);
   assert.match(styles, /@media \(max-width:\s*36rem\)[\s\S]*?\.actionBar\s*\{[^}]*flex-direction:\s*column/s);
 });
+
+test("Pilot vehicle status renders the journey dashboard layout", () => {
+  const page = source("src/pages/pilot/VehicleCurrentStatus.jsx");
+  const styles = source("src/pages/pilot/VehicleCurrentStatus.module.css");
+
+  // Hero: live badge, route identity, progress meter and journey actions.
+  assert.match(page, /Live Journey/);
+  assert.match(page, /Journey Progress: \{progress\}%/);
+  assert.match(page, /Complete Journey/);
+  assert.match(page, /Manual Pilot updates · no GPS tracking/);
+
+  // Route progress: ETA to the next stop plus the map shortcut.
+  assert.match(page, /ETA to next stop:/);
+  assert.match(page, /View Map/);
+
+  // Student activity: stop filter, summary tiles and per-student actions.
+  assert.match(page, /All Stops<\/option>/);
+  assert.match(page, /styles\.statGrid/);
+  assert.match(page, /styles\.statExpected/);
+  assert.match(page, /styles\.statBoarded/);
+  assert.match(page, /styles\.statPending/);
+  assert.match(page, /styles\.statAbsent/);
+
+  // Side column: summary rows and the journey log timeline.
+  assert.match(page, /Journey Summary/);
+  assert.match(page, /Journey Log/);
+  assert.match(page, /styles\.summaryList/);
+  assert.match(page, /styles\.logList/);
+
+  assert.match(styles, /\.livePill\s*\{/);
+  assert.match(styles, /\.statusRunning\s*\{/);
+  assert.match(styles, /\.statGrid\s*\{/);
+  assert.match(styles, /\.summaryList\s*\{/);
+  assert.match(styles, /\.logList\s*\{/);
+});

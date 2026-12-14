@@ -17,6 +17,31 @@ test("marks API exposes published-only aggregated reads", () => {
   assert.match(api, /client\.put\(`\/marks\/\$\{studentId\}\/\$\{subjectId\}`/);
 });
 
+test("legacy examination result calls keep the view separate from school scope", () => {
+  const teacherMarks = fs.readFileSync("src/pages/teacher/TeacherMarks.jsx", "utf8");
+  assert.match(api, /export const examinationResults = \(examId, view = "published", schoolId\) =>/);
+  assert.match(api, /params: \{ school_id: schoolId, view \}/);
+  assert.match(teacherMarks, /examinationResults\(examId, "entry", user\?\.schoolId\)/);
+  assert.doesNotMatch(teacherMarks, /examinationResults\(examId, user\?\.schoolId\)/);
+});
+
+test("teacher examinations API forwards only documented filters", () => {
+  const start = api.indexOf("const TEACHER_EXAMINATION_FILTERS");
+  const end = api.indexOf("// Exam Results Dashboard", start);
+  assert.ok(start >= 0 && end > start, "teacherExaminations is missing");
+  const teacherApi = api.slice(start, end);
+  assert.match(
+    teacherApi,
+    /TEACHER_EXAMINATION_FILTERS = \[[\s\S]*?"year_id"[\s\S]*?"period_id"[\s\S]*?"type_id"[\s\S]*?"class_id"[\s\S]*?"subject_id"[\s\S]*?"status"[\s\S]*?\]/
+  );
+  assert.match(teacherApi, /filters\?\.\[key\]/);
+  assert.match(teacherApi, /value != null && value !== ""/);
+  assert.match(teacherApi, /client\.get\("\/marks\/teacher\/examinations", \{ params \}\)/);
+  for (const forbidden of ["school_id", "teacher_id", "view", "term"]) {
+    assert.ok(!teacherApi.includes(forbidden), `teacherExaminations must not send ${forbidden}`);
+  }
+});
+
 test("parent marks page adds an aggregate summary without touching the list", () => {
   assert.match(page, /marksApi\.studentResults\(selectedChild\.student_id/);
   assert.match(page, /aggregate/);
@@ -49,11 +74,11 @@ test("parent marks filters results by year and term using school data", () => {
 test("parent report uses real subjects and each mark's own maximum", () => {
   const report = fs.readFileSync("src/pages/parent/ParentReport.jsx", "utf8");
   assert.match(report, /row\.subject_name/);
-  assert.match(report, /row\.max_marks \?\? 100/);
+  assert.match(report, /formatValue\(row\.max_marks\)/);
   assert.doesNotMatch(report, /row\.score\}\/100/);
-  // Non-score rows fall back to grade label, then a humanized assessment
-  // status ("Absent"), never a raw "present" string or an empty cell.
-  assert.match(report, /row\.grade\?\.label/);
+  // Detail rows already carry a flattened grade label and show non-present
+  // assessment statuses with readable capitalization.
+  assert.match(report, /\{row\.grade \? \(/);
   assert.match(report, /row\.assessment_status && row\.assessment_status !== "present"/);
   assert.match(report, /row\.assessment_status\[0\]\.toUpperCase\(\)/);
 });

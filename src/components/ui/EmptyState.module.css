@@ -10,3 +10,16 @@
   padding: var(--space-8) var(--space-3);
   text-align: center;
 }
+
+.icon {
+  align-items: center;
+  display: inline-flex;
+  height: var(--control-height-default);
+  justify-content: center;
+  width: var(--control-height-default);
+}
+
+.icon > svg {
+  height: var(--space-6);
+  width: var(--space-6);
+}

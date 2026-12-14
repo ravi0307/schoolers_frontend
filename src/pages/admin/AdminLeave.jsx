@@ -4,8 +4,8 @@ import { useApi } from "../../hooks/useApi";
 import * as leaveApi from "../../api/leave";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty, initials } from "../../components/ui/Primitives";
-import Modal from "../../components/ui/Modal";
-import { usePagination } from "../../components/ui/Pagination";
+import SideDrawer from "../../components/ui/SideDrawer";
+import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
@@ -25,31 +25,12 @@ import {
   Filter,
   Check,
   X as XIcon,
-  ChevronLeft,
-  ChevronRight,
 } from "lucide-react";
 import styles from "./AdminLeave.module.css";
 
 const ROLES = ["Teacher", "Staff", "Student", "Pilot"];
 const STATUSES = ["Pending", "Approved", "Rejected"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/**
- * Compact page list: every page when there are few, otherwise first / last
- * with a one-page window around the current page.
- */
-function pageNumbers(current, count) {
-  if (count <= 7) return Array.from({ length: count }, (_, index) => index + 1);
-
-  const pages = [1];
-  const start = Math.max(2, current - 1);
-  const end = Math.min(count - 1, current + 1);
-  if (start > 2) pages.push("ellipsis-start");
-  for (let page = start; page <= end; page += 1) pages.push(page);
-  if (end < count - 1) pages.push("ellipsis-end");
-  pages.push(count);
-  return pages;
-}
 
 export default function AdminLeave() {
   const { data, loading, error, refetch } = useApi(() => leaveApi.listLeave(), []);
@@ -283,68 +264,24 @@ export default function AdminLeave() {
   }
 
   // --- pagination renderer (page numbers + rows per page) ---
-  const renderPagination = (pager) => {
+  const renderPagination = (pager, navigationLabel) => {
     const { page, setPage, pageCount, total, start, end } = pager;
     if (!total) return null;
 
-    const pages = pageNumbers(page, pageCount);
-
     return (
-      <div className={styles.pagination}>
-        <span className={styles.pagerInfo}>
-          Showing {start + 1}–{end} of {total}
-        </span>
-        <div className={styles.pagerControls}>
-          <div className={styles.pageSize}>
-            <span className={styles.pageSizeLabel}>Rows per page</span>
-            <Select
-              value={String(pageSize)}
-              onChange={(event) => setPageSize(Number(event.target.value))}
-              aria-label="Rows per page"
-            >
-              <option value="5">5</option>
-              <option value="10">10</option>
-              <option value="25">25</option>
-            </Select>
-          </div>
-          <div className={styles.pagerNav}>
-            <button
-              className={styles.pagerBtn}
-              type="button"
-              disabled={page <= 1}
-              onClick={() => setPage(page - 1)}
-              aria-label="Previous page"
-            >
-              <ChevronLeft size={16} aria-hidden="true" />
-            </button>
-            {pages.map((pageNumber) => (
-              typeof pageNumber === "number" ? (
-                <button
-                  key={pageNumber}
-                  className={`${styles.pagerBtn} ${pageNumber === page ? styles.pagerBtnActive : ""}`}
-                  type="button"
-                  onClick={() => setPage(pageNumber)}
-                  aria-label={`Page ${pageNumber}`}
-                  aria-current={pageNumber === page ? "page" : undefined}
-                >
-                  {pageNumber}
-                </button>
-              ) : (
-                <span key={pageNumber} className={styles.pagerEllipsis} aria-hidden="true">…</span>
-              )
-            ))}
-            <button
-              className={styles.pagerBtn}
-              type="button"
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-              aria-label="Next page"
-            >
-              <ChevronRight size={16} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </div>
+      <Pagination
+        page={page}
+        setPage={setPage}
+        pageCount={pageCount}
+        total={total}
+        start={start}
+        end={end}
+        pageSize={pageSize}
+        pageSizeOptions={[5, 10, 25]}
+        onPageSizeChange={setPageSize}
+        alwaysShow
+        navigationLabel={navigationLabel}
+      />
     );
   };
 
@@ -633,7 +570,7 @@ export default function AdminLeave() {
               </tbody>
             </table>
           </div>
-          {renderPagination(pendingPager)}
+          {renderPagination(pendingPager, "Pending leave requests pagination")}
         </div>
       </div>
 
@@ -729,18 +666,34 @@ export default function AdminLeave() {
               </tbody>
             </table>
           </div>
-          {renderPagination(historyPager)}
+          {renderPagination(historyPager, "Leave history pagination")}
         </div>
       </div>
 
-      {/* Approve / Reject confirmation dialog */}
+      {/* Approve / Reject confirmation drawer */}
       {decision && (
-        <Modal onClose={closeDecision} titleId="leave-decision-title" overlayClassName="confirm-overlay" panelClassName="confirm-box">
-          <div className="confirm-title" id="leave-decision-title">
-            {decision.action === "Approved" ? "Approve leave request" : "Reject leave request"}
-          </div>
+        <SideDrawer
+          title={decision.action === "Approved" ? "Approve leave request" : "Reject leave request"}
+          subtitle={`${decision.request.requester_name} · ${decision.request.requester_type}`}
+          onClose={closeDecision}
+          closeDisabled={savingDecision}
+          footer={
+            <div className="confirm-actions">
+              <button className="btn ghost" type="button" onClick={closeDecision} disabled={savingDecision}>
+                Cancel
+              </button>
+              <button
+                className={decision.action === "Approved" ? "btn primary" : "btn danger"}
+                type="button"
+                onClick={confirmDecision}
+                disabled={savingDecision || !remark.trim()}
+              >
+                {savingDecision ? "Saving…" : decision.action === "Approved" ? "Confirm Approval" : "Confirm Rejection"}
+              </button>
+            </div>
+          }
+        >
           <div className="confirm-message">
-            <b>{decision.request.requester_name}</b> · {decision.request.requester_type}<br />
             {formatDate(decision.request.from_date)} – {formatDate(decision.request.to_date)}
           </div>
           <div className={styles.field}>
@@ -758,26 +711,22 @@ export default function AdminLeave() {
             />
             {remarkError && <p className={styles.fieldError}>{remarkError}</p>}
           </div>
-          <div className="confirm-actions">
-            <button className="btn ghost" type="button" onClick={closeDecision} disabled={savingDecision}>
-              Cancel
-            </button>
-            <button
-              className={decision.action === "Approved" ? "btn primary" : "btn danger"}
-              type="button"
-              onClick={confirmDecision}
-              disabled={savingDecision || !remark.trim()}
-            >
-              {savingDecision ? "Saving…" : decision.action === "Approved" ? "Confirm Approval" : "Confirm Rejection"}
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
 
-      {/* Request detail modal */}
+      {/* Request detail drawer */}
       {detail && (
-        <Modal onClose={closeDetail} titleId="leave-detail-title" overlayClassName="confirm-overlay" panelClassName={styles.detailBox}>
-          <div className="confirm-title" id="leave-detail-title">Leave Request Details</div>
+        <SideDrawer
+          title="Leave Request Details"
+          onClose={closeDetail}
+          footer={
+            <div className="confirm-actions">
+              <button className="btn primary" type="button" onClick={closeDetail} disabled={savingDecision}>
+                Close
+              </button>
+            </div>
+          }
+        >
           <div className={styles.detailBody}>
             <div className={styles.detailRow}>
               <div className="avatar">{initials(detail.requester_name)}</div>
@@ -825,12 +774,7 @@ export default function AdminLeave() {
               </div>
             )}
           </div>
-          <div className="confirm-actions">
-            <button className="btn primary" type="button" onClick={closeDetail} disabled={savingDecision}>
-              Close
-            </button>
-          </div>
-        </Modal>
+        </SideDrawer>
       )}
     </AdminShell>
   );

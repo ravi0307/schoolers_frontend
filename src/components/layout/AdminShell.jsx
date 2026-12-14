@@ -8,6 +8,7 @@ import {
   Bell,
   BookOpen,
   Bus,
+  CalendarCheck2,
   CalendarClock,
   CalendarDays,
   ClipboardList,
@@ -64,6 +65,7 @@ const NAV = [
     items: [
       { to: "/admin/students", icon: Users, label: "Students" },
       { to: "/admin/classes", icon: School, label: "Classes" },
+      { to: "/admin/attendance", icon: CalendarCheck2, label: "Attendance" },
       { to: "/admin/subjects", icon: BookOpen, label: "Subjects" },
       { to: "/admin/staff", icon: UsersRound, label: "Staff" },
       {

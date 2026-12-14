@@ -2,8 +2,6 @@ import { useMemo, useState } from "react";
 import {
   BellRing,
   CalendarDays,
-  ChevronLeft,
-  ChevronRight,
   Filter,
   Inbox,
   Megaphone,
@@ -23,9 +21,10 @@ import * as academicsApi from "../../api/academics";
 import * as transportApi from "../../api/transport";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../../components/ui/Primitives";
+import Pagination from "../../components/ui/Pagination";
 import { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
-import Modal from "../../components/ui/Modal";
+import SideDrawer from "../../components/ui/SideDrawer";
 import { apiErrorMessage } from "../../api/client";
 import RichTextEditor from "../../components/ui/RichTextEditor";
 import Select from "../../components/ui/Select";
@@ -472,49 +471,37 @@ export default function AdminBroadcast() {
                 : <Empty>{allBroadcasts.length ? "No broadcasts match the selected filters." : "No broadcasts to display yet."}</Empty>}
             </div>
             {visibleItems.length > 0 && (
-              <footer className={styles.pagination} aria-label="Broadcast pagination">
-                <span className={styles.paginationSummary}>
-                  Showing {pager.start + 1}–{pager.end} of {pager.total} broadcasts
-                </span>
-                {pager.pageCount > 1 && (
-                  <div className={styles.paginationControls}>
-                    <button
-                      className={styles.pageButton}
-                      type="button"
-                      aria-label="Previous page"
-                      disabled={pager.page <= 1}
-                      onClick={() => pager.setPage(pager.page - 1)}
-                    >
-                      <ChevronLeft size={16} /> Previous
-                    </button>
-                    <span className={styles.pageIndicator}>Page {pager.page} of {pager.pageCount}</span>
-                    <button
-                      className={styles.pageButton}
-                      type="button"
-                      aria-label="Next page"
-                      disabled={pager.page >= pager.pageCount}
-                      onClick={() => pager.setPage(pager.page + 1)}
-                    >
-                      Next <ChevronRight size={16} />
-                    </button>
-                  </div>
-                )}
-              </footer>
+              <Pagination
+                page={pager.page}
+                setPage={pager.setPage}
+                pageCount={pager.pageCount}
+                total={pager.total}
+                start={pager.start}
+                end={pager.end}
+                label="broadcasts"
+                summary={`Showing ${pager.start + 1}–${pager.end} of ${pager.total} broadcasts · Page ${pager.page} of ${pager.pageCount}`}
+                alwaysShow
+              />
             )}
           </section>
         )}
 
         {selectedBroadcast && (
-          <Modal onClose={() => setSelectedBroadcast(null)} titleId="broadcast-details-title" panelClassName={styles.detailsModal}>
-            <div className={styles.modalHeader}>
-              <div><span className={styles.modalIcon}><Megaphone size={19} /></span><div><h2 id="broadcast-details-title">Broadcast Details</h2><p>{formatDate(createdAtOf(selectedBroadcast))}</p></div></div>
-              <button className={styles.iconButton} type="button" onClick={() => setSelectedBroadcast(null)} aria-label="Close details"><X size={19} /></button>
-            </div>
+          <SideDrawer
+            title="Broadcast Details"
+            subtitle={formatDate(createdAtOf(selectedBroadcast))}
+            icon={<Megaphone size={19} />}
+            onClose={() => setSelectedBroadcast(null)}
+            footer={
+              <div className={styles.modalActions}>
+                <button className={styles.secondaryButton} type="button" onClick={() => setSelectedBroadcast(null)}>Close</button>
+              </div>
+            }
+          >
             <div className={styles.detailsSender}><strong>{senderNameOf(selectedBroadcast)}</strong><span className={styles.roleBadge}>{roleNameOf(selectedBroadcast)}</span></div>
             <div className={styles.detailsAudience}><Users size={16} />{scopeLabel(selectedBroadcast, classNames, routeNames)}</div>
             <div className={styles.detailsMessage} dangerouslySetInnerHTML={{ __html: sanitizeRichText(selectedBroadcast.message) }} />
-            <div className={styles.modalActions}><button className={styles.secondaryButton} type="button" onClick={() => setSelectedBroadcast(null)}>Close</button></div>
-          </Modal>
+          </SideDrawer>
         )}
 
         <ConfirmDialog

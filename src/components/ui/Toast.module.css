@@ -1,8 +1,6 @@
 .toast {
-  background: var(--color-primary);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-lg);
-  color: var(--color-text-on-dark);
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-semibold);
   left: 50%;
@@ -14,4 +12,24 @@
   transform: translateX(-50%);
   bottom: calc(var(--space-6) + env(safe-area-inset-bottom));
   z-index: var(--z-toast);
+}
+
+.info {
+  background: var(--color-primary);
+  color: var(--color-neutral-0);
+}
+
+.success {
+  background: var(--color-success-dark);
+  color: var(--color-neutral-0);
+}
+
+.warning {
+  background: var(--color-warning-surface);
+  color: var(--color-warning-text);
+}
+
+.danger {
+  background: var(--color-error-dark);
+  color: var(--color-neutral-0);
 }

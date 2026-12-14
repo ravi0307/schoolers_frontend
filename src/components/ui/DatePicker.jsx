@@ -129,6 +129,7 @@ const DatePicker = forwardRef(function DatePicker(
     id,
     name,
     className = "",
+    triggerLabel = "Open calendar",
     onChange,
     onClick,
     onKeyDown,
@@ -620,7 +621,7 @@ const DatePicker = forwardRef(function DatePicker(
         ref={triggerRef}
         className={styles.trigger}
         type="button"
-        aria-label="Open calendar"
+        aria-label={triggerLabel}
         aria-expanded={isOpen}
         aria-controls={isOpen ? calendarId : undefined}
         disabled={disabled}

@@ -264,7 +264,7 @@ test("opening an album uses a separate dialog, not inline expansion", () => {
   const text = source("src/components/gallery/GalleryView.jsx");
   assert.doesNotMatch(text, /expandedAlbum|setExpandedAlbum|isExpanded/);
   assert.match(text, /setOpenAlbumKey\(card\.key\)/);
-  assert.match(text, /className="album-dialog-overlay"/);
+  assert.match(text, /<SideDrawer/);
   assert.match(text, /className="album-detail"/);
 });
 
@@ -280,9 +280,32 @@ test("manage controls are gated per item, not by role alone", () => {
 
 test("both album items and single tiles open the full-size viewer", () => {
   const text = source("src/components/gallery/GalleryView.jsx");
-  assert.match(text, /openViewer\(openAlbum\.items,\s*itemIndex\)/);
-  assert.match(text, /openViewer\(\[it\],\s*0\)/);
+  assert.match(text, /openViewer\(openAlbum\.items,\s*itemIndex,\s*event\.currentTarget\)/);
+  assert.match(text, /openViewer\(\[it\],\s*0,\s*event\.currentTarget\)/);
   assert.match(text, /<MediaLightbox/);
+});
+
+test("the album stays mounted but inert under the media viewer", () => {
+  const text = source("src/components/gallery/GalleryView.jsx");
+  assert.match(text, /suspended=\{Boolean\(viewer\)\}/);
+  assert.match(text, /viewerTriggerRef\.current = trigger/);
+  assert.match(text, /trigger\.focus\(\{ preventScroll: true \}\)/);
+
+  const drawer = source("src/components/ui/SideDrawer.jsx");
+  assert.match(drawer, /inert=\{suspended\}/);
+  assert.match(drawer, /aria-hidden=\{suspended \? "true" : undefined\}/);
+  assert.match(drawer, /\{!suspended && \([\s\S]*?data-drawer-sentinel="start"/);
+  assert.match(drawer, /\{!suspended && \([\s\S]*?data-drawer-sentinel="end"/);
+
+  // Stacked drawers share one body scroll lock, so unmounting the album and
+  // viewer in either order still restores the original overflow.
+  assert.match(drawer, /let bodyScrollLocks = 0/);
+  assert.match(drawer, /function lockBodyScroll\(\)/);
+  assert.match(drawer, /function releaseBodyScroll\(\)/);
+  assert.match(drawer, /bodyScrollLocks = Math\.max\(0, bodyScrollLocks - 1\)/);
+  assert.match(drawer, /lockBodyScroll\(\)/);
+  assert.match(drawer, /releaseBodyScroll\(\)/);
+  assert.doesNotMatch(drawer, /previousOverflow/);
 });
 
 test("the album heading is a keyboard button and opens a labelled dialog", () => {
@@ -290,9 +313,7 @@ test("the album heading is a keyboard button and opens a labelled dialog", () =>
   assert.match(text, /gallery-album-head/);
   assert.match(text, /<button\s+type="button"/);
   assert.match(text, /gallery-album-head[\s\S]{0,400}?aria-haspopup="dialog"/);
-  assert.match(text, /aria-modal="true"[\s\S]{0,100}?aria-labelledby="gallery-album-title"/);
-  assert.match(text, /items\.at\(-1\)\.focus\(\)/);
-  assert.match(text, /album-dialog-close"\)\?\.focus\(\)/);
+  assert.match(text, /<SideDrawer[\s\S]{0,400}?onClose=\{\(\) => setOpenAlbumKey\(null\)\}/);
 });
 
 test("removing an album goes through mediaIdsOf, not a single id", () => {
@@ -340,9 +361,20 @@ test("removing an album reports items the user is not allowed to touch", () => {
 // The viewer itself
 // ---------------------------------------------------------------------------
 
+test("staff previews use the signed URL, not the stored file key", () => {
+  // /media/files now requires a signature. Both the grid and the lightbox
+  // must render the backend-issued preview_url; file_url stays only as a
+  // fallback for legacy responses that predate that field.
+  const lightbox = source("src/components/gallery/MediaLightbox.jsx");
+  assert.match(lightbox, /resolveMediaUrl\(current\.preview_url \|\| current\.file_url\)/);
+  const view = source("src/components/gallery/GalleryView.jsx");
+  assert.match(view, /resolveMediaUrl\(cover\?\.preview_url \|\| cover\?\.file_url\)/);
+});
+
 test("the viewer closes on Escape and pages with the arrow keys", () => {
   const text = source("src/components/gallery/MediaLightbox.jsx");
-  assert.match(text, /event\.key === "Escape"/);
+  // Escape and focus trapping come from the shared drawer shell.
+  assert.match(text, /<SideDrawer/);
   assert.match(text, /event\.key === "ArrowRight"/);
   assert.match(text, /event\.key === "ArrowLeft"/);
 });
@@ -354,14 +386,14 @@ test("the viewer wraps around at both ends instead of dead-ending", () => {
 
 test("the viewer is modal and labelled for assistive tech", () => {
   const text = source("src/components/gallery/MediaLightbox.jsx");
-  assert.match(text, /role="dialog"/);
-  assert.match(text, /aria-modal="true"/);
+  assert.match(text, /<SideDrawer/);
+  assert.match(text, /title=\{current\.title \|\| "Gallery media"\}/);
 });
 
 test("the viewer stops the page scrolling behind it and restores it on close", () => {
   const text = source("src/components/gallery/MediaLightbox.jsx");
-  assert.match(text, /document\.body\.style\.overflow = "hidden"/);
-  assert.match(text, /document\.body\.style\.overflow = previousOverflow/);
+  // The shared drawer shell owns the body scroll lock and its cleanup.
+  assert.match(text, /<SideDrawer/);
 });
 
 test("a video plays inside the viewer, not in the grid", () => {

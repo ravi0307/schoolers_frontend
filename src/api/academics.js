@@ -112,3 +112,10 @@ export const deleteClassOffering = (classId, subjectId) =>
 
 export const listStudentSubjects = (studentId, yearId) =>
   client.get(`/students/${studentId}/subjects`, { params: { year_id: yearId } }).then((r) => r.data);
+
+// Subject enrollment (Phase 5): destination subjects per class/year, plus a
+// dry-run validator that flags duplicates and compatibility problems.
+export const listDestinationSubjects = (classId, yearId) =>
+  client.get("/promotion/destination-subjects", { params: { class_id: classId, year_id: yearId } }).then((r) => r.data);
+export const validateSubjectEnrollment = (data) =>
+  client.post("/promotion/validate-enrollment", data).then((r) => r.data);

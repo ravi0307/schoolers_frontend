@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import {
   AlertTriangle,
   CalendarCheck2,
@@ -22,7 +22,6 @@ import {
   Search,
   Sparkles,
   Trash2,
-  X,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
@@ -32,6 +31,7 @@ import { Spinner, ErrorBanner, ConfirmDialog } from "../../components/ui/Primiti
 import PageHeader from "../../components/ui/PageHeader";
 import DatePicker from "../../components/ui/DatePicker";
 import Select from "../../components/ui/Select";
+import SideDrawer from "../../components/ui/SideDrawer";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import { apiErrorMessage } from "../../api/client";
 import {
@@ -132,6 +132,7 @@ export default function AdminHolidays() {
   const [editing, setEditing] = useState(null);
   const [draft, setDraft] = useState(EMPTY_DRAFT);
   const [busy, setBusy] = useState(false);
+  const nameFieldRef = useRef(null);
   const [formError, setFormError] = useState("");
   const [confirming, setConfirming] = useState(null);
   const [conflicts, setConflicts] = useState(null);
@@ -829,7 +830,6 @@ export default function AdminHolidays() {
                   </div>
                 )}
                 <Pagination
-                  className={styles.pager}
                   {...pagination}
                   pageSizeOptions={[10, 20, 50]}
                   onPageSizeChange={setPageSize}
@@ -842,42 +842,54 @@ export default function AdminHolidays() {
       )}
 
       {formOpen && (
-        <>
-          <div className={styles.drawerBackdrop} onClick={closeForm} aria-hidden="true" />
-          <aside
-            className={styles.drawer}
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="holiday-form-title"
-          >
-            <div className={styles.drawerTop}>
-              <div>
-                <h2 id="holiday-form-title" className={styles.drawerTitle}>
-                  {editing ? "Edit Holiday" : "Add Holiday"}
-                </h2>
-                <p className={styles.drawerSubtitle}>
-                  {editing
-                    ? "Update this closure and every affected date."
-                    : "Create a closure for one day or a continuous range."}
-                </p>
+        <SideDrawer
+          title={editing ? "Edit Holiday" : "Add Holiday"}
+          subtitle={editing
+            ? "Update this closure and every affected date."
+            : "Create a closure for one day or a continuous range."}
+          onClose={closeForm}
+          closeLabel="Close holiday form"
+          initialFocusRef={nameFieldRef}
+          footer={
+            <div className={styles.drawerFooter}>
+              {editing ? (
+                <button
+                  className={styles.deleteButtonWide}
+                  type="button"
+                  onClick={() => setConfirming(editing)}
+                  disabled={busy}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  Delete
+                </button>
+              ) : (
+                <span />
+              )}
+              <div className={styles.footerActions}>
+                <button className="btn ghost" type="button" onClick={closeForm} disabled={busy}>
+                  Cancel
+                </button>
+                <button className="btn primary" type="submit" form="holiday-form" disabled={saveDisabled}>
+                  {busy ? (
+                    "Saving…"
+                  ) : (
+                    <>
+                      <Check size={16} aria-hidden="true" />
+                      {editing ? "Save Changes" : "Add Holiday"}
+                    </>
+                  )}
+                </button>
               </div>
-              <button
-                className={styles.closeButton}
-                type="button"
-                onClick={closeForm}
-                aria-label="Close holiday form"
-              >
-                <X size={18} aria-hidden="true" />
-              </button>
             </div>
-
-            <form className={styles.drawerForm} onSubmit={submit}>
+          }
+        >
+            <form id="holiday-form" className={styles.drawerForm} onSubmit={submit}>
               <div className={styles.drawerBody}>
                 <div className="field">
                   <label htmlFor="holiday-name">Holiday Name <span className={styles.required}>*</span></label>
                   <input
                     id="holiday-name"
-                    autoFocus
+                    ref={nameFieldRef}
                     required
                     maxLength={120}
                     value={draft.occasion}
@@ -1072,40 +1084,8 @@ export default function AdminHolidays() {
                   )}
                 </div>
               </div>
-
-              <div className={styles.drawerFooter}>
-                {editing ? (
-                  <button
-                    className={styles.deleteButtonWide}
-                    type="button"
-                    onClick={() => setConfirming(editing)}
-                    disabled={busy}
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                    Delete
-                  </button>
-                ) : (
-                  <span />
-                )}
-                <div className={styles.footerActions}>
-                  <button className="btn ghost" type="button" onClick={closeForm} disabled={busy}>
-                    Cancel
-                  </button>
-                  <button className="btn primary" type="submit" disabled={saveDisabled}>
-                    {busy ? (
-                      "Saving…"
-                    ) : (
-                      <>
-                        <Check size={16} aria-hidden="true" />
-                        {editing ? "Save Changes" : "Add Holiday"}
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
             </form>
-          </aside>
-        </>
+        </SideDrawer>
       )}
 
       <ConfirmDialog

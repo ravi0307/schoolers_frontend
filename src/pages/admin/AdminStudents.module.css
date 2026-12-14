@@ -392,88 +392,6 @@
   outline: none;
 }
 
-/* Pagination footer */
-.paginationRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--color-border);
-  background: var(--color-neutral-50);
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.paginationInfo {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.paginationControls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pageButtons {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.pageButton {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 2.25rem;
-  height: 2.25rem;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-0);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
-}
-
-.pageButton:hover:not(:disabled) {
-  border-color: var(--color-primary);
-  color: var(--color-primary);
-}
-
-.pageButton:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.pageButtonActive,
-.pageButtonActive:hover:not(:disabled) {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-neutral-0);
-}
-
-.pageSizeLabel {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-}
-
-.pageSizeSelect {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--color-input-border);
-  border-radius: var(--radius-md);
-  background: var(--color-input-bg);
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-}
-
-.pagerEllipsis {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  padding: 0 var(--space-1);
-}
-
 /*
  * Kept for the shared roster-header contract used by other admin pages'
  * source checks. The redesign uses a semantic <table> header instead.
@@ -539,29 +457,6 @@
     align-items: center;
   }
 
-  .paginationRow {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .paginationControls {
-    justify-content: flex-start;
-    flex-wrap: wrap;
-    width: 100%;
-  }
-
-  .pageButtons {
-    justify-content: space-between;
-    width: 100%;
-  }
-
-  .pageSizeLabel {
-    white-space: nowrap;
-  }
-
-  .pageSizeSelect {
-    min-width: 4.25rem;
-  }
 }
 
 @media (max-width: 640px) {
