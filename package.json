@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "npm run test:flow && vite build",
     "lint": "oxlint",
+    "test:billing-ui": "node --test tests/billing-ui.test.mjs",
     "test:portal-ui": "playwright test --config=playwright.portal.config.js",
     "test:dropdown-ui": "playwright test tests/dropdown-browser.spec.mjs --config=playwright.portal.config.js",
     "test:date-ui": "playwright test tests/date-picker-browser.spec.mjs --config=playwright.portal.config.js",

@@ -72,6 +72,7 @@ import VehicleCurrentStatus from "./pages/pilot/VehicleCurrentStatus";
 import MasterSchools from "./pages/master/MasterSchools";
 import MasterSchoolDetail from "./pages/master/MasterSchoolDetail";
 import MasterSystemHealth from "./pages/master/MasterSystemHealth";
+import BillingDashboard from "./pages/master/BillingDashboard";
 import MasterSupport from "./pages/master/MasterSupport";
 import MasterAccounts from "./pages/master/MasterAccounts";
 
@@ -238,6 +239,7 @@ export default function App() {
                   <Routes>
                     <Route path="schools" element={<MasterSchools />} />
                     <Route path="schools/:schoolId" element={<MasterSchoolDetail />} />
+                    <Route path="billing" element={<BillingDashboard />} />
                     <Route path="system-health" element={<MasterSystemHealth />} />
                     <Route path="support" element={<MasterSupport />} />
                     <Route path="accounts" element={<MasterAccounts />} />
