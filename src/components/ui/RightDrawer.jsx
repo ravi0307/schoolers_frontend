@@ -25,9 +25,15 @@ export default function RightDrawer({ open, title, description, onClose, childre
       if (event.key !== "Tab") return;
       const items = focusable();
       if (!items.length) return event.preventDefault();
-      if (event.shiftKey && document.activeElement === items[0]) {
-        event.preventDefault(); items.at(-1).focus();
-      } else if (!event.shiftKey && document.activeElement === items.at(-1)) {
+      const active = document.activeElement;
+      // A focused element can drop out of the focus list (e.g. a submit button
+      // that becomes disabled while saving) and leave focus orphaned on <body>.
+      // Treat focus outside the panel as a wrap case so Tab returns inside.
+      const outside = !panelRef.current?.contains(active);
+      if (outside || (event.shiftKey && active === items[0])) {
+        event.preventDefault();
+        (event.shiftKey ? items.at(-1) : items[0]).focus();
+      } else if (!event.shiftKey && active === items.at(-1)) {
         event.preventDefault(); items[0].focus();
       }
     };

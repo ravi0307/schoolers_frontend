@@ -38,3 +38,50 @@ test("Invoice listing exposes search, school, cycle, payment and date filters", 
   assert.match(page, /InvoiceListCard title="Upcoming due"/);
   assert.match(page, /InvoiceListCard title="Overdue invoices"/);
 });
+
+test("Billing drawers flatten API errors into strings instead of raw FastAPI detail arrays", async () => {
+  const page = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(page, /import \{ apiErrorMessage \} from "\.\.\/\.\.\/api\/client";/);
+  assert.doesNotMatch(page, /data\?\.detail \|\|/, "raw detail must not be stored in state");
+  assert.doesNotMatch(page, /setError\(e\.response/, "errors must go through apiErrorMessage");
+});
+
+test("Billing dashboard ignores superseded loads and keeps page changes", async () => {
+  const page = await read("../src/pages/master/BillingDashboard.jsx");
+  assert.match(page, /seq !== reloadSeq\.current/, "stale dashboard refreshes must not commit");
+  assert.match(page, /seq !== invoiceSeq\.current/, "stale invoice lists must not commit");
+  assert.match(page, /seq !== selectionSeq\.current/, "stale invoice selections must not commit");
+  assert.match(page, /key === "page" \? \{\} : \{ page: 1 \}/, "explicit page changes must survive");
+  assert.match(page, /selectionSeq\.current \+= 1/, "closing must invalidate pending selection reads");
+  for (const state of ["loadError", "listError", "openError"]) {
+    assert.ok(page.includes(state), `expected separate ${state} state`);
+  }
+});
+
+test("Invoice creation is gated on a preview for the current school and period", async () => {
+  const page = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(page, /previewFor === previewKey/, "submission requires a matching preview identity");
+  assert.match(page, /const canSubmit = previewReady && Boolean\(form\.due_date\)/);
+  assert.match(page, /disabled=\{!canSubmit\}/);
+  assert.match(page, /if \(!canSubmit\) return;/);
+});
+
+test("Drawer states distinguish loading and failure from empty results", async () => {
+  const page = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(page, /configError\s*\? <div className=\{styles\.error\}/, "config load failure must render outside the form branch");
+  assert.match(page, /setConfigAttempt\(\(n\) => n \+ 1\)/, "config load must be retryable");
+  assert.match(page, /historyAttempt/, "payment history must be retryable");
+  assert.match(page, /!history\.loading && !history\.error && !payments\.length/);
+  assert.match(page, /!dirty && supplier/, "pristine supplier form adopts late data");
+});
+
+test("Shared drawer keeps focus inside when the focused control leaves the focus list", async () => {
+  const drawer = await read("../src/components/ui/RightDrawer.jsx");
+  assert.match(drawer, /const outside = !panelRef\.current\?\.contains\(active\);/);
+  assert.match(drawer, /if \(outside \|\|/);
+});
+
+test("Date filters fit before the 640px single-column breakpoint", async () => {
+  const css = await read("../src/pages/master/Billing.module.css");
+  assert.match(css, /\.dateFilters \{[^}]*repeat\(auto-fit, minmax\(min\(15rem, 100%\), 1fr\)\)/);
+});

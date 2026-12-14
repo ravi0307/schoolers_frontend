@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BadgeIndianRupee, Building2, CalendarClock, FileText, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import MasterShell from "../../components/layout/MasterShell";
 import Button from "../../components/ui/Button";
@@ -6,6 +6,7 @@ import Card from "../../components/ui/Card";
 import PageHeader from "../../components/ui/PageHeader";
 import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import * as billingApi from "../../api/billing";
+import { apiErrorMessage } from "../../api/client";
 import { BillingConfigDrawer, InvoiceCreateDrawer, InvoiceDetailsDrawer, SupplierSettingsDrawer } from "./BillingDrawers";
 import styles from "./Billing.module.css";
 
@@ -22,40 +23,75 @@ export default function BillingDashboard() {
   const [dashboard, setDashboard] = useState(null); const [schools, setSchools] = useState([]);
   const [supplier, setSupplier] = useState(null); const [list, setList] = useState({ items: [], total: 0, page: 1, page_size: 10 });
   const [filters, setFilters] = useState({ search: "", school_id: "", cycle: "", status: "", overdue: false, invoice_from: "", invoice_to: "", period_from: "", period_to: "", due_from: "", due_to: "", page: 1 });
-  const [loading, setLoading] = useState(true); const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(""); const [listError, setListError] = useState(""); const [openError, setOpenError] = useState("");
   const [configSchool, setConfigSchool] = useState(null); const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [supplierOpen, setSupplierOpen] = useState(false); const [selectedInvoice, setSelectedInvoice] = useState(null);
 
+  // Request generations: only the most recent dashboard/invoice request may
+  // commit, and the newest selection wins over any in-flight invoice read.
+  const reloadSeq = useRef(0); const invoiceSeq = useRef(0);
+  const selectionSeq = useRef(0); const selectedIdRef = useRef(null);
+
   const reload = useCallback(async () => {
-    setLoading(true); setError("");
+    const seq = ++reloadSeq.current;
+    setLoading(true); setLoadError("");
     try {
       const [dashboardData, schoolData, supplierData] = await Promise.all([
         billingApi.getDashboard(), billingApi.listSchools(), billingApi.getSupplier(),
       ]);
+      if (seq !== reloadSeq.current) return;
       setDashboard(dashboardData); setSchools(schoolData); setSupplier(supplierData);
-    } catch (e) { setError(e.response?.data?.detail || "Could not load billing information."); }
-    finally { setLoading(false); }
+    } catch (e) {
+      if (seq !== reloadSeq.current) return;
+      setLoadError(apiErrorMessage(e));
+    } finally { if (seq === reloadSeq.current) setLoading(false); }
   }, []);
   useEffect(() => { reload(); }, [reload]);
 
   const loadInvoices = useCallback(async () => {
+    const seq = ++invoiceSeq.current;
     try {
       const params = { ...filters, school_id: filters.school_id || undefined,
         cycle: filters.cycle || undefined, status: filters.status || undefined, overdue: filters.overdue || undefined, page_size: 10 };
       Object.keys(params).forEach((key) => { if (params[key] === "" || params[key] == null) delete params[key]; });
       const result = await billingApi.listInvoices(params);
-      setList(result);
-    } catch (e) { setError(e.response?.data?.detail || "Could not load invoices."); }
+      if (seq !== invoiceSeq.current) return;
+      setList(result); setListError("");
+    } catch (e) {
+      if (seq !== invoiceSeq.current) return;
+      setListError(apiErrorMessage(e));
+    }
   }, [filters]);
   useEffect(() => { loadInvoices(); }, [loadInvoices]);
 
-  function updateFilter(key, value) { setFilters((f) => ({ ...f, [key]: value, page: 1 })); }
+  function updateFilter(key, value) { setFilters((f) => ({ ...f, [key]: value, ...(key === "page" ? {} : { page: 1 }) })); }
   const refreshSelectedInvoice = async () => {
+    const seq = ++selectionSeq.current;
+    const id = selectedIdRef.current;
     await Promise.all([reload(), loadInvoices()]);
-    if (selectedInvoice) billingApi.getInvoice(selectedInvoice.invoice_id).then(setSelectedInvoice).catch(() => {});
+    if (id == null || seq !== selectionSeq.current || selectedIdRef.current !== id) return;
+    try {
+      const data = await billingApi.getInvoice(id);
+      if (seq !== selectionSeq.current || selectedIdRef.current !== id) return;
+      setSelectedInvoice(data);
+    } catch { /* keep the snapshot already on screen */ }
   };
   const openInvoice = async (id) => {
-    try { setSelectedInvoice(await billingApi.getInvoice(id)); } catch (e) { setError(e.response?.data?.detail || "Could not open invoice."); }
+    const seq = ++selectionSeq.current;
+    selectedIdRef.current = id; setOpenError("");
+    try {
+      const data = await billingApi.getInvoice(id);
+      if (seq !== selectionSeq.current || selectedIdRef.current !== id) return;
+      setSelectedInvoice(data); setOpenError("");
+    } catch (e) {
+      if (seq !== selectionSeq.current) return;
+      setOpenError(apiErrorMessage(e));
+    }
+  };
+  const closeInvoice = () => {
+    // Invalidate any pending selection request so it cannot reopen the drawer.
+    selectionSeq.current += 1; selectedIdRef.current = null; setSelectedInvoice(null);
   };
   const pageCount = Math.max(1, Math.ceil(list.total / list.page_size));
 
@@ -64,7 +100,9 @@ export default function BillingDashboard() {
       <Button variant="outline" onClick={() => setSupplierOpen(true)}><Settings2 size={16} /> Supplier settings</Button>
       <Button onClick={() => setInvoiceOpen(true)}><Receipt size={16} /> Generate invoice</Button>
     </div>} />
-    {error && <ErrorBanner message={error} />}
+    {loadError && <ErrorBanner message={loadError} />}
+    {listError && <ErrorBanner message={listError} />}
+    {openError && <ErrorBanner message={openError} />}
     {loading && !dashboard ? <Spinner /> : dashboard && <>
       <section className={styles.summaryGrid} aria-label="Billing summary">
         {cards.map(([label, key, Icon]) => <Card className={styles.summaryCard} key={key}><span className={styles.summaryIcon}><Icon size={19} /></span><span><small>{label}</small><strong>{key.includes("amount") || key === "total_billed" || key === "amount_collected" ? money(dashboard[key]) : dashboard[key] ?? 0}</strong></span></Card>)}
@@ -106,7 +144,7 @@ export default function BillingDashboard() {
     {configSchool && <BillingConfigDrawer school={configSchool} onClose={() => setConfigSchool(null)} onSaved={() => { setConfigSchool(null); reload(); }} />}
     {supplierOpen && <SupplierSettingsDrawer supplier={supplier} onClose={() => setSupplierOpen(false)} onSaved={() => { setSupplierOpen(false); reload(); }} />}
     {invoiceOpen && <InvoiceCreateDrawer schools={schools} onClose={() => setInvoiceOpen(false)} onCreated={() => { setInvoiceOpen(false); reload(); loadInvoices(); }} />}
-    {selectedInvoice && <InvoiceDetailsDrawer invoice={selectedInvoice} onClose={() => setSelectedInvoice(null)} onRefresh={refreshSelectedInvoice} />}
+    {selectedInvoice && <InvoiceDetailsDrawer invoice={selectedInvoice} onClose={closeInvoice} onRefresh={refreshSelectedInvoice} />}
   </main></MasterShell>;
 }
 
