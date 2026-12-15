@@ -33,6 +33,7 @@ export default function BillingDashboard() {
   // commit, and the newest selection wins over any in-flight invoice read.
   const reloadSeq = useRef(0); const invoiceSeq = useRef(0);
   const selectionSeq = useRef(0); const selectedIdRef = useRef(null);
+  const drawerOwnerRef = useRef(0);
 
   const reload = useCallback(async () => {
     const seq = ++reloadSeq.current;
@@ -95,29 +96,35 @@ export default function BillingDashboard() {
   const openDrawer = (kind, value = null) => {
     // A pending invoice GET must not claim modal ownership after another
     // drawer has opened. Keep all drawer state mutually exclusive as well.
+    drawerOwnerRef.current += 1;
     selectionSeq.current += 1; selectedIdRef.current = null;
     setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
     setConfigSchool(kind === "config" ? value : null);
     setSupplierOpen(kind === "supplier"); setInvoiceOpen(kind === "create");
   };
   const openInvoice = async (id) => {
+    const owner = ++drawerOwnerRef.current;
     const seq = ++selectionSeq.current;
     selectedIdRef.current = id; setOpenError("");
-    setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false);
+    setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false); setSelectedInvoice(null);
     try {
       const data = await billingApi.getInvoice(id);
-      if (seq !== selectionSeq.current || selectedIdRef.current !== id) return;
+      if (seq !== selectionSeq.current || selectedIdRef.current !== id || drawerOwnerRef.current !== owner) return;
       setSelectedInvoice(data); setOpenError("");
     } catch (e) {
-      if (seq !== selectionSeq.current) return;
+      if (seq !== selectionSeq.current || drawerOwnerRef.current !== owner) return;
       setOpenError(apiErrorMessage(e));
     }
   };
-  const closeInvoice = () => {
+  const closeDrawer = (owner) => {
+    if (drawerOwnerRef.current !== owner) return;
+    drawerOwnerRef.current += 1;
     // Invalidate any pending selection request so it cannot reopen the drawer.
     selectionSeq.current += 1; selectedIdRef.current = null;
     setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
+    setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false);
   };
+  const drawerOwner = drawerOwnerRef.current;
   const pageCount = Math.max(1, Math.ceil(list.total / list.page_size));
 
   return <MasterShell><main className={styles.page}>
@@ -166,10 +173,10 @@ export default function BillingDashboard() {
 
       <section className={styles.contentGrid}><InvoiceListCard title="Upcoming due" invoices={dashboard.upcoming_due_invoices || []} onOpen={openInvoice} /><InvoiceListCard title="Overdue invoices" invoices={dashboard.overdue_invoices || []} onOpen={openInvoice} /></section>
     </>}
-    {configSchool && <BillingConfigDrawer school={configSchool} onClose={() => setConfigSchool(null)} onSaved={() => { setConfigSchool(null); reload(); }} />}
-    {supplierOpen && <SupplierSettingsDrawer supplier={supplier} onClose={() => setSupplierOpen(false)} onSaved={() => { setSupplierOpen(false); reload(); }} />}
-    {invoiceOpen && <InvoiceCreateDrawer schools={schools} onClose={() => setInvoiceOpen(false)} onCreated={() => { setInvoiceOpen(false); reload(); loadInvoices(); }} />}
-    {selectedInvoice && <InvoiceDetailsDrawer invoice={selectedInvoice} onClose={closeInvoice} onRefresh={refreshSelectedInvoice} refreshing={invoiceRefreshing} refreshError={invoiceRefreshError} />}
+    {configSchool && <BillingConfigDrawer key={drawerOwner} school={configSchool} onClose={() => closeDrawer(drawerOwner)} onSaved={() => { reload(); closeDrawer(drawerOwner); }} />}
+    {supplierOpen && <SupplierSettingsDrawer key={drawerOwner} supplier={supplier} onClose={() => closeDrawer(drawerOwner)} onSaved={() => { reload(); closeDrawer(drawerOwner); }} />}
+    {invoiceOpen && <InvoiceCreateDrawer key={drawerOwner} schools={schools} onClose={() => closeDrawer(drawerOwner)} onCreated={() => { reload(); loadInvoicesRef.current(); closeDrawer(drawerOwner); }} />}
+    {selectedInvoice && <InvoiceDetailsDrawer key={drawerOwner} invoice={selectedInvoice} onClose={() => closeDrawer(drawerOwner)} onRefresh={refreshSelectedInvoice} refreshing={invoiceRefreshing} refreshError={invoiceRefreshError} />}
   </main></MasterShell>;
 }
 

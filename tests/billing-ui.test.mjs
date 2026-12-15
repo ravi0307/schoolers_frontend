@@ -85,7 +85,7 @@ test("Invoice refresh is independent, retryable and pauses payment entry", async
   assert.match(drawer, /const balanceStale = refreshing \|\| Boolean\(refreshError\);/);
   assert.match(drawer, /disabled=\{balanceStale \|\| !invoice\.outstanding_amount\}/);
   assert.match(drawer, /if \(balanceStale\) return;/);
-  assert.match(drawer, /onClick=\{onRefresh\}>Retry/);
+  assert.match(drawer, /onClick=\{\(\) => onRefresh\(invoice\.invoice_id\)\}>Retry/);
 });
 
 test("Shared drawer keeps focus inside when the focused control leaves the focus list", async () => {
@@ -111,8 +111,11 @@ test("Payment completion refreshes dashboard and invoices even after the detail 
 test("Opening a non-invoice drawer invalidates pending invoice reads and clears other drawers", async () => {
   const page = await read("../src/pages/master/BillingDashboard.jsx");
   assert.match(page, /const openDrawer = \(kind, value = null\) => \{[\s\S]*selectionSeq\.current \+= 1; selectedIdRef\.current = null;[\s\S]*setSupplierOpen\(kind === "supplier"\); setInvoiceOpen\(kind === "create"\)/);
+  assert.match(page, /drawerOwnerRef\.current \+= 1/);
+  assert.match(page, /if \(drawerOwnerRef\.current !== owner\) return/);
   assert.match(page, /onClick=\{\(\) => openDrawer\("supplier"\)\}/);
   assert.match(page, /onClick=\{\(\) => openDrawer\("create"\)\}/);
+  assert.match(page, /onCreated=\{\(\) => \{ reload\(\); loadInvoicesRef\.current\(\); closeDrawer\(drawerOwner\); \}\}/);
 });
 
 test("Drawer reads are invalidated on payment and settings stay tied to their selected school", async () => {
