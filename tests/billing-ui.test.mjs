@@ -46,6 +46,28 @@ test("Billing drawers flatten API errors into strings instead of raw FastAPI det
   assert.doesNotMatch(page, /setError\(e\.response/, "errors must go through apiErrorMessage");
 });
 
+test("School billing view shows estimate, invoice tabs, and school payment history", async () => {
+  const page = await read("../src/pages/master/BillingDashboard.jsx");
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  const api = await read("../src/api/billing.js");
+  assert.match(page, /student_count/);
+  assert.match(page, /estimated_monthly_charge/);
+  assert.match(drawers, /export function SchoolBillingDrawer/);
+  assert.match(drawers, /label: "Payment History"/);
+  assert.match(drawers, /billingApi\.getSchoolPayments/);
+  assert.match(api, /\/billing\/schools\/\$\{schoolId\}\/payments/);
+});
+
+test("Invoice generation has review and success states and protects unsaved drawer input", async () => {
+  const page = await read("../src/pages/master/BillingDrawers.jsx");
+  const drawer = await read("../src/components/ui/RightDrawer.jsx");
+  assert.match(page, /Next: Review calculation/);
+  assert.match(page, /Invoice generated successfully/);
+  assert.match(page, /Download PDF/);
+  assert.match(page, /onBeforeClose/);
+  assert.match(drawer, /beforeCloseRef\.current\?\.\(\) === false/);
+});
+
 test("Billing dashboard ignores superseded loads and keeps page changes", async () => {
   const page = await read("../src/pages/master/BillingDashboard.jsx");
   assert.match(page, /seq !== reloadSeq\.current/, "stale dashboard refreshes must not commit");
@@ -115,7 +137,7 @@ test("Opening a non-invoice drawer invalidates pending invoice reads and clears 
   assert.match(page, /if \(drawerOwnerRef\.current !== owner\) return/);
   assert.match(page, /onClick=\{\(\) => openDrawer\("supplier"\)\}/);
   assert.match(page, /onClick=\{\(\) => openDrawer\("create"\)\}/);
-  assert.match(page, /onCreated=\{\(\) => \{ reload\(\); loadInvoicesRef\.current\(\); closeDrawer\(drawerOwner\); \}\}/);
+  assert.match(page, /onCreated=\{\(\) => \{ reload\(\); loadInvoicesRef\.current\(\); \}\}/);
 });
 
 test("Drawer reads are invalidated on payment and settings stay tied to their selected school", async () => {

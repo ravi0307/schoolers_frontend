@@ -3,6 +3,7 @@ import client from "./client";
 export const getDashboard = () => client.get("/billing/dashboard").then((r) => r.data);
 export const listSchools = () => client.get("/billing/schools").then((r) => r.data);
 export const getConfig = (schoolId) => client.get(`/billing/schools/${schoolId}/config`).then((r) => r.data);
+export const getSchoolPayments = (schoolId, params = {}) => client.get(`/billing/schools/${schoolId}/payments`, { params }).then((r) => r.data);
 export const saveConfig = (schoolId, data) => client.put(`/billing/schools/${schoolId}/config`, data).then((r) => r.data);
 export const preview = (schoolId, data) => client.post(`/billing/schools/${schoolId}/preview`, data).then((r) => r.data);
 export const getSupplier = () => client.get("/billing/supplier").then((r) => r.data);

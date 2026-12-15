@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BadgeIndianRupee, Building2, CalendarClock, FileText, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
+import { BadgeIndianRupee, Building2, CalendarClock, Eye, FileText, Receipt, Settings2, ShieldCheck, SlidersHorizontal, Wallet } from "lucide-react";
 import MasterShell from "../../components/layout/MasterShell";
 import Button from "../../components/ui/Button";
 import Card from "../../components/ui/Card";
@@ -7,7 +7,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import * as billingApi from "../../api/billing";
 import { apiErrorMessage } from "../../api/client";
-import { BillingConfigDrawer, InvoiceCreateDrawer, InvoiceDetailsDrawer, SupplierSettingsDrawer } from "./BillingDrawers";
+import { BillingConfigDrawer, InvoiceCreateDrawer, InvoiceDetailsDrawer, SchoolBillingDrawer, SupplierSettingsDrawer } from "./BillingDrawers";
 import styles from "./Billing.module.css";
 
 const money = (value) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2 }).format(Number(value || 0));
@@ -27,6 +27,7 @@ export default function BillingDashboard() {
   const [loadError, setLoadError] = useState(""); const [listError, setListError] = useState(""); const [openError, setOpenError] = useState("");
   const [configSchool, setConfigSchool] = useState(null); const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [supplierOpen, setSupplierOpen] = useState(false); const [selectedInvoice, setSelectedInvoice] = useState(null);
+  const [schoolDrawer, setSchoolDrawer] = useState(null);
   const [invoiceRefreshing, setInvoiceRefreshing] = useState(false); const [invoiceRefreshError, setInvoiceRefreshError] = useState("");
 
   // Request generations: only the most recent dashboard/invoice request may
@@ -100,6 +101,7 @@ export default function BillingDashboard() {
     selectionSeq.current += 1; selectedIdRef.current = null;
     setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
     setConfigSchool(kind === "config" ? value : null);
+    setSchoolDrawer(null);
     setSupplierOpen(kind === "supplier"); setInvoiceOpen(kind === "create");
   };
   const openInvoice = async (id) => {
@@ -107,6 +109,7 @@ export default function BillingDashboard() {
     const seq = ++selectionSeq.current;
     selectedIdRef.current = id; setOpenError("");
     setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false); setSelectedInvoice(null);
+    setSchoolDrawer(null);
     try {
       const data = await billingApi.getInvoice(id);
       if (seq !== selectionSeq.current || selectedIdRef.current !== id || drawerOwnerRef.current !== owner) return;
@@ -123,9 +126,22 @@ export default function BillingDashboard() {
     selectionSeq.current += 1; selectedIdRef.current = null;
     setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
     setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false);
+    setSchoolDrawer(null);
   };
+  const openSchoolBilling = (school) => {
+    drawerOwnerRef.current += 1;
+    selectionSeq.current += 1; selectedIdRef.current = null;
+    setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
+    setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false); setSchoolDrawer(school);
+  };
+  const openSchoolConfig = (school) => {
+    setSchoolDrawer(null);
+    openDrawer("config", school);
+  };
+  const closeSchoolBilling = () => setSchoolDrawer(null);
   const drawerOwner = drawerOwnerRef.current;
   const pageCount = Math.max(1, Math.ceil(list.total / list.page_size));
+  const cycleBilledTotal = Object.values(dashboard?.cycle_summary || {}).reduce((sum, value) => sum + Number(value.amount || 0), 0);
 
   return <MasterShell><main className={styles.page}>
     <PageHeader title="Billing & Invoices" subtitle="Manage school billing, invoices and payment history." icon={<BadgeIndianRupee size={22} />} action={<div className={styles.headerActions}>
@@ -144,10 +160,13 @@ export default function BillingDashboard() {
 
       <section className={styles.contentGrid}>
         <Card className={styles.overviewCard}><div className={styles.sectionHeading}><div><h2>Billing overview</h2><p>Invoice totals grouped by billing cycle</p></div><SlidersHorizontal size={19} /></div>
-          <div className={styles.cycleGrid}>{Object.entries(dashboard.cycle_summary || {}).map(([cycle, value]) => <div className={styles.cycleItem} key={cycle}><span>{cycle[0].toUpperCase() + cycle.slice(1)}</span><strong>{money(value.amount)}</strong><small>{value.count} invoices</small></div>)}</div>
+          <div className={styles.cycleGrid}>{Object.entries(dashboard.cycle_summary || {}).map(([cycle, value]) => { const share = cycleBilledTotal ? Math.round(Number(value.amount || 0) / cycleBilledTotal * 100) : 0; return <div className={styles.cycleItem} key={cycle}><span>{cycle[0].toUpperCase() + cycle.slice(1)}</span><strong>{money(value.amount)}</strong><small>{value.count} invoices · {share}%</small><div className={styles.cycleMeter} role="img" aria-label={`${share}% of billed total`}><span style={{ width: `${share}%` }} /></div></div>; })}</div>
         </Card>
         <Card className={styles.schoolCard}><div className={styles.sectionHeading}><div><h2>School billing</h2><p>Configure each school’s cycle and rates</p></div></div>
-          <div className={styles.schoolList}>{schools.map((school) => <div key={school.school_id} className={styles.schoolRow}><div><strong>{school.name}</strong><small>{school.city} · {school.billing_cycle} · {school.billing_enabled ? "Enabled" : "Disabled"}</small></div><Button variant="outline" onClick={() => openDrawer("config", school)} aria-label={`Configure billing for ${school.name}`}><Settings2 size={16} /> Configure</Button></div>)}{schools.length === 0 && <p className={styles.muted}>No available schools.</p>}</div>
+          <div className={styles.tableWrap}><table className={styles.schoolTable}><thead><tr><th>School</th><th>Students</th><th>Rate / student</th><th>Cycle</th><th>Est. monthly</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+            {schools.map((school) => <tr key={school.school_id}><td><strong>{school.name}</strong><small>{school.city}, {school.state}</small></td><td>{school.student_count ?? "—"}</td><td>{money(school.per_student_monthly_rate)}</td><td>{school.billing_cycle}</td><td>{money(school.estimated_monthly_charge)}</td><td><span className={`${styles.status} ${school.billing_enabled ? styles.paid : styles.unpaid}`}>{school.billing_enabled ? "Enabled" : "Disabled"}</span></td><td><div className={styles.rowActions}><Button variant="outline" onClick={() => openSchoolBilling(school)} aria-label={`View billing for ${school.name}`}><Eye size={15} /> View</Button><Button variant="outline" onClick={() => openDrawer("config", school)} aria-label={`Configure billing for ${school.name}`}><Settings2 size={15} /> Configure</Button></div></td></tr>)}
+            {schools.length === 0 && <tr><td colSpan="7" className={styles.empty}>No available schools.</td></tr>}
+          </tbody></table></div>
         </Card>
       </section>
 
@@ -174,8 +193,9 @@ export default function BillingDashboard() {
       <section className={styles.contentGrid}><InvoiceListCard title="Upcoming due" invoices={dashboard.upcoming_due_invoices || []} onOpen={openInvoice} /><InvoiceListCard title="Overdue invoices" invoices={dashboard.overdue_invoices || []} onOpen={openInvoice} /></section>
     </>}
     {configSchool && <BillingConfigDrawer key={drawerOwner} school={configSchool} onClose={() => closeDrawer(drawerOwner)} onSaved={() => { reload(); closeDrawer(drawerOwner); }} />}
+    {schoolDrawer && <SchoolBillingDrawer key={schoolDrawer.school_id} school={schoolDrawer} onClose={closeSchoolBilling} onConfigure={() => openSchoolConfig(schoolDrawer)} onOpenInvoice={(id) => { setSchoolDrawer(null); openInvoice(id); }} />}
     {supplierOpen && <SupplierSettingsDrawer key={drawerOwner} supplier={supplier} onClose={() => closeDrawer(drawerOwner)} onSaved={() => { reload(); closeDrawer(drawerOwner); }} />}
-    {invoiceOpen && <InvoiceCreateDrawer key={drawerOwner} schools={schools} onClose={() => closeDrawer(drawerOwner)} onCreated={() => { reload(); loadInvoicesRef.current(); closeDrawer(drawerOwner); }} />}
+    {invoiceOpen && <InvoiceCreateDrawer key={drawerOwner} schools={schools} onClose={() => closeDrawer(drawerOwner)} onCreated={() => { reload(); loadInvoicesRef.current(); }} onViewInvoice={(id) => { closeDrawer(drawerOwner); openInvoice(id); }} />}
     {selectedInvoice && <InvoiceDetailsDrawer key={drawerOwner} invoice={selectedInvoice} onClose={() => closeDrawer(drawerOwner)} onRefresh={refreshSelectedInvoice} refreshing={invoiceRefreshing} refreshError={invoiceRefreshError} />}
   </main></MasterShell>;
 }
