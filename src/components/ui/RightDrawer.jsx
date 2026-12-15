@@ -25,7 +25,7 @@ export default function RightDrawer({ open, title, description, onClose, childre
       // Every open drawer installs a document listener. Only the topmost
       // portal should own keyboard input; otherwise nested drawers can fight
       // over focus and Escape can close both at once.
-      if (drawers.at(-1) !== panelRef.current) return;
+      if (drawers[drawers.length - 1] !== panelRef.current) return;
       if (event.key === "Escape") closeRef.current?.();
       if (event.key !== "Tab") return;
       const items = focusable();

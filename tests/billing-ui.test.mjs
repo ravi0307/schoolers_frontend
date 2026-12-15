@@ -93,7 +93,8 @@ test("Shared drawer keeps focus inside when the focused control leaves the focus
   assert.match(drawer, /const outside = !panelRef\.current\?\.contains\(active\);/);
   assert.match(drawer, /!items\.includes\(active\)/, "disabled active controls must not orphan focus inside the panel");
   assert.match(drawer, /data-right-drawer/);
-  assert.match(drawer, /drawers\.at\(-1\) !== panelRef\.current/, "only the topmost open drawer handles keyboard input");
+  assert.match(drawer, /drawers\[drawers\.length - 1\] !== panelRef\.current/, "only the topmost open drawer handles keyboard input");
+  assert.doesNotMatch(drawer, /drawers\.at\(/, "NodeList does not support Array.at");
 });
 
 test("Payment completion refreshes dashboard and invoices even after the detail drawer closes", async () => {
