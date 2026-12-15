@@ -101,9 +101,17 @@ test("Payment completion refreshes dashboard and invoices even after the detail 
   const start = page.indexOf("const refreshSelectedInvoice = async");
   const end = page.indexOf("const openInvoice = async", start);
   const callback = page.slice(start, end);
-  assert.match(callback, /reload\(\); loadInvoices\(\);[\s\S]*if \(id == null \|\| selectedIdRef\.current !== id\) return;/);
+  assert.match(callback, /reload\(\); loadInvoicesRef\.current\(\);[\s\S]*if \(id == null \|\| selectedIdRef\.current !== id\) return;/);
+  assert.match(page, /loadInvoicesRef\.current = loadInvoices/);
   const drawers = await read("../src/pages/master/BillingDrawers.jsx");
   assert.match(drawers, /onRefresh\(invoice\.invoice_id\)/, "refresh must retain the invoice identity after unmount");
+});
+
+test("Opening a non-invoice drawer invalidates pending invoice reads and clears other drawers", async () => {
+  const page = await read("../src/pages/master/BillingDashboard.jsx");
+  assert.match(page, /const openDrawer = \(kind, value = null\) => \{[\s\S]*selectionSeq\.current \+= 1; selectedIdRef\.current = null;[\s\S]*setSupplierOpen\(kind === "supplier"\); setInvoiceOpen\(kind === "create"\)/);
+  assert.match(page, /onClick=\{\(\) => openDrawer\("supplier"\)\}/);
+  assert.match(page, /onClick=\{\(\) => openDrawer\("create"\)\}/);
 });
 
 test("Drawer reads are invalidated on payment and settings stay tied to their selected school", async () => {

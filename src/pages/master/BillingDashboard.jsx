@@ -65,13 +65,15 @@ export default function BillingDashboard() {
     }
   }, [filters]);
   useEffect(() => { loadInvoices(); }, [loadInvoices]);
+  const loadInvoicesRef = useRef(loadInvoices);
+  loadInvoicesRef.current = loadInvoices;
 
   function updateFilter(key, value) { setFilters((f) => ({ ...f, [key]: value, ...(key === "page" ? {} : { page: 1 }) })); }
   const refreshSelectedInvoice = async (requestedId = selectedIdRef.current) => {
     // A payment may finish after its drawer has been closed. Refresh the page
     // summaries and invoice list immediately, even if there is no longer a
     // selected invoice to refresh in a drawer.
-    reload(); loadInvoices();
+    reload(); loadInvoicesRef.current();
     const id = requestedId;
     if (id == null || selectedIdRef.current !== id) return;
     const seq = ++selectionSeq.current;
@@ -90,9 +92,18 @@ export default function BillingDashboard() {
       if (seq === selectionSeq.current && selectedIdRef.current === id) setInvoiceRefreshing(false);
     }
   };
+  const openDrawer = (kind, value = null) => {
+    // A pending invoice GET must not claim modal ownership after another
+    // drawer has opened. Keep all drawer state mutually exclusive as well.
+    selectionSeq.current += 1; selectedIdRef.current = null;
+    setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
+    setConfigSchool(kind === "config" ? value : null);
+    setSupplierOpen(kind === "supplier"); setInvoiceOpen(kind === "create");
+  };
   const openInvoice = async (id) => {
     const seq = ++selectionSeq.current;
     selectedIdRef.current = id; setOpenError("");
+    setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false);
     try {
       const data = await billingApi.getInvoice(id);
       if (seq !== selectionSeq.current || selectedIdRef.current !== id) return;
@@ -111,8 +122,8 @@ export default function BillingDashboard() {
 
   return <MasterShell><main className={styles.page}>
     <PageHeader title="Billing & Invoices" subtitle="Manage school billing, invoices and payment history." icon={<BadgeIndianRupee size={22} />} action={<div className={styles.headerActions}>
-      <Button variant="outline" onClick={() => setSupplierOpen(true)}><Settings2 size={16} /> Supplier settings</Button>
-      <Button onClick={() => setInvoiceOpen(true)}><Receipt size={16} /> Generate invoice</Button>
+      <Button variant="outline" onClick={() => openDrawer("supplier")}><Settings2 size={16} /> Supplier settings</Button>
+      <Button onClick={() => openDrawer("create")}><Receipt size={16} /> Generate invoice</Button>
     </div>} />
     {loadError && <ErrorBanner message={loadError} />}
     {listError && <ErrorBanner message={listError} />}
@@ -122,14 +133,14 @@ export default function BillingDashboard() {
         {cards.map(([label, key, Icon]) => <Card className={styles.summaryCard} key={key}><span className={styles.summaryIcon}><Icon size={19} /></span><span><small>{label}</small><strong>{key.includes("amount") || key === "total_billed" || key === "amount_collected" ? money(dashboard[key]) : dashboard[key] ?? 0}</strong></span></Card>)}
       </section>
 
-      {!supplier?.configured && <div className={styles.setupNotice} role="status"><strong>Supplier billing details need setup.</strong> Add legal name, registered address and state before generating invoices.<Button variant="outline" onClick={() => setSupplierOpen(true)}>Configure supplier</Button></div>}
+      {!supplier?.configured && <div className={styles.setupNotice} role="status"><strong>Supplier billing details need setup.</strong> Add legal name, registered address and state before generating invoices.<Button variant="outline" onClick={() => openDrawer("supplier")}>Configure supplier</Button></div>}
 
       <section className={styles.contentGrid}>
         <Card className={styles.overviewCard}><div className={styles.sectionHeading}><div><h2>Billing overview</h2><p>Invoice totals grouped by billing cycle</p></div><SlidersHorizontal size={19} /></div>
           <div className={styles.cycleGrid}>{Object.entries(dashboard.cycle_summary || {}).map(([cycle, value]) => <div className={styles.cycleItem} key={cycle}><span>{cycle[0].toUpperCase() + cycle.slice(1)}</span><strong>{money(value.amount)}</strong><small>{value.count} invoices</small></div>)}</div>
         </Card>
         <Card className={styles.schoolCard}><div className={styles.sectionHeading}><div><h2>School billing</h2><p>Configure each school’s cycle and rates</p></div></div>
-          <div className={styles.schoolList}>{schools.map((school) => <div key={school.school_id} className={styles.schoolRow}><div><strong>{school.name}</strong><small>{school.city} · {school.billing_cycle} · {school.billing_enabled ? "Enabled" : "Disabled"}</small></div><Button variant="outline" onClick={() => setConfigSchool(school)} aria-label={`Configure billing for ${school.name}`}><Settings2 size={16} /> Configure</Button></div>)}{schools.length === 0 && <p className={styles.muted}>No available schools.</p>}</div>
+          <div className={styles.schoolList}>{schools.map((school) => <div key={school.school_id} className={styles.schoolRow}><div><strong>{school.name}</strong><small>{school.city} · {school.billing_cycle} · {school.billing_enabled ? "Enabled" : "Disabled"}</small></div><Button variant="outline" onClick={() => openDrawer("config", school)} aria-label={`Configure billing for ${school.name}`}><Settings2 size={16} /> Configure</Button></div>)}{schools.length === 0 && <p className={styles.muted}>No available schools.</p>}</div>
         </Card>
       </section>
 
