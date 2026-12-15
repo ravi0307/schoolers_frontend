@@ -21,6 +21,11 @@ export default function RightDrawer({ open, title, description, onClose, childre
       'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
     ) || []);
     const onKeyDown = (event) => {
+      const drawers = document.querySelectorAll("[data-right-drawer]");
+      // Every open drawer installs a document listener. Only the topmost
+      // portal should own keyboard input; otherwise nested drawers can fight
+      // over focus and Escape can close both at once.
+      if (drawers.at(-1) !== panelRef.current) return;
       if (event.key === "Escape") closeRef.current?.();
       if (event.key !== "Tab") return;
       const items = focusable();
@@ -30,7 +35,7 @@ export default function RightDrawer({ open, title, description, onClose, childre
       // that becomes disabled while saving) and leave focus orphaned on <body>.
       // Treat focus outside the panel as a wrap case so Tab returns inside.
       const outside = !panelRef.current?.contains(active);
-      if (outside || (event.shiftKey && active === items[0])) {
+      if (outside || !items.includes(active) || (event.shiftKey && active === items[0])) {
         event.preventDefault();
         (event.shiftKey ? items.at(-1) : items[0]).focus();
       } else if (!event.shiftKey && active === items.at(-1)) {
@@ -48,7 +53,7 @@ export default function RightDrawer({ open, title, description, onClose, childre
   if (!open) return null;
   return createPortal(
     <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && closeRef.current?.()}>
-      <section ref={panelRef} className={`${styles.panel} ${styles[size] || ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>
+      <section ref={panelRef} data-right-drawer className={`${styles.panel} ${styles[size] || ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>
         <header className={styles.header}>
           <div><h2 id={titleId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div>
           <button type="button" className={styles.close} onClick={() => closeRef.current?.()} aria-label="Close drawer"><X size={20} /></button>

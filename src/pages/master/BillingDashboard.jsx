@@ -67,10 +67,14 @@ export default function BillingDashboard() {
   useEffect(() => { loadInvoices(); }, [loadInvoices]);
 
   function updateFilter(key, value) { setFilters((f) => ({ ...f, [key]: value, ...(key === "page" ? {} : { page: 1 }) })); }
-  const refreshSelectedInvoice = async () => {
+  const refreshSelectedInvoice = async (requestedId = selectedIdRef.current) => {
+    // A payment may finish after its drawer has been closed. Refresh the page
+    // summaries and invoice list immediately, even if there is no longer a
+    // selected invoice to refresh in a drawer.
+    reload(); loadInvoices();
+    const id = requestedId;
+    if (id == null || selectedIdRef.current !== id) return;
     const seq = ++selectionSeq.current;
-    const id = selectedIdRef.current;
-    if (id == null) return;
     setInvoiceRefreshing(true); setInvoiceRefreshError("");
     try {
       // Refresh the drawer's own snapshot first and independently: waiting for
@@ -85,7 +89,6 @@ export default function BillingDashboard() {
     } finally {
       if (seq === selectionSeq.current && selectedIdRef.current === id) setInvoiceRefreshing(false);
     }
-    reload(); loadInvoices();
   };
   const openInvoice = async (id) => {
     const seq = ++selectionSeq.current;

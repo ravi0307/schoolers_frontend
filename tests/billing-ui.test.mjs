@@ -91,7 +91,26 @@ test("Invoice refresh is independent, retryable and pauses payment entry", async
 test("Shared drawer keeps focus inside when the focused control leaves the focus list", async () => {
   const drawer = await read("../src/components/ui/RightDrawer.jsx");
   assert.match(drawer, /const outside = !panelRef\.current\?\.contains\(active\);/);
-  assert.match(drawer, /if \(outside \|\|/);
+  assert.match(drawer, /!items\.includes\(active\)/, "disabled active controls must not orphan focus inside the panel");
+  assert.match(drawer, /data-right-drawer/);
+  assert.match(drawer, /drawers\.at\(-1\) !== panelRef\.current/, "only the topmost open drawer handles keyboard input");
+});
+
+test("Payment completion refreshes dashboard and invoices even after the detail drawer closes", async () => {
+  const page = await read("../src/pages/master/BillingDashboard.jsx");
+  const start = page.indexOf("const refreshSelectedInvoice = async");
+  const end = page.indexOf("const openInvoice = async", start);
+  const callback = page.slice(start, end);
+  assert.match(callback, /reload\(\); loadInvoices\(\);[\s\S]*if \(id == null \|\| selectedIdRef\.current !== id\) return;/);
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(drawers, /onRefresh\(invoice\.invoice_id\)/, "refresh must retain the invoice identity after unmount");
+});
+
+test("Drawer reads are invalidated on payment and settings stay tied to their selected school", async () => {
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(drawers, /const historyRequest = useRef\(0\)/);
+  assert.match(drawers, /historyRequest\.current \+= 1; setHistory\(\{ loading: false, error: "" \}\); setPayments\(result\.items\)/);
+  assert.match(drawers, /config\.schoolId === schoolId/, "old school settings must not display while a new config loads");
 });
 
 test("Date filters fit before the 640px single-column breakpoint", async () => {

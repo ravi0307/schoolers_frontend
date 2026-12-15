@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Download, Printer, Save, Send } from "lucide-react";
 import Button from "../../components/ui/Button";
 import RightDrawer from "../../components/ui/RightDrawer";
@@ -117,7 +117,7 @@ export function InvoiceCreateDrawer({ schools, initialSchool, onClose, onCreated
   const [form, setForm] = useState({ billing_cycle: "monthly", per_student_monthly_rate: "10", gst_rate: "18", period_start: "", due_date: "" });
   const [preview, setPreview] = useState(null); const [error, setError] = useState("");
   const [loadingPreview, setLoadingPreview] = useState(false); const [saving, setSaving] = useState(false);
-  const [config, setConfig] = useState({ loading: false, error: "", loaded: false });
+  const [config, setConfig] = useState({ loading: false, error: "", loaded: false, schoolId: "" });
   const [previewFor, setPreviewFor] = useState("");
   const selectedSchool = schools.find((s) => String(s.school_id) === schoolId);
   // Identity of the inputs a preview belongs to: a preview only vouches for
@@ -127,17 +127,17 @@ export function InvoiceCreateDrawer({ schools, initialSchool, onClose, onCreated
   const canSubmit = previewReady && Boolean(form.due_date);
 
   useEffect(() => {
-    if (!schoolId) { setConfig({ loading: false, error: "", loaded: false }); return undefined; }
+    if (!schoolId) { setConfig({ loading: false, error: "", loaded: false, schoolId: "" }); return undefined; }
     let active = true;
-    setConfig({ loading: true, error: "", loaded: false });
+    setConfig({ loading: true, error: "", loaded: false, schoolId });
     billingApi.getConfig(schoolId).then((data) => {
       if (!active) return;
       setForm((f) => ({ ...f,
         billing_cycle: data.billing_cycle, per_student_monthly_rate: String(data.per_student_monthly_rate),
         gst_rate: String(data.gst_rate),
       }));
-      setConfig({ loading: false, error: "", loaded: true });
-    }).catch((e) => active && setConfig({ loading: false, error: apiErrorMessage(e), loaded: false }));
+      setConfig({ loading: false, error: "", loaded: true, schoolId });
+    }).catch((e) => active && setConfig({ loading: false, error: apiErrorMessage(e), loaded: false, schoolId }));
     return () => { active = false; };
   }, [schoolId]);
 
@@ -179,7 +179,7 @@ export function InvoiceCreateDrawer({ schools, initialSchool, onClose, onCreated
       </div>
       {schoolId && config.loading && <p className={styles.muted}>Loading {selectedSchool?.name || "school"} billing settings…</p>}
       {schoolId && config.error && <p className={styles.error} role="alert">Could not load the saved billing settings for this school. {config.error}</p>}
-      {selectedSchool && config.loaded && <p className={styles.muted}>{selectedSchool.name} · {selectedSchool.state} · {form.billing_cycle} · INR {form.per_student_monthly_rate}/student/month · GST {form.gst_rate}% · end date is derived from the saved billing cycle.</p>}
+      {selectedSchool && config.loaded && config.schoolId === schoolId && <p className={styles.muted}>{selectedSchool.name} · {selectedSchool.state} · {form.billing_cycle} · INR {form.per_student_monthly_rate}/student/month · GST {form.gst_rate}% · end date is derived from the saved billing cycle.</p>}
       <section className={styles.previewBox} aria-live="polite"><h3>Calculation preview</h3>
         {loadingPreview && <p>Calculating…</p>}
         {!previewReady && !loadingPreview && <p>Select a school and period start to calculate the invoice.</p>}
@@ -195,21 +195,23 @@ export function InvoiceDetailsDrawer({ invoice, onClose, onRefresh, refreshing =
   const [error, setError] = useState("");
   const [amount, setAmount] = useState(String(invoice.outstanding_amount)); const [date, setDate] = useState(localDate());
   const [reference, setReference] = useState(""); const [remarks, setRemarks] = useState(""); const [saving, setSaving] = useState(false);
+  const historyRequest = useRef(0);
   // A payment must never be recorded against a balance that is being refreshed
   // or that failed to refresh — the shown outstanding amount would be stale.
   const balanceStale = refreshing || Boolean(refreshError);
   useEffect(() => {
+    const requestId = ++historyRequest.current;
     let active = true;
     setHistory({ loading: true, error: "" });
     billingApi.getPayments(invoice.invoice_id).then((r) => {
-      if (!active) return;
+      if (!active || requestId !== historyRequest.current) return;
       setPayments(r.items); setHistory({ loading: false, error: "" });
-    }).catch((e) => active && setHistory({ loading: false, error: apiErrorMessage(e) }));
-    return () => { active = false; };
+    }).catch((e) => active && requestId === historyRequest.current && setHistory({ loading: false, error: apiErrorMessage(e) }));
+    return () => { active = false; historyRequest.current += 1; };
   }, [invoice.invoice_id, invoice.amount_paid, historyAttempt]);
   async function recordPayment(event) {
     event.preventDefault(); if (balanceStale) return; setSaving(true); setError("");
-    try { const result = await billingApi.addPayment(invoice.invoice_id, { amount: Number(amount), payment_date: date, payment_reference: reference || null, remarks: remarks || null }); setPayments(result.items); setAmount(""); setReference(""); setRemarks(""); onRefresh(); }
+    try { const result = await billingApi.addPayment(invoice.invoice_id, { amount: Number(amount), payment_date: date, payment_reference: reference || null, remarks: remarks || null }); historyRequest.current += 1; setHistory({ loading: false, error: "" }); setPayments(result.items); setAmount(""); setReference(""); setRemarks(""); onRefresh(invoice.invoice_id); }
     catch (e) { setError(apiErrorMessage(e)); }
     finally { setSaving(false); }
   }
