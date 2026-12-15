@@ -1,9 +1,10 @@
 import WebLayout from "../layout/WebLayout";
 import { useAuth } from "../../context/AuthContext";
-import { Activity, LifeBuoy, School, Users } from "lucide-react";
+import { Activity, BadgeIndianRupee, LifeBuoy, School, Users } from "lucide-react";
 
 const BASE_NAV = [
   { to: "/master/schools", icon: School, label: "Schools" },
+  { to: "/master/billing", icon: BadgeIndianRupee, label: "Billing" },
   { to: "/master/system-health", icon: Activity, label: "System Health" },
   { to: "/master/support", icon: LifeBuoy, label: "Support Inbox" },
 ];
