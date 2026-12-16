@@ -31,7 +31,8 @@ test("shared and responsive page action groups default to right alignment", () =
   assert.match(read("src/components/ui/FormActions.module.css"), /\.end\s*\{[^}]*justify-content:\s*flex-end/s);
   assert.match(read("src/pages/admin/AdminStudents.module.css"), /\.actionGroup\s*\{[^}]*justify-content:\s*flex-end/s);
   assert.match(read("src/pages/admin/AdminStaff.module.css"), /\.staffActions\s*\{[^}]*justify-content:\s*flex-end/s);
-  assert.match(read("src/pages/admin/AdminRoutes.module.css"), /\.back\s*\{[^}]*justify-self:\s*end/s);
+  assert.match(read("src/pages/admin/AdminRoutes.module.css"), /\.tableActions\s*\{[^}]*justify-content:\s*flex-end/s);
+  assert.match(read("src/pages/admin/AdminRoutes.module.css"), /\.footerRow\s*\{[^}]*justify-content:\s*flex-end/s);
 });
 
 test("primary Add actions live in the page header action slot", () => {
@@ -158,16 +159,19 @@ test("create forms render directly below the page header", () => {
   assert.match(subjects, /\{formOpen && \(\s*<SideDrawer/);
 });
 
-test("route create form opens inside the route card below its head", () => {
-  // The Add Route button lives in the route card head (like Add Vehicle in
-  // the vehicle card), so its form expands inside the same card.
+test("route create form opens in the shared right-side drawer", () => {
+  // Add Route is driven from the Routes section head, but the form lives in
+  // the shared RightDrawer instead of expanding inline inside the card.
   const src = read("src/pages/admin/AdminRoutes.jsx");
-  const headAt = src.indexOf("routeListHead");
-  const formAt = src.indexOf("routeCreateForm");
-  const bodyAt = src.indexOf("routeListBody");
-  assert.ok(headAt !== -1 && formAt !== -1 && bodyAt !== -1);
-  assert.ok(headAt < formAt && formAt < bodyAt, "route form should sit between the card head and the card body");
+  const drawers = read("src/pages/admin/TransportDrawers.jsx");
   assert.match(src, /\+ Add Route/);
+  assert.match(src, /<RouteDrawer/);
+  assert.match(src, /<VehicleDrawer/);
+  assert.match(src, /setRouteDrawer\(\{ mode: "add" \}\)/);
+  assert.match(drawers, /import RightDrawer from "\.\.\/\.\.\/components\/ui\/RightDrawer"/);
+  assert.match(drawers, /<RightDrawer/);
+  assert.match(drawers, /"Add Route"/);
+  assert.match(drawers, /"Add Vehicle"/);
 });
 
 test("gallery upload form renders before the media cards", () => {
