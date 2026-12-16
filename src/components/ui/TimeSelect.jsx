@@ -19,26 +19,26 @@ export function formatTime({ hour, minute, meridiem }) {
   return `${hour}:${minute} ${meridiem}`;
 }
 
-export default function TimeSelect({ label, value, onChange }) {
+export default function TimeSelect({ label, value, onChange, disabled = false }) {
   const set = (patch) => onChange({ ...value, ...patch });
 
   return (
     <div className="field">
       <label>{label}</label>
       <div className="grid3">
-        <Select value={value.hour} onChange={(e) => set({ hour: e.target.value })} aria-label={`${label} hour`}>
+        <Select value={value.hour} onChange={(e) => set({ hour: e.target.value })} aria-label={`${label} hour`} disabled={disabled}>
           <option value="">Hour</option>
           {HOURS.map((h) => (
             <option key={h} value={h}>{h}</option>
           ))}
         </Select>
-        <Select value={value.minute} onChange={(e) => set({ minute: e.target.value })} aria-label={`${label} minute`}>
+        <Select value={value.minute} onChange={(e) => set({ minute: e.target.value })} aria-label={`${label} minute`} disabled={disabled}>
           <option value="">Min</option>
           {MINUTES.map((m) => (
             <option key={m} value={m}>{m}</option>
           ))}
         </Select>
-        <Select value={value.meridiem} onChange={(e) => set({ meridiem: e.target.value })} aria-label={`${label} AM/PM`}>
+        <Select value={value.meridiem} onChange={(e) => set({ meridiem: e.target.value })} aria-label={`${label} AM/PM`} disabled={disabled}>
           <option value="AM">AM</option>
           <option value="PM">PM</option>
         </Select>

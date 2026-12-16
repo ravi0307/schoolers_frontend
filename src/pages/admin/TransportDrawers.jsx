@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useId, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import RightDrawer from "../../components/ui/RightDrawer";
 import Button from "../../components/ui/Button";
 import Select from "../../components/ui/Select";
@@ -12,16 +12,6 @@ import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
 import styles from "./AdminRoutes.module.css";
 import { routeStatusTone } from "./transportHelpers";
-
-const ROUTE_STATUS_OPTIONS = [
-  "Scheduled",
-  "Starting Soon",
-  "Running",
-  "Delayed",
-  "At Stop",
-  "Completed",
-  "Cancelled",
-];
 
 function parseTime(value) {
   const match = String(value || "").match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
@@ -68,35 +58,52 @@ function pilotIdOf(route, pilotRecords) {
 }
 
 /** Shared transport drawer shell: RightDrawer plus an inline unsaved-changes guard. */
-function GuardDrawer({ title, description, onClose, dirty = false, saving = false, size, footer, children }) {
+function GuardDrawer({ title, description, onClose, dirty = false, saving = false, pending = false, size, footer, children }) {
   const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const [discardAction, setDiscardAction] = useState(null);
 
   useEffect(() => {
-    if (!dirty) setConfirmingDiscard(false);
+    if (!dirty) {
+      setConfirmingDiscard(false);
+      setDiscardAction(null);
+    }
   }, [dirty]);
 
-  function requestClose() {
-    if (saving) return;
+  function guardAction(action) {
+    if (saving || pending) return;
     if (dirty) {
+      setDiscardAction(() => action);
       setConfirmingDiscard(true);
       return;
     }
-    onClose();
+    action();
+  }
+
+  function requestClose() {
+    guardAction(onClose);
+  }
+
+  function discardChanges() {
+    if (saving || pending) return;
+    const action = discardAction || onClose;
+    setConfirmingDiscard(false);
+    setDiscardAction(null);
+    action();
   }
 
   const discardFooter = (
     <div className={`${styles.footerRow} ${styles.footerRowBetween}`}>
       <span className={styles.footerNote}>You have unsaved changes.</span>
       <div className={styles.footerActions}>
-        <Button variant="subtle" onClick={() => setConfirmingDiscard(false)}>Keep editing</Button>
-        <Button variant="danger" onClick={onClose}>Discard changes</Button>
+        <Button variant="subtle" onClick={() => { setConfirmingDiscard(false); setDiscardAction(null); }}>Keep editing</Button>
+        <Button variant="danger" onClick={discardChanges} disabled={saving || pending}>Discard changes</Button>
       </div>
     </div>
   );
 
   const resolvedFooter = confirmingDiscard
     ? discardFooter
-    : (typeof footer === "function" ? footer(requestClose) : footer);
+    : (typeof footer === "function" ? footer(requestClose, guardAction) : footer);
 
   return (
     <RightDrawer
@@ -107,12 +114,12 @@ function GuardDrawer({ title, description, onClose, dirty = false, saving = fals
       size={size}
       footer={resolvedFooter}
     >
-      {typeof children === "function" ? children({ confirmingDiscard }) : children}
+      {typeof children === "function" ? children({ confirmingDiscard, guardAction }) : children}
     </RightDrawer>
   );
 }
 
-function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
+function RouteStopsPanel({ route, stops, loading, error, reloadStops, onStateChange }) {
   const toast = useToast();
   const stopsPager = usePagination(stops);
   const [stopForm, setStopForm] = useState(false);
@@ -122,6 +129,16 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
   const [savingStop, setSavingStop] = useState(false);
   const [removingStopId, setRemovingStopId] = useState(null);
   const [editingStop, setEditingStop] = useState(null);
+  const emptyDraft = { stopName: "", pickupTime: EMPTY_TIME, dropTime: EMPTY_TIME };
+  const [draftBaseline, setDraftBaseline] = useState(() => JSON.stringify(emptyDraft));
+  const currentDraft = JSON.stringify({ stopName, pickupTime, dropTime });
+  const stopDraftDirty = Boolean(stopForm && currentDraft !== draftBaseline);
+  const stopMutationPending = savingStop || Boolean(removingStopId);
+  const busy = stopMutationPending;
+
+  useEffect(() => {
+    onStateChange?.({ dirty: stopDraftDirty, pending: stopMutationPending });
+  }, [onStateChange, stopDraftDirty, stopMutationPending]);
 
   function resetStopForm() {
     setStopName("");
@@ -129,11 +146,12 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
     setDropTime(EMPTY_TIME);
     setEditingStop(null);
     setStopForm(false);
+    setDraftBaseline(JSON.stringify(emptyDraft));
   }
 
   async function removeStopGroup(stop) {
     const stopIds = [stop.pickup_stop_id, stop.drop_stop_id].filter(Boolean);
-    if (!stopIds.length || removingStopId) return;
+    if (!stopIds.length || busy) return;
     setRemovingStopId(stop.stop_id);
     try {
       await Promise.all(stopIds.map((stopId) => transportApi.removeStop(stopId)));
@@ -147,16 +165,32 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
   }
 
   function editStop(stop) {
+    const nextPickupTime = parseTime(stop.pickup_time);
+    const nextDropTime = parseTime(stop.drop_time);
+    setDraftBaseline(JSON.stringify({
+      stopName: stop.stop_name,
+      pickupTime: nextPickupTime,
+      dropTime: nextDropTime,
+    }));
     setEditingStop(stop);
     setStopName(stop.stop_name);
-    setPickupTime(parseTime(stop.pickup_time));
-    setDropTime(parseTime(stop.drop_time));
+    setPickupTime(nextPickupTime);
+    setDropTime(nextDropTime);
+    setStopForm(true);
+  }
+
+  function openNewStopForm() {
+    setDraftBaseline(JSON.stringify(emptyDraft));
+    setEditingStop(null);
+    setStopName(emptyDraft.stopName);
+    setPickupTime(emptyDraft.pickupTime);
+    setDropTime(emptyDraft.dropTime);
     setStopForm(true);
   }
 
   async function addStop(e) {
     e.preventDefault();
-    if (savingStop) return;
+    if (busy) return;
 
     const name = stopName.trim();
     if (!name) {
@@ -213,7 +247,7 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
       <div className={styles.subsectionHead}>
         <h3 className={styles.drawerSectionTitle}>Pickup &amp; drop points</h3>
         {!stopForm && (
-          <Button variant="outline" size="sm" onClick={() => setStopForm(true)} disabled={loading || Boolean(error)}>
+          <Button variant="outline" size="sm" onClick={openNewStopForm} disabled={loading || Boolean(error) || busy}>
             + Add Pickup / Drop Point
           </Button>
         )}
@@ -246,13 +280,13 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
                     <td>{stop.drop_time || "—"}</td>
                     <td>
                       <div className="table-actions">
-                        <Button variant="ghost" size="sm" onClick={() => editStop(stop)} disabled={savingStop}>Edit</Button>
+                        <Button variant="ghost" size="sm" onClick={() => editStop(stop)} disabled={busy}>Edit</Button>
                         <Button
                           variant="danger"
                           size="sm"
                           onClick={() => removeStopGroup(stop)}
                           loading={removingStopId === stop.stop_id}
-                          disabled={savingStop}
+                          disabled={busy}
                         >
                           Remove
                         </Button>
@@ -277,18 +311,28 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
               id={`stop-name-${route.route_id}`}
               value={stopName}
               onChange={(e) => setStopName(e.target.value)}
-              disabled={savingStop}
+              disabled={busy}
             />
           </div>
           <div className="grid2">
-            <TimeSelect label="Pickup time" value={pickupTime} onChange={setPickupTime} />
-            <TimeSelect label="Drop time" value={dropTime} onChange={setDropTime} />
+            <TimeSelect
+              label="Pickup time"
+              value={pickupTime}
+              onChange={setPickupTime}
+              disabled={busy}
+            />
+            <TimeSelect
+              label="Drop time"
+              value={dropTime}
+              onChange={setDropTime}
+              disabled={busy}
+            />
           </div>
           <div className="cta-row">
-            <Button type="submit" loading={savingStop}>
+            <Button type="submit" loading={savingStop} disabled={busy && !savingStop}>
               {editingStop ? "Update Point" : "Save Point"}
             </Button>
-            <Button variant="outline" onClick={resetStopForm} disabled={savingStop}>Cancel</Button>
+            <Button variant="outline" onClick={resetStopForm} disabled={busy}>Cancel</Button>
           </div>
         </form>
       )}
@@ -296,7 +340,7 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops }) {
   );
 }
 
-function RouteStudentsPanel({ route, stops, stopsLoading }) {
+function RouteStudentsPanel({ route, stops, stopsLoading, onStateChange }) {
   const toast = useToast();
   const {
     data: routeStudents,
@@ -316,6 +360,13 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
   const [selectedStopId, setSelectedStopId] = useState("");
   const [savingStudent, setSavingStudent] = useState(false);
   const [removingStudentId, setRemovingStudentId] = useState(null);
+  const studentDraftDirty = Boolean(studentForm && (selectedStudentId || selectedStopId));
+  const studentMutationPending = savingStudent || Boolean(removingStudentId);
+  const busy = studentMutationPending;
+
+  useEffect(() => {
+    onStateChange?.({ dirty: studentDraftDirty, pending: studentMutationPending });
+  }, [onStateChange, studentDraftDirty, studentMutationPending]);
 
   const studentById = useMemo(
     () => new Map((allStudents || []).map((student) => [String(studentIdOf(student)), student])),
@@ -344,7 +395,7 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
 
   async function addRouteStudent(e) {
     e.preventDefault();
-    if (savingStudent) return;
+    if (busy) return;
     if (!selectedStudentId) {
       toast("Pick a student to add to the route");
       return;
@@ -372,7 +423,7 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
   }
 
   async function removeRouteStudent(studentId) {
-    if (removingStudentId) return;
+    if (busy) return;
     setRemovingStudentId(studentId);
     try {
       await transportApi.removeStudentFromRoute(route.route_id, studentId);
@@ -391,7 +442,7 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
       <div className={styles.subsectionHead}>
         <h3 className={styles.drawerSectionTitle}>Students on this route</h3>
         {!studentForm && (
-          <Button variant="outline" size="sm" onClick={() => setStudentForm(true)} disabled={studentsLoading || Boolean(studentsError)}>
+          <Button variant="outline" size="sm" onClick={() => setStudentForm(true)} disabled={studentsLoading || Boolean(studentsError) || busy}>
             + Add Student on Route
           </Button>
         )}
@@ -460,7 +511,7 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
                   size="sm"
                   onClick={() => removeRouteStudent(studentId)}
                   loading={removingStudentId === studentId}
-                  disabled={Boolean(removingStudentId)}
+                  disabled={busy}
                 >
                   Remove
                 </Button>
@@ -482,7 +533,7 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
                 value={selectedStudentId}
                 onChange={(e) => setSelectedStudentId(e.target.value)}
                 aria-label="Select student"
-                disabled={savingStudent}
+                disabled={busy}
               >
                 <option value="">Select a student</option>
                 {availableStudents.map((student) => (
@@ -498,7 +549,7 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
                 value={selectedStopId}
                 onChange={(e) => setSelectedStopId(e.target.value)}
                 aria-label="Stop point"
-                disabled={savingStudent || stopsLoading || !(stops && stops.length)}
+                disabled={busy || stopsLoading || !(stops && stops.length)}
               >
                 <option value="">{stops && stops.length ? "Select a stop point" : "No stop points yet"}</option>
                 {(stops || []).map((stop) => (
@@ -512,8 +563,8 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
             <div className={styles.formHint}>Add a pickup / drop point above before assigning students to stops.</div>
           )}
           <div className="cta-row">
-            <Button type="submit" loading={savingStudent}>Add Student</Button>
-            <Button variant="outline" onClick={resetStudentForm} disabled={savingStudent}>Cancel</Button>
+            <Button type="submit" loading={savingStudent} disabled={busy && !savingStudent}>Add Student</Button>
+            <Button variant="outline" onClick={resetStudentForm} disabled={busy}>Cancel</Button>
           </div>
         </form>
       )}
@@ -521,7 +572,7 @@ function RouteStudentsPanel({ route, stops, stopsLoading }) {
   );
 }
 
-function RouteViewDetails({ route, vehicleRecords, pilotRecords }) {
+function RouteViewDetails({ route, vehicleRecords, pilotRecords, onStopsStateChange, onStudentsStateChange }) {
   const assignedVehicle = vehicleRecords.find((record) => record.number === route.vehicle);
   const driverId = pilotIdOf(route, pilotRecords);
   const driver = pilotRecords.find((record) => String(record.id) === String(driverId));
@@ -574,33 +625,52 @@ function RouteViewDetails({ route, vehicleRecords, pilotRecords }) {
         loading={stopsLoading}
         error={stopsError}
         reloadStops={reloadStops}
+        onStateChange={onStopsStateChange}
       />
       <RouteStudentsPanel
         route={route}
         stops={stops}
         stopsLoading={stopsLoading}
+        onStateChange={onStudentsStateChange}
       />
     </>
   );
 }
 
-export function RouteDrawer({ initialMode = "add", route = null, routes = [], vehicles = [], pilots = [], vehiclesError = "", pilotsError = "", onClose, onSaved }) {
+export function RouteDrawer({ initialMode = "add", route = null, vehicles = [], pilots = [], vehiclesError = "", vehiclesLoading = false, pilotsError = "", pilotsLoading = false, onClose, onSaved }) {
   const toast = useToast();
   const [mode, setMode] = useState(initialMode);
   const [name, setName] = useState(route?.name || "");
   const [vehicle, setVehicle] = useState(route?.vehicle || "");
   const [driver, setDriver] = useState(() => pilotIdOf(route, []));
-  const [status, setStatus] = useState(route?.status || "Scheduled");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const [detailsState, setDetailsState] = useState({ stops: { dirty: false, pending: false }, students: { dirty: false, pending: false } });
   const generatedId = useId().replaceAll(":", "");
   const formId = `transport-route-form-${generatedId}`;
   const nameId = `route-name-${generatedId}`;
   const vehicleId = `route-vehicle-${generatedId}`;
   const driverId = `route-driver-${generatedId}`;
-  const statusId = `route-status-${generatedId}`;
   const driverTouched = useRef(false);
+  const routeNameInputRef = useRef(null);
+  const previousMode = useRef(mode);
+
+  useEffect(() => {
+    if (previousMode.current === "view" && mode === "edit") {
+      routeNameInputRef.current?.focus();
+    }
+    previousMode.current = mode;
+  }, [mode]);
+
+  const onStopsStateChange = useCallback((next) => {
+    setDetailsState((current) => ({ ...current, stops: next }));
+  }, []);
+  const onStudentsStateChange = useCallback((next) => {
+    setDetailsState((current) => ({ ...current, students: next }));
+  }, []);
+  const detailsDirty = detailsState.stops.dirty || detailsState.students.dirty;
+  const detailsPending = detailsState.stops.pending || detailsState.students.pending;
 
   const vehicleRecords = useMemo(
     () => (vehicles || [])
@@ -627,22 +697,16 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
     [pilots]
   );
 
-  const activeRouteIds = useMemo(
-    () => new Set((routes || []).map((record) => record.route_id)),
-    [routes]
-  );
-
   const currentRouteId = mode === "edit" && route ? route.route_id : null;
   const isPilotBusy = (record) =>
     record.routeId != null &&
-    record.routeId !== currentRouteId &&
-    activeRouteIds.has(record.routeId);
+    String(record.routeId) !== String(currentRouteId);
 
   useEffect(() => {
-    if (mode === "add" || dirty || driverTouched.current) return;
+    if (mode === "add" || driverTouched.current) return;
     const nextDriver = pilotIdOf(route, pilotRecords);
     if (nextDriver) setDriver(String(nextDriver));
-  }, [mode, dirty, route, pilotRecords]);
+  }, [mode, route, pilotRecords]);
 
   function change(setter, value) {
     setter(value);
@@ -650,9 +714,6 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
     if (error) setError("");
   }
 
-  const statusOptions = status && !ROUTE_STATUS_OPTIONS.includes(status)
-    ? [status, ...ROUTE_STATUS_OPTIONS]
-    : ROUTE_STATUS_OPTIONS;
   const vehicleOptions = vehicle && !vehicleRecords.some((record) => record.number === vehicle)
     ? [{ id: `current-${vehicle}`, number: vehicle, type: "Unavailable", registration: "" }, ...vehicleRecords]
     : vehicleRecords;
@@ -660,6 +721,14 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
   async function submit(event) {
     event.preventDefault();
     if (saving) return;
+    if (vehiclesLoading || vehiclesError) {
+      setError(vehiclesLoading ? "Vehicles are still loading. Try again in a moment." : "Vehicles could not be loaded. Retry before saving.");
+      return;
+    }
+    if (pilotsLoading || pilotsError) {
+      setError(pilotsLoading ? "Drivers are still loading. Try again in a moment." : "Drivers could not be loaded. Retry before saving.");
+      return;
+    }
     const trimmedName = name.trim();
     if (!trimmedName) {
       setError("Enter a route name.");
@@ -674,15 +743,14 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
       return;
     }
     const selectedPilot = pilotRecords.find((record) => String(record.id) === String(driver));
-    if (selectedPilot && isPilotBusy(selectedPilot)) {
+    if (!selectedPilot) {
+      setError("Selected driver is unavailable.");
+      return;
+    }
+    if (isPilotBusy(selectedPilot)) {
       setError("That driver is already assigned to another route.");
       return;
     }
-    if (mode === "edit" && !status) {
-      setError("Select a route status.");
-      return;
-    }
-
     setError("");
     setSaving(true);
     try {
@@ -698,7 +766,6 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
           name: trimmedName,
           vehicle,
           driver_pilot_id: Number(driver),
-          status,
         });
         toast("Route updated");
       }
@@ -737,17 +804,20 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
   const description = mode === "add"
     ? "Create a route and assign its vehicle and driver."
     : mode === "edit"
-      ? "Update the route details, status and assignments."
+    ? "Update the route details and assignments. Journey status is managed through transport journey actions."
       : mode === "remove"
         ? "This route will be deactivated and removed from the listing."
         : "Route information, pickup and drop points, and assigned students.";
 
-  const footer = (requestClose) => {
+  const footer = (requestClose, guardAction) => {
     if (mode === "view") {
       return (
         <Fragment key="route-footer-view">
           <Button key="close" variant="outline" onClick={requestClose}>Close</Button>
-          <Button key="edit" onClick={() => setMode("edit")}>Edit Route</Button>
+          <Button key="edit" disabled={detailsPending} onClick={() => guardAction(() => {
+            setDetailsState({ stops: { dirty: false, pending: false }, students: { dirty: false, pending: false } });
+            setMode("edit");
+          })}>Edit Route</Button>
         </Fragment>
       );
     }
@@ -774,14 +844,21 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
       title={title}
       description={description}
       onClose={onClose}
-      dirty={dirty}
+      dirty={mode === "view" ? detailsDirty : dirty}
       saving={saving}
+      pending={mode === "view" && detailsPending}
       size="wide"
       footer={footer}
     >
       {({ confirmingDiscard }) => {
         if (mode === "view") {
-          return <RouteViewDetails route={route} vehicleRecords={vehicleRecords} pilotRecords={pilotRecords} />;
+          return <RouteViewDetails
+            route={route}
+            vehicleRecords={vehicleRecords}
+            pilotRecords={pilotRecords}
+            onStopsStateChange={onStopsStateChange}
+            onStudentsStateChange={onStudentsStateChange}
+          />;
         }
         if (mode === "remove") {
           return (
@@ -809,6 +886,7 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
               <label htmlFor={nameId}>Route Name</label>
               <input
                 id={nameId}
+                ref={routeNameInputRef}
                 required
                 maxLength={100}
                 value={name}
@@ -823,7 +901,7 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
                   id={vehicleId}
                   value={vehicle}
                   onChange={(e) => change(setVehicle, e.target.value)}
-                  disabled={saving || !vehicleRecords.length}
+                  disabled={saving || vehiclesLoading || !vehicleRecords.length}
                   aria-label="Vehicle"
                 >
                   <option value="">Select vehicle</option>
@@ -844,7 +922,7 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
                     driverTouched.current = true;
                     change(setDriver, e.target.value);
                   }}
-                  disabled={saving || !pilotRecords.length}
+                  disabled={saving || pilotsLoading || Boolean(pilotsError) || !pilotRecords.length}
                   aria-label="Driver"
                 >
                   <option value="">Select driver</option>
@@ -860,22 +938,6 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
                 {pilotsError && <ErrorBanner message={pilotsError} />}
               </div>
             </div>
-            {mode === "edit" && (
-              <div className="field">
-                <label htmlFor={statusId}>Route Status</label>
-                <Select
-                  id={statusId}
-                  value={status}
-                  onChange={(e) => change(setStatus, e.target.value)}
-                  disabled={saving}
-                  aria-label="Route Status"
-                >
-                  {statusOptions.map((option) => (
-                    <option key={option} value={option}>{option}</option>
-                  ))}
-                </Select>
-              </div>
-            )}
           </form>
         );
       }}
@@ -883,7 +945,7 @@ export function RouteDrawer({ initialMode = "add", route = null, routes = [], ve
   );
 }
 
-export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = [], onClose, onSaved }) {
+export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = [], routesLoading = false, routesPending = false, routesError = "", onClose, onSaved }) {
   const toast = useToast();
   const [mode, setMode] = useState(initialMode);
   const [vehicleNumber, setVehicleNumber] = useState(vehicle?.vehicle_number || "");
@@ -897,11 +959,35 @@ export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = []
   const numberId = `vehicle-number-${generatedId}`;
   const typeId = `vehicle-type-${generatedId}`;
   const registrationId = `vehicle-registration-${generatedId}`;
+  const formRef = useRef(null);
+  const previousMode = useRef(mode);
+
+  useEffect(() => {
+    if (previousMode.current === "view" && mode === "edit") {
+      formRef.current
+        ?.querySelector("input:not(:disabled), select:not(:disabled), textarea:not(:disabled)")
+        ?.focus();
+    }
+    previousMode.current = mode;
+  }, [mode]);
 
   const assignedRoutes = useMemo(
     () => (routes || []).filter((route) => route.vehicle === vehicle?.vehicle_number),
     [routes, vehicle]
   );
+  const routeAssignmentsLoading = routesLoading || routesPending;
+  const routeLookupPending = routeAssignmentsLoading;
+  const existingNumber = vehicle?.vehicle_number || "";
+  const numberLocked = mode === "edit" && (
+    routeAssignmentsLoading || Boolean(routesError) || assignedRoutes.length > 0
+  );
+  const assignedRouteText = routeLookupPending
+    ? "Loading routes…"
+    : routesError
+      ? "Routes unavailable"
+      : assignedRoutes.length
+        ? assignedRoutes.map((route) => route.name).join(", ")
+        : "Not assigned";
 
   function change(setter, value) {
     setter(value);
@@ -916,6 +1002,10 @@ export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = []
     const registration = registrationNumber.trim();
     if (!number) {
       setError("Enter a vehicle number.");
+      return;
+    }
+    if (mode === "edit" && numberLocked && number !== existingNumber) {
+      setError("Vehicle number cannot be changed while it is assigned to a route or route assignments are loading or unavailable.");
       return;
     }
     if (!registration) {
@@ -1033,11 +1123,7 @@ export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = []
               </div>
               <div className={styles.detailItem}>
                 <dt>Assigned Route</dt>
-                <dd>
-                  {assignedRoutes.length
-                    ? assignedRoutes.map((route) => route.name).join(", ")
-                    : "Not assigned"}
-                </dd>
+                <dd>{assignedRouteText}</dd>
               </div>
               <div className={styles.detailItem}>
                 <dt>Status</dt>
@@ -1050,17 +1136,26 @@ export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = []
           return (
             <div className={styles.confirmPanel}>
               <p>Remove vehicle &ldquo;{vehicle?.vehicle_number}&rdquo;? This will deactivate it.</p>
-              {assignedRoutes.length > 0 && (
+              {assignedRoutes.length > 0 ? (
                 <p className={styles.confirmWarning}>
                   This vehicle is currently assigned to {assignedRoutes.map((route) => route.name).join(", ")}.
                 </p>
-              )}
+              ) : routeLookupPending ? (
+                <p className={styles.confirmWarning}>
+                  Checking whether this vehicle is assigned to a route…
+                </p>
+              ) : routesError ? (
+                <p className={styles.confirmWarning}>
+                  Assigned routes could not be loaded. Verify route assignments before removing this vehicle.
+                </p>
+              ) : null}
               {error && <ErrorBanner message={error} />}
             </div>
           );
         }
         return (
           <form
+            ref={formRef}
             id={formId}
             className={styles.drawerForm}
             onSubmit={(event) => {
@@ -1082,8 +1177,17 @@ export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = []
                   maxLength={30}
                   value={vehicleNumber}
                   onChange={(e) => change(setVehicleNumber, e.target.value)}
-                  disabled={saving}
+                  disabled={saving || numberLocked}
                 />
+                {numberLocked && (
+                  <p className={styles.formHint}>
+                    {assignedRoutes.length > 0
+                      ? "Unassign this vehicle from its routes before renaming it."
+                      : routeAssignmentsLoading
+                        ? "Waiting for route assignments to load before renaming."
+                        : "Route assignments are unavailable, so the vehicle number is locked."}
+                  </p>
+                )}
               </div>
               <div className="field">
                 <label htmlFor={typeId}>Vehicle Type</label>

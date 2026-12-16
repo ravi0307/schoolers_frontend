@@ -25,12 +25,16 @@ export default function AdminRoutes() {
   } = useApi(() => transportApi.listVehicles(), []);
   const {
     data: pilots,
+    loading: pilotsLoading,
     error: pilotsError,
     refetch: refetchPilots,
   } = useApi(() => transportApi.listPilots(), []);
 
   const [routeDrawer, setRouteDrawer] = useState(null);
   const [vehicleDrawer, setVehicleDrawer] = useState(null);
+
+  const routesPending = routesLoading;
+  const routesUnavailable = Boolean(routesError);
 
   const vehicleRows = useMemo(
     () => (vehicles || []).map((vehicle) => ({
@@ -58,6 +62,11 @@ export default function AdminRoutes() {
   function handleRouteSaved() {
     reloadRoutes();
     reloadPilots();
+  }
+
+  function handleVehicleSaved() {
+    reloadVehicles();
+    reloadRoutes();
   }
 
   const routeDrawerKey = routeDrawer
@@ -192,11 +201,13 @@ export default function AdminRoutes() {
                         <td>{vehicle.vehicle_number}</td>
                         <td>{vehicle.vehicle_type || "—"}</td>
                         <td>{vehicle.registration_number || "—"}</td>
-                        <td>
-                          {vehicle.assignedRoutes.length
-                            ? vehicle.assignedRoutes.map((route) => route.name).join(", ")
-                            : "Not assigned"}
-                        </td>
+                        <td>{routesPending
+                          ? "Loading routes…"
+                          : routesUnavailable
+                            ? "Routes unavailable"
+                            : vehicle.assignedRoutes.length
+                              ? vehicle.assignedRoutes.map((route) => route.name).join(", ")
+                              : "Not assigned"}</td>
                         <td>
                           <Pill tone={vehicle.is_active === false ? "mute" : "ok"}>
                             {vehicle.is_active === false ? "Inactive" : "Active"}
@@ -250,6 +261,8 @@ export default function AdminRoutes() {
           routes={routes || []}
           vehicles={vehicles || []}
           pilots={pilots || []}
+          vehiclesLoading={vehiclesLoading}
+          pilotsLoading={pilotsLoading}
           vehiclesError={vehiclesError || ""}
           pilotsError={pilotsError || ""}
           onClose={() => setRouteDrawer(null)}
@@ -263,8 +276,11 @@ export default function AdminRoutes() {
           initialMode={vehicleDrawer.mode}
           vehicle={vehicleDrawer.vehicle || null}
           routes={routes || []}
+          routesLoading={routesLoading}
+          routesPending={routesPending}
+          routesError={routesUnavailable ? routesError : ""}
           onClose={() => setVehicleDrawer(null)}
-          onSaved={reloadVehicles}
+          onSaved={handleVehicleSaved}
         />
       )}
     </AdminShell>

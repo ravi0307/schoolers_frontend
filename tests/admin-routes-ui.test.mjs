@@ -67,9 +67,19 @@ test("Route drawer covers Add, View Details, Edit and Remove in the shared drawe
   assert.match(drawers, /Save Changes/);
   assert.match(drawers, /Edit Route/);
   assert.match(drawers, /Remove Route/);
-  // Route status is editable on the edit form and sent in the update payload.
-  assert.match(drawers, /ROUTE_STATUS_OPTIONS/);
-  assert.match(drawers, /status,/);
+  // Route status is read-only in the drawer; journey status changes use the
+  // dedicated journey actions instead of the generic route PATCH.
+  assert.doesNotMatch(drawers, /ROUTE_STATUS_OPTIONS/);
+  assert.match(drawers, /Journey status is managed through transport journey actions\./);
+  assert.match(drawers, /<dt>Route Status<\/dt>/);
+  const updateRoutePayload = drawers.match(
+    /transportApi\.updateRoute\(route\.route_id,\s*\{([\s\S]*?)\}\)/
+  );
+  assert.ok(updateRoutePayload, "RouteDrawer must update routes with an explicit payload");
+  assert.match(updateRoutePayload[1], /name:\s*trimmedName/);
+  assert.match(updateRoutePayload[1], /vehicle,/);
+  assert.match(updateRoutePayload[1], /driver_pilot_id:\s*Number\(driver\)/);
+  assert.doesNotMatch(updateRoutePayload[1], /\bstatus\s*:/);
   // A driver already assigned to another active route cannot be chosen.
   assert.match(drawers, /isPilotBusy/);
   assert.match(drawers, /assigned to another route/);
@@ -103,8 +113,64 @@ test("View-to-Edit transitions stay in the same drawer and guard unsaved changes
   assert.match(drawers, /You have unsaved changes\./);
   assert.match(drawers, /Keep editing/);
   assert.match(drawers, /Discard changes/);
-  assert.match(drawers, /if \(saving\) return;/);
+  assert.match(drawers, /if \(saving \|\| pending\) return;/);
   assert.match(drawers, /loading=\{saving\}/);
+});
+
+test("Pending route-detail mutations block close and Edit Route, and drafts guard both actions", () => {
+  // Both inline route panels report draft + pending state to the parent drawer.
+  assert.match(drawers, /onStateChange\?\.\(\{ dirty: stopDraftDirty, pending: stopMutationPending \}\)/);
+  assert.match(drawers, /onStateChange\?\.\(\{ dirty: studentDraftDirty, pending: studentMutationPending \}\)/);
+  assert.match(drawers, /const stopDraftDirty = Boolean\(stopForm && currentDraft !== draftBaseline\)/);
+  assert.match(drawers, /const studentDraftDirty = Boolean\(studentForm && \(selectedStudentId \|\| selectedStopId\)\)/);
+  // Pending mutations prevent duplicate saves/removes and block closing.
+  assert.match(drawers, /if \(saving \|\| pending\) return;/);
+  assert.match(drawers, /disabled=\{saving \|\| pending\}/);
+  assert.match(drawers, /if \(!stopIds\.length \|\| busy\) return;/);
+  assert.match(drawers, /if \(busy\) return;/);
+  assert.match(drawers, /disabled=\{loading \|\| Boolean\(error\) \|\| busy\}/);
+  assert.match(drawers, /disabled=\{studentsLoading \|\| Boolean\(studentsError\) \|\| busy\}/);
+  // Route Details passes pending through and disables Edit Route while it is true.
+  assert.match(drawers, /pending=\{mode === "view" && detailsPending\}/);
+  assert.match(drawers, /<Button key="edit" disabled=\{detailsPending\} onClick=\{\(\) => guardAction\(/);
+  // Discarding a draft during View -> Edit runs the pending Edit action, not Close.
+  assert.match(drawers, /const action = discardAction \|\| onClose;/);
+  assert.match(drawers, /setDiscardAction\(\(\) => action\);/);
+  // Moving View -> Edit moves focus into the first editable field.
+  assert.match(drawers, /if \(previousMode\.current === "view" && mode === "edit"\) \{\s*routeNameInputRef\.current\?\.focus\(\);/);
+  assert.match(drawers, /formRef\.current\s*\?\.\s*querySelector\("input:not\(:disabled\), select:not\(:disabled\), textarea:not\(:disabled\)"\)\s*\?\.\s*focus\(\);/);
+});
+
+test("Driver assignment uses authoritative pilot route_id and hydration survives unrelated edits", () => {
+  assert.match(drawers, /const currentRouteId = mode === "edit" && route \? route\.route_id : null;/);
+  assert.match(drawers, /record\.routeId != null &&\s*String\(record\.routeId\) !== String\(currentRouteId\)/);
+  assert.match(drawers, /disabled=\{saving \|\| pilotsLoading \|\| Boolean\(pilotsError\) \|\| !pilotRecords\.length\}/);
+  assert.match(drawers, /Drivers are still loading\. Try again in a moment\./);
+  // A user editing the route name first must not prevent driver hydration.
+  const hydration = drawers.match(
+    /useEffect\(\(\) => \{\s*if \(mode === "add" \|\| driverTouched\.current\) return;([\s\S]*?)\}, \[mode, route, pilotRecords\]\);/
+  );
+  assert.ok(hydration, "driver hydration effect must depend on pilots/route, not form dirty state");
+  assert.match(hydration[0], /setDriver\(String\(nextDriver\)\)/);
+  assert.doesNotMatch(hydration[0], /\bdirty\b/);
+});
+
+test("Vehicle drawer shows route load/error state, locks renames and reloads routes after saves", () => {
+  // Table and Vehicle Details distinguish loading/error from a real non-match.
+  assert.match(component, /Loading routes…/);
+  assert.match(component, /Routes unavailable/);
+  assert.match(component, /routesLoading=\{routesLoading\}/);
+  assert.match(component, /routesPending=\{routesPending\}/);
+  assert.match(component, /routesError=\{routesUnavailable \? routesError : ""\}/);
+  assert.match(component, /function handleVehicleSaved\(\) \{\s*reloadVehicles\(\);\s*reloadRoutes\(\);\s*\}/);
+  assert.match(drawers, /export function VehicleDrawer\(\{[^}]*routesLoading = false[^}]*routesPending = false[^}]*routesError = ""/);
+  assert.match(drawers, /const assignedRouteText = assignedRoutes\.length/);
+  assert.match(drawers, /Assigned routes could not be loaded\./);
+  assert.match(drawers, /Checking whether this vehicle is assigned to a route…/);
+  // Renaming is blocked while assignments exist or route data is loading/errored.
+  assert.match(drawers, /const numberLocked = mode === "edit" && \(\s*routeAssignmentsLoading \|\| Boolean\(routesError\) \|\| assignedRoutes\.length > 0\s*\);/);
+  assert.match(drawers, /disabled=\{saving \|\| numberLocked\}/);
+  assert.match(drawers, /Vehicle number cannot be changed while it is assigned to a route or route assignments are loading or unavailable\./);
 });
 
 test("Route stops and students management lives in the drawer", () => {
