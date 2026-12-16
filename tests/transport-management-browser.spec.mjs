@@ -79,6 +79,8 @@ function createState(overrides = {}) {
     pilots: PILOTS.map((pilot) => ({ ...pilot })),
     stops: [{
       stop_id: 11,
+      pickup_stop_id: 11,
+      drop_stop_id: 12,
       stop_name: "Main Gate",
       pickup_time: "7:30 AM",
       pickup_order: 1,
@@ -98,6 +100,9 @@ function createState(overrides = {}) {
     pilotsGate: null,
     studentDeleteGate: null,
     studentDeleteStarted: null,
+    stopDeleteGate: null,
+    stopDeleteStarted: null,
+    stopListRequests: 0,
     patchRouteBodies: [],
     patchVehicleBodies: [],
     ...overrides,
@@ -176,9 +181,16 @@ async function preparePage(page, state) {
     }
 
     if (/^\/routes\/\d+\/stops$/.test(path) && method === "GET") {
+      state.stopListRequests += 1;
       return json(route, 200, state.stops);
     }
     if (/^\/routes\/stops\/\d+$/.test(path) && method === "DELETE") {
+      const stopId = Number(path.split("/").at(-1));
+      if (stopId === 11) return json(route, 500, { detail: "Pickup stop delete failed" });
+      if (stopId === 12) {
+        state.stopDeleteStarted?.resolve();
+        if (state.stopDeleteGate) await state.stopDeleteGate.promise;
+      }
       return route.fulfill({ status: 204 });
     }
 
@@ -214,7 +226,8 @@ test("route edit keeps journey status read-only, hydrates the driver after edits
   await preparePage(page, state);
   await openRoutes(page);
 
-  const routeRow = page.getByRole("row").filter({ hasText: ROUTE.name });
+  const routeTable = page.getByLabel("Routes");
+  const routeRow = routeTable.getByRole("row").filter({ hasText: ROUTE.name });
   await expect(routeRow).toBeVisible();
   await routeRow.getByRole("button", { name: "Edit", exact: true }).click();
 
@@ -239,7 +252,7 @@ test("route edit keeps journey status read-only, hydrates the driver after edits
 
   await dialog.getByRole("button", { name: "Save Changes" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page.getByRole("row").filter({ hasText: "Alpha Route Updated" })).toBeVisible();
+  await expect(routeTable.getByRole("row").filter({ hasText: "Alpha Route Updated" })).toBeVisible();
 
   expect(state.patchRouteBodies).toHaveLength(1);
   expect(state.patchRouteBodies[0]).toEqual({
@@ -263,12 +276,8 @@ test("vehicle details distinguish missing route data and lock the number until r
   let dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Vehicle Details" })).toBeVisible();
   await expect(dialog.getByText("Routes unavailable")).toBeVisible();
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-
   const requestsBeforeEdit = state.routeRequests;
-  await vehicleRow.getByRole("button", { name: "Edit", exact: true }).click();
-  dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Edit Vehicle", exact: true }).click();
   await expect(dialog.getByRole("heading", { name: "Edit Vehicle" })).toBeVisible();
   await expect(dialog.getByLabel("Vehicle Number")).toBeDisabled();
   await expect(dialog.getByText("Route assignments are unavailable, so the vehicle number is locked.")).toBeVisible();
@@ -296,7 +305,7 @@ test("pending route-detail mutations block closing and drafts discard into Edit 
   await preparePage(page, state);
   await openRoutes(page);
 
-  const routeRow = page.getByRole("row").filter({ hasText: ROUTE.name });
+  const routeRow = page.getByLabel("Routes").getByRole("row").filter({ hasText: ROUTE.name });
   await routeRow.getByRole("button", { name: "View Details", exact: true }).click();
 
   const dialog = page.getByRole("dialog");
@@ -326,4 +335,29 @@ test("pending route-detail mutations block closing and drafts discard into Edit 
 
   await expect(dialog.getByRole("heading", { name: "Edit Route" })).toBeVisible();
   await expect(dialog.getByLabel("Route Name")).toBeFocused();
+});
+
+test("partial stop deletion waits for both legs and refreshes before Details can close", async ({ page }) => {
+  const state = createState();
+  state.stopDeleteGate = deferred();
+  state.stopDeleteStarted = deferred();
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  const routeRow = page.getByLabel("Routes").getByRole("row").filter({ hasText: ROUTE.name });
+  await routeRow.getByRole("button", { name: "View Details", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const stopRow = dialog.getByRole("row").filter({ hasText: "Main Gate" });
+  const initialStopReads = state.stopListRequests;
+
+  await stopRow.getByRole("button", { name: "Remove", exact: true }).click();
+  await state.stopDeleteStarted.promise;
+  await expect(dialog.getByRole("button", { name: "Edit Route" })).toBeDisabled();
+  await dialog.getByRole("button", { name: "Close drawer" }).click();
+  await expect(dialog).toBeVisible();
+
+  state.stopDeleteGate.resolve();
+  await expect.poll(() => state.stopListRequests).toBeGreaterThan(initialStopReads);
+  await expect(dialog.getByRole("button", { name: "Edit Route" })).toBeEnabled();
+  await expect(dialog.getByRole("cell", { name: "Main Gate", exact: true })).toBeVisible();
 });

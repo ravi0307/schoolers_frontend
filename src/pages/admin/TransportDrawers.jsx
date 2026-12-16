@@ -154,12 +154,13 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops, onStateCha
     if (!stopIds.length || busy) return;
     setRemovingStopId(stop.stop_id);
     try {
-      await Promise.all(stopIds.map((stopId) => transportApi.removeStop(stopId)));
-      toast("Stop removed");
-      reloadStops();
-    } catch (err) {
-      toast(apiErrorMessage(err));
+      const results = await Promise.allSettled(
+        stopIds.map((stopId) => transportApi.removeStop(stopId))
+      );
+      const failed = results.find((result) => result.status === "rejected");
+      toast(failed ? apiErrorMessage(failed.reason) : "Stop removed");
     } finally {
+      await reloadStops().catch(() => {});
       setRemovingStopId(null);
     }
   }
@@ -238,7 +239,7 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops, onStateCha
       toast(apiErrorMessage(err));
     } finally {
       setSavingStop(false);
-      reloadStops();
+      reloadStops().catch(() => {});
     }
   }
 
@@ -258,7 +259,7 @@ function RouteStopsPanel({ route, stops, loading, error, reloadStops, onStateCha
       ) : error ? (
         <div className={styles.panelError}>
           <ErrorBanner message={error} />
-          <Button variant="outline" size="sm" onClick={reloadStops}>Retry</Button>
+          <Button variant="outline" size="sm" onClick={() => reloadStops().catch(() => {})}>Retry</Button>
         </div>
       ) : stops && stops.length ? (
         <div className={styles.subCard}>
@@ -584,7 +585,7 @@ function RouteViewDetails({ route, vehicleRecords, pilotRecords, onStopsStateCha
   } = useApi(() => transportApi.listStops(route.route_id), [route.route_id]);
 
   function reloadStops() {
-    refetchStops().catch(() => {});
+    return refetchStops();
   }
 
   return (

@@ -130,6 +130,10 @@ test("Pending route-detail mutations block close and Edit Route, and drafts guar
   assert.match(drawers, /if \(busy\) return;/);
   assert.match(drawers, /disabled=\{loading \|\| Boolean\(error\) \|\| busy\}/);
   assert.match(drawers, /disabled=\{studentsLoading \|\| Boolean\(studentsError\) \|\| busy\}/);
+  // Both stop-leg deletes settle before the panel clears its pending state,
+  // and the refreshed list is awaited after success or partial failure.
+  assert.match(drawers, /await Promise\.allSettled\([\s\S]*?transportApi\.removeStop\(stopId\)/);
+  assert.match(drawers, /await reloadStops\(\)\.catch\(\(\) => \{\}\);\s*setRemovingStopId\(null\);/);
   // Route Details passes pending through and disables Edit Route while it is true.
   assert.match(drawers, /pending=\{mode === "view" && detailsPending\}/);
   assert.match(drawers, /<Button key="edit" disabled=\{detailsPending\} onClick=\{\(\) => guardAction\(/);
@@ -164,7 +168,13 @@ test("Vehicle drawer shows route load/error state, locks renames and reloads rou
   assert.match(component, /routesError=\{routesUnavailable \? routesError : ""\}/);
   assert.match(component, /function handleVehicleSaved\(\) \{\s*reloadVehicles\(\);\s*reloadRoutes\(\);\s*\}/);
   assert.match(drawers, /export function VehicleDrawer\(\{[^}]*routesLoading = false[^}]*routesPending = false[^}]*routesError = ""/);
-  assert.match(drawers, /const assignedRouteText = assignedRoutes\.length/);
+  const assignedRouteText = drawers.match(
+    /const assignedRouteText = routeLookupPending[\s\S]*?Not assigned";/
+  );
+  assert.ok(assignedRouteText, "route assignment display distinguishes pending, error, assigned and unassigned states");
+  assert.match(assignedRouteText[0], /routeLookupPending\s*\?/);
+  assert.match(assignedRouteText[0], /routesError\s*\?/);
+  assert.match(assignedRouteText[0], /assignedRoutes\.length/);
   assert.match(drawers, /Assigned routes could not be loaded\./);
   assert.match(drawers, /Checking whether this vehicle is assigned to a route…/);
   // Renaming is blocked while assignments exist or route data is loading/errored.
