@@ -97,7 +97,7 @@ export default function AdminAttendance() {
     }
   }, [classes, classId]);
 
-  const rangeStudents = asArray(range?.students);
+  const rangeStudents = useMemo(() => asArray(range?.students), [range?.students]);
 
   useEffect(() => {
     setFailedPhotos(new Set());

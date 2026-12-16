@@ -334,6 +334,7 @@ test("admin attendance is registered, navigable and approval-only", () => {
 test("admin attendance avatar falls back to initials on photo load failure", () => {
   const page = source("src/pages/admin/AdminAttendance.jsx");
   assert.match(page, /const \[failedPhotos, setFailedPhotos\] = useState\(\(\) => new Set\(\)\);/);
+  assert.match(page, /const rangeStudents = useMemo\(\(\) => asArray\(range\?\.students\), \[range\?\.students\]\);/);
   assert.match(page, /useEffect\(\(\) => \{\s*setFailedPhotos\(new Set\(\)\);\s*\}, \[rangeStudents\]\);/);
   assert.match(page, /row\.photo_url && !failedPhotos\.has\(row\.student_id\)/);
   assert.match(page, /loading="lazy"/);
