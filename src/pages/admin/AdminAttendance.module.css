@@ -315,6 +315,15 @@
   color: #07546b;
   font-size: 0.75rem;
   font-weight: 750;
+  overflow: hidden;
+}
+
+.faceImg {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
 }
 
 .subText {

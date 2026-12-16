@@ -18,7 +18,7 @@ import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import * as attendanceApi from "../../api/attendance";
-import { apiErrorMessage } from "../../api/client";
+import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import {
@@ -268,7 +268,15 @@ export default function AdminAttendance() {
                             <td>
                               <span className={styles.studentCell}>
                                 <span className={styles.face} aria-hidden="true">
-                                  {(row.student_name || "?")[0]}
+                                  {row.photo_url ? (
+                                    <img
+                                      src={resolveMediaUrl(row.photo_url)}
+                                      alt=""
+                                      className={styles.faceImg}
+                                    />
+                                  ) : (
+                                    (row.student_name || "?")[0]
+                                  )}
                                 </span>
                                 <span>
                                   <b>{row.student_name}</b>
