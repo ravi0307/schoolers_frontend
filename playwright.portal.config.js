@@ -4,6 +4,7 @@ export default defineConfig({
   testDir: "./tests",
   testMatch: [
     "portal-visual.spec.mjs",
+    "admin-attendance-browser.spec.mjs",
     "login-browser.spec.mjs",
     "form-field-browser.spec.mjs",
     "dropdown-browser.spec.mjs",
