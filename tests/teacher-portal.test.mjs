@@ -331,6 +331,17 @@ test("admin attendance is registered, navigable and approval-only", () => {
   ]);
 });
 
+test("admin attendance avatar falls back to initials on photo load failure", () => {
+  const page = source("src/pages/admin/AdminAttendance.jsx");
+  assert.match(page, /const \[failedPhotos, setFailedPhotos\] = useState\(\(\) => new Set\(\)\);/);
+  assert.match(page, /useEffect\(\(\) => \{\s*setFailedPhotos\(new Set\(\)\);\s*\}, \[rangeStudents\]\);/);
+  assert.match(page, /row\.photo_url && !failedPhotos\.has\(row\.student_id\)/);
+  assert.match(page, /loading="lazy"/);
+  assert.match(page, /decoding="async"/);
+  assert.match(page, /onError=\{\(\) => markPhotoFailed\(row\.student_id\)\}/);
+  assert.match(page, /\(row\.student_name \|\| "\?"\)\[0\]/);
+});
+
 test("admin attendance refreshes the cutoff and shows the target mark date", () => {
   const page = source("src/pages/admin/AdminAttendance.jsx");
   assert.ok(page.indexOf("monthBounds(month)") > page.indexOf("useApi("));

@@ -51,6 +51,7 @@ export default function AdminAttendance() {
   const [correctionStatus, setCorrectionStatus] = useState("pending");
   const [decisionNotes, setDecisionNotes] = useState({});
   const [decidingId, setDecidingId] = useState(null);
+  const [failedPhotos, setFailedPhotos] = useState(() => new Set());
 
   const monthOptions = useMemo(
     () => previousMonths(todayIso().slice(0, 7), 6).reverse(),
@@ -97,6 +98,20 @@ export default function AdminAttendance() {
   }, [classes, classId]);
 
   const rangeStudents = asArray(range?.students);
+
+  useEffect(() => {
+    setFailedPhotos(new Set());
+  }, [rangeStudents]);
+
+  function markPhotoFailed(studentId) {
+    setFailedPhotos((prev) => {
+      if (prev.has(studentId)) return prev;
+      const next = new Set(prev);
+      next.add(studentId);
+      return next;
+    });
+  }
+
   const summary = useMemo(() => ({
     students: rangeStudents.length,
     present: Number(range?.present) || 0,
@@ -268,11 +283,14 @@ export default function AdminAttendance() {
                             <td>
                               <span className={styles.studentCell}>
                                 <span className={styles.face} aria-hidden="true">
-                                  {row.photo_url ? (
+                                  {row.photo_url && !failedPhotos.has(row.student_id) ? (
                                     <img
                                       src={resolveMediaUrl(row.photo_url)}
                                       alt=""
+                                      loading="lazy"
+                                      decoding="async"
                                       className={styles.faceImg}
+                                      onError={() => markPhotoFailed(row.student_id)}
                                     />
                                   ) : (
                                     (row.student_name || "?")[0]
