@@ -18,7 +18,7 @@ import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 import * as attendanceApi from "../../api/attendance";
-import { apiErrorMessage } from "../../api/client";
+import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import {
@@ -51,6 +51,7 @@ export default function AdminAttendance() {
   const [correctionStatus, setCorrectionStatus] = useState("pending");
   const [decisionNotes, setDecisionNotes] = useState({});
   const [decidingId, setDecidingId] = useState(null);
+  const [failedPhotos, setFailedPhotos] = useState(() => new Set());
 
   const monthOptions = useMemo(
     () => previousMonths(todayIso().slice(0, 7), 6).reverse(),
@@ -96,7 +97,21 @@ export default function AdminAttendance() {
     }
   }, [classes, classId]);
 
-  const rangeStudents = asArray(range?.students);
+  const rangeStudents = useMemo(() => asArray(range?.students), [range?.students]);
+
+  useEffect(() => {
+    setFailedPhotos(new Set());
+  }, [rangeStudents]);
+
+  function markPhotoFailed(studentId) {
+    setFailedPhotos((prev) => {
+      if (prev.has(studentId)) return prev;
+      const next = new Set(prev);
+      next.add(studentId);
+      return next;
+    });
+  }
+
   const summary = useMemo(() => ({
     students: rangeStudents.length,
     present: Number(range?.present) || 0,
@@ -268,7 +283,18 @@ export default function AdminAttendance() {
                             <td>
                               <span className={styles.studentCell}>
                                 <span className={styles.face} aria-hidden="true">
-                                  {(row.student_name || "?")[0]}
+                                  {row.photo_url && !failedPhotos.has(row.student_id) ? (
+                                    <img
+                                      src={resolveMediaUrl(row.photo_url)}
+                                      alt=""
+                                      loading="lazy"
+                                      decoding="async"
+                                      className={styles.faceImg}
+                                      onError={() => markPhotoFailed(row.student_id)}
+                                    />
+                                  ) : (
+                                    (row.student_name || "?")[0]
+                                  )}
                                 </span>
                                 <span>
                                   <b>{row.student_name}</b>
