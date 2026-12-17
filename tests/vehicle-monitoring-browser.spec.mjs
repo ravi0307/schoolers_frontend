@@ -281,6 +281,7 @@ function createState(overrides = {}) {
     ],
     vehicles: structuredClone(VEHICLES),
     monitoringRequests: 0,
+    vehicleRequests: 0,
     monitoringGate: null,
     monitoringFailure: "",
     actionGate: null,
@@ -326,6 +327,7 @@ async function preparePage(page, state) {
     if (path === "/schools/1/features") return json(route, 200, FEATURES);
 
     if (path === "/vehicles" && method === "GET") {
+      state.vehicleRequests += 1;
       return json(route, 200, state.vehicles);
     }
     if (path === "/trips/monitoring" && method === "GET") {
@@ -422,11 +424,16 @@ test("View opens the selected journey in the shared RightDrawer without leaving 
   await openMonitoring(page);
   const row = dashboardRow(page, "Alpha Route");
   const viewButton = row.getByRole("button", { name: "View KA-01-AB-1234 journey", exact: true });
+  const monitoringBeforeOpen = state.monitoringRequests;
+  const vehiclesBeforeOpen = state.vehicleRequests;
   await viewButton.click();
 
   const drawer = page.getByRole("dialog", { name: "Vehicle Journey Details" });
   await expect(drawer).toBeVisible();
   await expect(drawer).toHaveAttribute("aria-modal", "true");
+  // Opening the drawer must not trigger any extra API calls.
+  expect(state.monitoringRequests).toBe(monitoringBeforeOpen);
+  expect(state.vehicleRequests).toBe(vehiclesBeforeOpen);
   await expect(drawer.getByRole("heading", { name: "Vehicle Journey Details", level: 2 })).toBeVisible();
   await expect(drawer.getByText("Alpha Route · Pickup · KA-01-AB-1234")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Close drawer" })).toBeFocused();
@@ -478,11 +485,15 @@ test("View opens the selected journey in the shared RightDrawer without leaving 
   await expect(timeline).toContainText("Blue Horizon School");
   await expect(timeline).toContainText(/7:30/);
   await expect(timeline).toContainText(/7:45/);
+  // Scheduled journeys are not marked stale even with an old last update.
+  await expect(drawer.getByText("No journey updates in over five minutes. This is manual status, not GPS tracking.")).toHaveCount(0);
 
   // Stop-wise Student Activity table.
   await expect(drawer.getByRole("heading", { name: "Stop-wise Student Activity" })).toBeVisible();
   await expect(drawer.getByText("Pickup activity is read-only for Admin and Subadmin.")).toBeVisible();
   await expect(drawer.getByText("Pickup Journey")).toBeVisible();
+  // Student activity is strictly read-only: no editing controls inside the drawer.
+  await expect(drawer.getByRole("button", { name: /edit|update|mark|record/i })).toHaveCount(0);
   const activityTable = drawer.getByRole("table");
   await expect(activityTable.getByRole("columnheader")).toHaveText([
     "Stop", "Schedule", "Actual", "Students", "Picked Up", "Pending",
@@ -597,6 +608,7 @@ test("switching journeys updates every drawer section and terminal journeys hide
   await expect(timeline).toContainText("Park Street");
   await expect(timeline).toContainText("Lake View");
   await expect(timeline).toContainText(/4:05/);
+  await expect(drawer.getByText("No journey updates in over five minutes. This is manual status, not GPS tracking.")).toBeVisible();
   const activityTable = drawer.getByRole("table");
   await expect(activityTable.getByRole("columnheader")).toHaveText([
     "Stop", "Schedule", "Actual", "Students", "Dropped", "Pending",
@@ -617,6 +629,91 @@ test("switching journeys updates every drawer section and terminal journeys hide
   drawer = await openJourneyDrawer(page, gammaRow, "KA-01-AB-1234");
   await expect(drawer.getByText("Gamma Route · Drop · KA-01-AB-1234")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "End Journey" })).toBeVisible();
+});
+
+test("vehicle type resolves from registration numbers and falls back when unknown", async ({ page }) => {
+  const alpha = structuredClone(ALPHA_ROW);
+  alpha.vehicle = "reg-1234";
+  const beta = structuredClone(BETA_ROW);
+  beta.vehicle = "UNKNOWN-99";
+  const state = createState({ rows: [alpha, beta] });
+  await preparePage(page, state);
+  await openMonitoring(page);
+
+  let drawer = await openJourneyDrawer(page, dashboardRow(page, "Alpha Route"), "reg-1234");
+  let summary = drawer.locator("dl").nth(0);
+  await expect(summary.locator("div").filter({ hasText: "Vehicle Number" })).toContainText("reg-1234");
+  await expect(summary.locator("div").filter({ hasText: "Vehicle Type" })).toContainText("Bus");
+  await drawer.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(drawer).toHaveCount(0);
+
+  drawer = await openJourneyDrawer(page, dashboardRow(page, "Beta Route"), "UNKNOWN-99");
+  summary = drawer.locator("dl").nth(0);
+  await expect(summary.locator("div").filter({ hasText: "Vehicle Number" })).toContainText("UNKNOWN-99");
+  await expect(summary.locator("div").filter({ hasText: "Vehicle Type" })).toContainText("—");
+});
+
+test("journeys with no students show an empty roster, optional stop address and cancellation details", async ({ page }) => {
+  const row = structuredClone(ALPHA_ROW);
+  Object.assign(row, {
+    trip_id: 404,
+    route_id: 4,
+    route_name: "Empty Route",
+    status: "in_progress",
+    current_stop: "Main Gate",
+    students: [],
+    total_students: 0,
+  });
+  row.stops = [
+    { ...row.stops[0], address: "Gate 2, School Road" },
+    row.stops[1],
+  ];
+  const state = createState({ rows: [row] });
+  await preparePage(page, state);
+  await openMonitoring(page, { waitForRow: false });
+  await expect(dashboardRow(page, "Empty Route")).toBeVisible();
+
+  const drawer = await openJourneyDrawer(page, dashboardRow(page, "Empty Route"), "KA-01-AB-1234");
+  const summary = drawer.locator("dl");
+  await expect(drawer.getByText("Gate 2, School Road")).toBeVisible();
+  const timeline = drawer.getByLabel("Scrollable route timeline");
+  await expect(timeline).toContainText("Gate 2, School Road");
+  await expect(drawer.getByText("No students are scheduled for this journey.")).toBeVisible();
+  await expect(drawer.getByText("No journey updates in over five minutes. This is manual status, not GPS tracking.")).toBeVisible();
+
+  // A refetch can turn the open journey terminal without closing the drawer.
+  state.rows = [{
+    ...row,
+    status: "cancelled",
+    cancelled_at: "2026-09-14T07:05:00",
+    cancellation_reason: "Vehicle maintenance",
+  }];
+  await drawer.getByRole("button", { name: "Refresh journey" }).click();
+  await expect(summary.nth(1).locator("div").filter({ hasText: "Journey Status" })).toContainText("Cancelled");
+  await expect(drawer.getByText("Vehicle maintenance")).toBeVisible();
+  await expect(drawer.getByText("No journey updates in over five minutes. This is manual status, not GPS tracking.")).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Close", exact: true })).toBeVisible();
+  await expect(drawer.getByRole("button", { name: "Start Journey" })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "End Journey" })).toHaveCount(0);
+  await expect(drawer.getByRole("button", { name: "Cancel Journey" })).toHaveCount(0);
+});
+
+test("Refresh journey refetches monitoring without closing the drawer or resetting filters", async ({ page }) => {
+  const state = createState();
+  await preparePage(page, state);
+  await openMonitoring(page);
+  const search = page.getByLabel("Search vehicle, route or pilot");
+  await search.fill("Alpha");
+  const drawer = await openJourneyDrawer(page, dashboardRow(page, "Alpha Route"), "KA-01-AB-1234");
+  const monitoringBeforeRefresh = state.monitoringRequests;
+  const vehiclesBeforeRefresh = state.vehicleRequests;
+
+  await drawer.getByRole("button", { name: "Refresh journey" }).click();
+  await expect.poll(() => state.monitoringRequests).toBeGreaterThan(monitoringBeforeRefresh);
+  expect(state.vehicleRequests).toBeGreaterThan(vehiclesBeforeRefresh);
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Vehicle Journey Details" })).toBeVisible();
+  await expect(search).toHaveValue("Alpha");
 });
 
 test("Start, End and Cancel confirmations stack in RightDrawer and keep their API behaviour", async ({ page }) => {
@@ -651,6 +748,14 @@ test("Start, End and Cancel confirmations stack in RightDrawer and keep their AP
   await expect(confirm).toHaveCount(0);
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("heading", { name: "Vehicle Journey Details" })).toBeVisible();
+
+  // Backdrop click on the confirmation also closes only the top drawer.
+  await drawer.getByRole("button", { name: "Cancel Journey" }).click();
+  confirm = page.getByRole("dialog", { name: "Cancel this journey?" });
+  await expect(confirm).toBeVisible();
+  await page.mouse.click(10, 10);
+  await expect(confirm).toHaveCount(0);
+  await expect(drawer).toBeVisible();
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(drawer).toHaveCount(0);
 
@@ -700,6 +805,8 @@ test("Start, End and Cancel confirmations stack in RightDrawer and keep their AP
   await confirmCancel.click();
   await state.actionStarted.promise;
   await expect(confirm.getByRole("button", { name: "Saving…" })).toBeDisabled();
+  await page.mouse.click(10, 10);
+  await expect(confirm).toBeVisible();
   await page.keyboard.press("Escape");
   await confirm.getByRole("button", { name: "Close drawer" }).click();
   await expect(confirm).toBeVisible();
