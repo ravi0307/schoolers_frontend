@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle,
-  ArrowLeft,
   ArrowRight,
   Bus,
   CalendarDays,
@@ -16,9 +15,12 @@ import {
   X,
 } from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
-import SideDrawer from "../../components/ui/SideDrawer";
+import Button from "../../components/ui/Button";
+import Card from "../../components/ui/Card";
 import DatePicker from "../../components/ui/DatePicker";
+import DescriptionList from "../../components/ui/DescriptionList";
 import PageHeader from "../../components/ui/PageHeader";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { useApi } from "../../hooks/useApi";
 import * as transportApi from "../../api/transport";
 import * as tripsApi from "../../api/trips";
@@ -138,7 +140,7 @@ function JourneyActions({ row, onAction, busy, compact = false }) {
 }
 
 function ConfirmationDialog({ kind, row, reason, onReasonChange, onClose, onConfirm, busy }) {
-  if (!kind || kind === "view") return null;
+  if (!kind || kind === "view" || !row) return null;
   const pending = kind === "end" ? pendingActivities(row) : [];
   const title = kind === "start"
     ? "Start this journey?"
@@ -146,28 +148,24 @@ function ConfirmationDialog({ kind, row, reason, onReasonChange, onClose, onConf
       ? "End this journey?"
       : "Cancel this journey?";
   return (
-    <SideDrawer
+    <RightDrawer
+      open
       title={title}
-      subtitle={`${row.route_name} · ${row.vehicle || "Vehicle not assigned"} · ${row.pilot_name || "Pilot not assigned"} · ${row.direction}`}
+      description={`${row.route_name} · ${row.vehicle || "Vehicle not assigned"} · ${row.pilot_name || "Pilot not assigned"} · ${row.direction}`}
+      icon={kind === "start" ? <Play size={20} /> : kind === "end" ? <Square size={18} /> : <X size={20} />}
       onClose={onClose}
-      closeDisabled={busy}
-      icon={
-        <span className={`${styles.dialogIcon} ${kind === "cancel" ? styles.dialogIconRed : ""}`}>
-          {kind === "start" ? <Play size={21} /> : kind === "end" ? <Square size={19} /> : <X size={22} />}
-        </span>
-      }
+      onBeforeClose={() => !busy}
       footer={
-        <div className={styles.dialogActions}>
-          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Keep journey</button>
-          <button
-            type="button"
-            className={`btn ${kind === "cancel" ? "danger" : "primary"}`}
+        <>
+          <Button variant="outline" onClick={onClose} disabled={busy}>Keep journey</Button>
+          <Button
+            variant={kind === "cancel" ? "danger" : "primary"}
             onClick={onConfirm}
             disabled={busy || (kind === "end" && pending.length > 0) || (kind === "cancel" && !reason.trim())}
           >
             {busy ? "Saving…" : kind === "start" ? "Confirm Start" : kind === "end" ? "Confirm End" : "Confirm Cancel"}
-          </button>
-        </div>
+          </Button>
+        </>
       }
     >
       <div className={styles.dialog}>
@@ -212,14 +210,27 @@ function ConfirmationDialog({ kind, row, reason, onReasonChange, onClose, onConf
           </label>
         )}
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
-function JourneyDetails({ row, onBack, onAction, busy }) {
-  const pending = pendingActivities(row);
+function vehicleTypeFor(vehicle, vehicles = []) {
+  const key = String(vehicle || "").trim().toLowerCase();
+  if (!key) return null;
+  const record = vehicles.find((item) => (
+    [item.vehicle_number, item.registration_number]
+      .filter(Boolean)
+      .some((value) => String(value).trim().toLowerCase() === key)
+  ));
+  return record?.vehicle_type || null;
+}
+
+function VehicleJourneyDetailsDrawer({ row, vehicles, onClose, onAction, busy }) {
+  if (!row) return null;
   const directionKey = row.direction === "pickup" ? "boarding_status" : "drop_status";
   const timeKey = row.direction === "pickup" ? "boarding_at" : "drop_at";
+  const students = row.students || [];
+  const stops = row.stops || [];
   const statusText = (student) => {
     const status = student[directionKey];
     if (status === "picked") return "Picked Up";
@@ -231,154 +242,207 @@ function JourneyDetails({ row, onBack, onAction, busy }) {
   const stale = ACTIVE_STATUSES.has(row.status)
     && row.last_updated
     && Date.now() - new Date(row.last_updated).getTime() > 5 * 60_000;
-
-  return (
-    <section className={styles.detail} aria-label="Vehicle journey details">
-      <div className={styles.detailHeading}>
-        <button type="button" className={styles.backButton} onClick={onBack}><ArrowLeft size={18} /> Back to monitoring</button>
-        <h2>Vehicle Journey Details</h2>
-        <span className={styles.readOnly}><Eye size={14} /> Read-only student activity</span>
-      </div>
-      <div className={styles.detailSummary}>
-        <span className={styles.vehicleGlyph}><Bus size={25} /></span>
-        <div className={styles.detailRoute}>
-          <h3>{row.route_name}</h3>
-          <span>Vehicle: <b>{row.vehicle || "—"}</b> · Pilot: <b>{row.pilot_name || "—"}</b></span>
-          <span>{row.direction === "pickup" ? "Pickup" : "Drop"} · {row.trip_date}</span>
-        </div>
+  const terminal = ["completed", "cancelled", "unassigned"].includes(row.status);
+  const canStart = row.status === "scheduled" || row.status === "starting_soon";
+  const canEnd = !canStart && ACTIVE_STATUSES.has(row.status);
+  const currentStop = row.current_stop || (row.status === "scheduled" ? "Not started" : "Destination");
+  const pendingStops = Math.max(0, Number(row.total_stops || 0) - Number(row.completed_stops || 0));
+  const summaryItems = [
+    { label: "Route Name", value: row.route_name },
+    { label: "Vehicle Number", value: row.vehicle },
+    { label: "Vehicle Type", value: vehicleTypeFor(row.vehicle, vehicles) },
+    { label: "Pilot / Driver", value: row.pilot_name },
+    { label: "Journey Type", value: row.direction === "pickup" ? "Pickup" : "Drop" },
+    { label: "Journey Date", value: row.trip_date },
+  ];
+  const timingItems = [
+    {
+      label: "Journey Status",
+      value: (
         <span className={`${styles.statusBadge} ${statusTone(row.status)}`}>
+          {row.status === "in_progress" && <Play size={12} fill="currentColor" />}
           {STATUS_LABEL[row.status] || row.status}
         </span>
-        <div className={styles.detailProgress}>
-          <b>Progress: {row.progress_percent}%</b>
-          <div className={styles.progressTrack}><span style={{ width: `${row.progress_percent}%` }} /></div>
-          <small>{row.completed_stops} / {row.total_stops} stops</small>
-        </div>
-        <div className={styles.detailTimes}>
-          <span>Started <b>{timeLabel(row.started_at)}</b></span>
-          <span>Expected <b>{timeLabel(row.expected_arrival)}</b></span>
-          <span>Ended <b>{timeLabel(row.ended_at)}</b></span>
-          {row.status === "cancelled" && <span>Cancelled <b>{dateTimeLabel(row.cancelled_at)}</b></span>}
-        </div>
-        {row.status === "cancelled" && row.cancellation_reason && (
-          <div className={styles.cancellationNotice}>
-            <b>Cancellation reason</b>
-            <span>{row.cancellation_reason}</span>
-          </div>
-        )}
-        {!["completed", "cancelled", "unassigned"].includes(row.status) && (
-          <div className={styles.detailActions}>
-            <JourneyActions row={row} onAction={onAction} busy={busy} />
-          </div>
-        )}
-      </div>
+      ),
+    },
+    { label: "Scheduled Departure", value: timeLabel(row.scheduled_departure) },
+    { label: "Expected Arrival", value: timeLabel(row.expected_arrival) },
+    { label: "Actual Departure", value: timeLabel(row.started_at) },
+    { label: "Actual Arrival", value: timeLabel(row.ended_at) },
+  ];
 
-      <section className={styles.routeCard} aria-labelledby="monitor-route-heading">
-        <div className={styles.sectionTitle}>
-          <h3 id="monitor-route-heading">Route Progress</h3>
-          <span><Clock3 size={14} /> Last updated: {dateTimeLabel(row.last_updated)}</span>
-          <button type="button" className={styles.iconButton} onClick={() => onAction("refresh", row)} aria-label="Refresh journey"><RefreshCw size={16} /></button>
-        </div>
-        {stale && <div className={styles.staleNotice} role="status">No journey updates in over five minutes. This is manual status, not GPS tracking.</div>}
-        <div className={styles.timelineScroller} tabIndex={0} aria-label="Scrollable route timeline">
-          <div className={styles.timeline}>
-            <div className={`${styles.node} ${row.status !== "scheduled" ? styles.nodeDone : ""}`}>
-              <span className={styles.marker}><Bus size={18} /></span>
-              <b>A</b><span>Route Origin</span>
+  return (
+    <RightDrawer
+      open
+      title="Vehicle Journey Details"
+      description={`${row.route_name} · ${row.direction === "pickup" ? "Pickup" : "Drop"} · ${row.vehicle || "Vehicle not assigned"}`}
+      icon={<Bus size={20} />}
+      onClose={onClose}
+      onBeforeClose={() => !busy}
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={busy}>Close</Button>
+          {!terminal && (
+            <>
+              {canStart && (
+                <Button onClick={() => onAction("start", row)} disabled={busy}>
+                  <Play size={15} fill="currentColor" /> Start Journey
+                </Button>
+              )}
+              {canEnd && (
+                <Button onClick={() => onAction("end", row)} disabled={busy}>
+                  <Square size={14} fill="currentColor" /> End Journey
+                </Button>
+              )}
+              <Button variant="danger" onClick={() => onAction("cancel", row)} disabled={busy}>
+                <X size={15} /> Cancel Journey
+              </Button>
+            </>
+          )}
+        </>
+      }
+    >
+      <div className={styles.drawerContent}>
+        <Card aria-labelledby="monitor-summary-heading">
+          <div className={styles.sectionTitle}>
+            <h3 id="monitor-summary-heading">Journey Summary</h3>
+            <span className={styles.readOnly}><Eye size={14} /> Read-only student activity</span>
+          </div>
+          <div className={styles.summaryDetailGrid}>
+            <DescriptionList items={summaryItems} emptyLabel="—" />
+            <DescriptionList items={timingItems} emptyLabel="—" />
+          </div>
+          {row.status === "cancelled" && row.cancellation_reason && (
+            <div className={styles.cancellationNotice}>
+              <b>Cancelled {dateTimeLabel(row.cancelled_at)}</b>
+              <span>{row.cancellation_reason}</span>
             </div>
-            {row.stops.map((stop, index) => (
-              <div className={styles.stopNode} key={stop.stop_id}>
-                <span className={`${styles.connector} ${stop.status === "completed" ? styles.connectorDone : stop.status === "current" ? styles.connectorCurrent : ""}`}>
-                  <i /><ArrowRight size={14} />
-                </span>
-                <div className={`${styles.node} ${stop.status === "completed" ? styles.nodeDone : stop.status === "current" ? styles.nodeCurrent : ""}`}>
-                  <span className={styles.marker}>
-                    {stop.status === "completed" ? <Check size={16} /> : stop.status === "current" ? <Bus size={17} /> : <span />}
-                  </span>
-                  <b>Stop {index + 1}</b>
-                  <span>{stop.stop_name}</span>
-                  <small>{timeLabel(stop.scheduled_time)}</small>
-                </div>
+          )}
+        </Card>
+
+        <Card aria-labelledby="monitor-progress-heading">
+          <div className={styles.sectionTitle}>
+            <h3 id="monitor-progress-heading">Journey Progress</h3>
+          </div>
+          <div className={styles.progressBlock}>
+            <div className={styles.progressHead}>
+              <b>{row.progress_percent}% complete</b>
+              <small>{row.completed_stops} / {row.total_stops} stops</small>
+            </div>
+            <div className={styles.progressTrack}><span style={{ width: `${row.progress_percent}%` }} /></div>
+          </div>
+          <div className={styles.routeStats}>
+            <span><b>{row.progress_percent}%</b> Progress</span>
+            <span><b>{row.completed_stops}</b> Completed Stops</span>
+            <span><b>{row.total_stops}</b> Total Stops</span>
+            <span><b>{currentStop}</b> Current Stop</span>
+            <span><b>{pendingStops}</b> Pending Stops</span>
+            <span><b>{dateTimeLabel(row.last_updated)}</b> Last Updated</span>
+          </div>
+        </Card>
+
+        <Card aria-labelledby="monitor-route-heading">
+          <div className={styles.sectionTitle}>
+            <h3 id="monitor-route-heading">Route Progress</h3>
+            <button type="button" className={styles.iconButton} onClick={() => onAction("refresh", row)} aria-label="Refresh journey"><RefreshCw size={16} /></button>
+          </div>
+          {stale && <div className={styles.staleNotice} role="status">No journey updates in over five minutes. This is manual status, not GPS tracking.</div>}
+          <div className={styles.timelineScroller} tabIndex={0} aria-label="Scrollable route timeline">
+            <div className={styles.timeline}>
+              <div className={`${styles.node} ${row.status !== "scheduled" ? styles.nodeDone : ""}`}>
+                <span className={styles.marker}><Bus size={18} /></span>
+                <b>A</b><span>Route Origin</span>
               </div>
-            ))}
-            <span className={`${styles.connector} ${row.status === "completed" ? styles.connectorDone : ""}`}><i /><ArrowRight size={14} /></span>
-            <div className={`${styles.node} ${row.status === "completed" ? styles.nodeDone : styles.nodeDestination}`}>
-              <span className={styles.marker}><Flag size={17} /></span>
-              <b>B</b><span>{row.destination_name || "School"}</span>
-            </div>
-          </div>
-        </div>
-        <div className={styles.routeStats}>
-          <span><b>{row.total_stops}</b> Total Stops</span>
-          <span><b>{row.completed_stops}</b> Completed</span>
-          <span><b>{row.current_stop || (row.status === "scheduled" ? "Not started" : "Destination")}</b> Current Stop</span>
-          <span><b>{pending.length}</b> Pending {row.direction === "pickup" ? "Pickups" : "Drops"}</span>
-        </div>
-      </section>
-
-      <section className={styles.activityCard} aria-labelledby="monitor-activity-heading">
-        <div className={styles.sectionTitle}>
-          <div>
-            <h3 id="monitor-activity-heading">Stop-wise Student Activity</h3>
-            <p>{row.direction === "pickup" ? "Pickup activity" : "Drop activity"} is read-only for Admin and Subadmin.</p>
-          </div>
-          <span className={styles.directionLabel}>{row.direction === "pickup" ? "Pickup Journey" : "Drop Journey"}</span>
-        </div>
-        <div className={styles.activityTableScroller}>
-          <table className={styles.activityTable}>
-            <thead>
-              <tr>
-                <th>Stop</th><th>Schedule</th><th>Actual</th><th>Students</th>
-                <th>{row.direction === "pickup" ? "Picked Up" : "Dropped"}</th><th>Pending</th>
-              </tr>
-            </thead>
-            <tbody>
-              {row.stops.map((stop) => {
-                const students = row.students.filter((student) => (
-                  row.direction === "pickup"
-                    ? student.pickup_route_stop_id === stop.stop_id
-                    : student.drop_route_stop_id === stop.stop_id
-                ));
-                const completed = students.filter((student) => (
-                  row.direction === "pickup"
-                    ? ["picked", "did_not_board"].includes(student.boarding_status)
-                    : ["dropped", "drop_not_recorded"].includes(student.drop_status)
-                )).length;
-                const actual = students.map((student) => student[timeKey]).filter(Boolean).sort()[0];
-                return (
-                  <tr key={stop.stop_id} className={stop.status === "current" ? styles.currentRow : ""}>
-                    <td><span className={`${styles.stopState} ${stop.status === "completed" ? styles.stopStateDone : stop.status === "current" ? styles.stopStateCurrent : ""}`}>{stop.status === "completed" ? <Check size={13} /> : null}</span>{stop.stop_name}</td>
-                    <td>{timeLabel(stop.scheduled_time)}</td>
-                    <td>{timeLabel(actual || stop.actual_at)}</td>
-                    <td>{students.length}</td>
-                    <td>{completed}</td>
-                    <td><span className={stop.pending_count ? styles.pendingCount : styles.completeCount}>{stop.pending_count}</span></td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div className={styles.studentRoster}>
-          <h4>Student activity</h4>
-          {row.students.length ? (
-            <div className={styles.rosterGrid}>
-              {row.students.map((student) => (
-                <div className={styles.studentRow} key={student.student_id}>
-                  <span className={`${styles.activityDot} ${student[directionKey] === "pending" ? styles.activityDotPending : styles.activityDotDone}`}>
-                    {student[directionKey] === "pending" ? <Clock3 size={13} /> : <Check size={13} />}
+              {stops.map((stop, index) => (
+                <div className={styles.stopNode} key={stop.stop_id}>
+                  <span className={`${styles.connector} ${stop.status === "completed" ? styles.connectorDone : stop.status === "current" ? styles.connectorCurrent : ""}`}>
+                    <i /><ArrowRight size={14} />
                   </span>
-                  <b>{student.student_name}</b>
-                  <span>{row.direction === "pickup" ? student.pickup_stop_name : student.drop_stop_name}</span>
-                  <span className={styles.studentOutcome}>{statusText(student)}</span>
-                  <time>{timeLabel(student[timeKey])}</time>
+                  <div className={`${styles.node} ${stop.status === "completed" ? styles.nodeDone : stop.status === "current" ? styles.nodeCurrent : ""}`}>
+                    <span className={styles.marker}>
+                      {stop.status === "completed" ? <Check size={16} /> : stop.status === "current" ? <Bus size={17} /> : <span />}
+                    </span>
+                    <b>Stop {index + 1}</b>
+                    <span>{stop.stop_name}</span>
+                    {stop.address && <span>{stop.address}</span>}
+                    <small>{timeLabel(stop.scheduled_time)}</small>
+                    {stop.actual_at && <small>Actual {timeLabel(stop.actual_at)}</small>}
+                  </div>
                 </div>
               ))}
+              <span className={`${styles.connector} ${row.status === "completed" ? styles.connectorDone : ""}`}><i /><ArrowRight size={14} /></span>
+              <div className={`${styles.node} ${row.status === "completed" ? styles.nodeDone : styles.nodeDestination}`}>
+                <span className={styles.marker}><Flag size={17} /></span>
+                <b>B</b><span>{row.destination_name || "School"}</span>
+              </div>
             </div>
-          ) : <Empty>No students are scheduled for this journey.</Empty>}
-        </div>
-      </section>
-    </section>
+          </div>
+        </Card>
+
+        <Card aria-labelledby="monitor-activity-heading">
+          <div className={styles.sectionTitle}>
+            <div>
+              <h3 id="monitor-activity-heading">Stop-wise Student Activity</h3>
+              <p>{row.direction === "pickup" ? "Pickup activity" : "Drop activity"} is read-only for Admin and Subadmin.</p>
+            </div>
+            <span className={styles.directionLabel}>{row.direction === "pickup" ? "Pickup Journey" : "Drop Journey"}</span>
+          </div>
+          <div className={styles.activityTableScroller}>
+            <table className={styles.activityTable}>
+              <thead>
+                <tr>
+                  <th>Stop</th><th>Schedule</th><th>Actual</th><th>Students</th>
+                  <th>{row.direction === "pickup" ? "Picked Up" : "Dropped"}</th><th>Pending</th>
+                </tr>
+              </thead>
+              <tbody>
+                {stops.map((stop) => {
+                  const stopStudents = students.filter((student) => (
+                    row.direction === "pickup"
+                      ? student.pickup_route_stop_id === stop.stop_id
+                      : student.drop_route_stop_id === stop.stop_id
+                  ));
+                  const completed = stopStudents.filter((student) => (
+                    row.direction === "pickup"
+                      ? ["picked", "did_not_board"].includes(student.boarding_status)
+                      : ["dropped", "drop_not_recorded"].includes(student.drop_status)
+                  )).length;
+                  const actual = stopStudents.map((student) => student[timeKey]).filter(Boolean).sort()[0];
+                  return (
+                    <tr key={stop.stop_id} className={stop.status === "current" ? styles.currentRow : ""}>
+                      <td><span className={`${styles.stopState} ${stop.status === "completed" ? styles.stopStateDone : stop.status === "current" ? styles.stopStateCurrent : ""}`}>{stop.status === "completed" ? <Check size={13} /> : null}</span>{stop.stop_name}</td>
+                      <td>{timeLabel(stop.scheduled_time)}</td>
+                      <td>{timeLabel(actual || stop.actual_at)}</td>
+                      <td>{stopStudents.length}</td>
+                      <td>{completed}</td>
+                      <td><span className={stop.pending_count ? styles.pendingCount : styles.completeCount}>{stop.pending_count}</span></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className={styles.studentRoster}>
+            <h4>Student Activity</h4>
+            {students.length ? (
+              <div className={styles.rosterGrid}>
+                {students.map((student) => (
+                  <div className={styles.studentRow} key={student.student_id}>
+                    <span className={`${styles.activityDot} ${student[directionKey] === "pending" ? styles.activityDotPending : styles.activityDotDone}`}>
+                      {student[directionKey] === "pending" ? <Clock3 size={13} /> : <Check size={13} />}
+                    </span>
+                    <b>{student.student_name}</b>
+                    <span>{row.direction === "pickup" ? student.pickup_stop_name : student.drop_stop_name}</span>
+                    <span className={styles.studentOutcome}>{statusText(student)}</span>
+                    <time>{timeLabel(student[timeKey])}</time>
+                  </div>
+                ))}
+              </div>
+            ) : <Empty>No students are scheduled for this journey.</Empty>}
+          </div>
+        </Card>
+      </div>
+    </RightDrawer>
   );
 }
 
@@ -615,14 +679,13 @@ export default function AdminVehicleMonitoring() {
           )}
         </section>
 
-        {selected && (
-          <JourneyDetails
-            row={selected}
-            onBack={() => setSelectedKey(null)}
-            onAction={onAction}
-            busy={busy}
-          />
-        )}
+        <VehicleJourneyDetailsDrawer
+          row={selected}
+          vehicles={data?.vehicles || EMPTY_ROWS}
+          onClose={() => setSelectedKey(null)}
+          onAction={onAction}
+          busy={busy}
+        />
         <ConfirmationDialog
           kind={dialog?.kind}
           row={dialog?.row}

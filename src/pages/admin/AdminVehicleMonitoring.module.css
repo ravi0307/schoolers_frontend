@@ -11,10 +11,7 @@
 }
 
 .summaryCard,
-.monitorPanel,
-.detailSummary,
-.routeCard,
-.activityCard {
+.monitorPanel {
   border: var(--border-width-thin) solid var(--color-border);
   border-radius: 0.9rem;
   background: var(--color-surface);
@@ -281,8 +278,7 @@
 }
 
 .viewButton,
-.actionButton,
-.backButton {
+.actionButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -315,31 +311,17 @@
   background: #b94141;
 }
 
-.detail {
+.drawerContent {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-4);
   min-width: 0;
 }
 
-.detailHeading {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.detailHeading h2 {
-  flex: 1;
-  margin: 0;
-  color: var(--color-text-on-dark);
-  font-size: 1.2rem;
-}
-
-.backButton {
-  min-height: 2.4rem;
-  border-color: var(--color-border-on-dark);
-  background: transparent;
-  color: var(--color-text-on-dark);
+.summaryDetailGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0 var(--space-5);
 }
 
 .readOnly,
@@ -351,87 +333,41 @@
 }
 
 .readOnly {
-  color: var(--color-text-muted-on-dark);
+  color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
 
-.detailSummary {
+.progressBlock {
   display: grid;
-  grid-template-columns: auto minmax(12rem, 1fr) auto minmax(8rem, 0.7fr) auto;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.progressHead {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-4);
-}
-
-.vehicleGlyph {
-  display: grid;
-  width: 3.2rem;
-  height: 3.2rem;
-  place-items: center;
-  border-radius: 0.8rem;
-  background: #eee9ff;
-  color: #6546d7;
-}
-
-.detailRoute {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 0;
-  color: var(--color-text-muted);
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--color-text);
   font-size: var(--font-size-sm);
 }
 
-.detailRoute h3 {
-  margin: 0;
-  color: var(--color-text);
-  font-size: 1.15rem;
-}
-
-.detailProgress {
-  display: grid;
-  gap: var(--space-1);
-  min-width: 8rem;
-  color: var(--color-text);
-  font-size: var(--font-size-xs);
-}
-
-.detailProgress small {
-  color: var(--color-text-muted);
-}
-
-.detailTimes {
-  display: grid;
-  gap: var(--space-1);
+.progressHead small {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
-  white-space: nowrap;
-}
-
-.detailTimes b {
-  color: var(--color-text);
-}
-
-.detailActions {
-  grid-column: 1 / -1;
-  justify-self: end;
 }
 
 .cancellationNotice {
   display: grid;
-  grid-column: 1 / -1;
   gap: var(--space-1);
+  margin-top: var(--space-3);
   padding: var(--space-3);
   border: 1px solid #e7b6b6;
   border-radius: 0.6rem;
   background: #fff0f0;
   color: #8d2d2d;
   font-size: var(--font-size-xs);
-}
-
-.routeCard,
-.activityCard {
-  min-width: 0;
-  padding: var(--space-4);
 }
 
 .sectionTitle {
@@ -656,7 +592,7 @@
 
 .rosterGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: var(--space-2);
 }
 
@@ -704,43 +640,14 @@
   font-size: var(--font-size-xs);
 }
 
-.dialogPanel {
-  width: min(100% - 2rem, 34rem);
-}
-
 .dialog {
   display: grid;
-  justify-items: center;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  text-align: center;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
-.dialogIcon {
-  display: grid;
-  width: 3rem;
-  height: 3rem;
-  place-items: center;
-  border-radius: 50%;
-  background: #eee9ff;
-  color: #6546d7;
-}
-
-.dialogIconRed {
-  background: #ffebeb;
-  color: #b94141;
-}
-
-.dialog h2,
 .dialog p {
   margin: 0;
-}
-
-.dialog h2 {
-  color: var(--color-text);
-}
-
-.dialog p {
   color: var(--color-text-muted);
 }
 
@@ -778,13 +685,6 @@
   font: inherit;
 }
 
-.dialogActions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: var(--space-2);
-}
-
 .srOnly {
   position: absolute;
   width: 1px;
@@ -798,15 +698,6 @@
 @media (max-width: 70rem) {
   .summaryGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .detailSummary {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .detailProgress,
-  .detailTimes {
-    grid-column: span 1;
   }
 }
 
@@ -853,56 +744,31 @@
     align-self: end;
   }
 
-  .detailHeading h2 {
-    flex-basis: 100%;
-    order: 2;
-  }
-
   .readOnly {
     margin-inline-start: auto;
   }
 
-  .detailSummary {
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: var(--space-3);
+  .summaryDetailGrid {
+    grid-template-columns: 1fr;
   }
 
-  .detailSummary > .statusBadge {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-
-  .detailProgress,
-  .detailTimes {
-    grid-column: 1 / -1;
-  }
-
-  .detailActions {
-    justify-self: stretch;
-  }
-
-  .detailActions .rowActions {
-    flex-wrap: wrap;
-  }
-
-  .routeCard,
-  .activityCard {
-    padding: var(--space-3);
+  .summaryDetailGrid > dl + dl {
+    padding-top: var(--space-2);
+    border-top: var(--border-width-thin) solid var(--color-border);
   }
 
   .sectionTitle > span {
     margin-inline-start: 0;
   }
 
-  .rosterGrid {
-    grid-template-columns: 1fr;
-  }
-
   .studentRow {
-    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr);
   }
 
-  .studentRow > span:nth-of-type(2) {
+  .studentRow > b,
+  .studentRow > span:nth-of-type(2),
+  .studentRow > span:nth-of-type(3),
+  .studentRow > time {
     grid-column: 2;
   }
 }
