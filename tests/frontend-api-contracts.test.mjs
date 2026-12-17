@@ -1450,21 +1450,23 @@ test("parent vehicle status reads only the server-scoped selected-child response
 // endpoints at all — both are 403 for those roles.
 // ---------------------------------------------------------------------------
 
-test("the sidebar header shows the caller's school name and logo", () => {
+test("the sidebar shows school branding above the signed-in user's name", () => {
   const layout = source("src/components/layout/WebLayout.jsx");
   assert.match(layout, /user\?\.schoolName/, "the header must read the school name off the session");
-  assert.match(layout, /\{styles\.schoolName\}>\{schoolName\}/, "the school name must be rendered");
-  assert.match(layout, /<img[\s\S]{0,120}src=\{schoolLogo\}/, "the school logo must be rendered");
-  assert.match(layout, /className=\{styles\.schoolAvatar\}/, "the logo needs its branded frame");
+  assert.match(layout, /styles\.productName\}>\{schoolName \|\| "Schoolers"\}/, "school name replaces the Schoolers wordmark for school users");
+  assert.match(layout, /className=\{styles\.productIcon\}[\s\S]{0,100}src=\{schoolLogo\}/, "the school logo sits beside its name");
+  assert.match(layout, /const userName = user\?\.displayName \|\| user\?\.name \|\| user\?\.username/);
+  assert.match(layout, /\{styles\.schoolName\}>\{userName\}/, "the signed-in user's name is rendered in the identity card");
+  assert.match(layout, /className=\{styles\.schoolAvatar\}[\s\S]{0,120}<UserRound/);
 });
 
 test("a missing or broken logo falls back to a monogram", () => {
   const layout = source("src/components/layout/WebLayout.jsx");
   // Both schools have logo_url = NULL today, so the monogram is the normal
   // path, not an edge case.
-  assert.match(layout, /initials \|\| <GraduationCap/, "the monogram must render when there is no logo");
-  assert.match(layout, /onError=\{\(\) => setSchoolLogoFailed\(true\)\}/, "a 404 or stale file must not leave a broken image icon");
-  assert.match(layout, /schoolLogo && !schoolLogoFailed/);
+  assert.match(layout, /initials \|\| <GraduationCap size=\{18\}/, "the monogram or school icon must render when there is no logo");
+  assert.match(layout, /onError=\{\(\) => setFailedSchoolLogoUrl\(schoolLogo\)\}/, "a 404 or stale file must not leave a broken image icon");
+  assert.match(layout, /schoolLogo && failedSchoolLogoUrl !== schoolLogo/, "a failed logo is only suppressed for its own URL, so a new school's logo can render immediately");
 });
 
 test("a user with no school keeps the product brand", () => {
@@ -1472,7 +1474,7 @@ test("a user with no school keeps the product brand", () => {
   const layout = source("src/components/layout/WebLayout.jsx");
   assert.match(layout, /\{schoolName \? \(/);
   assert.match(layout, /\{styles\.portalOnly\}>\{portalLabel\}/, "master shows its portal label");
-  assert.match(layout, /styles\.productName\}>Schoolers</, "master must fall back to the product brand");
+  assert.match(layout, /styles\.productName\}>\{schoolName \|\| "Schoolers"\}/, "master must fall back to the product brand");
 });
 
 test("the header is pinned so it survives a long nav", () => {

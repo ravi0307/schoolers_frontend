@@ -104,7 +104,7 @@ export default function WebLayout({
   const flyoutTriggerRef = useRef(null);
   const navRef = useRef(navItems);
   navRef.current = navItems;
-  const [schoolLogoFailed, setSchoolLogoFailed] = useState(false);
+  const [failedSchoolLogoUrl, setFailedSchoolLogoUrl] = useState("");
 
   // The rail is desktop-only; on a narrow viewport the drawer is always full.
   const compact = collapsible && collapsed && !isMobile;
@@ -149,8 +149,6 @@ export default function WebLayout({
       // current session, it just will not be remembered.
     }
   }, [collapsed]);
-
-  useEffect(() => setSchoolLogoFailed(false), [user?.schoolLogoUrl]);
 
   useEffect(() => {
     if (!isMobile || !drawerOpen) return undefined;
@@ -225,6 +223,7 @@ export default function WebLayout({
   // school (admin, teacher, parent, pilot). Master has no school of its own,
   // so it keeps the product brand instead of inventing one.
   const schoolName = user?.schoolName;
+  const userName = user?.displayName || user?.name || user?.username || "User";
   // logo_url is stored server-relative (/api/v1/schools/uploads/...); the dev
   // server has no /api proxy, so it must be resolved against the API origin
   // or the <img> receives the SPA's index.html and silently fails to decode.
@@ -467,8 +466,21 @@ export default function WebLayout({
             </button>
             <div className={styles.brandRow}>
               <div className={styles.product}>
-                <GraduationCap className={styles.productIcon} aria-hidden="true" />
-                <span className={styles.productName}>Schoolers</span>
+                {schoolName && schoolLogo && failedSchoolLogoUrl !== schoolLogo ? (
+                  <img
+                    className={styles.productIcon}
+                    src={schoolLogo}
+                    alt=""
+                    onError={() => setFailedSchoolLogoUrl(schoolLogo)}
+                  />
+                ) : schoolName ? (
+                  <span className={`${styles.productIcon} ${styles.schoolMonogram}`} aria-hidden="true">
+                    {initials || <GraduationCap size={18} />}
+                  </span>
+                ) : (
+                  <GraduationCap className={styles.productIcon} aria-hidden="true" />
+                )}
+                <span className={styles.productName}>{schoolName || "Schoolers"}</span>
               </div>
               {collapsible && !isMobile && (
                 <button
@@ -494,18 +506,10 @@ export default function WebLayout({
             {schoolName ? (
               <div className={styles.schoolCard}>
                 <span className={styles.schoolAvatar} aria-hidden="true">
-                  {schoolLogo && !schoolLogoFailed ? (
-                    <img
-                      src={schoolLogo}
-                      alt=""
-                      onError={() => setSchoolLogoFailed(true)}
-                    />
-                  ) : (
-                    initials || <GraduationCap size={18} />
-                  )}
+                  <UserRound size={21} />
                 </span>
                 <span className={styles.schoolMeta}>
-                  <span className={styles.schoolName}>{schoolName}</span>
+                  <span className={styles.schoolName}>{userName}</span>
                   <span className={styles.schoolRole}>{portalLabel}</span>
                 </span>
               </div>
