@@ -15,177 +15,171 @@
   margin-inline-start: auto;
 }
 
-.routeList {
-  overflow: hidden;
-  padding: 0;
-}
-
-.routeListHead {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  padding: var(--space-3) var(--space-6);
-  border-bottom: var(--border-width-thin) solid var(--color-border);
-}
-
-.listHeader,
-.sectionHeading {
-  color: var(--color-text);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-bold);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.routeListBody {
-  padding: 0 var(--space-6);
+.routeSection {
+  margin-bottom: var(--space-3);
 }
 
 .vehicleSection {
-  margin-top: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
-.vehicleCard {
-  min-height: 13.75rem;
-  padding: var(--space-6);
-}
-
-.vehicleHeader {
+.sectionHead,
+.sectionActions {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   margin-bottom: var(--space-3);
 }
 
-.vehicleEditor {
-  margin-bottom: var(--space-3);
-  padding-bottom: var(--space-3);
-  border-bottom: var(--border-width-thin) solid var(--color-border);
-}
-
-.vehicleScroll {
-  max-height: 18.75rem;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
-
-.vehicleRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-3) 0;
-  border-bottom: var(--border-width-thin) solid var(--color-border);
-}
-
-.vehicleActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-inline-start: auto;
-}
-
-.vehicleInput,
-.vehicleInfo {
-  flex: 1 1 10rem;
-  min-width: 0;
-}
-
-.vehicleName {
+.sectionTitle {
   color: var(--color-text);
-  font-weight: var(--font-weight-bold);
-  overflow-wrap: anywhere;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  margin: 0;
 }
 
-.vehicleMeta {
+.sectionDesc {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  margin: 0.25rem 0 0;
+}
+
+.routeTableWrap {
+  overflow: auto;
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.dataTable th,
+.dataTable td {
+  padding: var(--space-3) var(--space-4);
+  text-align: left;
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.dataTable thead th {
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
-  overflow-wrap: anywhere;
-}
-
-.routeCreate,
-.routeAssignmentForm {
-  margin-top: var(--space-3);
-}
-
-.routeCreateForm {
-  padding: var(--space-3) var(--space-6);
-  border-bottom: var(--border-width-thin) solid var(--color-border);
+  font-weight: var(--font-weight-bold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  background: var(--color-surface, #f8fafc);
 }
 
 .routeRow {
-  cursor: pointer;
+  cursor: default;
 }
 
-.formHint {
-  margin: 0 0 var(--space-3);
+.routeRow:hover {
+  background: var(--color-surface-hover, #f1f5f9);
+}
+
+.routeRow td {
+  vertical-align: middle;
+}
+
+.req {
+  color: var(--color-danger, #dc2626);
+}
+
+.errorText {
+  color: var(--color-danger, #dc2626);
+  font-size: var(--font-size-sm);
+  margin-bottom: var(--space-2);
+}
+
+.hint {
+  font-size: var(--font-size-sm);
   color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
+  margin-top: var(--space-2);
 }
 
-.studentItem {
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
+.drawerForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
 }
 
-.studentItem :global(.meta) {
-  flex: 1 1 12rem;
+.drawerForm .field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
-.studentItem :global(.pill),
-.studentItem :global(.btn) {
-  flex: 0 0 auto;
+.drawerForm .field label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
 }
 
-.studentAvatar {
-  position: relative;
-  overflow: hidden;
-  flex: 0 0 auto;
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
 }
 
-.studentPhoto {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
+.drawerFooter {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
 }
 
-.back {
-  justify-self: end;
+.drawerDetail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.detailRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.detailRow:last-child {
+  border-bottom: none;
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  min-width: 10rem;
+}
+
+.value {
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
 }
 
 @media (max-width: 48rem) {
-  .routeListHead,
-  .routeListBody,
-  .routeCreateForm {
-    padding-inline: var(--space-4);
-  }
-
-  .vehicleCard {
-    padding: var(--space-4);
-  }
-
-  .vehicleRow {
+  .sectionHead,
+  .sectionActions {
+    flex-direction: column;
     align-items: stretch;
   }
 
-  .vehicleInput,
-  .vehicleInfo {
-    flex-basis: 100%;
+  .grid2 {
+    grid-template-columns: 1fr;
   }
 
-  .vehicleActions {
-    width: 100%;
-    margin-inline-start: 0;
+  .detailRow {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1);
   }
 
-  .back {
-    justify-self: stretch;
+  .label {
+    min-width: auto;
   }
 }

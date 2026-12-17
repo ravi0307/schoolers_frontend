@@ -2,474 +2,28 @@ import { useMemo, useState } from "react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useApi } from "../../hooks/useApi";
 import * as transportApi from "../../api/transport";
-import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
-import { Spinner, ErrorBanner, Empty, Pill, initials } from "../../components/ui/Primitives";
+import { Spinner, ErrorBanner, Empty, Pill } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
-import TimeSelect, { EMPTY_TIME, formatTime, isTimeIncomplete } from "../../components/ui/TimeSelect";
 import Select from "../../components/ui/Select";
-import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
+import Button from "../../components/ui/Button";
+import { apiErrorMessage } from "../../api/client";
 import PageHeader from "../../components/ui/PageHeader";
+import RightDrawer from "../../components/ui/RightDrawer";
 import styles from "./AdminRoutes.module.css";
 
-function parseTime(value) {
-  const match = String(value || "").match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  return match
-    ? { hour: match[1], minute: match[2], meridiem: match[3].toUpperCase() }
-    : EMPTY_TIME;
+// ============================================================================
+// Transport Management page – all Route/Vehicle Add/View/Edit operations run
+// inside the shared RightDrawer. The listing page stays visible behind the
+// dimmed backdrop; nothing navigates away or replaces the listing.
+// ============================================================================
+
+function formatVehicleLabel(record) {
+  return `${record.number} · ${record.type}`;
 }
 
-function firstValue(...values) {
-  return values.find((value) => value !== null && value !== undefined && String(value).trim() !== "");
-}
-
-function studentIdOf(student) {
-  return firstValue(student?.student_id, student?.id);
-}
-
-function studentNameOf(student) {
-  if (!student) return "";
-  return firstValue(
-    student.student_name,
-    student.name,
-    student.full_name,
-    [student.first_name, student.last_name].filter(Boolean).join(" ")
-  );
-}
-
-function stopOptionLabel(stop) {
-  const legs = [];
-  if (stop.pickup_time) legs.push(`Pickup ${stop.pickup_time}`);
-  if (stop.drop_time) legs.push(`Drop ${stop.drop_time}`);
-  return legs.length ? `${stop.stop_name} — ${legs.join(" · ")}` : stop.stop_name;
-}
-
-// The route payload only carries the derived driver_name, so match it back to a
-// pilot id for the edit form.
-function pilotIdOf(route, pilotRecords) {
-  const name = route?.driver_name;
-  if (!name) return "";
-  const match = pilotRecords.find((record) => record.value === name);
-  return match ? match.id : "";
-}
-
-function RouteDetail({ route, onBack, onChanged, vehicleRecords, pilotRecords, openEditor = false }) {
-  const toast = useToast();
-  const [routeSummary, setRouteSummary] = useState(route);
-
-  const [routeEditOpen, setRouteEditOpen] = useState(!!openEditor);
-  const [routeVehicle, setRouteVehicle] = useState(route.vehicle || "");
-  const [routeDriver, setRouteDriver] = useState(pilotIdOf(route, pilotRecords) || "");
-  const [savingRoute, setSavingRoute] = useState(false);
-  const { data: stops, loading: stopsLoading, error: stopsError, refetch: refetchStops } = useApi(
-    () => transportApi.listStops(route.route_id),
-    [route.route_id],
-  );
-  const {
-    data: routeStudents,
-    loading: studentsLoading,
-    error: studentsError,
-    refetch: refetchStudents,
-  } = useApi(() => transportApi.listRouteStudents(route.route_id), [route.route_id]);
-
-  if (stopsError || studentsError) {
-    return (
-      <main className={styles.page}>
-        <button className={`btn ghost sm ${styles.back}`} type="button" onClick={onBack}>← Back to Routes</button>
-        <ErrorBanner message="Could not load route details. Please try again." />
-      </main>
-    );
-  }
-
-  const stopsPager = usePagination(stops);
-  const routeStudentsPager = usePagination(routeStudents);
-  const { data: allStudents, refetch: refetchAvailableStudents } = useApi(
-    () => peopleApi.listStudents({ unassigned_only: true }),
-    []
-  );
-  const [stopForm, setStopForm] = useState(false);
-  const [stopName, setStopName] = useState("");
-  const [pickupTime, setPickupTime] = useState(EMPTY_TIME);
-  const [dropTime, setDropTime] = useState(EMPTY_TIME);
-  const [savingStop, setSavingStop] = useState(false);
-  const [editingStop, setEditingStop] = useState(null);
-  const [studentForm, setStudentForm] = useState(false);
-  const [selectedStudentId, setSelectedStudentId] = useState("");
-  const [selectedStopId, setSelectedStopId] = useState("");
-
-  function openRouteEditor() {
-    setRouteVehicle(route.vehicle || "");
-    setRouteDriver(pilotIdOf(route, pilotRecords) || "");
-    setRouteEditOpen(true);
-  }
-
-  async function updateRouteAssignment(e) {
-    e.preventDefault();
-    if (!routeVehicle || !routeDriver) {
-      toast("Select a vehicle and driver");
-      return;
-    }
-
-    setSavingRoute(true);
-    try {
-      const updatedRoute = await transportApi.updateRoute(route.route_id, {
-        vehicle: routeVehicle,
-        driver_pilot_id: Number(routeDriver),
-      });
-      // driver_name is derived server-side, so refetch to show the real value.
-      onChanged();
-      setRouteSummary((current) => ({
-        ...current,
-        vehicle: updatedRoute.vehicle,
-        driver_name: updatedRoute.driver_name,
-      }));
-      setRouteEditOpen(false);
-      toast("Route assignment updated");
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    } finally {
-      setSavingRoute(false);
-    }
-  }
-
-  function resetStopForm() {
-    setStopName("");
-    setPickupTime(EMPTY_TIME);
-    setDropTime(EMPTY_TIME);
-    setEditingStop(null);
-    setStopForm(false);
-  }
-
-  async function removeStopGroup(stop) {
-    try {
-      const stopIds = [stop.pickup_stop_id, stop.drop_stop_id].filter(Boolean);
-      await Promise.all(stopIds.map((stopId) => transportApi.removeStop(stopId)));
-      toast("Stop removed");
-      refetchStops();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
-
-  function editStop(stop) {
-    setEditingStop(stop);
-    setStopName(stop.stop_name);
-    setPickupTime(parseTime(stop.pickup_time));
-    setDropTime(parseTime(stop.drop_time));
-    setStopForm(true);
-  }
-
-  async function addStop(e) {
-    e.preventDefault();
-    if (savingStop) return;
-
-    const name = stopName.trim();
-    if (!name) {
-      toast("Enter a stop name");
-      return;
-    }
-    if (isTimeIncomplete(pickupTime)) {
-      toast("Pick both an hour and a minute for the pickup time");
-      return;
-    }
-    if (isTimeIncomplete(dropTime)) {
-      toast("Pick both an hour and a minute for the drop time");
-      return;
-    }
-
-    const pickup = formatTime(pickupTime);
-    const drop = formatTime(dropTime);
-
-    setSavingStop(true);
-    try {
-      if (editingStop) {
-        await transportApi.updateStop(editingStop.stop_id, {
-          stop_name: name,
-          pickup_time: pickup,
-          pickup_order: editingStop.pickup_order,
-          drop_time: drop,
-          drop_order: editingStop.drop_order,
-        });
-      } else {
-        const nextOrder = (stops || []).reduce(
-          (max, stop) => Math.max(max, stop.pickup_order || 0, stop.drop_order || 0),
-          0
-        ) + 1;
-        await transportApi.addStop(route.route_id, {
-          stop_name: name,
-          pickup_time: pickup,
-          pickup_order: nextOrder,
-          drop_time: drop,
-          drop_order: nextOrder,
-        });
-      }
-      toast(editingStop ? "Stop updated" : "Pickup & drop points added");
-      resetStopForm();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    } finally {
-      setSavingStop(false);
-      refetchStops();
-    }
-  }
-
-  function resetStudentForm() {
-    setSelectedStudentId("");
-    setSelectedStopId("");
-    setStudentForm(false);
-  }
-
-  async function addRouteStudent(e) {
-    e.preventDefault();
-    if (!selectedStudentId) {
-      toast("Pick a student to add to the route");
-      return;
-    }
-    const stopGroup = (stops || []).find((stop) => String(stop.stop_id) === String(selectedStopId));
-    if (!selectedStopId || !stopGroup) {
-      toast(stops && stops.length ? "Select a stop point for the student" : "Add a stop point to this route first");
-      return;
-    }
-    try {
-      await transportApi.addStudentToRoute(route.route_id, Number(selectedStudentId), {
-        pickup_stop_id: stopGroup.pickup_stop_id ?? null,
-        drop_stop_id: stopGroup.drop_stop_id ?? null,
-      });
-      toast("Student added to route");
-      resetStudentForm();
-      refetchStudents();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
-
-  async function removeRouteStudent(studentId) {
-    try {
-      await transportApi.removeStudentFromRoute(route.route_id, studentId);
-      toast("Student removed from route");
-      refetchStudents();
-      refetchAvailableStudents();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
-
-  const studentById = useMemo(
-    () =>
-      new Map(
-        (allStudents || []).map((student) => [
-          String(studentIdOf(student)),
-          student,
-        ])
-      ),
-    [allStudents]
-  );
-  const assignedStudentIds = new Set((routeStudents || []).map((student) => String(student.student_id ?? student.id)));
-  const availableStudents = (allStudents || []).filter(
-    (student) => !assignedStudentIds.has(String(student.student_id ?? student.id))
-  );
-  return (
-    <main className={styles.page}>
-      <button className={`btn ghost sm ${styles.back}`} type="button" onClick={onBack}>← Back to Routes</button>
-      <PageHeader
-        title={routeSummary.name}
-        subtitle={(
-          <>
-            {routeSummary.vehicle || "Van"} · Driver: {routeSummary.driver_name || "Not assigned"}
-          </>
-        )}
-        action={(
-          <button className="btn ghost sm" type="button" onClick={openRouteEditor}>Edit</button>
-        )}
-      />
-      {routeEditOpen && (
-        <form className={`card white ${styles.routeAssignmentForm}`} onSubmit={updateRouteAssignment}>
-          <div className="grid2">
-            <div className="field">
-              <label>Vehicle</label>
-              <Select value={routeVehicle} onChange={(e) => setRouteVehicle(e.target.value)} disabled={!vehicleRecords.length} aria-label="Vehicle">
-                <option value="">Select vehicle</option>
-                {vehicleRecords.map((record) => (
-                  <option key={record.id} value={record.number}>{record.number} · {record.type}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="field">
-              <label>Driver</label>
-              <Select value={routeDriver} onChange={(e) => setRouteDriver(e.target.value)} disabled={!pilotRecords.length} aria-label="Driver">
-                <option value="">Select driver</option>
-                {pilotRecords.map((record) => (
-                  <option key={record.id} value={record.id}>{record.value} · {record.username}</option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          <div className="cta-row">
-            <button className="btn primary" type="submit" disabled={savingRoute}>
-              {savingRoute ? "Saving..." : "Save"}
-            </button>
-            <button className="btn ghost" type="button" onClick={() => setRouteEditOpen(false)} disabled={savingRoute}>Cancel</button>
-          </div>
-        </form>
-      )}
-
-      <div className="section-label">Pickup &amp; drop points</div>
-      <div className="card table-card">
-        {stops && stops.length ? (
-          <div className="table-scroll">
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>Stop</th>
-                  <th>Pickup time</th>
-                  <th>Drop time</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {stopsPager.pageItems.map((stop) => {
-                  return (
-                    <tr key={stop.stop_id}>
-                      <td>{stop.stop_name}</td>
-                      <td>{stop.pickup_time || "—"}</td>
-                      <td>{stop.drop_time || "—"}</td>
-                      <td>
-                        <div className="table-actions">
-                          <button className="btn ghost sm" onClick={() => editStop(stop)}>Edit</button>
-                          <button className="btn ghost sm" onClick={() => removeStopGroup(stop)}>Remove</button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <Empty>No stops yet.</Empty>
-        )}
-        <Pagination {...stopsPager} />
-      </div>
-
-      {stopForm ? (
-        <form className="card white" onSubmit={addStop}>
-          <div className="field"><label>Stop name</label><input value={stopName} onChange={(e) => setStopName(e.target.value)} /></div>
-          <div className="grid2">
-            <TimeSelect label="Pickup time" value={pickupTime} onChange={setPickupTime} />
-            <TimeSelect label="Drop time" value={dropTime} onChange={setDropTime} />
-          </div>
-          <div className="cta-row">
-            <button className="btn primary" type="submit" disabled={savingStop}>
-              {savingStop ? "Saving..." : editingStop ? "Update Point" : "Save Point"}
-            </button>
-            <button className="btn ghost" type="button" onClick={resetStopForm} disabled={savingStop}>Cancel</button>
-          </div>
-        </form>
-      ) : (
-        <button className="btn gold block" onClick={() => setStopForm(true)}>+ Add Pickup / Drop Point</button>
-      )}
-
-      <div className="section-label">Students on this route</div>
-      <div className="card">
-        {routeStudents && routeStudents.length ? (
-          routeStudentsPager.pageItems.map((rs) => {
-            const nestedStudent = typeof rs.student === "object" ? rs.student : null;
-            const studentId = firstValue(rs.student_id, nestedStudent?.student_id, nestedStudent?.id);
-            const student = nestedStudent || studentById.get(String(studentId));
-            const studentName = firstValue(
-              studentNameOf(rs),
-              studentNameOf(nestedStudent),
-              studentNameOf(student)
-            );
-            const admissionNo = firstValue(
-              rs.admission_no,
-              rs.admission_number,
-              nestedStudent?.admission_no,
-              nestedStudent?.admission_number,
-              student?.admission_no,
-              student?.admission_number
-            );
-            const photoUrl = firstValue(rs.photo_url, nestedStudent?.photo_url, student?.photo_url);
-            const parentName = firstValue(rs.parent_name, nestedStudent?.parent_name, student?.parent_name);
-            const grade = firstValue(rs.class_name, nestedStudent?.class_name, student?.class_name);
-            const stopName = firstValue(rs.pickup_stop_name, rs.drop_stop_name);
-            const identityDetails = [
-              grade || "",
-              parentName ? `Parent: ${parentName}` : "",
-            ].filter(Boolean).join(" · ");
-            const assignmentDetails = [
-              `Stop: ${stopName || "Not assigned"}`,
-              admissionNo ? `Admission no: ${admissionNo}` : "",
-            ].filter(Boolean).join(" · ");
-
-            return (
-              <div key={studentId || rs.id} className={`listitem ${styles.studentItem}`}>
-                <div className={`avatar ${styles.studentAvatar}`} aria-hidden="true">
-                  <span>{initials(studentName || "?")}</span>
-                  {photoUrl ? (
-                    <img
-                      src={resolveMediaUrl(photoUrl)}
-                      alt=""
-                      className={styles.studentPhoto}
-                      onError={(event) => { event.currentTarget.remove(); }}
-                    />
-                  ) : null}
-                </div>
-                <div className="meta">
-                  <b>{studentName || "Student name unavailable"}</b>
-                  {identityDetails ? <span>{identityDetails}</span> : null}
-                  <span>{assignmentDetails}</span>
-                </div>
-                <Pill tone={rs.status === "dropped" ? "ok" : rs.status === "picked" ? "info" : "mute"}>{rs.status}</Pill>
-                <button className="btn ghost sm" onClick={() => removeRouteStudent(studentId)}>Remove</button>
-              </div>
-            );
-          })
-        ) : (
-          <Empty>No students assigned.</Empty>
-        )}
-        <Pagination {...routeStudentsPager} />
-      </div>
-      {studentForm ? (
-        <form className="card white" onSubmit={addRouteStudent}>
-          <div className="grid2">
-            <div className="field">
-              <label>Select student</label>
-              <Select value={selectedStudentId} onChange={(e) => setSelectedStudentId(e.target.value)} aria-label="Select student">
-                <option value="">Select a student</option>
-                {availableStudents.map((student) => (
-                  <option key={student.student_id ?? student.id} value={student.student_id ?? student.id}>{student.name}</option>
-                ))}
-              </Select>
-            </div>
-            <div className="field">
-              <label>Stop point</label>
-              <Select
-                value={selectedStopId}
-                onChange={(e) => setSelectedStopId(e.target.value)}
-                aria-label="Stop point"
-                disabled={!(stops && stops.length)}
-              >
-                <option value="">{stops && stops.length ? "Select a stop point" : "No stop points yet"}</option>
-                {(stops || []).map((stop) => (
-                  <option key={stop.stop_id} value={stop.stop_id}>{stopOptionLabel(stop)}</option>
-                ))}
-              </Select>
-            </div>
-          </div>
-          {!(stops && stops.length) && (
-            <div className={styles.formHint}>Add a pickup / drop point above before assigning students to stops.</div>
-          )}
-          <div className="cta-row">
-            <button className="btn primary" type="submit">Add Student</button>
-            <button className="btn ghost" type="button" onClick={resetStudentForm}>Cancel</button>
-          </div>
-        </form>
-      ) : (
-        <button className="btn gold block" onClick={() => setStudentForm(true)}>+ Add Student on Route</button>
-      )}
-    </main>
-  );
+function formatPilotLabel(record) {
+  return `${record.value} · ${record.username}`;
 }
 
 export default function AdminRoutes() {
@@ -477,105 +31,128 @@ export default function AdminRoutes() {
   const { data: vehicles, refetch: refetchVehicles } = useApi(() => transportApi.listVehicles(), []);
   const { data: pilots } = useApi(() => transportApi.listPilots(), []);
   const toast = useToast();
-  const [selected, setSelected] = useState(null);
-  const [editRouteId, setEditRouteId] = useState(null);
-  const [formOpen, setFormOpen] = useState(false);
-  const [name, setName] = useState("");
-  const [vehicle, setVehicle] = useState("");
-  const [driver, setDriver] = useState("");
-  const [editingVehicleId, setEditingVehicleId] = useState(null);
+
+  // Drawer state
+  const [drawerMode, setDrawerMode] = useState(null);
+  const [selectedRoute, setSelectedRoute] = useState(null);
+  const [selectedVehicle, setSelectedVehicle] = useState(null);
+
+  // Route form state
+  const [routeName, setRouteName] = useState("");
+  const [routeVehicle, setRouteVehicle] = useState("");
+  const [routeDriver, setRouteDriver] = useState("");
+  const [routeError, setRouteError] = useState("");
+  const [routeDirty, setRouteDirty] = useState(false);
+  const [routeSaving, setRouteSaving] = useState(false);
+
+  // Vehicle form state
+  const [vehicleNumber, setVehicleNumber] = useState("");
+  const [vehicleType, setVehicleType] = useState("");
+  const [vehicleRegistration, setVehicleRegistration] = useState("");
+  const [vehicleError, setVehicleError] = useState("");
+  const [vehicleDirty, setVehicleDirty] = useState(false);
+  const [vehicleSaving, setVehicleSaving] = useState(false);
+
+  // Delete confirmation
   const [deletingRouteId, setDeletingRouteId] = useState(null);
-  const [vehicleDraft, setVehicleDraft] = useState("");
-  const [vehicleTypeDraft, setVehicleTypeDraft] = useState("");
-  const [vehicleRegistrationDraft, setVehicleRegistrationDraft] = useState("");
-  const [vehicleFormOpen, setVehicleFormOpen] = useState(false);
+  const [deletingVehicleId, setDeletingVehicleId] = useState(null);
 
   const vehicleRecords = useMemo(
-    () => (vehicles || []).filter((vehicleRecord) => {
-      return vehicleRecord.is_active !== false;
-    }).map((vehicleRecord) => {
-      return {
-        id: vehicleRecord.vehicle_id,
-        number: vehicleRecord.vehicle_number,
-        type: vehicleRecord.vehicle_type || "Vehicle",
-        registration: vehicleRecord.registration_number || "Not provided",
-      };
-    }),
+    () =>
+      (vehicles || [])
+        .filter((v) => v.is_active !== false)
+        .map((v) => ({
+          id: v.vehicle_id,
+          number: v.vehicle_number,
+          type: v.vehicle_type || "Vehicle",
+          registration: v.registration_number || "Not provided",
+        })),
     [vehicles]
   );
   const pilotRecords = useMemo(
-    () => (pilots || [])
-      .filter((pilot) => pilot.is_active !== false)
-      .map((pilot) => ({
-        id: pilot.pilot_id,
-        username: pilot.username || "No login",
-        value: pilot.full_name || pilot.username || `Pilot ${pilot.pilot_id}`,
-      })),
+    () =>
+      (pilots || [])
+        .filter((p) => p.is_active !== false)
+        .map((p) => ({
+          id: p.pilot_id,
+          username: p.username || "No login",
+          value: p.full_name || p.username || `Pilot ${p.pilot_id}`,
+        })),
     [pilots]
   );
+
   const routePager = usePagination(data);
   const vehiclePager = usePagination(vehicleRecords);
 
-  async function addVehicle() {
-    const number = vehicleDraft.trim();
-    if (!number) {
-      toast("Enter a vehicle number");
-      return;
-    }
-    try {
-      await transportApi.createVehicle({
-        vehicle_number: number,
-        vehicle_type: vehicleTypeDraft.trim(),
-        registration_number: vehicleRegistrationDraft.trim(),
-      });
-      setVehicleFormOpen(false);
-      setVehicleDraft("");
-      setVehicleTypeDraft("");
-      setVehicleRegistrationDraft("");
-      toast("Vehicle added");
-      refetchVehicles();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
+  // ---------- Shared drawer close helpers ----------
+  const closeDrawer = () => setDrawerMode(null);
 
-  async function updateVehicle(vehicleId) {
-    if (!vehicleId || !vehicleDraft.trim()) return;
-    try {
-      await transportApi.updateVehicle(vehicleId, {
-        vehicle_number: vehicleDraft.trim(),
-        vehicle_type: vehicleTypeDraft.trim(),
-        registration_number: vehicleRegistrationDraft.trim(),
-      });
-      setEditingVehicleId(null);
-      setVehicleDraft("");
-      setVehicleTypeDraft("");
-      setVehicleRegistrationDraft("");
-      toast("Vehicle updated");
-      refetchVehicles();
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    }
-  }
+  // ---------- Route helpers ----------
+  const findVehicleRecord = (number) =>
+    vehicleRecords.find((v) => v.number === number) || null;
+  const findPilotId = (name) => {
+    if (!name) return "";
+    const match = pilotRecords.find((p) => p.value === name);
+    return match ? match.id : "";
+  };
 
-  async function deactivateVehicle(vehicleId) {
-    if (!window.confirm("Remove this vehicle?")) return;
+  const resetRouteForm = () => {
+    setRouteName("");
+    setRouteVehicle("");
+    setRouteDriver("");
+    setRouteError("");
+    setRouteDirty(false);
+  };
+
+  const handleRouteClose = () => {
+    if (routeDirty) {
+      if (!window.confirm("You have unsaved route changes. Discard them?")) return;
+      resetRouteForm();
+    }
+    closeDrawer();
+  };
+
+  const validateRouteForm = () => {
+    const errors = {};
+    if (!routeName.trim()) errors.name = "Route name is required";
+    if (!routeVehicle) errors.vehicle = "Select a vehicle";
+    if (!routeDriver) errors.driver = "Select a driver";
+    setRouteError(errors.name || errors.vehicle || errors.driver ? "Fill in required fields" : "");
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleRouteSave = async (e) => {
+    e.preventDefault();
+    if (!validateRouteForm()) return;
+    setRouteSaving(true);
     try {
-      await transportApi.deactivateVehicle(vehicleId);
-      if (editingVehicleId === vehicleId) {
-        setEditingVehicleId(null);
-        setVehicleDraft("");
-        setVehicleTypeDraft("");
-        setVehicleRegistrationDraft("");
+      if (drawerMode === "add-route") {
+        await transportApi.createRoute({
+          name: routeName.trim(),
+          vehicle: routeVehicle,
+          driver_pilot_id: Number(routeDriver),
+        });
+        toast("Route created");
+      } else if (drawerMode === "edit-route" && selectedRoute) {
+        await transportApi.updateRoute(selectedRoute.route_id, {
+          name: routeName.trim(),
+          vehicle: routeVehicle,
+          driver_pilot_id: Number(routeDriver),
+        });
+        toast("Route updated");
       }
-      toast("Vehicle removed");
+      resetRouteForm();
+      refetch();
       refetchVehicles();
+      closeDrawer();
     } catch (err) {
-      toast(apiErrorMessage(err));
+      setRouteError(apiErrorMessage(err));
+    } finally {
+      setRouteSaving(false);
     }
-  }
+  };
 
-  async function removeRoute(route) {
+  const removeRoute = async (route) => {
     if (!window.confirm(`Remove route "${route.name}"? This will deactivate it.`)) return;
     setDeletingRouteId(route.route_id);
     try {
@@ -587,217 +164,711 @@ export default function AdminRoutes() {
     } finally {
       setDeletingRouteId(null);
     }
-  }
+  };
 
-  async function submit(e) {
+  // ---------- Vehicle helpers ----------
+  const resetVehicleForm = () => {
+    setVehicleNumber("");
+    setVehicleType("");
+    setVehicleRegistration("");
+    setVehicleError("");
+    setVehicleDirty(false);
+  };
+
+  const handleVehicleClose = () => {
+    if (vehicleDirty) {
+      if (!window.confirm("You have unsaved vehicle changes. Discard them?")) return;
+      resetVehicleForm();
+    }
+    closeDrawer();
+  };
+
+  const validateVehicleForm = () => {
+    const errors = {};
+    if (!vehicleNumber.trim()) errors.number = "Vehicle number is required";
+    if (!vehicleRegistration.trim()) errors.registration = "Registration number is required";
+    setVehicleError(
+      errors.number || errors.registration ? "Fill in required fields" : ""
+    );
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleVehicleSave = async (e) => {
     e.preventDefault();
-    if (!name.trim() || !driver.trim()) {
-      toast("Enter a route name and select a driver");
-      return;
-    }
-    if (!vehicle) {
-      toast("Select a vehicle");
-      return;
-    }
+    if (!validateVehicleForm()) return;
+    setVehicleSaving(true);
     try {
-      await transportApi.createRoute({ name: name.trim(), vehicle, driver_pilot_id: Number(driver) });
-      toast("Route created");
-      setName("");
-      setVehicle("");
-      setDriver("");
-      setFormOpen(false);
+      if (drawerMode === "add-vehicle") {
+        await transportApi.createVehicle({
+          vehicle_number: vehicleNumber.trim(),
+          vehicle_type: vehicleType.trim() || null,
+          registration_number: vehicleRegistration.trim(),
+        });
+        toast("Vehicle added");
+      } else if (drawerMode === "edit-vehicle" && selectedVehicle) {
+        await transportApi.updateVehicle(selectedVehicle.vehicle_id, {
+          vehicle_number: vehicleNumber.trim(),
+          vehicle_type: vehicleType.trim() || null,
+          registration_number: vehicleRegistration.trim(),
+        });
+        toast("Vehicle updated");
+      }
+      resetVehicleForm();
+      refetchVehicles();
+      refetch();
+      closeDrawer();
+    } catch (err) {
+      setVehicleError(apiErrorMessage(err));
+    } finally {
+      setVehicleSaving(false);
+    }
+  };
+
+  const deactivateVehicle = async (vehicle) => {
+    if (!window.confirm(`Remove vehicle "${vehicle.vehicle_number}"?`)) return;
+    setDeletingVehicleId(vehicle.vehicle_id);
+    try {
+      await transportApi.deactivateVehicle(vehicle.vehicle_id);
+      toast("Vehicle removed");
+      refetchVehicles();
       refetch();
     } catch (err) {
       toast(apiErrorMessage(err));
+    } finally {
+      setDeletingVehicleId(null);
     }
-  }
+  };
 
-  if (selected) {
-    return (
-      <AdminShell>
-        <RouteDetail
-          route={selected}
-          onBack={() => { setSelected(null); setEditRouteId(null); }}
-          onChanged={refetch}
-          vehicleRecords={vehicleRecords}
-          pilotRecords={pilotRecords}
-          openEditor={editRouteId === selected?.route_id}
-        />
-      </AdminShell>
-    );
-  }
+  // ---------- Drawer content renderers ----------
+  const routeDrawerBody = () => {
+    if (drawerMode === "add-route") {
+      return (
+        <form onSubmit={handleRouteSave} className={styles.drawerForm}>
+          {routeError && <div className={styles.errorText} role="alert">{routeError}</div>}
+          <div className={styles.field}>
+            <label>Route Name <span className={styles.req}>*</span></label>
+            <input
+              value={routeName}
+              onChange={(e) => {
+                setRouteName(e.target.value);
+                setRouteDirty(true);
+              }}
+              placeholder="e.g. Route 1 - North"
+              aria-label="Route name"
+            />
+          </div>
+          <div className="grid2">
+            <div className={styles.field}>
+              <label>Vehicle <span className={styles.req}>*</span></label>
+              <Select
+                value={routeVehicle}
+                onChange={(e) => {
+                  setRouteVehicle(e.target.value);
+                  setRouteDirty(true);
+                }}
+                disabled={!vehicleRecords.length}
+                aria-label="Vehicle"
+              >
+                <option value="">Select vehicle</option>
+                {vehicleRecords.map((r) => (
+                  <option key={r.id} value={r.number}>
+                    {formatVehicleLabel(r)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className={styles.field}>
+              <label>Driver <span className={styles.req}>*</span></label>
+              <Select
+                value={routeDriver}
+                onChange={(e) => {
+                  setRouteDriver(e.target.value);
+                  setRouteDirty(true);
+                }}
+                disabled={!pilotRecords.length}
+                aria-label="Driver"
+              >
+                <option value="">Select driver</option>
+                {pilotRecords.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {formatPilotLabel(p)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <p className={styles.hint}>
+            The selected vehicle and driver will be assigned to this route.
+          </p>
+          <div className={styles.drawerFooter}>
+            <Button variant="ghost" size="sm" onClick={handleRouteClose} disabled={routeSaving}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={routeSaving || !vehicleRecords.length || !pilotRecords.length}
+            >
+              {routeSaving ? "Creating…" : "Create Route"}
+            </Button>
+          </div>
+        </form>
+      );
+    }
+
+    if (drawerMode === "view-route" && selectedRoute) {
+      const route = selectedRoute;
+      const vehicleRecord = findVehicleRecord(route.vehicle);
+      const pilotRecord = pilotRecords.find((p) => p.id === findPilotId(route.driver_name));
+      return (
+        <div className={styles.drawerDetail}>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Route Name</span>
+            <span className={styles.value}>{route.name}</span>
+          </div>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Assigned Vehicle</span>
+            <span className={styles.value}>
+              {vehicleRecord ? formatVehicleLabel(vehicleRecord) : route.vehicle || "—"}
+            </span>
+          </div>
+          {vehicleRecord && vehicleRecord.registration && (
+            <div className={styles.detailRow}>
+              <span className={styles.label}>Vehicle Registration No.</span>
+              <span className={styles.value}>{vehicleRecord.registration}</span>
+            </div>
+          )}
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Assigned Driver</span>
+            <span className={styles.value}>
+              {pilotRecord ? formatPilotLabel(pilotRecord) : route.driver_name || "Not assigned"}
+            </span>
+          </div>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Route Status</span>
+            <Pill
+              tone={
+                route.status === "Scheduled" || route.status === "On route" ? "ok" : "mute"
+              }
+            >
+              {route.status}
+            </Pill>
+          </div>
+          <div className={styles.drawerFooter}>
+            <Button variant="ghost" size="sm" onClick={handleRouteClose}>
+              Close
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setRouteName(route.name);
+                setRouteVehicle(route.vehicle || "");
+                setRouteDriver(findPilotId(route.driver_name) || "");
+                setRouteDirty(false);
+                setRouteError("");
+                setDrawerMode("edit-route");
+              }}
+            >
+              Edit Route
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    if (drawerMode === "edit-route" && selectedRoute) {
+      return (
+        <form onSubmit={handleRouteSave} className={styles.drawerForm}>
+          {routeError && <div className={styles.errorText} role="alert">{routeError}</div>}
+          <div className={styles.field}>
+            <label>Route Name <span className={styles.req}>*</span></label>
+            <input
+              value={routeName}
+              onChange={(e) => {
+                setRouteName(e.target.value);
+                setRouteDirty(true);
+              }}
+              placeholder="e.g. Route 1 - North"
+              aria-label="Route name"
+            />
+          </div>
+          <div className="grid2">
+            <div className={styles.field}>
+              <label>Vehicle <span className={styles.req}>*</span></label>
+              <Select
+                value={routeVehicle}
+                onChange={(e) => {
+                  setRouteVehicle(e.target.value);
+                  setRouteDirty(true);
+                }}
+                disabled={!vehicleRecords.length}
+                aria-label="Vehicle"
+              >
+                <option value="">Select vehicle</option>
+                {vehicleRecords.map((r) => (
+                  <option key={r.id} value={r.number}>
+                    {formatVehicleLabel(r)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div className={styles.field}>
+              <label>Driver <span className={styles.req}>*</span></label>
+              <Select
+                value={routeDriver}
+                onChange={(e) => {
+                  setRouteDriver(e.target.value);
+                  setRouteDirty(true);
+                }}
+                disabled={!pilotRecords.length}
+                aria-label="Driver"
+              >
+                <option value="">Select driver</option>
+                {pilotRecords.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {formatPilotLabel(p)}
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className={styles.drawerFooter}>
+            <Button variant="ghost" size="sm" onClick={handleRouteClose} disabled={routeSaving}>
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              variant="primary"
+              size="sm"
+              disabled={routeSaving || !vehicleRecords.length || !pilotRecords.length}
+            >
+              {routeSaving ? "Saving…" : "Save Changes"}
+            </Button>
+          </div>
+        </form>
+      );
+    }
+
+    return null;
+  };
+
+  const vehicleDrawerBody = () => {
+    if (drawerMode === "add-vehicle") {
+      return (
+        <form onSubmit={handleVehicleSave} className={styles.drawerForm}>
+          {vehicleError && <div className={styles.errorText} role="alert">{vehicleError}</div>}
+          <div className={styles.field}>
+            <label>Vehicle Number <span className={styles.req}>*</span></label>
+            <input
+              value={vehicleNumber}
+              onChange={(e) => {
+                setVehicleNumber(e.target.value);
+                setVehicleDirty(true);
+              }}
+              placeholder="e.g. BUS-01"
+              aria-label="Vehicle number"
+            />
+          </div>
+          <div className={styles.field}>
+            <label>Vehicle Type</label>
+            <input
+              value={vehicleType}
+              onChange={(e) => {
+                setVehicleType(e.target.value);
+                setVehicleDirty(true);
+              }}
+              placeholder="e.g. Bus"
+              aria-label="Vehicle type"
+            />
+          </div>
+          <div className={styles.field}>
+            <label>Registration Number <span className={styles.req}>*</span></label>
+            <input
+              value={vehicleRegistration}
+              onChange={(e) => {
+                setVehicleRegistration(e.target.value);
+                setVehicleDirty(true);
+              }}
+              placeholder="e.g. MH-12-AB-1001"
+              aria-label="Registration number"
+            />
+          </div>
+          <div className={styles.drawerFooter}>
+            <Button variant="ghost" size="sm" onClick={handleVehicleClose} disabled={vehicleSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={vehicleSaving}>
+              {vehicleSaving ? "Creating…" : "Create Vehicle"}
+            </Button>
+          </div>
+        </form>
+      );
+    }
+
+    if (drawerMode === "view-vehicle" && selectedVehicle) {
+      const v = selectedVehicle;
+      return (
+        <div className={styles.drawerDetail}>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Vehicle Number</span>
+            <span className={styles.value}>{v.vehicle_number}</span>
+          </div>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Vehicle Type</span>
+            <span className={styles.value}>{v.vehicle_type || "—"}</span>
+          </div>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Registration Number</span>
+            <span className={styles.value}>{v.registration_number || "—"}</span>
+          </div>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Capacity</span>
+            <span className={styles.value}>&mdash;</span>
+          </div>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Assigned Route</span>
+            <span className={styles.value}>&mdash;</span>
+          </div>
+          <div className={styles.detailRow}>
+            <span className={styles.label}>Status</span>
+            <Pill tone={v.is_active === false ? "mute" : "ok"}>
+              {v.is_active === false ? "Inactive" : "Active"}
+            </Pill>
+          </div>
+          <div className={styles.drawerFooter}>
+            <Button variant="ghost" size="sm" onClick={handleVehicleClose}>
+              Close
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              onClick={() => {
+                setVehicleNumber(v.vehicle_number);
+                setVehicleType(v.vehicle_type || "");
+                setVehicleRegistration(v.registration_number || "");
+                setVehicleDirty(false);
+                setVehicleError("");
+                setDrawerMode("edit-vehicle");
+              }}
+            >
+              Edit Vehicle
+            </Button>
+          </div>
+        </div>
+      );
+    }
+
+    if (drawerMode === "edit-vehicle" && selectedVehicle) {
+      return (
+        <form onSubmit={handleVehicleSave} className={styles.drawerForm}>
+          {vehicleError && <div className={styles.errorText} role="alert">{vehicleError}</div>}
+          <div className={styles.field}>
+            <label>Vehicle Number <span className={styles.req}>*</span></label>
+            <input
+              value={vehicleNumber}
+              onChange={(e) => {
+                setVehicleNumber(e.target.value);
+                setVehicleDirty(true);
+              }}
+              placeholder="e.g. BUS-01"
+              aria-label="Vehicle number"
+            />
+          </div>
+          <div className={styles.field}>
+            <label>Vehicle Type</label>
+            <input
+              value={vehicleType}
+              onChange={(e) => {
+                setVehicleType(e.target.value);
+                setVehicleDirty(true);
+              }}
+              placeholder="e.g. Bus"
+              aria-label="Vehicle type"
+            />
+          </div>
+          <div className={styles.field}>
+            <label>Registration Number <span className={styles.req}>*</span></label>
+            <input
+              value={vehicleRegistration}
+              onChange={(e) => {
+                setVehicleRegistration(e.target.value);
+                setVehicleDirty(true);
+              }}
+              placeholder="e.g. MH-12-AB-1001"
+              aria-label="Registration number"
+            />
+          </div>
+          <div className={styles.drawerFooter}>
+            <Button variant="ghost" size="sm" onClick={handleVehicleClose} disabled={vehicleSaving}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="primary" size="sm" disabled={vehicleSaving}>
+              {vehicleSaving ? "Saving…" : "Save Changes"}
+            </Button>
+          </div>
+        </form>
+      );
+    }
+
+    return null;
+  };
+
+  // ---------- Main listing ----------
+  if (loading) return <Spinner />;
+  if (error) return <ErrorBanner message={error} />;
 
   return (
     <AdminShell>
       <main className={styles.page}>
-      <PageHeader
-        title="Commute Management"
-        subtitle="Routes, vehicles, pickup and drop points, and assigned students."
-      />
-      {loading && <Spinner />}
-      <ErrorBanner message={error} />
-      {!loading && !error && (
-        <>
-        <div className={`card ${styles.routeList}`}>
-          <div className={styles.routeListHead}>
-            <div className={styles.listHeader}>
-              Route
+        <PageHeader
+          title="Transport Management"
+          subtitle="Manage school transportation routes, vehicles and driver assignments."
+          action={
+            <Button variant="ghost" size="sm" type="button" onClick={() => setDrawerMode("add-route")}>
+              + Add Route
+            </Button>
+          }
+        />
+
+        {/* ==================== ROUTES SECTION ==================== */}
+        <section className={styles.routeSection}>
+          <div className={styles.sectionHead}>
+            <div>
+              <h2 className={styles.sectionTitle}>Routes</h2>
+              <p className={styles.sectionDesc}>Manage school transportation routes, assigned vehicles and drivers.</p>
             </div>
-            {!formOpen && (
-              <button className="btn ghost sm" type="button" onClick={() => setFormOpen(true)}>
-                + Add Route
-              </button>
-            )}
           </div>
-          {formOpen && (
-            <form className={styles.routeCreateForm} onSubmit={submit}>
-              <div className="field"><label>Route name</label><input value={name} onChange={(e) => setName(e.target.value)} /></div>
-              <div className="grid2">
-                <div className="field">
-                  <label>Vehicle</label>
-                  <Select value={vehicle} onChange={(e) => setVehicle(e.target.value)} disabled={!vehicles} aria-label="Vehicle">
-                    <option value="">Select vehicle</option>
-                    {vehicleRecords.map((record) => (
-                      <option key={record.id} value={record.number}>
-                        {record.number} · {record.type}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-                <div className="field">
-                  <label>Driver</label>
-                  <Select value={driver} onChange={(e) => setDriver(e.target.value)} disabled={!pilots} aria-label="Driver">
-                    <option value="">Select driver</option>
-                    {pilotRecords.map((record) => (
-                      <option key={record.id} value={record.id}>
-                        {record.value} · {record.username}
-                      </option>
-                    ))}
-                  </Select>
-                </div>
-              </div>
-              <div className="cta-row">
-                <button className="btn primary" type="submit">Create Route</button>
-                <button className="btn ghost" type="button" onClick={() => setFormOpen(false)}>Cancel</button>
-              </div>
-            </form>
-          )}
-          <div className={styles.routeListBody}>
+          <div className={styles.sectionActions}>
+            <Button variant="ghost" size="sm" type="button" onClick={() => setDrawerMode("add-route")}>
+              + Add Route
+            </Button>
+          </div>
+          <div className={styles.routeTableWrap}>
             {data && data.length ? (
-              <div className={`card table-card`}>
-                <div className="table-scroll">
-                  <table className="data-table">
-                    <thead>
-                      <tr>
-                        <th>Route</th>
-                        <th>Vehicle</th>
-                        <th>Driver</th>
-                        <th>Status</th>
-                        <th className={styles.tableActions}>Actions</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {routePager.pageItems.map((r) => (
-                        <tr key={r.route_id} onClick={() => setSelected(r)} className={styles.routeRow}>
-                          <td>
-                            <b>{r.name}</b>
-                          </td>
-                          <td>{r.vehicle || "—"}</td>
-                          <td>{r.driver_name || "Not assigned"}</td>
-                          <td>
-                            <Pill tone={r.status === "On route" ? "ok" : "mute"}>{r.status}</Pill>
-                          </td>
-                          <td className={styles.tableActions}>
-                            <button className="btn ghost sm" onClick={(e) => {
-                              e.stopPropagation();
-                              setEditRouteId(r.route_id);
-                              setSelected(r);
-                            }}>Edit</button>
-                            <button
-                              className="btn danger sm"
-                              type="button"
-                              disabled={deletingRouteId === r.route_id}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                removeRoute(r);
-                              }}
-                            >
-                              {deletingRouteId === r.route_id ? "Removing…" : "Remove"}
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <Pagination {...routePager} />
-              </div>
+              <table className={styles.dataTable}>
+                <thead>
+                  <tr>
+                    <th>Route Name</th>
+                    <th>Assigned Vehicle</th>
+                    <th>Driver</th>
+                    <th>Status</th>
+                    <th className={styles.tableActions}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {routePager.pageItems.map((r) => (
+                    <tr key={r.route_id} className={styles.routeRow}>
+                      <td>
+                        <b>{r.name}</b>
+                      </td>
+                      <td>{r.vehicle || "—"}</td>
+                      <td>{r.driver_name || "Not assigned"}</td>
+                      <td>
+                        <Pill
+                          tone={
+                            r.status === "Scheduled" || r.status === "On route" ? "ok" : "mute"
+                          }
+                        >
+                          {r.status}
+                        </Pill>
+                      </td>
+                      <td className={styles.tableActions}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedRoute(r);
+                            setDrawerMode("view-route");
+                          }}
+                        >
+                          View Details
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setRouteName(r.name);
+                            setRouteVehicle(r.vehicle || "");
+                            setRouteDriver(findPilotId(r.driver_name) || "");
+                            setRouteDirty(false);
+                            setRouteError("");
+                            setSelectedRoute(r);
+                            setDrawerMode("edit-route");
+                          }}
+                        >
+                          Edit
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          type="button"
+                          disabled={deletingRouteId === r.route_id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeRoute(r);
+                          }}
+                        >
+                          {deletingRouteId === r.route_id ? "Removing…" : "Remove"}
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             ) : (
-              <Empty>No routes yet.</Empty>
+              <Empty>
+                No routes yet. Add your first route using the + Add Route button.
+              </Empty>
             )}
             <Pagination {...routePager} />
           </div>
-        </div>
+        </section>
+
+        {/* ==================== VEHICLES SECTION ==================== */}
         <section className={styles.vehicleSection}>
-          <div className={`card white ${styles.vehicleCard}`}>
-            <div className={styles.vehicleHeader}>
-              <div className={styles.sectionHeading}>Vehicle</div>
-              <button className="btn ghost sm" type="button" onClick={() => setVehicleFormOpen((open) => !open)}>+ Add Vehicle</button>
-            </div>
-            {vehicleFormOpen && (
-                <div className={styles.vehicleEditor}>
-                  <div className="grid2">
-                    <div className="field"><label>Vehicle number</label><input value={vehicleDraft} onChange={(e) => setVehicleDraft(e.target.value)} /></div>
-                    <div className="field"><label>Vehicle type</label><input value={vehicleTypeDraft} onChange={(e) => setVehicleTypeDraft(e.target.value)} placeholder="Bus" /></div>
-                  </div>
-                  <div className="field"><label>Registration number</label><input value={vehicleRegistrationDraft} onChange={(e) => setVehicleRegistrationDraft(e.target.value)} /></div>
-                  <div className="cta-row">
-                    <button className="btn primary sm" type="button" onClick={addVehicle}>Save</button>
-                    <button className="btn ghost sm" type="button" onClick={() => { setVehicleFormOpen(false); setVehicleDraft(""); setVehicleTypeDraft(""); setVehicleRegistrationDraft(""); }}>Cancel</button>
-                  </div>
-                </div>
-              )}
-            <div className={vehicleRecords.length > 10 ? styles.vehicleScroll : undefined}>
-              {vehicleRecords.length ? vehiclePager.pageItems.map((record) => (
-                  <div key={record.id} className={styles.vehicleRow}>
-                    {editingVehicleId === record.id ? (
-                      <>
-                        <input className={styles.vehicleInput} value={vehicleDraft} onChange={(e) => setVehicleDraft(e.target.value)} placeholder="Vehicle number" />
-                        <input className={styles.vehicleInput} value={vehicleTypeDraft} onChange={(e) => setVehicleTypeDraft(e.target.value)} placeholder="Type" />
-                        <input className={styles.vehicleInput} value={vehicleRegistrationDraft} onChange={(e) => setVehicleRegistrationDraft(e.target.value)} placeholder="Registration number" />
-                        <div className={styles.vehicleActions}>
-                          <button className="btn primary sm" type="button" onClick={() => updateVehicle(record.id)}>Save</button>
-                          <button className="btn ghost sm" type="button" onClick={() => setEditingVehicleId(null)}>Cancel</button>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <div className={styles.vehicleInfo}>
-                          <div className={styles.vehicleName}>{record.number}</div>
-                          <div className={styles.vehicleMeta}>Type: {record.type} · Registration: {record.registration}</div>
-                        </div>
-                        <div className={styles.vehicleActions}>
-                          <button className="btn ghost sm" type="button" onClick={() => {
-                            setEditingVehicleId(record.id);
-                            setVehicleDraft(record.number);
-                            setVehicleTypeDraft(record.type);
-                            setVehicleRegistrationDraft(record.registration);
-                          }}>Edit</button>
-                          <button className="btn ghost sm" type="button" onClick={() => deactivateVehicle(record.id)}>
-                            Remove
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )) : <Empty>No vehicle records yet.</Empty>}
-              <Pagination {...vehiclePager} />
+          <div className={styles.sectionHead}>
+            <div>
+              <h2 className={styles.sectionTitle}>Vehicles</h2>
+              <p className={styles.sectionDesc}>Manage school vehicles and their availability.</p>
             </div>
           </div>
+          <div className={styles.sectionActions}>
+            <Button variant="ghost" size="sm" type="button" onClick={() => setDrawerMode("add-vehicle")}>
+              + Add Vehicle
+            </Button>
+          </div>
+          <div className={styles.routeTableWrap}>
+            {vehicleRecords.length ? (
+              <table className={styles.dataTable}>
+                <thead>
+                  <tr>
+                    <th>Vehicle Number</th>
+                    <th>Vehicle Type</th>
+                    <th>Registration Number</th>
+                    <th>Capacity</th>
+                    <th>Assigned Route</th>
+                    <th>Status</th>
+                    <th className={styles.tableActions}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {vehiclePager.pageItems.map((record) => {
+                    const v = vehicles.find((x) => x.vehicle_id === record.id);
+                    return (
+                      <tr key={record.id} className={styles.routeRow}>
+                        <td>
+                          <b>{record.number}</b>
+                        </td>
+                        <td>{record.type}</td>
+                        <td>{record.registration || "—"}</td>
+                        <td>&mdash;</td>
+                        <td>&mdash;</td>
+                        <td>
+                          <Pill tone={v && v.is_active === false ? "mute" : "ok"}>
+                            {v && v.is_active === false ? "Inactive" : "Active"}
+                          </Pill>
+                        </td>
+                        <td className={styles.tableActions}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedVehicle(v);
+                              setDrawerMode("view-vehicle");
+                            }}
+                          >
+                            View Details
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setVehicleNumber(v.vehicle_number);
+                              setVehicleType(v.vehicle_type || "");
+                              setVehicleRegistration(v.registration_number || "");
+                              setVehicleDirty(false);
+                              setVehicleError("");
+                              setSelectedVehicle(v);
+                              setDrawerMode("edit-vehicle");
+                            }}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            variant="danger"
+                            size="sm"
+                            type="button"
+                            disabled={deletingVehicleId === v.vehicle_id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deactivateVehicle(v);
+                            }}
+                          >
+                            {deletingVehicleId === v.vehicle_id ? "Removing…" : "Remove"}
+                          </Button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <Empty>
+                No vehicles yet. Add your first vehicle using the + Add Vehicle button.
+              </Empty>
+            )}
+            <Pagination {...vehiclePager} />
+          </div>
         </section>
-        </>
-      )}
 
+        {/* ==================== SHARED RIGHT DRAWER ==================== */}
+        <RightDrawer
+          open={drawerMode !== null}
+          title={
+            drawerMode === "add-route"
+              ? "Add Route"
+              : drawerMode === "view-route"
+              ? "Route Details"
+              : drawerMode === "edit-route"
+              ? "Edit Route"
+              : drawerMode === "add-vehicle"
+              ? "Add Vehicle"
+              : drawerMode === "view-vehicle"
+              ? "Vehicle Details"
+              : "Edit Vehicle"
+          }
+          description={
+            drawerMode === "add-route"
+              ? "Create a new transportation route."
+              : drawerMode === "add-vehicle"
+              ? "Add a new vehicle to the fleet."
+              : undefined
+          }
+          onClose={
+            drawerMode === "add-route" || drawerMode === "edit-route"
+              ? handleRouteClose
+              : drawerMode === "add-vehicle" || drawerMode === "edit-vehicle" || drawerMode === "view-vehicle"
+              ? handleVehicleClose
+              : closeDrawer
+          }
+          size="wide"
+        >
+          {drawerMode === "add-route" ||
+          drawerMode === "view-route" ||
+          drawerMode === "edit-route"
+            ? routeDrawerBody()
+            : vehicleDrawerBody()}
+        </RightDrawer>
       </main>
     </AdminShell>
   );
