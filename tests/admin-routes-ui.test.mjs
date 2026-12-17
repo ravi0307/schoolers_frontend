@@ -19,7 +19,7 @@ test("Transport page uses responsive module styles and RightDrawer for all workf
   assert.match(component, /className=\{styles\.routeTableWrap\}/); // Scroll wrapper
   assert.match(component, /className=\{styles\.routeRow\}/); // Row style
   assert.match(styles, /@media \(max-width:\s*48rem\)/);
-  assert.match(styles, /\.sectionHead\s*,/);
+  assert.match(styles, /\.sectionHead\s*\{/);
   assert.match(styles, /\.sectionActions\s*\{/);
   assert.match(styles, /\.tableActions\s*\{[^}]*margin-inline-start:\s*auto/);
   assert.match(styles, /color:\s*var\(--color-text-muted\)/);
@@ -60,13 +60,13 @@ test("Admin route display uses the server-derived driver_name", () => {
 test("Route Management section has header with + Add Route button", () => {
   assert.match(component, /<h2 className=\{styles\.sectionTitle\}>\s*Routes\s*<\/h2>/);
   assert.match(component, /Manage school transportation routes, assigned vehicles and drivers/);
-  assert.match(component, /<Button variant="ghost" size="sm" type="button" onClick=\{\(\) => setDrawerMode\("add-route"\)\}>\s*\+\s*Add Route\s*<\/Button>/);
+  assert.match(component, /<Button variant="outline" size="sm" type="button" onClick=\{\(\) => setDrawerMode\("add-route"\)\}>\s*\+\s*Add Route\s*<\/Button>/);
 });
 
 test("Vehicle Management section has header with + Add Vehicle button", () => {
   assert.match(component, /<h2 className=\{styles\.sectionTitle\}>\s*Vehicles\s*<\/h2>/);
   assert.match(component, /Manage school vehicles and their availability/);
-  assert.match(component, /<Button variant="ghost" size="sm" type="button" onClick=\{\(\) => setDrawerMode\("add-vehicle"\)\}>\s*\+\s*Add Vehicle\s*<\/Button>/);
+  assert.match(component, /<Button variant="outline" size="sm" type="button" onClick=\{\(\) => setDrawerMode\("add-vehicle"\)\}>\s*\+\s*Add Vehicle\s*<\/Button>/);
 });
 
 test("Route table columns include Name, Vehicle, Driver, Status, Actions", () => {
@@ -74,7 +74,7 @@ test("Route table columns include Name, Vehicle, Driver, Status, Actions", () =>
   assert.match(component, /<th>Assigned Vehicle<\/th>/);
   assert.match(component, /<th>Driver<\/th>/);
   assert.match(component, /<th>Status<\/th>/);
-  assert.match(component, /<th className=\{styles\.tableActions\}>\s*Actions\s*<\/th>/);
+  assert.match(component, /<th className=\{styles\.actionsHeader\}>\s*Actions\s*<\/th>/);
 });
 
 test("Vehicle table columns include Number, Type, Registration, Capacity, Assigned Route, Status, Actions", () => {
@@ -84,7 +84,7 @@ test("Vehicle table columns include Number, Type, Registration, Capacity, Assign
   assert.match(component, /<th>Capacity<\/th>/);
   assert.match(component, /<th>Assigned Route<\/th>/);
   assert.match(component, /<th>Status<\/th>/);
-  assert.match(component, /<th className=\{styles\.tableActions\}>\s*Actions\s*<\/th>/);
+  assert.match(component, /<th className=\{styles\.actionsHeader\}>\s*Actions\s*<\/th>/);
 });
 
 test("Route actions: View Details, Edit, Remove with confirmation", () => {
@@ -138,4 +138,11 @@ test("Unsaved changes confirmation before closing drawer", () => {
 test("Listing refreshes after successful create/update/remove", () => {
   assert.match(component, /refetch\(\);[\s\S]*?refetchVehicles\(\)/);
   assert.match(component, /refetchVehicles\(\);[\s\S]*?refetch\(\)/);
+});
+
+test("Drawer footer view-edit and form-submit buttons render as distinct nodes", () => {
+  assert.match(component, /key="route-edit"/);
+  assert.match(component, /key="route-submit"/);
+  assert.match(component, /key="vehicle-edit"/);
+  assert.match(component, /key="vehicle-submit"/);
 });

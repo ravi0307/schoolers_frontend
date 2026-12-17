@@ -170,9 +170,11 @@ test("gallery form state stays in sync in both controlled and uncontrolled modes
   assert.match(view, /canUpload && formOpenProp === undefined &&/);
 });
 
-test("drawer actions use RightDrawer with inline footer in content", () => {
+test("drawer actions use RightDrawer with the shared sticky footer", () => {
   const routes = read("src/pages/admin/AdminRoutes.jsx");
   assert.match(routes, /<RightDrawer/);
-  assert.match(routes, /<Button variant="ghost" size="sm" onClick=\{handleRouteClose\}/);
-  assert.match(routes, /<Button.*variant="primary" size="sm"/);
+  assert.match(routes, /footer=\{drawerFooter\(\)\}/);
+  assert.match(routes, /<Button key="route-cancel" variant="outline" onClick=\{handleRouteClose\}/);
+  assert.match(routes, /form="route-form"/);
+  assert.match(routes, /form="vehicle-form"/);
 });

@@ -8,52 +8,57 @@
   min-width: 0;
 }
 
-.tableActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-inline-start: auto;
+/* ===== Listing sections (light cards, matching the shared admin tables) ===== */
+.sectionCard {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--color-neutral-0);
+  color: var(--color-text);
+  border: var(--border-width-thin) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  --ink-soft: var(--color-text-muted);
+  --surface-text-muted: var(--color-text-muted);
 }
 
-.routeSection {
-  margin-bottom: var(--space-3);
-}
-
-.vehicleSection {
-  margin-bottom: var(--space-3);
-}
-
-.sectionHead,
-.sectionActions {
+.sectionHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-bottom: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: var(--border-width-thin) solid var(--color-border);
+}
+
+.sectionActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-shrink: 0;
 }
 
 .sectionTitle {
+  margin: 0;
   color: var(--color-text);
   font-size: var(--font-size-lg);
-  font-weight: var(--font-weight-semibold);
-  margin: 0;
+  font-weight: var(--font-weight-bold);
 }
 
 .sectionDesc {
+  margin: 0.25rem 0 0;
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
-  margin: 0.25rem 0 0;
 }
 
 .routeTableWrap {
-  overflow: auto;
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
 
 .dataTable {
   width: 100%;
   border-collapse: collapse;
+  color: var(--color-text);
   font-size: var(--font-size-sm);
 }
 
@@ -61,125 +66,132 @@
 .dataTable td {
   padding: var(--space-3) var(--space-4);
   text-align: left;
-  border-bottom: var(--border-width-thin) solid var(--color-border);
+  vertical-align: middle;
+  border-bottom: var(--border-width-thin) solid var(--color-neutral-100);
 }
 
 .dataTable thead th {
   color: var(--color-text-muted);
+  background: var(--color-neutral-50);
   font-size: var(--font-size-xs);
-  font-weight: var(--font-weight-bold);
+  font-weight: var(--font-weight-semibold);
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  background: var(--color-surface, #f8fafc);
+  letter-spacing: 0.04em;
+  border-bottom-color: var(--color-border);
 }
 
-.routeRow {
-  cursor: default;
-}
-
-.routeRow:hover {
-  background: var(--color-surface-hover, #f1f5f9);
-}
-
-.routeRow td {
-  vertical-align: middle;
-}
-
-.req {
-  color: var(--color-danger, #dc2626);
-}
-
-.errorText {
-  color: var(--color-danger, #dc2626);
-  font-size: var(--font-size-sm);
-  margin-bottom: var(--space-2);
-}
-
-.hint {
-  font-size: var(--font-size-sm);
-  color: var(--color-text-muted);
-  margin-top: var(--space-2);
-}
-
-.drawerForm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.drawerForm .field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
-
-.drawerForm .field label {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text);
-}
-
-.grid2 {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
-}
-
-.drawerFooter {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
-}
-
-.drawerDetail {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.detailRow {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-2) 0;
-  border-bottom: var(--border-width-thin) solid var(--color-border);
-}
-
-.detailRow:last-child {
+.dataTable tbody tr:last-child td {
   border-bottom: none;
 }
 
-.label {
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-medium);
-  color: var(--color-text-muted);
-  min-width: 10rem;
+.routeRow:hover {
+  background: var(--color-neutral-50);
 }
 
-.value {
+.dataTable th.actionsHeader {
+  text-align: right;
+}
+
+.tableActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.emptyWrap {
+  padding: var(--space-6) var(--space-4);
+}
+
+.sectionCard .emptyWrap :global(.empty) {
+  padding: 0;
+  color: var(--color-text-muted);
+}
+
+.pagerWrap {
+  padding: 0 var(--space-4) var(--space-2);
+  border-top: var(--border-width-thin) solid var(--color-border);
+}
+
+.pagerWrap :global(.pager) {
+  margin-top: 0;
+  padding: var(--space-2) 0;
+  border-top: none;
+}
+
+/* ===== Drawer content (shared RightDrawer panel, light surface) ===== */
+.drawerForm {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.drawerForm :global(.field) {
+  margin-bottom: 0;
+}
+
+.formError {
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width-thin) solid var(--color-danger-border);
+  border-radius: var(--radius-md);
+  background: var(--color-error-light);
+  color: var(--color-danger-strong);
   font-size: var(--font-size-sm);
+}
+
+.formHint {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.detailsList {
+  display: grid;
+  margin: 0;
+}
+
+.detailsList > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-top: var(--border-width-thin) solid var(--color-border);
+}
+
+.detailsList > div:first-child {
+  border-top: none;
+  padding-top: 0;
+}
+
+.detailsList dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.detailsList dd {
+  margin: 0;
   color: var(--color-text);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  text-align: right;
 }
 
 @media (max-width: 48rem) {
-  .sectionHead,
-  .sectionActions {
+  .sectionHead {
     flex-direction: column;
     align-items: stretch;
   }
 
-  .grid2 {
-    grid-template-columns: 1fr;
+  .sectionActions {
+    justify-content: flex-start;
   }
 
-  .detailRow {
+  .detailsList > div {
     flex-direction: column;
-    align-items: flex-start;
     gap: var(--space-1);
   }
 
-  .label {
-    min-width: auto;
+  .detailsList dd {
+    text-align: left;
   }
 }
