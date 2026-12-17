@@ -1461,8 +1461,8 @@ test("a missing or broken logo falls back to a monogram", () => {
   // Both schools have logo_url = NULL today, so the monogram is the normal
   // path, not an edge case.
   assert.match(layout, /initials \|\| <GraduationCap size=\{18\}/, "the monogram or school icon must render when there is no logo");
-  assert.match(layout, /onError=\{\(\) => setSchoolLogoFailed\(true\)\}/, "a 404 or stale file must not leave a broken image icon");
-  assert.match(layout, /schoolLogo && !schoolLogoFailed/);
+  assert.match(layout, /onError=\{\(\) => setFailedSchoolLogoUrl\(schoolLogo\)\}/, "a 404 or stale file must not leave a broken image icon");
+  assert.match(layout, /schoolLogo && failedSchoolLogoUrl !== schoolLogo/, "a failed logo is only suppressed for its own URL, so a new school's logo can render immediately");
 });
 
 test("a user with no school keeps the product brand", () => {

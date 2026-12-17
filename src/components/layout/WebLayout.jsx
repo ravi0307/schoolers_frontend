@@ -104,7 +104,7 @@ export default function WebLayout({
   const flyoutTriggerRef = useRef(null);
   const navRef = useRef(navItems);
   navRef.current = navItems;
-  const [schoolLogoFailed, setSchoolLogoFailed] = useState(false);
+  const [failedSchoolLogoUrl, setFailedSchoolLogoUrl] = useState("");
 
   // The rail is desktop-only; on a narrow viewport the drawer is always full.
   const compact = collapsible && collapsed && !isMobile;
@@ -149,8 +149,6 @@ export default function WebLayout({
       // current session, it just will not be remembered.
     }
   }, [collapsed]);
-
-  useEffect(() => setSchoolLogoFailed(false), [user?.schoolLogoUrl]);
 
   useEffect(() => {
     if (!isMobile || !drawerOpen) return undefined;
@@ -468,12 +466,12 @@ export default function WebLayout({
             </button>
             <div className={styles.brandRow}>
               <div className={styles.product}>
-                {schoolName && schoolLogo && !schoolLogoFailed ? (
+                {schoolName && schoolLogo && failedSchoolLogoUrl !== schoolLogo ? (
                   <img
                     className={styles.productIcon}
                     src={schoolLogo}
                     alt=""
-                    onError={() => setSchoolLogoFailed(true)}
+                    onError={() => setFailedSchoolLogoUrl(schoolLogo)}
                   />
                 ) : schoolName ? (
                   <span className={`${styles.productIcon} ${styles.schoolMonogram}`} aria-hidden="true">
