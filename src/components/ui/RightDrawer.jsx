@@ -4,10 +4,16 @@ import { X } from "lucide-react";
 import styles from "./RightDrawer.module.css";
 
 /** Accessible shared right-side drawer with backdrop, Escape handling and focus containment. */
-export default function RightDrawer({ open, title, description, onClose, children, footer, size = "default" }) {
+export default function RightDrawer({ open, title, description, icon, onClose, onBeforeClose, children, footer, size = "default" }) {
   const panelRef = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const beforeCloseRef = useRef(onBeforeClose);
+  beforeCloseRef.current = onBeforeClose;
+  const requestClose = () => {
+    if (beforeCloseRef.current?.() === false) return;
+    closeRef.current?.();
+  };
   const titleId = useId();
   const descriptionId = useId();
 
@@ -26,7 +32,7 @@ export default function RightDrawer({ open, title, description, onClose, childre
       // portal should own keyboard input; otherwise nested drawers can fight
       // over focus and Escape can close both at once.
       if (drawers[drawers.length - 1] !== panelRef.current) return;
-      if (event.key === "Escape") closeRef.current?.();
+      if (event.key === "Escape") requestClose();
       if (event.key !== "Tab") return;
       const items = focusable();
       if (!items.length) return event.preventDefault();
@@ -52,11 +58,12 @@ export default function RightDrawer({ open, title, description, onClose, childre
 
   if (!open) return null;
   return createPortal(
-    <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && closeRef.current?.()}>
+    <div className={styles.overlay} onMouseDown={(event) => event.target === event.currentTarget && requestClose()}>
       <section ref={panelRef} data-right-drawer className={`${styles.panel} ${styles[size] || ""}`} role="dialog" aria-modal="true" aria-labelledby={titleId} aria-describedby={description ? descriptionId : undefined}>
         <header className={styles.header}>
-          <div><h2 id={titleId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div>
-          <button type="button" className={styles.close} onClick={() => closeRef.current?.()} aria-label="Close drawer"><X size={20} /></button>
+          {icon && <span className={styles.icon} aria-hidden="true">{icon}</span>}
+          <div className={styles.heading}><h2 id={titleId}>{title}</h2>{description && <p id={descriptionId}>{description}</p>}</div>
+          <button type="button" className={styles.close} onClick={requestClose} aria-label="Close drawer"><X size={20} /></button>
         </header>
         <div className={styles.body}>{children}</div>
         {footer && <footer className={styles.footer}>{footer}</footer>}
