@@ -71,6 +71,22 @@
   color: var(--color-accent);
 }
 
+.product img.productIcon {
+  border-radius: var(--radius-sm);
+  background: var(--color-neutral-0);
+  object-fit: contain;
+}
+
+.schoolMonogram {
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--color-accent);
+  color: var(--color-background);
+  font-size: 0.625rem;
+  font-weight: var(--font-weight-extrabold);
+}
+
 .productName {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -397,9 +413,13 @@
 .sidebarCollapsed .navLabel,
 .sidebarCollapsed .navChevron,
 .sidebarCollapsed .portalOnly,
-.sidebarCollapsed .product,
+.sidebarCollapsed .productName,
 .sidebarCollapsed .schoolMeta {
   display: none;
+}
+
+.sidebarCollapsed .product {
+  gap: 0;
 }
 
 .sidebarCollapsed .schoolCard {
