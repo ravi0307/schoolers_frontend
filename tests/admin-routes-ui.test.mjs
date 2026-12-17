@@ -220,6 +220,14 @@ test("Transport API client keeps the existing transport endpoints", () => {
   assert.match(transport, /addStudentToRoute = \(routeId, studentId, data\)/);
 });
 
+test("Vehicle registration is required only on create and cleared type sends an empty string", () => {
+  assert.match(drawers, /if \(mode === "add" && !registration\)/);
+  assert.doesNotMatch(drawers, /if \(!registration\)/);
+  assert.match(drawers, /required=\{mode === "add"\}/);
+  assert.match(drawers, /vehicle_type:\s*vehicleType\.trim\(\)/);
+  assert.doesNotMatch(drawers, /vehicle_type:\s*vehicleType\.trim\(\)\s*\|\|\s*null/);
+});
+
 test("Page styles use design tokens and responsive module rules", () => {
   assert.match(styles, /@media \(max-width:\s*48rem\)/);
   assert.match(styles, /\.tableActions\s*\{/);

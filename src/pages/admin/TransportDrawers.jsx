@@ -1009,7 +1009,7 @@ export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = []
       setError("Vehicle number cannot be changed while it is assigned to a route or route assignments are loading or unavailable.");
       return;
     }
-    if (!registration) {
+    if (mode === "add" && !registration) {
       setError("Enter a registration number.");
       return;
     }
@@ -1206,7 +1206,7 @@ export function VehicleDrawer({ initialMode = "add", vehicle = null, routes = []
               <label htmlFor={registrationId}>Registration Number</label>
               <input
                 id={registrationId}
-                required
+                required={mode === "add"}
                 maxLength={40}
                 value={registrationNumber}
                 onChange={(e) => change(setRegistrationNumber, e.target.value)}

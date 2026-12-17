@@ -102,6 +102,8 @@ function createState(overrides = {}) {
     studentDeleteStarted: null,
     stopDeleteGate: null,
     stopDeleteStarted: null,
+    vehiclePatchGate: null,
+    vehiclePatchStarted: null,
     stopListRequests: 0,
     patchRouteBodies: [],
     patchVehicleBodies: [],
@@ -168,6 +170,8 @@ async function preparePage(page, state) {
     if (/^\/(routes\/)?vehicles\/\d+$/.test(path) && method === "PATCH") {
       const body = request.postDataJSON();
       state.patchVehicleBodies.push(body);
+      state.vehiclePatchStarted?.resolve();
+      if (state.vehiclePatchGate) await state.vehiclePatchGate.promise;
       const id = Number(path.split("/").at(-1));
       state.vehicles = state.vehicles.map((item) => (
         item.vehicle_id === id ? { ...item, ...body } : item
@@ -335,6 +339,86 @@ test("pending route-detail mutations block closing and drafts discard into Edit 
 
   await expect(dialog.getByRole("heading", { name: "Edit Route" })).toBeVisible();
   await expect(dialog.getByLabel("Route Name")).toBeFocused();
+});
+
+test("legacy vehicle without registration can be edited and saved", async ({ page }) => {
+  const state = createState({
+    routes: [],
+    vehicles: [{ ...VEHICLE, registration_number: "" }],
+  });
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  const vehicleRow = page.getByRole("row").filter({ hasText: VEHICLE.vehicle_number });
+  await vehicleRow.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Edit Vehicle" })).toBeVisible();
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue("");
+
+  await dialog.getByLabel("Vehicle Type").fill("Mini Bus");
+  await dialog.getByRole("button", { name: "Save Changes" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(state.patchVehicleBodies).toEqual([{
+    vehicle_number: VEHICLE.vehicle_number,
+    vehicle_type: "Mini Bus",
+    registration_number: "",
+  }]);
+  await expect(page.getByRole("row").filter({ hasText: VEHICLE.vehicle_number })).toContainText("Mini Bus");
+});
+
+test("clearing vehicle type sends an empty string instead of null", async ({ page }) => {
+  const state = createState({ routes: [] });
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  const vehicleRow = page.getByRole("row").filter({ hasText: VEHICLE.vehicle_number });
+  await vehicleRow.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Vehicle Type").fill("");
+  await dialog.getByRole("button", { name: "Save Changes" }).click();
+  await expect(dialog).toHaveCount(0);
+
+  expect(state.patchVehicleBodies).toHaveLength(1);
+  expect(state.patchVehicleBodies[0].vehicle_type).toBe("");
+  await expect(page.getByRole("row").filter({ hasText: VEHICLE.vehicle_number })).toBeVisible();
+});
+
+test("vehicle assigned to a route locks its number in Edit Vehicle", async ({ page }) => {
+  const state = createState();
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  const vehicleRow = page.getByLabel("Vehicles").getByRole("row").filter({ hasText: VEHICLE.vehicle_number });
+  await vehicleRow.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Edit Vehicle" })).toBeVisible();
+  await expect(dialog.getByLabel("Vehicle Number")).toBeDisabled();
+  await expect(dialog.getByText("Unassign this vehicle from its routes before renaming it.")).toBeVisible();
+});
+
+test("in-flight vehicle save keeps the drawer open until it completes", async ({ page }) => {
+  const state = createState({ routes: [] });
+  state.vehiclePatchGate = deferred();
+  state.vehiclePatchStarted = deferred();
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  const vehicleRow = page.getByRole("row").filter({ hasText: VEHICLE.vehicle_number });
+  await vehicleRow.getByRole("button", { name: "Edit", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Vehicle Type").fill("Mini Bus");
+  await dialog.getByRole("button", { name: "Save Changes" }).click();
+  await state.vehiclePatchStarted.promise;
+
+  await dialog.getByRole("button", { name: "Close drawer" }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+
+  state.vehiclePatchGate.resolve();
+  await expect(dialog).toHaveCount(0);
+  expect(state.patchVehicleBodies).toHaveLength(1);
+  expect(state.patchVehicleBodies[0].vehicle_type).toBe("Mini Bus");
 });
 
 test("partial stop deletion waits for both legs and refreshes before Details can close", async ({ page }) => {
