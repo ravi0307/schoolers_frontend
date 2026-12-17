@@ -1211,16 +1211,18 @@ test("pilots are listed from the transport pilots endpoint, keyed by pilot_id", 
 test("admin route form assigns a driver via driver_pilot_id, not a free-text name", () => {
   assertContains("src/pages/admin/AdminRoutes.jsx", [
     /transportApi\.listPilots\(\)/,
-    /driver_pilot_id: Number\(routeDriver\)/,
-    /transportApi\.createRoute\(\{[\s\S]*?driver_pilot_id: Number\(routeDriver\)[\s\S]*?\}\)/,
+  ]);
+  assertContains("src/pages/admin/TransportDrawers.jsx", [
+    /driver_pilot_id: Number\(driver\)/,
+    /transportApi\.createRoute\(\{[\s\S]*?driver_pilot_id: Number\(driver\)/,
   ]);
   // driver_name is derived server-side, so it must not appear in either route
-  // write payload. (The local setRouteSummary display update may reference it.)
-  const page = source("src/pages/admin/AdminRoutes.jsx");
+  // write payload.
+  const drawers = source("src/pages/admin/TransportDrawers.jsx");
   for (const call of ["updateRoute", "createRoute"]) {
-    const start = page.indexOf(`transportApi.${call}(`);
-    assert.notEqual(start, -1, `AdminRoutes.jsx must call transportApi.${call}`);
-    const payload = page.slice(start, start + 220);
+    const start = drawers.indexOf(`transportApi.${call}(`);
+    assert.notEqual(start, -1, `TransportDrawers.jsx must call transportApi.${call}`);
+    const payload = drawers.slice(start, start + 220);
     assert.doesNotMatch(
       payload,
       /driver_name\s*:/,
@@ -1230,23 +1232,28 @@ test("admin route form assigns a driver via driver_pilot_id, not a free-text nam
 });
 
 test("route driver select is fed by the pilot endpoint and keyed on pilot_id", () => {
-  assertContains("src/pages/admin/AdminRoutes.jsx", [
-    /id: p\.pilot_id/,
-    /filter\(\(p\) => p\.is_active !== false\)/,
-    /p\.full_name \|\| p\.username/,
-    /<Select[\s\S]*?value=\{routeDriver\}[\s\S]*?<option key=\{p\.id\} value=\{p\.id\}/,
+  assertContains("src/pages/admin/TransportDrawers.jsx", [
+    /id: pilot\.pilot_id/,
+    /pilot\.is_active !== false/,
+    /pilot\.full_name \|\| pilot\.username/,
+    /<Select[\s\S]*?value=\{String\(driver\)\}/,
+    /<Select[\s\S]*?<option key=\{record\.id\} value=\{record\.id\}/,
   ]);
 });
 
 test("admin route display uses the server-derived driver_name", () => {
   assertContains("src/pages/admin/AdminRoutes.jsx", [
-    /\{r\.driver_name \|\| "Not assigned"\}/,
+    /\{route\.driver_name \|\| "Not assigned"\}/,
+  ]);
+  assertContains("src/pages/admin/TransportDrawers.jsx", [
+    /\{route\.driver_name \|\| driver\?\.value \|\| "Not assigned"\}/,
   ]);
   // The edit form reverse-maps the derived name back to an id; that fallback
   // must stay in place or opening the editor would silently drop the driver.
-  assertContains("src/pages/admin/AdminRoutes.jsx", [
-    /const findPilotId/,
-    /pilotRecords\.find\(\(p\) => p\.value === name\)/,
+  assertContains("src/pages/admin/TransportDrawers.jsx", [
+    /function pilotIdOf\(route, pilotRecords\)/,
+    /const name = route\.driver_name/,
+    /pilotRecords\.find\(\(record\) => record\.value === name\)/,
   ]);
 });
 

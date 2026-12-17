@@ -3,146 +3,237 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const component = readFileSync(new URL("../src/pages/admin/AdminRoutes.jsx", import.meta.url), "utf8");
+const drawers = readFileSync(new URL("../src/pages/admin/TransportDrawers.jsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/pages/admin/AdminRoutes.module.css", import.meta.url), "utf8");
-const globalStyles = readFileSync(new URL("../src/styles/global.css", import.meta.url), "utf8");
+const transport = readFileSync(new URL("../src/api/transport.js", import.meta.url), "utf8");
 
-test("Transport page uses responsive module styles and RightDrawer for all workflows", () => {
+test("Transport page is split into Routes and Vehicles management sections", () => {
   assert.match(component, /AdminRoutes\.module\.css/);
   assert.match(component, /className=\{styles\.page\}/);
   assert.match(component, /<PageHeader\b/);
-  assert.match(component, /<RightDrawer\b/);
-  assert.match(component, /drawerMode/);
-  assert.match(component, /<table[\s>]/);  // Route table still exists
-  assert.match(component, /<thead[\s>]/);  // Route list has table header
-  assert.match(component, /<tbody[\s>]/);  // Route list has table body
-  assert.match(component, /className=\{styles\.dataTable\}/);  // Uses module table styles
-  assert.match(component, /className=\{styles\.routeTableWrap\}/); // Scroll wrapper
-  assert.match(component, /className=\{styles\.routeRow\}/); // Row style
-  assert.match(styles, /@media \(max-width:\s*48rem\)/);
-  assert.match(styles, /\.sectionHead\s*\{/);
-  assert.match(styles, /\.sectionActions\s*\{/);
-  assert.match(styles, /\.tableActions\s*\{[^}]*margin-inline-start:\s*auto/);
-  assert.match(styles, /color:\s*var\(--color-text-muted\)/);
-  assert.doesNotMatch(globalStyles, /\.route-assignment\b/);
-});
-
-test("Route driver select is fed by the pilot endpoint and keyed on pilot_id", () => {
-  assert.match(component, /transportApi\.listPilots\(\)/);
-  assert.match(component, /filter\(\(p\) => p\.is_active !== false\)/);
-  assert.match(component, /p\.full_name \|\| p\.username/);
-  assert.match(component, /<Select[\s\S]*?value=\{routeDriver\}[\s\S]*?<option key=\{p\.id\} value=\{p\.id\}/);
-});
-
-test("Admin route form assigns a driver via driver_pilot_id, not a free-text name", () => {
-  assert.match(component, /transportApi\.createRoute\(\{[\s\S]*?driver_pilot_id: Number\(routeDriver\)[\s\S]*?\}\)/);
-  assert.match(component, /transportApi\.updateRoute\([\s\S]*?driver_pilot_id: Number\(routeDriver\)/);
-  // driver_name is derived server-side, so it must not appear in either route write payload
-  const page = component;
-  for (const call of ["updateRoute", "createRoute"]) {
-    const start = page.indexOf(`transportApi.${call}(`);
-    assert.notEqual(start, -1, `AdminRoutes.jsx must call transportApi.${call}`);
-    const payload = page.slice(start, start + 300);
-    assert.doesNotMatch(
-      payload,
-      /driver_name\s*:/,
-      `${call} must send driver_pilot_id, not a derived driver_name`
-    );
-  }
-});
-
-test("Admin route display uses the server-derived driver_name", () => {
-  assert.match(component, /\{r\.driver_name \|\| "Not assigned"\}/);
-  // The edit form reverse-maps the derived name back to an id
-  assert.match(component, /const findPilotId/);
-  assert.match(component, /pilotRecords\.find\(\(p\) => p\.value === name\)/);
-});
-
-test("Route Management section has header with + Add Route button", () => {
-  assert.match(component, /<h2 className=\{styles\.sectionTitle\}>\s*Routes\s*<\/h2>/);
-  assert.match(component, /Manage school transportation routes, assigned vehicles and drivers/);
-  assert.match(component, /<Button variant="outline" size="sm" type="button" onClick=\{\(\) => setDrawerMode\("add-route"\)\}>\s*\+\s*Add Route\s*<\/Button>/);
-});
-
-test("Vehicle Management section has header with + Add Vehicle button", () => {
-  assert.match(component, /<h2 className=\{styles\.sectionTitle\}>\s*Vehicles\s*<\/h2>/);
-  assert.match(component, /Manage school vehicles and their availability/);
-  assert.match(component, /<Button variant="outline" size="sm" type="button" onClick=\{\(\) => setDrawerMode\("add-vehicle"\)\}>\s*\+\s*Add Vehicle\s*<\/Button>/);
-});
-
-test("Route table columns include Name, Vehicle, Driver, Status, Actions", () => {
-  assert.match(component, /<th>Route Name<\/th>/);
-  assert.match(component, /<th>Assigned Vehicle<\/th>/);
-  assert.match(component, /<th>Driver<\/th>/);
-  assert.match(component, /<th>Status<\/th>/);
-  assert.match(component, /<th className=\{styles\.actionsHeader\}>\s*Actions\s*<\/th>/);
-});
-
-test("Vehicle table columns include Number, Type, Registration, Capacity, Assigned Route, Status, Actions", () => {
-  assert.match(component, /<th>Vehicle Number<\/th>/);
-  assert.match(component, /<th>Vehicle Type<\/th>/);
-  assert.match(component, /<th>Registration Number<\/th>/);
-  assert.match(component, /<th>Capacity<\/th>/);
-  assert.match(component, /<th>Assigned Route<\/th>/);
-  assert.match(component, /<th>Status<\/th>/);
-  assert.match(component, /<th className=\{styles\.actionsHeader\}>\s*Actions\s*<\/th>/);
-});
-
-test("Route actions: View Details, Edit, Remove with confirmation", () => {
+  assert.match(component, />Routes<\/h2>/);
+  assert.match(component, /Manage school transportation routes, assigned vehicles and drivers\./);
+  assert.match(component, />Vehicles<\/h2>/);
+  assert.match(component, /Manage school vehicles and their availability\./);
+  assert.match(component, /\+ Add Route/);
+  assert.match(component, /\+ Add Vehicle/);
+  assert.match(component, /Route Name/);
+  assert.match(component, /Assigned Vehicle/);
+  assert.match(component, /Driver/);
+  assert.match(component, /Vehicle Number/);
+  assert.match(component, /Vehicle Type/);
+  assert.match(component, /Registration Number/);
+  assert.match(component, /Assigned Route/);
   assert.match(component, /View Details/);
   assert.match(component, /Edit/);
   assert.match(component, /Remove/);
-  assert.match(component, /Remove route "\$\{route\.name\}"\? This will deactivate it\./);
-  assert.match(component, /deletingRouteId === r\.route_id/);
+  assert.match(component, /data-table/);
+  assert.match(component, /table-scroll/);
+  assert.match(component, /<Spinner\b/);
+  assert.match(component, /<ErrorBanner\b/);
+  assert.match(component, /<Empty>/);
+  assert.match(component, /<Pagination\b/);
 });
 
-test("Vehicle actions: View Details, Edit, Remove with confirmation", () => {
-  assert.match(component, /View Details/);
-  assert.match(component, /Edit/);
-  assert.match(component, /Remove vehicle/);
-  assert.match(component, /deletingVehicleId === v\.vehicle_id/);
+test("No inline add forms, mock data, or duplicated overlay implementation remain on the page", () => {
+  assert.doesNotMatch(component, /routeCreateForm/);
+  assert.doesNotMatch(component, /setFormOpen/);
+  assert.doesNotMatch(component, /vehicleFormOpen/);
+  assert.doesNotMatch(component, /window\.confirm/);
+  assert.doesNotMatch(component, /style=\{\{/);
+  assert.doesNotMatch(drawers, /style=\{\{/);
+  assert.doesNotMatch(drawers, /SideDrawer/);
+  assert.doesNotMatch(drawers, /<Modal\b/);
+  assert.doesNotMatch(drawers, /window\.confirm/);
+  assert.match(drawers, /import RightDrawer from "\.\.\/\.\.\/components\/ui\/RightDrawer"/);
+  assert.match(drawers, /<RightDrawer/);
+  assert.match(drawers, /apiErrorMessage/);
 });
 
-test("RightDrawer opens for add-route, view-route, edit-route, add-vehicle, view-vehicle, edit-vehicle modes", () => {
-  assert.match(component, /drawerMode === "add-route"/);
-  assert.match(component, /drawerMode === "view-route"/);
-  assert.match(component, /drawerMode === "edit-route"/);
-  assert.match(component, /drawerMode === "add-vehicle"/);
-  assert.match(component, /drawerMode === "view-vehicle"/);
-  assert.match(component, /drawerMode === "edit-vehicle"/);
-  assert.match(component, /size="wide"/);
+test("Route drawer covers Add, View Details, Edit and Remove in the shared drawer", () => {
+  assert.match(drawers, /export function RouteDrawer/);
+  assert.match(drawers, /"Add Route"/);
+  assert.match(drawers, /"Route Details"/);
+  assert.match(drawers, /"Edit Route"/);
+  assert.match(drawers, /"Remove Route"/);
+  assert.match(drawers, /Route Name/);
+  assert.match(drawers, /Vehicle Registration Number/);
+  assert.match(drawers, /Route Status/);
+  assert.match(drawers, /setMode\("edit"\)/);
+  assert.match(drawers, /transportApi\.createRoute/);
+  assert.match(drawers, /transportApi\.updateRoute/);
+  assert.match(drawers, /transportApi\.deleteRoute/);
+  assert.match(drawers, /Create Route/);
+  assert.match(drawers, /Save Changes/);
+  assert.match(drawers, /Edit Route/);
+  assert.match(drawers, /Remove Route/);
+  // Route status is read-only in the drawer; journey status changes use the
+  // dedicated journey actions instead of the generic route PATCH.
+  assert.doesNotMatch(drawers, /ROUTE_STATUS_OPTIONS/);
+  assert.match(drawers, /Journey status is managed through transport journey actions\./);
+  assert.match(drawers, /<dt>Route Status<\/dt>/);
+  const updateRoutePayload = drawers.match(
+    /transportApi\.updateRoute\(route\.route_id,\s*\{([\s\S]*?)\}\)/
+  );
+  assert.ok(updateRoutePayload, "RouteDrawer must update routes with an explicit payload");
+  assert.match(updateRoutePayload[1], /name:\s*trimmedName/);
+  assert.match(updateRoutePayload[1], /vehicle,/);
+  assert.match(updateRoutePayload[1], /driver_pilot_id:\s*Number\(driver\)/);
+  assert.doesNotMatch(updateRoutePayload[1], /\bstatus\s*:/);
+  // A driver already assigned to another active route cannot be chosen.
+  assert.match(drawers, /isPilotBusy/);
+  assert.match(drawers, /assigned to another route/);
+  assert.match(drawers, /That driver is already assigned to another route\./);
 });
 
-test("View-to-Edit transition happens inside same drawer without closing", () => {
-  assert.match(component, /setDrawerMode\("edit-route"\)/);
-  assert.match(component, /setDrawerMode\("edit-vehicle"\)/);
+test("Vehicle drawer covers Add, View Details, Edit and Remove with only supported fields", () => {
+  assert.match(drawers, /export function VehicleDrawer/);
+  assert.match(drawers, /"Add Vehicle"/);
+  assert.match(drawers, /"Vehicle Details"/);
+  assert.match(drawers, /"Edit Vehicle"/);
+  assert.match(drawers, /"Remove Vehicle"/);
+  assert.match(drawers, /transportApi\.createVehicle/);
+  assert.match(drawers, /transportApi\.updateVehicle/);
+  assert.match(drawers, /transportApi\.deactivateVehicle/);
+  assert.match(drawers, /Create Vehicle/);
+  assert.match(drawers, /Edit Vehicle/);
+  assert.match(drawers, /Remove Vehicle/);
+  assert.match(drawers, /vehicle_number/);
+  assert.match(drawers, /vehicle_type/);
+  assert.match(drawers, /registration_number/);
+  // Capacity is not stored in the Vehicle model and must not be invented.
+  assert.doesNotMatch(component, /capacity/i);
+  assert.doesNotMatch(drawers, /capacity/i);
+  assert.doesNotMatch(component, /Seating Capacity/);
 });
 
-test("Form validation for required route fields", () => {
-  assert.match(component, /routeName\.trim\(\)/) ;
-  assert.match(component, /routeVehicle/) ;
-  assert.match(component, /routeDriver/) ;
-  assert.match(component, /Fill in required fields/);
+test("View-to-Edit transitions stay in the same drawer and guard unsaved changes", () => {
+  assert.match(drawers, /function GuardDrawer/);
+  assert.match(drawers, /confirmingDiscard/);
+  assert.match(drawers, /You have unsaved changes\./);
+  assert.match(drawers, /Keep editing/);
+  assert.match(drawers, /Discard changes/);
+  assert.match(drawers, /if \(saving \|\| pending\) return;/);
+  assert.match(drawers, /loading=\{saving\}/);
 });
 
-test("Form validation for required vehicle fields", () => {
-  assert.match(component, /vehicleNumber\.trim\(\)/) ;
-  assert.match(component, /vehicleRegistration\.trim\(\)/) ;
-  assert.match(component, /Fill in required fields/);
+test("Pending route-detail mutations block close and Edit Route, and drafts guard both actions", () => {
+  // Both inline route panels report draft + pending state to the parent drawer.
+  assert.match(drawers, /onStateChange\?\.\(\{ dirty: stopDraftDirty, pending: stopMutationPending \}\)/);
+  assert.match(drawers, /onStateChange\?\.\(\{ dirty: studentDraftDirty, pending: studentMutationPending \}\)/);
+  assert.match(drawers, /const stopDraftDirty = Boolean\(stopForm && currentDraft !== draftBaseline\)/);
+  assert.match(drawers, /const studentDraftDirty = Boolean\(studentForm && \(selectedStudentId \|\| selectedStopId\)\)/);
+  // Pending mutations prevent duplicate saves/removes and block closing.
+  assert.match(drawers, /if \(saving \|\| pending\) return;/);
+  assert.match(drawers, /disabled=\{saving \|\| pending\}/);
+  assert.match(drawers, /if \(!stopIds\.length \|\| busy\) return;/);
+  assert.match(drawers, /if \(busy\) return;/);
+  assert.match(drawers, /disabled=\{loading \|\| Boolean\(error\) \|\| busy\}/);
+  assert.match(drawers, /disabled=\{studentsLoading \|\| Boolean\(studentsError\) \|\| busy\}/);
+  // Both stop-leg deletes settle before the panel clears its pending state,
+  // and the refreshed list is awaited after success or partial failure.
+  assert.match(drawers, /await Promise\.allSettled\([\s\S]*?transportApi\.removeStop\(stopId\)/);
+  assert.match(drawers, /await reloadStops\(\)\.catch\(\(\) => \{\}\);\s*setRemovingStopId\(null\);/);
+  // Route Details passes pending through and disables Edit Route while it is true.
+  assert.match(drawers, /pending=\{mode === "view" && detailsPending\}/);
+  assert.match(drawers, /<Button key="edit" disabled=\{detailsPending\} onClick=\{\(\) => guardAction\(/);
+  // Discarding a draft during View -> Edit runs the pending Edit action, not Close.
+  assert.match(drawers, /const action = discardAction \|\| onClose;/);
+  assert.match(drawers, /setDiscardAction\(\(\) => action\);/);
+  // Moving View -> Edit moves focus into the first editable field.
+  assert.match(drawers, /if \(previousMode\.current === "view" && mode === "edit"\) \{\s*routeNameInputRef\.current\?\.focus\(\);/);
+  assert.match(drawers, /formRef\.current\s*\?\.\s*querySelector\("input:not\(:disabled\), select:not\(:disabled\), textarea:not\(:disabled\)"\)\s*\?\.\s*focus\(\);/);
 });
 
-test("Unsaved changes confirmation before closing drawer", () => {
-  assert.match(component, /You have unsaved route changes\. Discard them\?/);
-  assert.match(component, /You have unsaved vehicle changes\. Discard them\?/);
+test("Driver assignment uses authoritative pilot route_id and hydration survives unrelated edits", () => {
+  assert.match(drawers, /const currentRouteId = mode === "edit" && route \? route\.route_id : null;/);
+  assert.match(drawers, /record\.routeId != null &&\s*String\(record\.routeId\) !== String\(currentRouteId\)/);
+  assert.match(drawers, /disabled=\{saving \|\| pilotsLoading \|\| Boolean\(pilotsError\) \|\| !pilotRecords\.length\}/);
+  assert.match(drawers, /Drivers are still loading\. Try again in a moment\./);
+  // A user editing the route name first must not prevent driver hydration.
+  const hydration = drawers.match(
+    /useEffect\(\(\) => \{\s*if \(mode === "add" \|\| driverTouched\.current\) return;([\s\S]*?)\}, \[mode, route, pilotRecords\]\);/
+  );
+  assert.ok(hydration, "driver hydration effect must depend on pilots/route, not form dirty state");
+  assert.match(hydration[0], /setDriver\(String\(nextDriver\)\)/);
+  assert.doesNotMatch(hydration[0], /\bdirty\b/);
 });
 
-test("Listing refreshes after successful create/update/remove", () => {
-  assert.match(component, /refetch\(\);[\s\S]*?refetchVehicles\(\)/);
-  assert.match(component, /refetchVehicles\(\);[\s\S]*?refetch\(\)/);
+test("Vehicle drawer shows route load/error state, locks renames and reloads routes after saves", () => {
+  // Table and Vehicle Details distinguish loading/error from a real non-match.
+  assert.match(component, /Loading routes…/);
+  assert.match(component, /Routes unavailable/);
+  assert.match(component, /routesLoading=\{routesLoading\}/);
+  assert.match(component, /routesPending=\{routesPending\}/);
+  assert.match(component, /routesError=\{routesUnavailable \? routesError : ""\}/);
+  assert.match(component, /function handleVehicleSaved\(\) \{\s*reloadVehicles\(\);\s*reloadRoutes\(\);\s*\}/);
+  assert.match(drawers, /export function VehicleDrawer\(\{[^}]*routesLoading = false[^}]*routesPending = false[^}]*routesError = ""/);
+  const assignedRouteText = drawers.match(
+    /const assignedRouteText = routeLookupPending[\s\S]*?Not assigned";/
+  );
+  assert.ok(assignedRouteText, "route assignment display distinguishes pending, error, assigned and unassigned states");
+  assert.match(assignedRouteText[0], /routeLookupPending\s*\?/);
+  assert.match(assignedRouteText[0], /routesError\s*\?/);
+  assert.match(assignedRouteText[0], /assignedRoutes\.length/);
+  assert.match(drawers, /Assigned routes could not be loaded\./);
+  assert.match(drawers, /Checking whether this vehicle is assigned to a route…/);
+  // Renaming is blocked while assignments exist or route data is loading/errored.
+  assert.match(drawers, /const numberLocked = mode === "edit" && \(\s*routeAssignmentsLoading \|\| Boolean\(routesError\) \|\| assignedRoutes\.length > 0\s*\);/);
+  assert.match(drawers, /disabled=\{saving \|\| numberLocked\}/);
+  assert.match(drawers, /Vehicle number cannot be changed while it is assigned to a route or route assignments are loading or unavailable\./);
 });
 
-test("Drawer footer view-edit and form-submit buttons render as distinct nodes", () => {
-  assert.match(component, /key="route-edit"/);
-  assert.match(component, /key="route-submit"/);
-  assert.match(component, /key="vehicle-edit"/);
-  assert.match(component, /key="vehicle-submit"/);
+test("Route stops and students management lives in the drawer", () => {
+  assert.match(drawers, /<RouteStopsPanel\b/);
+  assert.match(drawers, /<RouteStudentsPanel\b/);
+  assert.match(drawers, /Pickup &amp; drop points/);
+  assert.match(drawers, /Students on this route/);
+  assert.match(drawers, /initials/);
+  assert.match(drawers, /resolveMediaUrl/);
+  assert.match(drawers, /studentAvatar/);
+  assert.match(drawers, /studentPhoto/);
+  assert.match(drawers, /rs\.parent_name/);
+  assert.match(drawers, /rs\.class_name/);
+  assert.match(drawers, /rs\.pickup_stop_name/);
+  assert.match(drawers, /rs\.drop_stop_name/);
+  assert.match(drawers, /Parent: \$/);
+  assert.match(drawers, /Stop: \$/);
+  assert.match(drawers, /Not assigned/);
+  assert.match(drawers, /removeRouteStudent\(studentId\)/);
+  assert.match(drawers, /<label>Stop point<\/label>/);
+  assert.match(drawers, /selectedStopId/);
+  assert.match(drawers, /stopOptionLabel/);
+  assert.match(drawers, /pickup_stop_id/);
+  assert.match(drawers, /drop_stop_id/);
+  assert.match(drawers, /Select a stop point for the student/);
+  assert.match(drawers, /Add a stop point to this route first/);
+  assert.match(drawers, /No stop points yet/);
+  assert.match(drawers, /Pickup \$/);
+  assert.match(drawers, /Drop \$/);
+  assert.match(styles, /\.studentItem\s*\{[^}]*flex-wrap:\s*wrap/s);
+  assert.match(styles, /\.studentPhoto\s*\{[^}]*object-fit:\s*cover/s);
+});
+
+test("Transport API client keeps the existing transport endpoints", () => {
+  assert.match(transport, /deleteRoute = \(id\) => client\.delete\(`\/routes\/\$\{id\}`\)/);
+  assert.match(transport, /deactivateVehicle = \(id\) => client\.patch\(`\/vehicles\/\$\{id\}`, \{ is_active: false \}\)/);
+  assert.match(transport, /addStudentToRoute = \(routeId, studentId, data\)/);
+});
+
+test("Vehicle registration is required only on create and cleared type sends an empty string", () => {
+  assert.match(drawers, /if \(mode === "add" && !registration\)/);
+  assert.doesNotMatch(drawers, /if \(!registration\)/);
+  assert.match(drawers, /required=\{mode === "add"\}/);
+  assert.match(drawers, /vehicle_type:\s*vehicleType\.trim\(\)/);
+  assert.doesNotMatch(drawers, /vehicle_type:\s*vehicleType\.trim\(\)\s*\|\|\s*null/);
+});
+
+test("Page styles use design tokens and responsive module rules", () => {
+  assert.match(styles, /@media \(max-width:\s*48rem\)/);
+  assert.match(styles, /\.tableActions\s*\{/);
+  assert.match(styles, /\.detailGrid\s*\{/);
+  assert.match(styles, /\.footerRow\s*\{/);
+  assert.match(styles, /\.sectionTitle\s*\{/);
+  assert.match(styles, /color:\s*var\(--color-text-muted\)/);
+  assert.match(styles, /\.page\s*>\s*\*\s*\{[^}]*min-width:\s*0/s);
 });
