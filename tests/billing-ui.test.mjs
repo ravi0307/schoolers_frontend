@@ -84,8 +84,8 @@ test("Invoice creation is gated on a preview for the current school and period",
   const page = await read("../src/pages/master/BillingDrawers.jsx");
   assert.match(page, /previewFor === previewKey/, "submission requires a matching preview identity");
   assert.match(page, /const canSubmit = previewReady && Boolean\(form\.due_date\)/);
-  assert.match(page, /disabled=\{!canSubmit\}/);
-  assert.match(page, /if \(!canSubmit\) return;/);
+  assert.match(page, /disabled=\{!canSubmit \|\| saving\}/);
+  assert.match(page, /if \(!reviewing \|\| saving \|\| !canSubmit\) return;/);
 });
 
 test("Drawer states distinguish loading and failure from empty results", async () => {
@@ -105,8 +105,8 @@ test("Invoice refresh is independent, retryable and pauses payment entry", async
   assert.match(page, /onRefresh=\{refreshSelectedInvoice\} refreshing=\{invoiceRefreshing\} refreshError=\{invoiceRefreshError\}/);
   assert.doesNotMatch(page, /await Promise\.all\(\[reload\(\), loadInvoices\(\)\]\)/, "details must not wait for summary reloads");
   assert.match(drawer, /const balanceStale = refreshing \|\| Boolean\(refreshError\);/);
-  assert.match(drawer, /disabled=\{balanceStale \|\| !invoice\.outstanding_amount\}/);
-  assert.match(drawer, /if \(balanceStale\) return;/);
+  assert.match(drawer, /disabled=\{balanceStale \|\| saving \|\| !invoice\.outstanding_amount\}/);
+  assert.match(drawer, /if \(balanceStale \|\| saving\) return;/);
   assert.match(drawer, /onClick=\{\(\) => onRefresh\(invoice\.invoice_id\)\}>Retry/);
 });
 
@@ -150,4 +150,64 @@ test("Drawer reads are invalidated on payment and settings stay tied to their se
 test("Date filters fit before the 640px single-column breakpoint", async () => {
   const css = await read("../src/pages/master/Billing.module.css");
   assert.match(css, /\.dateFilters \{[^}]*repeat\(auto-fit, minmax\(min\(15rem, 100%\), 1fr\)\)/);
+});
+
+test("Invoice balance refresh status and recovery remain visible outside payment entry", async () => {
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  const details = drawers.slice(drawers.indexOf("export function InvoiceDetailsDrawer"));
+  assert.match(details, /\{balanceStale && <div className=\{styles\.balanceRefresh\}/);
+  assert.match(details, /amounts shown above may be stale/);
+  assert.match(details, /onClick=\{\(\) => onRefresh\(invoice\.invoice_id\)\}>Retry/);
+  assert.match(details, /role=\{refreshError \? "alert" : "status"\}/);
+});
+
+test("Invoice generation locks its review snapshot while creation is pending", async () => {
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  const create = drawers.slice(drawers.indexOf("export function InvoiceCreateDrawer"), drawers.indexOf("export function InvoiceDetailsDrawer"));
+  assert.match(create, /if \(!reviewing \|\| saving \|\| !canSubmit\) return/);
+  assert.match(create, /onBeforeClose=\{\(\) => !saving/);
+  assert.match(create, /disabled=\{saving\} onClick=\{reviewing \? \(\) => setReviewing\(false\)/);
+  assert.match(create, /disabled=\{reviewing \|\| saving\}/);
+});
+
+test("Payment submission cannot be canceled and confirmed discard resets the whole form", async () => {
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  const details = drawers.slice(drawers.indexOf("export function InvoiceDetailsDrawer"));
+  assert.match(details, /if \(balanceStale \|\| saving\) return/);
+  assert.match(details, /function discardPayment\(\)[\s\S]*setAmount\(String\(invoice\.outstanding_amount\)\); setDate\(localDate\(\)\);[\s\S]*setReference\(""\); setRemarks\(""\); setError\(""\); setPaymentDirty\(false\); setRecording\(false\)/);
+  assert.match(details, /function requestClose\(\)[\s\S]*if \(saving\) return false/);
+  assert.match(details, /onBeforeClose=\{requestClose\}/);
+  assert.match(details, /disabled=\{saving\} onClick=\{\(\) => \{ if \(!paymentDirty/);
+  assert.match(details, /disabled=\{balanceStale \|\| saving\}/);
+});
+
+test("School billing ledger errors can retry or return to the last successful page", async () => {
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(drawers, /loadedList\.loaded && loadedList\.page === activePage && loadedList\.retry === ledgerRetry/);
+  assert.match(drawers, /Retry this page/);
+  assert.match(drawers, /Back to page \$\{loadedList\.page\}/);
+  assert.match(drawers, /function showLoadedPage\(\)[\s\S]*setLedgerRetry\(loadedList\.retry \?\? 0\)[\s\S]*setInvoicePage\(loadedList\.page\)[\s\S]*setPaymentPage\(loadedList\.page\)/);
+  assert.match(drawers, /invoiceList\.page - 1\) \* invoiceList\.page_size/);
+  assert.match(drawers, /paymentList\.page - 1\) \* paymentList\.page_size/);
+});
+
+test("School billing drawer follows refreshed school rows and separates current from scheduled rates", async () => {
+  const page = await read("../src/pages/master/BillingDashboard.jsx");
+  const drawers = await read("../src/pages/master/BillingDrawers.jsx");
+  assert.match(page, /const \[schoolDrawerId, setSchoolDrawerId\] = useState\(null\)/);
+  assert.match(page, /schools\.find\(\(school\) => String\(school\.school_id\) === String\(schoolDrawerId\)\)/);
+  assert.match(page, /onConfigure=\{\(\) => openSchoolConfig\(schoolDrawer\)\}/);
+  assert.match(drawers, /Current per-student monthly rate[\s\S]*money\(school\.per_student_monthly_rate\)/);
+  assert.match(drawers, /aria-label="Next billing configuration"/);
+  assert.match(drawers, /Effective from \{config\.effective_from/);
+  assert.match(drawers, /Billing enabled<\/dt><dd>\{config\.is_enabled \? "Yes" : "No"\}/);
+});
+
+test("Billing table styles are shared and right drawer actions wrap on small screens", async () => {
+  const billingCss = await read("../src/pages/master/Billing.module.css");
+  const drawerCss = await read("../src/components/ui/RightDrawer.module.css");
+  assert.match(billingCss, /\.invoiceTable, \.schoolTable \{ width: 100%; border-collapse: collapse/);
+  assert.match(billingCss, /\.invoiceTable th, \.schoolTable th/);
+  assert.match(billingCss, /\.invoiceTable td, \.schoolTable td/);
+  assert.match(drawerCss, /\.footer \{ display: flex; flex-wrap: wrap;/);
 });

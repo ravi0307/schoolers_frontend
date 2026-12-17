@@ -27,7 +27,7 @@ export default function BillingDashboard() {
   const [loadError, setLoadError] = useState(""); const [listError, setListError] = useState(""); const [openError, setOpenError] = useState("");
   const [configSchool, setConfigSchool] = useState(null); const [invoiceOpen, setInvoiceOpen] = useState(false);
   const [supplierOpen, setSupplierOpen] = useState(false); const [selectedInvoice, setSelectedInvoice] = useState(null);
-  const [schoolDrawer, setSchoolDrawer] = useState(null);
+  const [schoolDrawerId, setSchoolDrawerId] = useState(null);
   const [invoiceRefreshing, setInvoiceRefreshing] = useState(false); const [invoiceRefreshError, setInvoiceRefreshError] = useState("");
 
   // Request generations: only the most recent dashboard/invoice request may
@@ -101,7 +101,7 @@ export default function BillingDashboard() {
     selectionSeq.current += 1; selectedIdRef.current = null;
     setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
     setConfigSchool(kind === "config" ? value : null);
-    setSchoolDrawer(null);
+    setSchoolDrawerId(null);
     setSupplierOpen(kind === "supplier"); setInvoiceOpen(kind === "create");
   };
   const openInvoice = async (id) => {
@@ -109,7 +109,7 @@ export default function BillingDashboard() {
     const seq = ++selectionSeq.current;
     selectedIdRef.current = id; setOpenError("");
     setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false); setSelectedInvoice(null);
-    setSchoolDrawer(null);
+    setSchoolDrawerId(null);
     try {
       const data = await billingApi.getInvoice(id);
       if (seq !== selectionSeq.current || selectedIdRef.current !== id || drawerOwnerRef.current !== owner) return;
@@ -126,22 +126,25 @@ export default function BillingDashboard() {
     selectionSeq.current += 1; selectedIdRef.current = null;
     setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
     setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false);
-    setSchoolDrawer(null);
+    setSchoolDrawerId(null);
   };
   const openSchoolBilling = (school) => {
     drawerOwnerRef.current += 1;
     selectionSeq.current += 1; selectedIdRef.current = null;
     setSelectedInvoice(null); setInvoiceRefreshing(false); setInvoiceRefreshError("");
-    setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false); setSchoolDrawer(school);
+    setConfigSchool(null); setSupplierOpen(false); setInvoiceOpen(false); setSchoolDrawerId(String(school.school_id));
   };
   const openSchoolConfig = (school) => {
-    setSchoolDrawer(null);
+    setSchoolDrawerId(null);
     openDrawer("config", school);
   };
-  const closeSchoolBilling = () => setSchoolDrawer(null);
+  const closeSchoolBilling = () => setSchoolDrawerId(null);
   const drawerOwner = drawerOwnerRef.current;
   const pageCount = Math.max(1, Math.ceil(list.total / list.page_size));
   const cycleBilledTotal = Object.values(dashboard?.cycle_summary || {}).reduce((sum, value) => sum + Number(value.amount || 0), 0);
+  const schoolDrawer = schoolDrawerId == null
+    ? null
+    : schools.find((school) => String(school.school_id) === String(schoolDrawerId)) || null;
 
   return <MasterShell><main className={styles.page}>
     <PageHeader title="Billing & Invoices" subtitle="Manage school billing, invoices and payment history." icon={<BadgeIndianRupee size={22} />} action={<div className={styles.headerActions}>
@@ -193,7 +196,7 @@ export default function BillingDashboard() {
       <section className={styles.contentGrid}><InvoiceListCard title="Upcoming due" invoices={dashboard.upcoming_due_invoices || []} onOpen={openInvoice} /><InvoiceListCard title="Overdue invoices" invoices={dashboard.overdue_invoices || []} onOpen={openInvoice} /></section>
     </>}
     {configSchool && <BillingConfigDrawer key={drawerOwner} school={configSchool} onClose={() => closeDrawer(drawerOwner)} onSaved={() => { reload(); closeDrawer(drawerOwner); }} />}
-    {schoolDrawer && <SchoolBillingDrawer key={schoolDrawer.school_id} school={schoolDrawer} onClose={closeSchoolBilling} onConfigure={() => openSchoolConfig(schoolDrawer)} onOpenInvoice={(id) => { setSchoolDrawer(null); openInvoice(id); }} />}
+    {schoolDrawer && <SchoolBillingDrawer key={schoolDrawer.school_id} school={schoolDrawer} onClose={closeSchoolBilling} onConfigure={() => openSchoolConfig(schoolDrawer)} onOpenInvoice={(id) => { setSchoolDrawerId(null); openInvoice(id); }} />}
     {supplierOpen && <SupplierSettingsDrawer key={drawerOwner} supplier={supplier} onClose={() => closeDrawer(drawerOwner)} onSaved={() => { reload(); closeDrawer(drawerOwner); }} />}
     {invoiceOpen && <InvoiceCreateDrawer key={drawerOwner} schools={schools} onClose={() => closeDrawer(drawerOwner)} onCreated={() => { reload(); loadInvoicesRef.current(); }} onViewInvoice={(id) => { closeDrawer(drawerOwner); openInvoice(id); }} />}
     {selectedInvoice && <InvoiceDetailsDrawer key={drawerOwner} invoice={selectedInvoice} onClose={() => closeDrawer(drawerOwner)} onRefresh={refreshSelectedInvoice} refreshing={invoiceRefreshing} refreshError={invoiceRefreshError} />}

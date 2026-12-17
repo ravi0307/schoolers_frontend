@@ -19,6 +19,12 @@
 .cycleMeter { height: .35rem; overflow: hidden; border-radius: var(--radius-full, 999px); background: var(--color-border, #dce5ee); }
 .cycleMeter span { display: block; height: 100%; border-radius: inherit; background: var(--color-primary, #087e8b); transition: width var(--transition-normal, 180ms ease); }
 .schoolTable { min-width: 46rem; }
+.scheduledConfig { padding: 1rem; margin-top: 1rem; border: 1px solid var(--color-border, #dce5ee); border-radius: var(--radius-md, .625rem); background: var(--color-neutral-50, #f7fafc); }
+.scheduledConfig h3 { margin: 0; font-size: 1rem; }
+.scheduledConfig > p { margin: .25rem 0 .6rem; color: var(--color-text-muted, #64748b); font-size: .84rem; }
+.ledgerError { display: grid; gap: .75rem; padding: .85rem; border: 1px solid #f0b6b6; border-radius: .6rem; background: #fff0f0; color: #9b2525; }
+.ledgerError p { margin: 0; }
+.ledgerError > div { display: flex; flex-wrap: wrap; gap: .5rem; }
 .schoolTable td strong, .schoolTable td small { display: block; }
 .schoolTable td small { margin-top: .2rem; color: var(--color-text-muted, #64748b); font-size: .78rem; }
 .rowActions { display: flex; flex-wrap: wrap; gap: .4rem; }
@@ -53,9 +59,10 @@
 .checkbox { display: inline-flex; align-items: center; gap: .45rem; color: var(--color-text, #16243a); font-size: .88rem; }
 .checkbox input { width: 1rem; min-height: auto; height: 1rem; }
 .tableWrap { overflow-x: auto; }
-.invoiceTable { width: 100%; min-width: 1120px; border-collapse: collapse; text-align: left; font-size: .87rem; }
-.invoiceTable th { padding: .7rem .65rem; background: var(--color-neutral-50, #f3f7fa); color: var(--color-text-muted, #526175); font-weight: 650; white-space: nowrap; }
-.invoiceTable td { padding: .75rem .65rem; border-bottom: 1px solid var(--color-border, #e2e8f0); vertical-align: middle; }
+.invoiceTable, .schoolTable { width: 100%; border-collapse: collapse; text-align: left; font-size: .87rem; }
+.invoiceTable { min-width: 1120px; }
+.invoiceTable th, .schoolTable th { padding: .7rem .65rem; background: var(--color-neutral-50, #f3f7fa); color: var(--color-text-muted, #526175); font-weight: 650; white-space: nowrap; }
+.invoiceTable td, .schoolTable td { padding: .75rem .65rem; border-bottom: 1px solid var(--color-border, #e2e8f0); vertical-align: middle; }
 .invoiceTable td small { display: block; margin-top: .25rem; color: var(--color-text-muted, #64748b); }
 .textAction { padding: 0; border: 0; background: transparent; color: var(--color-primary, #087e8b); font: inherit; font-weight: 650; text-align: left; cursor: pointer; }
 .textAction:hover { text-decoration: underline; }
@@ -87,6 +94,8 @@
 .previewBox dt, .detailsList dt { color: var(--color-text-muted, #64748b); }
 .previewBox dd, .detailsList dd { margin: 0; text-align: right; font-weight: 650; }
 .invoiceIdentity { display: flex; justify-content: space-between; gap: 1rem; padding: 1rem; border-radius: .75rem; background: var(--color-neutral-50, #f5f8fb); margin-bottom: 1rem; }
+.balanceRefresh { display: grid; gap: .35rem; padding: .8rem; margin: -.45rem 0 1rem; border: 1px solid #f3d08a; border-radius: .65rem; background: #fff9eb; color: #61420c; }
+.balanceRefresh p { margin: 0; }
 .invoiceIdentity h3 { margin: 0 0 .4rem; }
 .invoiceIdentity p { margin: .2rem 0; color: var(--color-text-muted, #64748b); font-size: .86rem; }
 .detailsList { margin-bottom: 1.2rem; }

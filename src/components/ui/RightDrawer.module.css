@@ -9,6 +9,6 @@
 .header p { margin: .35rem 0 0; color: var(--color-text-muted, #64748b); font-size: .9rem; }
 .close { display: grid; place-items: center; flex: 0 0 auto; width: 2.25rem; height: 2.25rem; border: 1px solid var(--color-border, #dce5ee); border-radius: .6rem; background: transparent; color: inherit; cursor: pointer; }
 .body { flex: 1; min-height: 0; overflow: auto; padding: 1.25rem 1.5rem; }
-.footer { display: flex; justify-content: flex-end; gap: .65rem; padding: 1rem 1.5rem; border-top: 1px solid var(--color-border, #dce5ee); background: var(--color-surface-raised, #fff); }
+.footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; padding: 1rem 1.5rem; border-top: 1px solid var(--color-border, #dce5ee); background: var(--color-surface-raised, #fff); }
 @keyframes slideIn { from { transform: translateX(1.5rem); opacity: .85; } to { transform: translateX(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
