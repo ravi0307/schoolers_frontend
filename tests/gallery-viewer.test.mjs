@@ -292,6 +292,7 @@ test("the album stays mounted but inert under the media viewer", () => {
   assert.match(text, /trigger\.focus\(\{ preventScroll: true \}\)/);
 
   const drawer = source("src/components/ui/SideDrawer.jsx");
+  const scrollLock = source("src/components/ui/bodyScrollLock.js");
   assert.match(drawer, /inert=\{suspended\}/);
   assert.match(drawer, /aria-hidden=\{suspended \? "true" : undefined\}/);
   assert.match(drawer, /\{!suspended && \([\s\S]*?data-drawer-sentinel="start"/);
@@ -299,12 +300,14 @@ test("the album stays mounted but inert under the media viewer", () => {
 
   // Stacked drawers share one body scroll lock, so unmounting the album and
   // viewer in either order still restores the original overflow.
-  assert.match(drawer, /let bodyScrollLocks = 0/);
-  assert.match(drawer, /function lockBodyScroll\(\)/);
-  assert.match(drawer, /function releaseBodyScroll\(\)/);
-  assert.match(drawer, /bodyScrollLocks = Math\.max\(0, bodyScrollLocks - 1\)/);
+  assert.match(drawer, /import \{ lockBodyScroll, releaseBodyScroll \} from "\.\/bodyScrollLock"/);
   assert.match(drawer, /lockBodyScroll\(\)/);
   assert.match(drawer, /releaseBodyScroll\(\)/);
+  assert.match(scrollLock, /let activeLocks = 0/);
+  assert.match(scrollLock, /export function lockBodyScroll\(\)/);
+  assert.match(scrollLock, /export function releaseBodyScroll\(\)/);
+  assert.match(scrollLock, /activeLocks = Math\.max\(0, activeLocks - 1\)/);
+  assert.match(scrollLock, /document\.body\.style\.overflow = previousOverflow/);
   assert.doesNotMatch(drawer, /previousOverflow/);
 });
 
