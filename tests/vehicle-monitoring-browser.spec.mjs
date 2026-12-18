@@ -28,6 +28,13 @@ const FEATURES = {
   library_enabled: true,
 };
 
+const mockStates = new Set();
+test.afterEach(() => {
+  const unexpectedRequests = [...mockStates].flatMap((state) => state.unexpectedApiRequests);
+  mockStates.clear();
+  expect(unexpectedRequests, "the browser mock received unexpected API requests").toEqual([]);
+});
+
 const VEHICLES = [
   {
     vehicle_id: 1,
@@ -281,6 +288,9 @@ function createState(overrides = {}) {
     ],
     vehicles: structuredClone(VEHICLES),
     monitoringRequests: 0,
+    monitoringDates: [],
+    initialMonitoringDate: null,
+    rowsByDate: {},
     vehicleRequests: 0,
     monitoringGate: null,
     monitoringFailure: "",
@@ -288,6 +298,7 @@ function createState(overrides = {}) {
     actionStarted: null,
     actions: [],
     createTripBodies: [],
+    unexpectedApiRequests: [],
     ...overrides,
   };
 }
@@ -301,6 +312,7 @@ function json(route, status, body) {
 }
 
 async function preparePage(page, state) {
+  mockStates.add(state);
   await page.addInitScript((user) => {
     localStorage.setItem("schoolers_access_token", "vehicle-monitoring-token");
     localStorage.setItem("schoolers_user", JSON.stringify(user));
@@ -332,11 +344,18 @@ async function preparePage(page, state) {
     }
     if (path === "/trips/monitoring" && method === "GET") {
       state.monitoringRequests += 1;
+      const tripDate = url.searchParams.get("trip_date");
+      state.monitoringDates.push(tripDate);
+      if (state.initialMonitoringDate == null) state.initialMonitoringDate = tripDate;
       if (state.monitoringGate) await state.monitoringGate.promise;
       if (state.monitoringFailure) {
         return json(route, 500, { detail: state.monitoringFailure });
       }
-      return json(route, 200, state.rows);
+      const rows = state.rowsByDate[tripDate]
+        ?? (tripDate === state.initialMonitoringDate
+          ? state.rows
+          : state.rows.filter((row) => row.trip_date === tripDate));
+      return json(route, 200, rows);
     }
     if (path === "/trips" && method === "POST") {
       const body = request.postDataJSON();
@@ -395,7 +414,8 @@ async function preparePage(page, state) {
       return json(route, 200, {});
     }
 
-    return json(route, 200, {});
+    state.unexpectedApiRequests.push(`${method} ${path}`);
+    return json(route, 404, { detail: `Unexpected mocked API request: ${method} ${path}` });
   });
 }
 
@@ -432,9 +452,13 @@ test("View opens the selected journey in the shared RightDrawer without leaving 
   await expect(drawer).toBeVisible();
   await expect(drawer).toHaveAttribute("aria-modal", "true");
   // Opening the drawer must not trigger any extra API calls.
+  await page.waitForLoadState("networkidle");
   expect(state.monitoringRequests).toBe(monitoringBeforeOpen);
   expect(state.vehicleRequests).toBe(vehiclesBeforeOpen);
   await expect(drawer.getByRole("heading", { name: "Vehicle Journey Details", level: 2 })).toBeVisible();
+  for (const region of ["Journey Summary", "Journey Progress", "Route Progress", "Stop-wise Student Activity"]) {
+    await expect(drawer.getByRole("region", { name: region })).toBeVisible();
+  }
   await expect(drawer.getByText("Alpha Route · Pickup · KA-01-AB-1234")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Close drawer" })).toBeFocused();
 
@@ -523,7 +547,9 @@ test("View opens the selected journey in the shared RightDrawer without leaving 
 });
 
 test("closing the drawer via close, Escape and backdrop preserves dashboard state and focus", async ({ page }) => {
-  const state = createState();
+  const alphaOnSelectedDate = structuredClone(ALPHA_ROW);
+  alphaOnSelectedDate.trip_date = "2026-09-10";
+  const state = createState({ rowsByDate: { "2026-09-10": [alphaOnSelectedDate] } });
   await preparePage(page, state);
   await openMonitoring(page);
 
@@ -540,6 +566,8 @@ test("closing the drawer via close, Escape and backdrop preserves dashboard stat
   await pilotFilter.selectOption("Ravi Driver");
   await dateInput.fill("2026-09-10");
   await expect(dateInput).toHaveValue("2026-09-10");
+  await expect.poll(() => state.monitoringDates).toContain("2026-09-10");
+  await expect(dashboardRow(page, "Alpha Route")).toBeVisible();
   await expect(page.locator("main").getByRole("row").filter({ hasText: "Beta Route" })).toHaveCount(0);
 
   const row = dashboardRow(page, "Alpha Route");
@@ -653,7 +681,7 @@ test("vehicle type resolves from registration numbers and falls back when unknow
   await expect(summary.locator("div").filter({ hasText: "Vehicle Type" })).toContainText("—");
 });
 
-test("journeys with no students show an empty roster, optional stop address and cancellation details", async ({ page }) => {
+test("journeys with no students show an empty roster and cancellation details", async ({ page }) => {
   const row = structuredClone(ALPHA_ROW);
   Object.assign(row, {
     trip_id: 404,
@@ -664,10 +692,6 @@ test("journeys with no students show an empty roster, optional stop address and 
     students: [],
     total_students: 0,
   });
-  row.stops = [
-    { ...row.stops[0], address: "Gate 2, School Road" },
-    row.stops[1],
-  ];
   const state = createState({ rows: [row] });
   await preparePage(page, state);
   await openMonitoring(page, { waitForRow: false });
@@ -675,9 +699,8 @@ test("journeys with no students show an empty roster, optional stop address and 
 
   const drawer = await openJourneyDrawer(page, dashboardRow(page, "Empty Route"), "KA-01-AB-1234");
   const summary = drawer.locator("dl");
-  await expect(drawer.getByText("Gate 2, School Road")).toBeVisible();
+  await expect(drawer.getByText("Gate 2, School Road")).toHaveCount(0);
   const timeline = drawer.getByLabel("Scrollable route timeline");
-  await expect(timeline).toContainText("Gate 2, School Road");
   await expect(drawer.getByText("No students are scheduled for this journey.")).toBeVisible();
   await expect(drawer.getByText("No journey updates in over five minutes. This is manual status, not GPS tracking.")).toBeVisible();
 
@@ -709,8 +732,10 @@ test("Refresh journey refetches monitoring without closing the drawer or resetti
   const vehiclesBeforeRefresh = state.vehicleRequests;
 
   await drawer.getByRole("button", { name: "Refresh journey" }).click();
-  await expect.poll(() => state.monitoringRequests).toBeGreaterThan(monitoringBeforeRefresh);
-  expect(state.vehicleRequests).toBeGreaterThan(vehiclesBeforeRefresh);
+  await expect.poll(() => [state.monitoringRequests, state.vehicleRequests]).toEqual([
+    monitoringBeforeRefresh + 1,
+    vehiclesBeforeRefresh + 1,
+  ]);
   await expect(drawer).toBeVisible();
   await expect(drawer.getByRole("heading", { name: "Vehicle Journey Details" })).toBeVisible();
   await expect(search).toHaveValue("Alpha");
@@ -820,6 +845,27 @@ test("Start, End and Cancel confirmations stack in RightDrawer and keep their AP
   await expect(drawer.getByText("Cancelled", { exact: true })).toBeVisible();
   await expect(drawer.getByText("Vehicle maintenance")).toBeVisible();
   await expect(drawer.getByRole("button", { name: "Cancel Journey" })).toHaveCount(0);
+});
+
+test("browser Back releases the shared scroll lock when both stacked drawers unmount", async ({ page }) => {
+  const state = createState();
+  await preparePage(page, state);
+  await openMonitoring(page);
+
+  const details = await openJourneyDrawer(
+    page,
+    dashboardRow(page, "Alpha Route"),
+    "KA-01-AB-1234",
+  );
+  await details.getByRole("button", { name: "Cancel Journey" }).click();
+  await expect(page.getByRole("dialog", { name: "Cancel this journey?" })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("hidden");
+
+  // Leaving the route unmounts both overlays in one React commit. The shared
+  // lock must restore the original overflow after both effects clean up.
+  await page.goBack({ waitUntil: "domcontentloaded" });
+  await expect(page).toHaveURL("about:blank");
+  await expect.poll(() => page.evaluate(() => document.body.style.overflow)).toBe("");
 });
 
 test("dashboard loading, error and empty states keep the drawer closed", async ({ page }) => {

@@ -123,7 +123,7 @@ test("Vehicle journey details open in the shared RightDrawer and cover every sec
   // Route Progress timeline + Stop-wise Student Activity + Student Activity roster.
   assert.match(page, /Route Origin/);
   assert.match(page, /row\.destination_name \|\| "School"/);
-  assert.match(page, /stop\.address && <span>\{stop\.address\}<\/span>/);
+  assert.doesNotMatch(page, /stop\.address/, "monitoring stop addresses are not provided by the API");
   assert.match(page, /stop\.actual_at && <small>Actual \{timeLabel\(stop\.actual_at\)\}<\/small>/);
   assert.match(page, /Stop-wise Student Activity/);
   assert.match(page, /<th>Stop<\/th><th>Schedule<\/th><th>Actual<\/th><th>Students<\/th>/);
@@ -138,7 +138,7 @@ test("Drawer content reuses shared primitives and token-based styles without inl
   const styles = read("../src/pages/admin/AdminVehicleMonitoring.module.css");
   const page = read("../src/pages/admin/AdminVehicleMonitoring.jsx");
 
-  assert.match(page, /<Card aria-labelledby="monitor-summary-heading">/);
+  assert.equal([...page.matchAll(/<Card as="section" aria-labelledby=/g)].length, 4, "each labelled drawer section must expose a named region");
   assert.match(page, /<DescriptionList items=\{summaryItems\} emptyLabel="—" \/>/);
   assert.match(page, /<DescriptionList items=\{timingItems\} emptyLabel="—" \/>/);
   assert.match(page, /<Button variant="outline" onClick=\{onClose\} disabled=\{busy\}>Close<\/Button>/);
@@ -167,4 +167,19 @@ test("Drawer content reuses shared primitives and token-based styles without inl
   assert.match(styles, /\.timelineScroller\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /\.activityTableScroller\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /\.rosterGrid\s*\{[^}]*grid-template-columns:\s*1fr/s);
+});
+
+test("SideDrawer and RightDrawer share a reference-counted body scroll lock", () => {
+  const sideDrawer = read("../src/components/ui/SideDrawer.jsx");
+  const rightDrawer = read("../src/components/ui/RightDrawer.jsx");
+  const lock = read("../src/components/ui/bodyScrollLock.js");
+
+  for (const drawer of [sideDrawer, rightDrawer]) {
+    assert.match(drawer, /import \{ lockBodyScroll, releaseBodyScroll \} from "\.\/bodyScrollLock"/);
+    assert.match(drawer, /lockBodyScroll\(\)/);
+    assert.match(drawer, /releaseBodyScroll\(\)/);
+  }
+  assert.match(lock, /if \(activeLocks === 0\)/);
+  assert.match(lock, /activeLocks = Math\.max\(0, activeLocks - 1\)/);
+  assert.match(lock, /document\.body\.style\.overflow = previousOverflow/);
 });

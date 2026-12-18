@@ -303,7 +303,7 @@ function VehicleJourneyDetailsDrawer({ row, vehicles, onClose, onAction, busy })
       }
     >
       <div className={styles.drawerContent}>
-        <Card aria-labelledby="monitor-summary-heading">
+        <Card as="section" aria-labelledby="monitor-summary-heading">
           <div className={styles.sectionTitle}>
             <h3 id="monitor-summary-heading">Journey Summary</h3>
             <span className={styles.readOnly}><Eye size={14} /> Read-only student activity</span>
@@ -320,7 +320,7 @@ function VehicleJourneyDetailsDrawer({ row, vehicles, onClose, onAction, busy })
           )}
         </Card>
 
-        <Card aria-labelledby="monitor-progress-heading">
+        <Card as="section" aria-labelledby="monitor-progress-heading">
           <div className={styles.sectionTitle}>
             <h3 id="monitor-progress-heading">Journey Progress</h3>
           </div>
@@ -341,7 +341,7 @@ function VehicleJourneyDetailsDrawer({ row, vehicles, onClose, onAction, busy })
           </div>
         </Card>
 
-        <Card aria-labelledby="monitor-route-heading">
+        <Card as="section" aria-labelledby="monitor-route-heading">
           <div className={styles.sectionTitle}>
             <h3 id="monitor-route-heading">Route Progress</h3>
             <button type="button" className={styles.iconButton} onClick={() => onAction("refresh", row)} aria-label="Refresh journey"><RefreshCw size={16} /></button>
@@ -364,7 +364,6 @@ function VehicleJourneyDetailsDrawer({ row, vehicles, onClose, onAction, busy })
                     </span>
                     <b>Stop {index + 1}</b>
                     <span>{stop.stop_name}</span>
-                    {stop.address && <span>{stop.address}</span>}
                     <small>{timeLabel(stop.scheduled_time)}</small>
                     {stop.actual_at && <small>Actual {timeLabel(stop.actual_at)}</small>}
                   </div>
@@ -379,7 +378,7 @@ function VehicleJourneyDetailsDrawer({ row, vehicles, onClose, onAction, busy })
           </div>
         </Card>
 
-        <Card aria-labelledby="monitor-activity-heading">
+        <Card as="section" aria-labelledby="monitor-activity-heading">
           <div className={styles.sectionTitle}>
             <div>
               <h3 id="monitor-activity-heading">Stop-wise Student Activity</h3>
