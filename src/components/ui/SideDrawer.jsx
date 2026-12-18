@@ -2,28 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 import styles from "./SideDrawer.module.css";
 import getFocusableElements from "./focusableElements";
-
-// The body scroll lock is shared by every drawer. Stacked drawers (an album
-// under the media viewer) each hold a lock; the first lock captures the page's
-// original overflow and only the last release restores it, so a route change
-// that unmounts both in either order cannot leave the page stuck at "hidden".
-let bodyScrollLocks = 0;
-let bodyOverflowBeforeLock = "";
-
-function lockBodyScroll() {
-  if (bodyScrollLocks === 0) {
-    bodyOverflowBeforeLock = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-  }
-  bodyScrollLocks += 1;
-}
-
-function releaseBodyScroll() {
-  bodyScrollLocks = Math.max(0, bodyScrollLocks - 1);
-  if (bodyScrollLocks === 0) {
-    document.body.style.overflow = bodyOverflowBeforeLock;
-  }
-}
+import { lockBodyScroll, releaseBodyScroll } from "./bodyScrollLock";
 
 /**
  * Right-side drawer shell shared by the Parent Portal.

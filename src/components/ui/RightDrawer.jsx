@@ -2,6 +2,7 @@ import { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import styles from "./RightDrawer.module.css";
+import { lockBodyScroll, releaseBodyScroll } from "./bodyScrollLock";
 
 /** Accessible shared right-side drawer with backdrop, Escape handling and focus containment. */
 export default function RightDrawer({ open, title, description, icon, onClose, onBeforeClose, children, footer, size = "default" }) {
@@ -20,8 +21,7 @@ export default function RightDrawer({ open, title, description, icon, onClose, o
   useEffect(() => {
     if (!open) return undefined;
     const previousFocus = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    lockBodyScroll();
     panelRef.current?.querySelector("button, input, select, textarea, [tabindex='0']")?.focus();
     const focusable = () => Array.from(panelRef.current?.querySelectorAll(
       'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
@@ -50,7 +50,7 @@ export default function RightDrawer({ open, title, description, icon, onClose, o
     };
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      releaseBodyScroll();
       document.removeEventListener("keydown", onKeyDown);
       if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
     };
