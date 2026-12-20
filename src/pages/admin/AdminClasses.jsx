@@ -189,15 +189,31 @@ export default function AdminClasses() {
     let cancelled = false;
     async function load() {
       try {
-        const [classRes, studentsRes, subjectsRes] = await Promise.all([
+        const [classRes, studentsRes, offeringsRes, catalogRes] = await Promise.all([
           academicsApi.listClasses().then((list) => list.find((c) => c.class_id === drawerClassId)),
           peopleApi.listStudents({ class_id: drawerClassId }),
           academicsApi.listClassOfferings(drawerClassId),
+          // The offerings endpoint returns only subject_id + subject_name.
+          // Join the catalog for the code, but never let this optional lookup
+          // break the drawer if it fails.
+          academicsApi.listSubjects().catch(() => []),
         ]);
         if (cancelled) return;
+        const catalogById = new Map(
+          (catalogRes || []).map((subject) => [subject.subject_id, subject])
+        );
         setDrawerClass(classRes);
         setDrawerStudents(studentsRes || []);
-        setDrawerSubjects(subjectsRes || []);
+        setDrawerSubjects(
+          (offeringsRes || []).map((offering) => {
+            const catalog = catalogById.get(offering.subject_id);
+            return {
+              ...offering,
+              name: offering.subject_name || catalog?.name || "",
+              code: catalog?.code || offering.code || "",
+            };
+          })
+        );
       } catch (err) {
         toast(apiErrorMessage(err));
       } finally {
@@ -977,11 +993,15 @@ export default function AdminClasses() {
                       {(drawerSubjects || []).map((subject) => (
                         <div key={subject.subject_id} className={styles.drawerSubjectRow}>
                           <div className={styles.drawerSubjectAvatar}>
-                            {initials(subject.name)}
+                            {initials(subject.name || `Subject ${subject.subject_id}`)}
                           </div>
                           <div className={styles.drawerSubjectInfo}>
-                            <div className={styles.drawerSubjectName}>{subject.name}</div>
-                            <div className={styles.drawerSubjectCode}>{subject.code || "\u2014"}</div>
+                            <div className={styles.drawerSubjectName}>
+                              {subject.name || `Subject #${subject.subject_id}`}
+                            </div>
+                            <div className={styles.drawerSubjectCode}>
+                              {subject.code || (subject.is_required === false ? "Optional" : "Required")}
+                            </div>
                           </div>
                           <div className={styles.drawerSubjectActions}>
                             <EyeIcon size={14} aria-hidden="true" />
