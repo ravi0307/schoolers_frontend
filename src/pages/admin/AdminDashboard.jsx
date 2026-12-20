@@ -27,11 +27,14 @@ import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
 import * as leaveApi from "../../api/leave";
 import * as transportApi from "../../api/transport";
+import * as tripsApi from "../../api/trips";
 import * as communicationApi from "../../api/communication";
 import { isFeatureEnabled } from "../../features/registry";
 import { richTextToPlainText } from "../../components/ui/richText";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import {
+  localDateKey,
+  mergeRouteStatuses,
   studentsByClass,
   summarizeTransport,
   upcomingSchoolEvents,
@@ -150,6 +153,10 @@ export default function AdminDashboard() {
     () => routeEnabled ? transportApi.listVehicles() : Promise.resolve([]),
     [routeEnabled, refreshKey]
   );
+  const monitoring = useApi(
+    () => routeEnabled ? tripsApi.getVehicleMonitoring(localDateKey(new Date())) : Promise.resolve([]),
+    [routeEnabled, refreshKey]
+  );
   const holidays = useApi(() => academicsApi.listHolidays(), [refreshKey]);
   const academicEvents = useApi(
     () => calendarEnabled ? academicsApi.listAcademicEvents() : Promise.resolve([]),
@@ -163,7 +170,12 @@ export default function AdminDashboard() {
   const parentRows = asRows(parents.data);
   const classRows = asRows(classes.data);
   const leaveRows = asRows(leaves.data);
-  const routeRows = asRows(routes.data);
+  const rawRouteRows = asRows(routes.data);
+  const monitoringRows = asRows(monitoring.data);
+  // Overlay today's live trip runs onto the persisted route rows so a route
+  // whose trip is in progress is reported as Running even if its stored
+  // journey status has not been updated yet.
+  const routeRows = mergeRouteStatuses(rawRouteRows, monitoringRows);
   const vehicleRows = asRows(vehicles.data);
   const pendingLeaves = leaveRows.filter((item) => item.status?.toLowerCase() === "pending");
   const transport = summarizeTransport(routeRows, vehicleRows);
@@ -202,7 +214,7 @@ export default function AdminDashboard() {
   const activeTeachers = teacherRows.filter((person) => person.is_active !== false);
   const activeStaff = staffRows.filter((person) => person.is_active !== false);
   const studentsLoading = students.loading || classes.loading;
-  const transportLoading = routeEnabled && (routes.loading || vehicles.loading);
+  const transportLoading = routeEnabled && (routes.loading || vehicles.loading || monitoring.loading);
   const pendingError = leaves.error;
 
   return (
@@ -276,7 +288,7 @@ export default function AdminDashboard() {
               <div className={styles.featureNote}>Transport is not enabled for this school.</div>
             ) : (
               <>
-                <WidgetMessage loading={transportLoading} error={routes.error || vehicles.error} empty={!routeRows.length && "No active routes are configured."}>
+                <WidgetMessage loading={transportLoading} error={routes.error || vehicles.error || monitoring.error} empty={!routeRows.length && "No active routes are configured."}>
                   <>
                     <div className={styles.transportMetrics}>
                       <TransportMetric icon={Bus} label="Vehicles" value={transport.vehicles} />

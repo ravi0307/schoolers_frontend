@@ -3,8 +3,47 @@ import { groupHolidayRows } from "./holidayRange.js";
 const RUNNING_ROUTE_STATUSES = new Set(["running", "at stop"]);
 const SCHEDULED_ROUTE_STATUSES = new Set(["scheduled", "starting soon"]);
 
+// Today's trip runs live on /trips/monitoring, while Route.status is the
+// persisted journey state. The two lifecycles are separate, so a route can
+// still say "Scheduled" while one of its legs is already in progress. The
+// dashboard reports live activity, so an active trip run wins over the stale
+// route row. Completed/cancelled runs are deliberately not overlaid: a route
+// with a finished morning leg and a planned evening leg is still scheduled.
+const LIVE_ROUTE_STATUS_LABEL = {
+  at_stop: "At Stop",
+  in_progress: "Running",
+  delayed: "Delayed",
+  starting_soon: "Starting Soon",
+};
+const LIVE_ROUTE_STATUS_ORDER = ["at_stop", "in_progress", "delayed", "starting_soon"];
+
 function normalizedStatus(status) {
   return String(status || "").trim().replace(/_/g, " ").toLowerCase();
+}
+
+function liveStatusForRows(rows) {
+  const statuses = new Set(
+    rows.map((row) => String(row.status || "").trim().toLowerCase().replace(/\s+/g, "_"))
+  );
+  for (const status of LIVE_ROUTE_STATUS_ORDER) {
+    if (statuses.has(status)) return LIVE_ROUTE_STATUS_LABEL[status];
+  }
+  return null;
+}
+
+export function mergeRouteStatuses(routes = [], monitoringRows = []) {
+  if (!monitoringRows.length) return routes;
+  const rowsByRoute = new Map();
+  for (const row of monitoringRows) {
+    if (row.route_id == null) continue;
+    const bucket = rowsByRoute.get(row.route_id);
+    if (bucket) bucket.push(row);
+    else rowsByRoute.set(row.route_id, [row]);
+  }
+  return routes.map((route) => {
+    const live = liveStatusForRows(rowsByRoute.get(route.route_id) || []);
+    return live ? { ...route, status: live } : route;
+  });
 }
 
 export function summarizeTransport(routes = [], vehicles = []) {

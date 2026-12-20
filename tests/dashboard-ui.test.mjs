@@ -9,6 +9,8 @@ test("admin dashboard uses data-backed widgets, navigation, and responsive token
   assert.match(page, /import styles from "\.\/AdminDashboard\.module\.css"/);
   assert.match(page, /schoolOverview\(user\?\.schoolId\)/);
   assert.match(page, /summarizeTransport\(routeRows, vehicleRows\)/);
+  assert.match(page, /mergeRouteStatuses\(rawRouteRows, monitoringRows\)/);
+  assert.match(page, /tripsApi\.getVehicleMonitoring\(localDateKey\(new Date\(\)\)\)/);
   assert.match(page, /studentsByClass\(studentRows, classRows\)/);
   assert.match(page, /upcomingSchoolEvents\(/);
   assert.match(page, /communicationApi\.listBroadcasts\(\)/);

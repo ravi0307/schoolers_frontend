@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  mergeRouteStatuses,
   studentsByClass,
   summarizeTransport,
   upcomingSchoolEvents,
@@ -29,6 +30,37 @@ test("transport summary counts persisted active routes and vehicles by journey s
     { vehicles: 1, routes: 4, running: 2, scheduled: 1, delayed: 1 }
   );
   assert.equal(summary.recentRoutes[0].route_id, 1);
+});
+
+test("live trip monitoring overrides a stale persisted route status", () => {
+  const routes = [
+    { route_id: 1, status: "Scheduled" },
+    { route_id: 2, status: "Scheduled" },
+    { route_id: 3, status: "Scheduled" },
+    { route_id: 4, status: "Scheduled" },
+  ];
+  const monitoring = [
+    { route_id: 1, direction: "pickup", status: "scheduled" },
+    { route_id: 1, direction: "drop", status: "in_progress" },
+    { route_id: 2, direction: "pickup", status: "scheduled" },
+    { route_id: 2, direction: "drop", status: "delayed" },
+    { route_id: 3, direction: "pickup", status: "scheduled" },
+    { route_id: 3, direction: "drop", status: "scheduled" },
+    // route 4 has no monitoring row: its persisted status must survive.
+  ];
+
+  const merged = mergeRouteStatuses(routes, monitoring);
+  assert.deepEqual(merged.map((route) => route.status), [
+    "Running",
+    "Delayed",
+    "Scheduled",
+    "Scheduled",
+  ]);
+
+  const summary = summarizeTransport(merged, []);
+  assert.equal(summary.running, 1);
+  assert.equal(summary.scheduled, 2);
+  assert.equal(summary.delayed, 1);
 });
 
 test("class enrollment breakdown is derived only from the provided student roster", () => {
