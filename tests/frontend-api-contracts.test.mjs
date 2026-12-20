@@ -1246,7 +1246,7 @@ test("admin route display uses the server-derived driver_name", () => {
     /\{route\.driver_name \|\| "Not assigned"\}/,
   ]);
   assertContains("src/pages/admin/TransportDrawers.jsx", [
-    /\{route\.driver_name \|\| driver\?\.value \|\| "Not assigned"\}/,
+    /value:\s*route\.driver_name \|\| driver\?\.value \|\| "Not assigned"/,
   ]);
   // The edit form reverse-maps the derived name back to an id; that fallback
   // must stay in place or opening the editor would silently drop the driver.
