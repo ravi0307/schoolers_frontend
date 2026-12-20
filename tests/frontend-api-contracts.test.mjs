@@ -2345,3 +2345,24 @@ test("the cached session keeps username and email alongside the branding", () =>
     /username: me\.username/,
   ]);
 });
+
+test("AdminClasses hydrates subject catalog metadata and falls back when catalog lookup fails", () => {
+  const page = source("src/pages/admin/AdminClasses.jsx");
+  assert.match(
+    page,
+    /const \[classRes, studentsRes, offeringsRes, catalogRes\] = await Promise\.all\(\[[\s\S]*?academicsApi\.listClassOfferings\(drawerClassId\)[\s\S]*?academicsApi\.listSubjects\(\)\.catch\(\(\) => \[\]\)[\s\S]*?\]\);/,
+  );
+  assertContains("src/pages/admin/AdminClasses.jsx", [
+    /academicsApi\.listClasses\(\)\.then\(\(list\) => list\.find\(\(c\) => c\.class_id === drawerClassId\)\)/,
+    /peopleApi\.listStudents\(\{ class_id: drawerClassId \}\)/,
+    /const catalogById = new Map\(/,
+    /\(catalogRes \|\| \[\]\)\.map\(\(subject\) => \[subject\.subject_id, subject\]\)/,
+    /const catalog = catalogById\.get\(offering\.subject_id\)/,
+    /name: offering\.subject_name \|\| catalog\?\.name \|\| ""/,
+    /code: catalog\?\.code \|\| offering\.code \|\| ""/,
+    /setDrawerSubjects\(/,
+    /\{subject\.name \|\| `Subject #\$\{subject\.subject_id\}`\}/,
+    /\{subject\.code \|\| \(subject\.is_required === false \? "Optional" : "Required"\)\}/,
+  ]);
+  assert.doesNotMatch(page, /setDrawerSubjects\(offeringsRes \|\| \[\]\)/);
+});

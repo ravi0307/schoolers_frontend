@@ -63,6 +63,92 @@ test("live trip monitoring overrides a stale persisted route status", () => {
   assert.equal(summary.delayed, 1);
 });
 
+test("mergeRouteStatuses leaves routes untouched when monitoring is empty or rows lack route ids", () => {
+  const routes = [
+    { route_id: 1, status: "Scheduled" },
+    { route_id: 2, status: "Delayed" },
+  ];
+  const snapshot = structuredClone(routes);
+
+  assert.equal(mergeRouteStatuses(routes, []), routes);
+  assert.equal(mergeRouteStatuses(routes, undefined), routes);
+
+  const merged = mergeRouteStatuses(routes, [
+    { status: "in_progress" },
+    { route_id: null, status: "at_stop" },
+    { route_id: undefined, status: "delayed" },
+    { route_id: 99, status: "at_stop" },
+  ]);
+  assert.deepEqual(merged, snapshot);
+  assert.deepEqual(routes, snapshot);
+});
+
+test("mergeRouteStatuses applies live labels by priority and ignores terminal runs", () => {
+  const routes = [
+    { route_id: 1, status: "Scheduled" },
+    { route_id: 2, status: "Scheduled" },
+    { route_id: 3, status: "Scheduled" },
+    { route_id: 4, status: "Scheduled" },
+    { route_id: 5, status: "Scheduled" },
+  ];
+  const monitoring = [
+    { route_id: 1, status: "starting_soon" },
+    { route_id: 1, status: "delayed" },
+    { route_id: 1, status: "in_progress" },
+    { route_id: 1, status: "at_stop" },
+    { route_id: 2, status: "starting soon" },
+    { route_id: 2, status: "delayed" },
+    { route_id: 2, status: "in_progress" },
+    { route_id: 3, status: "starting soon" },
+    { route_id: 3, status: "delayed" },
+    { route_id: 4, status: "starting soon" },
+    { route_id: 5, status: "completed" },
+    { route_id: 5, status: "cancelled" },
+  ];
+
+  const merged = mergeRouteStatuses(routes, monitoring);
+  assert.deepEqual(merged.map((route) => route.status), [
+    "At Stop",
+    "Running",
+    "Delayed",
+    "Starting Soon",
+    "Scheduled",
+  ]);
+
+  // Priority is independent of row order.
+  const reversed = mergeRouteStatuses(routes, [...monitoring].reverse());
+  assert.deepEqual(reversed.map((route) => route.status), merged.map((route) => route.status));
+});
+
+test("mergeRouteStatuses normalizes live statuses without mutating inputs", () => {
+  const routes = [
+    { route_id: 1, status: "Scheduled", is_active: true },
+    { route_id: 2, status: "Delayed" },
+    { route_id: 3, status: "Scheduled" },
+  ];
+  const monitoring = [
+    { route_id: 1, status: "  In   Progress  " },
+    { route_id: 2, status: "AT_STOP" },
+    { route_id: 3, status: "completed" },
+    { status: "delayed" },
+    { route_id: null, status: "at_stop" },
+  ];
+  const routesBefore = structuredClone(routes);
+  const monitoringBefore = structuredClone(monitoring);
+
+  const merged = mergeRouteStatuses(routes, monitoring);
+  assert.deepEqual(merged.map((route) => route.status), [
+    "Running",
+    "At Stop",
+    "Scheduled",
+  ]);
+  assert.notEqual(merged[0], routes[0]);
+  assert.deepEqual(merged[0], { ...routes[0], status: "Running" });
+  assert.equal(merged[2], routes[2]);
+  assert.deepEqual(routes, routesBefore);
+  assert.deepEqual(monitoring, monitoringBefore);
+});
+
 test("class enrollment breakdown is derived only from the provided student roster", () => {
   assert.deepEqual(
     studentsByClass(
