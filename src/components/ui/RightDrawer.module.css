@@ -12,3 +12,10 @@
 .footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .65rem; padding: 1rem 1.5rem; border-top: 1px solid var(--color-border, #dce5ee); background: var(--color-surface-raised, #fff); }
 @keyframes slideIn { from { transform: translateX(1.5rem); opacity: .85; } to { transform: translateX(0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+
+/* Focus boundaries around the panel: 1px, invisible and focusable so Tab
+   cycles back into the drawer without cancelling native control traversal. */
+.sentinel { position: fixed; z-index: var(--z-drawer, 50); width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; opacity: 0; pointer-events: none; }
+/* The drawer is a screen-time surface: page printing (e.g. the parent exam
+   schedule's Print Schedule action) must not print the backdrop or panel. */
+@media print { .overlay, .panel { display: none !important; } }

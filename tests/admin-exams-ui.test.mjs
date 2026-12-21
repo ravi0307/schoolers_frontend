@@ -108,11 +108,16 @@ test("marks entry covers drafts, submit, publish, withhold, correct, and CSV", (
 
 test("promotion page covers preview, commit, batches, offerings, enrollment", () => {
   const src = read("src/pages/admin/AdminPromotion.jsx");
+  const css = read("src/pages/admin/AdminPromotion.module.css");
   for (const call of ["previewPromotion", "commitPromotion", "listPromotionBatches",
       "setOptions", "deleteClassOffering", "enrollStudentSubject"]) {
     assert.match(src, new RegExp(call));
   }
   assert.match(src, /founding-year reconciliation|Founding-year reconciliation/i);
+  // The drawer is portaled to body, outside .page, so its token block travels
+  // with the overlay and stays separate from page layout rules.
+  assert.match(src, /<RightDrawer open\s+className=\{styles\.drawerTheme\}/);
+  assert.match(css, /\.page,\s*\.drawerTheme\s*\{[\s\S]*?--p-teal:\s*#104863;/);
 });
 
 test("teacher marks keeps legacy grid and adds session mode", () => {

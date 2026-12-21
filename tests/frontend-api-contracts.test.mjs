@@ -2279,8 +2279,13 @@ test("the profile cards keep a responsive two-column grid", () => {
   );
   assertContains("src/pages/profile/cards/drawers/DrawerShell.jsx", [
     /import RightDrawer from "\.\.\/\.\.\/\.\.\/\.\.\/components\/ui\/RightDrawer"/,
-    /<RightDrawer/,
+    /<RightDrawer open\s+className=\{styles\.drawerTheme\}/,
   ]);
+  assert.match(
+    css,
+    /\.page,\s*\.drawerTheme\s*\{[\s\S]*?--tpf-teal:\s*#0e8c8c;/,
+    "profile drawer tokens must be available inside the portaled overlay"
+  );
   const summaryCss = source("src/components/profile/StaffSelfSummary.module.css");
   // The salary table keeps a min-width so its columns stay readable; the card
   // scrolls it internally rather than letting it widen the page.

@@ -93,6 +93,7 @@ test("list view carries the required columns, filters, sorting and pagination", 
 });
 
 test("add and edit use a right-side drawer rather than an inline table row", () => {
+  const drawer = fs.readFileSync("src/components/ui/RightDrawer.jsx", "utf8");
   assert.match(page, /<RightDrawer/);
   assert.match(page, /onClose=\{closeForm\}/);
   assert.match(page, /closeLabel="Close holiday form"/);
@@ -104,6 +105,10 @@ test("add and edit use a right-side drawer rather than an inline table row", () 
   assert.match(page, /Add Holiday/);
   assert.doesNotMatch(page, /editingId/);
   // Escape, scroll locking and focus are owned by the shared drawer shell.
+  // RightDrawer exposes the holiday-specific label and initial focus target.
+  assert.match(drawer, /closeLabel = "Close drawer"/);
+  assert.match(drawer, /initialFocusRef/);
+  assert.match(drawer, /const initialTarget = initialFocusRef\?\.current/);
 });
 
 test("drawer validates the range and previews the inclusive duration", () => {

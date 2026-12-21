@@ -117,7 +117,9 @@ test("Shared drawer sits below toasts and confirm dialogs and yields keyboard co
   assert.match(css, /\.header p\s*\{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(drawer, /data-date-calendar="true"/);
   assert.match(drawer, /role="dialog"\]\[aria-modal="true"\]:not\(\[data-right-drawer\]\)/);
+  assert.match(drawer, /role="alertdialog"\]\[aria-modal="true"\]/);
   assert.match(drawer, /if \(childOverlayOpen \|\| inChildOverlay\(active\) \|\| inChildOverlay\(target\)\) return;/);
+  assert.match(drawer, /const scope = childOverlays\.at\(-1\) \|\| panelRef\.current;/);
 });
 
 test("Shared drawer keeps focus inside when the focused control leaves the focus list", async () => {

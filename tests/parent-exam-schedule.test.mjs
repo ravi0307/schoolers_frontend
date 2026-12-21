@@ -251,6 +251,8 @@ test("stylesheet provides responsive, print and reduced-motion rules", () => {
   // full-height sheet owned by the shared RightDrawer shell.
   assert.match(css, /content: attr\(data-label\)/);
   assert.match(drawerCss, /\.panel\s*\{[^}]*width:\s*min\(100%,\s*42rem\)[^}]*height:\s*100%/s);
+  // Printing the schedule while the drawer is open must not paint the portal.
+  assert.match(drawerCss, /@media print\s*\{\s*\.overlay,\s*\.panel\s*\{\s*display:\s*none !important;/);
 });
 
 /* -------------------------------------------------------------------------- */

@@ -3,9 +3,10 @@
    (README.md / styles.css / main.jsx), but every value rendered by these
    screens still comes from authenticated, teacher-scoped APIs. */
 
-/* The scope wraps both the page and the drawer so the tokens below apply to
-   the portal shell content and to the drawer, which renders as a sibling. */
-.scope {
+/* The scope wraps the page and the drawer sibling; portaled drawers carry the
+   drawerTheme class so their tokens survive the move to document.body. */
+.scope,
+.drawerTheme {
   --tp-ink: #102b48;
   --tp-deep: #052f49;
   --tp-teal: #006b7d;
@@ -42,19 +43,22 @@
 /* Shared pills rely on surface tokens that are tuned for dark surfaces.
    Re-anchor them to the light cards used by these screens. */
 .scope :global(.pill.mute),
-.page :global(.pill.mute) {
+.page :global(.pill.mute),
+.drawerTheme :global(.pill.mute) {
   background: #eaf1f6;
   color: #243f55;
 }
 
 .scope :global(.pill.ok),
-.page :global(.pill.ok) {
+.page :global(.pill.ok),
+.drawerTheme :global(.pill.ok) {
   background: #e0f8e8;
   color: var(--tp-success);
 }
 
 .scope :global(.pill.warn),
-.page :global(.pill.warn) {
+.page :global(.pill.warn),
+.drawerTheme :global(.pill.warn) {
   background: #fdeaea;
   color: #8a2f2f;
 }
@@ -1152,44 +1156,40 @@
 }
 
 /* ---- Student profile drawer ---------------------------------------------- */
-.scope > :global(div[aria-hidden="true"]) {
+.drawerTheme:global([data-right-drawer-overlay]) {
   background: #06283b66;
 }
 
-.scope :global(aside[role="dialog"]) {
+.drawerTheme :global([data-right-drawer]) {
   width: min(690px, 58vw);
   border-left: 1px solid #c5dce9;
   background: #f8fcff;
   box-shadow: -12px 0 35px #042a3b30;
 }
 
-.scope :global(aside[role="dialog"] > header) {
+.drawerTheme :global([data-right-drawer] > header) {
   height: 3.4rem;
   padding: 0 1.25rem;
   border-bottom: 1px solid #dbeaf3;
   background: var(--tp-panel);
 }
 
-.scope :global(aside[role="dialog"] > header h2) {
+.drawerTheme :global([data-right-drawer] > header h2) {
   color: var(--tp-ink);
   font-size: 1.1rem;
   font-weight: 750;
 }
 
-.scope :global(aside[role="dialog"] > header p) {
+.drawerTheme :global([data-right-drawer] > header p) {
   color: var(--tp-muted);
   font-size: 0.7rem;
 }
 
-.scope :global(aside[role="dialog"] > header button) {
+.drawerTheme :global([data-right-drawer] > header button) {
   color: #173c55;
 }
 
-.scope :global(aside[role="dialog"] > div[tabindex="0"]) {
-  background: #f8fcff;
-}
-
-.scope :global(aside[role="dialog"] > footer) {
+.drawerTheme :global([data-right-drawer] > footer) {
   border-top: 1px solid #dbeaf3;
   background: var(--tp-panel);
 }
@@ -1435,7 +1435,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .scope :global(aside[role="dialog"]) {
+  .drawerTheme :global([data-right-drawer]) {
     width: 65vw;
   }
 }
@@ -1449,7 +1449,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .scope :global(aside[role="dialog"]) {
+  .drawerTheme :global([data-right-drawer]) {
     width: min(620px, 94vw);
   }
 }
@@ -1556,11 +1556,11 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .scope :global(aside[role="dialog"]) {
+  .drawerTheme :global([data-right-drawer]) {
     width: 100vw;
   }
 
-  .scope > :global(div[aria-hidden="true"]) {
+  .drawerTheme:global([data-right-drawer-overlay]) {
     inset: 0;
   }
 }

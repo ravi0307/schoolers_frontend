@@ -5,7 +5,8 @@
    shell for their width, focus handling and slide-in motion.
    ========================================================================== */
 
-.page {
+.page,
+.drawerTheme {
   --tpf-ink: #102b48;
   --tpf-ink-soft: #33536a;
   --tpf-muted: #566c7b;
@@ -19,7 +20,9 @@
   --tpf-success-bg: #dff5e9;
   --tpf-success: #176b49;
   --tpf-danger: #b23b3b;
+}
 
+.page {
   display: flex;
   width: 100%;
   max-width: 88rem;

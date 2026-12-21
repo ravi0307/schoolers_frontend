@@ -105,6 +105,7 @@ export default function StudentProfileDrawer({
 
   return (
     <RightDrawer open
+      className={styles.drawerTheme}
       title={detail?.name || "Student profile"}
       description={detail
         ? `${detail.class_name || "Class unavailable"} · ${detail.admission_no || `Student #${studentId}`}`

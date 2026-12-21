@@ -102,6 +102,7 @@ function useDebounced(value, delay = 300) {
 function DrawerShell({ title, subtitle, onClose, footer, size = "", children }) {
   return (
     <RightDrawer open
+      className={styles.drawerTheme}
       title={title}
       description={subtitle}
       onClose={onClose}

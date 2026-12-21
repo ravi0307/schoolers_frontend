@@ -87,6 +87,7 @@ export default function DrawerShell({
 
   return (
     <RightDrawer open
+      className={styles.drawerTheme}
       title={title}
       description={subtitle}
       icon={icon}
