@@ -326,9 +326,9 @@ test("admin trip history exposes paginated summaries and detailed recorded activ
   assert.match(page, /aria-label="Trip summary"/);
   assert.match(page, /Student Activity \(\{students\.length\}\)/);
   assert.match(page, /Journey Events \(\{events\.length\}\)/);
-  assert.match(page, /<SideDrawer[\s\S]*?title="Trip Details"/);
-  assert.match(page, /<SideDrawer[\s\S]*?title="Reopen cancelled trip"/);
-  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/SideDrawer"/);
+  assert.match(page, /<RightDrawer[\s\S]*?title="Trip Details"/);
+  assert.match(page, /<RightDrawer[\s\S]*?title="Reopen cancelled trip"/);
+  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/RightDrawer"/);
   assert.match(styles, /\.detailTab\[aria-selected="true"\]/);
   assert.match(styles, /\.routeTimeline\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /\.studentTableWrap\s*\{[^}]*overflow-x:\s*auto/s);

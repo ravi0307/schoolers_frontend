@@ -21,8 +21,9 @@ import {
 import { useApi } from "../../hooks/useApi";
 import * as transportApi from "../../api/transport";
 import PageHeader from "../../components/ui/PageHeader";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Select from "../../components/ui/Select";
+import Button from "../../components/ui/Button";
 import DatePicker from "../../components/ui/DatePicker";
 import Pagination from "../../components/ui/Pagination";
 import { Spinner, ErrorBanner, Empty } from "../../components/ui/Primitives";
@@ -650,12 +651,17 @@ export default function AdminTripHistory() {
         </section>
       )}
 
-      {selectedTrip && (
-        <SideDrawer
-          title="Trip Details"
-          size="wide"
-          onClose={() => setSelectedTrip(null)}
-        >
+      <RightDrawer
+        open={Boolean(selectedTrip)}
+        title="Trip Details"
+        description={selectedTrip
+          ? `${selectedTrip.route_name || "Trip"} · ${selectedTrip.direction === "drop" ? "Drop" : "Pickup"} · ${displayDate(selectedTrip.trip_date)}`
+          : undefined}
+        icon={<Bus size={20} />}
+        size="wide"
+        onClose={() => setSelectedTrip(null)}
+      >
+        {selectedTrip && (
           <TripDetails
             trip={selectedTrip}
             onReopen={(details) => {
@@ -665,21 +671,27 @@ export default function AdminTripHistory() {
               setReopenError("");
             }}
           />
-        </SideDrawer>
-      )}
+        )}
+      </RightDrawer>
 
-      {reopenTrip && (
-        <SideDrawer
-          title="Reopen cancelled trip"
-          onClose={closeReopen}
-          closeDisabled={reopenLoading}
-          footer={
-            <div className={styles.modalActions}>
-              <button type="button" className={styles.cancelButton} disabled={reopenLoading} onClick={closeReopen}>Cancel</button>
-              <button type="submit" form="reopen-trip-form" className={styles.modalReopenButton} disabled={reopenLoading}>{reopenLoading ? "Reopening…" : "Reopen"}</button>
-            </div>
-          }
-        >
+      <RightDrawer
+        open={Boolean(reopenTrip)}
+        title="Reopen cancelled trip"
+        description={reopenTrip
+          ? `${reopenTrip.route_name || "Trip"} · ${reopenTrip.direction === "drop" ? "Drop" : "Pickup"} · ${displayDate(reopenTrip.trip_date)}`
+          : undefined}
+        icon={<RefreshCw size={20} />}
+        size="narrow"
+        onClose={closeReopen}
+        onBeforeClose={() => !reopenLoading}
+        footer={
+          <div className={styles.modalActions}>
+            <Button variant="outline" onClick={closeReopen} disabled={reopenLoading}>Cancel</Button>
+            <Button variant="primary" type="submit" form="reopen-trip-form" disabled={reopenLoading}>{reopenLoading ? "Reopening…" : "Reopen"}</Button>
+          </div>
+        }
+      >
+        {reopenTrip && (
           <form id="reopen-trip-form" onSubmit={handleReopen}>
             <p className={styles.reopenDescription}>
               Reopen the {reopenTrip.direction || "trip"} trip on {displayDate(reopenTrip.trip_date)} for {reopenTrip.route_name || "this route"}? This correction is recorded on the existing trip.
@@ -688,8 +700,8 @@ export default function AdminTripHistory() {
             <input id="reopen-reason" className={styles.reasonInput} type="text" value={reopenReason} onChange={(event) => setReopenReason(event.target.value)} placeholder="Add a note for the trip record" />
             {reopenError && <p className={styles.reopenError} role="alert">{reopenError}</p>}
           </form>
-        </SideDrawer>
-      )}
+        )}
+      </RightDrawer>
     </div>
   );
 }
