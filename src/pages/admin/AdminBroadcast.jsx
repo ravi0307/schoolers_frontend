@@ -24,7 +24,7 @@ import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../../components/ui/
 import Pagination from "../../components/ui/Pagination";
 import { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { apiErrorMessage } from "../../api/client";
 import RichTextEditor from "../../components/ui/RichTextEditor";
 import Select from "../../components/ui/Select";
@@ -486,23 +486,17 @@ export default function AdminBroadcast() {
           </section>
         )}
 
-        {selectedBroadcast && (
-          <SideDrawer
-            title="Broadcast Details"
-            subtitle={formatDate(createdAtOf(selectedBroadcast))}
-            icon={<Megaphone size={19} />}
-            onClose={() => setSelectedBroadcast(null)}
-            footer={
-              <div className={styles.modalActions}>
-                <button className={styles.secondaryButton} type="button" onClick={() => setSelectedBroadcast(null)}>Close</button>
-              </div>
-            }
-          >
-            <div className={styles.detailsSender}><strong>{senderNameOf(selectedBroadcast)}</strong><span className={styles.roleBadge}>{roleNameOf(selectedBroadcast)}</span></div>
-            <div className={styles.detailsAudience}><Users size={16} />{scopeLabel(selectedBroadcast, classNames, routeNames)}</div>
-            <div className={styles.detailsMessage} dangerouslySetInnerHTML={{ __html: sanitizeRichText(selectedBroadcast.message) }} />
-          </SideDrawer>
-        )}
+        <RightDrawer
+          open={!!selectedBroadcast}
+          title="Broadcast Details"
+          description={formatDate(createdAtOf(selectedBroadcast))}
+          icon={<Megaphone size={19} />}
+          onClose={() => setSelectedBroadcast(null)}
+        >
+          <div className={styles.detailsSender}><strong>{senderNameOf(selectedBroadcast)}</strong><span className={styles.roleBadge}>{roleNameOf(selectedBroadcast)}</span></div>
+          <div className={styles.detailsAudience}><Users size={16} />{scopeLabel(selectedBroadcast, classNames, routeNames)}</div>
+          <div className={styles.detailsMessage} dangerouslySetInnerHTML={{ __html: sanitizeRichText(selectedBroadcast.message) }} />
+        </RightDrawer>
 
         <ConfirmDialog
           open={!!pendingDelete}
