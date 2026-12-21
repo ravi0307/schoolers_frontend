@@ -273,8 +273,8 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
     "String(kid.student_id) === String(form.studentId)",
     "leaveBelongsToChild(leave, student, childList)",
     "const requestDrawerClose = useCallback(() => {",
-    "if (!submitting && !uploading) closeDrawer();",
-    "onBeforeClose={() => !submitting && !uploading}",
+    "if (!submitting) closeDrawer();",
+    "onBeforeClose={() => !submitting}",
     "uploadGeneration.current += 1;",
     "const drawerLeave = useMemo(",
     "String(leave.leave_id) === String(drawer.leaveId)",
@@ -292,6 +292,9 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
   assert.ok(page.includes("<table className={styles.calendarGrid}"));
   assert.ok(page.includes("const priority = { Rejected: 1, Pending: 2, Approved: 3 };"));
   assert.ok(!page.includes("calendarLeaveCancelled"), "cancelled leave is not an active marker");
+  // A pending upload may be abandoned; closing invalidates the upload generation.
+  assert.ok(!page.includes("!submitting && !uploading"), "uploading must not block drawer dismissal");
+  assert.ok(page.includes('<Button variant="outline" onClick={requestDrawerClose} disabled={submitting}>Cancel</Button>'));
   // RightDrawer uses a similar escape handling pattern
   assert.ok(rightDrawer.includes("document.addEventListener(\"keydown\""));
   assert.match(css, /\.calendarGrid\s*\{[\s\S]*border-collapse/);

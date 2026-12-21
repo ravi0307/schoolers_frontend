@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ArrowRight,
@@ -154,9 +154,22 @@ export default function AdminDashboard() {
     [routeEnabled, refreshKey]
   );
   const monitoring = useApi(
-    () => routeEnabled ? tripsApi.getVehicleMonitoring(localDateKey(new Date())) : Promise.resolve([]),
+    () => {
+      const date = localDateKey(new Date());
+      return routeEnabled
+        ? tripsApi.getVehicleMonitoring(date).then((rows) => ({ date, rows }))
+        : Promise.resolve({ date, rows: [] });
+    },
     [routeEnabled, refreshKey]
   );
+  const { refetch: refetchMonitoring } = monitoring;
+  useEffect(() => {
+    if (!routeEnabled) return undefined;
+    const timer = window.setInterval(() => {
+      refetchMonitoring().catch(() => {});
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [routeEnabled, refetchMonitoring]);
   const holidays = useApi(() => academicsApi.listHolidays(), [refreshKey]);
   const academicEvents = useApi(
     () => calendarEnabled ? academicsApi.listAcademicEvents() : Promise.resolve([]),
@@ -171,7 +184,12 @@ export default function AdminDashboard() {
   const classRows = asRows(classes.data);
   const leaveRows = asRows(leaves.data);
   const rawRouteRows = asRows(routes.data);
-  const monitoringRows = asRows(monitoring.data);
+  const todayKey = localDateKey(new Date());
+  // Bind the live overlay to the date it was fetched for and drop it when the
+  // monitoring request fails, so saved route statuses remain the fallback.
+  const monitoringRows = !monitoring.error && monitoring.data?.date === todayKey
+    ? asRows(monitoring.data?.rows)
+    : [];
   // Overlay today's live trip runs onto the persisted route rows so a route
   // whose trip is in progress is reported as Running even if its stored
   // journey status has not been updated yet.
@@ -214,7 +232,8 @@ export default function AdminDashboard() {
   const activeTeachers = teacherRows.filter((person) => person.is_active !== false);
   const activeStaff = staffRows.filter((person) => person.is_active !== false);
   const studentsLoading = students.loading || classes.loading;
-  const transportLoading = routeEnabled && (routes.loading || vehicles.loading || monitoring.loading);
+  const transportLoading = routeEnabled && (routes.loading || vehicles.loading);
+  const monitoringPending = monitoring.loading && !monitoring.data;
   const pendingError = leaves.error;
 
   return (
@@ -288,8 +307,15 @@ export default function AdminDashboard() {
               <div className={styles.featureNote}>Transport is not enabled for this school.</div>
             ) : (
               <>
-                <WidgetMessage loading={transportLoading} error={routes.error || vehicles.error || monitoring.error} empty={!routeRows.length && "No active routes are configured."}>
+                <WidgetMessage loading={transportLoading} error={routes.error || vehicles.error} empty={!routeRows.length && "No active routes are configured."}>
                   <>
+                    {(monitoring.error || monitoringPending) && (
+                      <p className={styles.transportNote} role="status">
+                        {monitoring.error
+                          ? "Live trip status is unavailable; showing saved route statuses."
+                          : "Refreshing live trip statuses… Showing saved route statuses until live data arrives."}
+                      </p>
+                    )}
                     <div className={styles.transportMetrics}>
                       <TransportMetric icon={Bus} label="Vehicles" value={transport.vehicles} />
                       <TransportMetric icon={Users} label="Active routes" value={transport.routes} />

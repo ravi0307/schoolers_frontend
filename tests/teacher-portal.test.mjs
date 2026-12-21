@@ -447,6 +447,11 @@ test("teacher inbox is owned by the signed-in teacher", () => {
     /communicationApi\.markTeacherNotificationRead/,
     /communicationApi\.markTeacherNotificationUnread/,
     /communicationApi\.markAllTeacherNotificationsRead/,
+    /const detailBusy = busyId !== null;/,
+    /function requestCloseDetail\(\) \{\s*if \(!detailBusy\) closeDetail\(\);\s*\}/,
+    /onBeforeClose=\{\(\) => !detailBusy\}/,
+    /disabled=\{detailBusy\} onClick=\{requestCloseDetail\}/,
+    /if \(!detailBusy\) navigate\(detailLink\)/,
   ]);
   assertOmits("src/pages/teacher/TeacherNotifications.jsx", [
     /teacherId/,

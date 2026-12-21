@@ -47,6 +47,7 @@ export default function RightDrawer({
     const focusable = () => Array.from(panelRef.current?.querySelectorAll(
       'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
     ) || []);
+    const childOverlaySelector = '[data-date-calendar="true"], [role="dialog"][aria-modal="true"]:not([data-right-drawer])';
     const onKeyDown = (event) => {
       if (suspendedRef.current) return;
       const drawers = document.querySelectorAll("[data-right-drawer]");
@@ -54,11 +55,18 @@ export default function RightDrawer({
       // portal should own keyboard input; otherwise nested drawers can fight
       // over focus and Escape can close both at once.
       if (drawers[drawers.length - 1] !== panelRef.current) return;
+      const active = document.activeElement;
+      const target = event.target instanceof Element ? event.target : null;
+      const inChildOverlay = (element) => Boolean(element?.closest?.(childOverlaySelector));
+      const childOverlayOpen = Array.from(document.querySelectorAll(childOverlaySelector))
+        .some((overlay) => overlay.getClientRects().length > 0);
+      // Portaled DatePicker calendars and nested confirmation dialogs sit above
+      // the drawer. Let them own keyboard navigation and Escape while active.
+      if (childOverlayOpen || inChildOverlay(active) || inChildOverlay(target)) return;
       if (event.key === "Escape") requestClose();
       if (event.key !== "Tab") return;
       const items = focusable();
       if (!items.length) return event.preventDefault();
-      const active = document.activeElement;
       // A focused element can drop out of the focus list (e.g. a submit button
       // that becomes disabled while saving) and leave focus orphaned on <body>.
       // Treat focus outside the panel as a wrap case so Tab returns inside.

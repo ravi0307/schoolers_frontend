@@ -189,33 +189,45 @@ export default function AdminClasses() {
     let cancelled = false;
     async function load() {
       try {
-        const [classRes, studentsRes, offeringsRes, catalogRes] = await Promise.all([
+        const catalogPromise = academicsApi.listSubjects().catch(() => []);
+        const [classRes, studentsRes, offeringsRes] = await Promise.all([
           academicsApi.listClasses().then((list) => list.find((c) => c.class_id === drawerClassId)),
           peopleApi.listStudents({ class_id: drawerClassId }),
           academicsApi.listClassOfferings(drawerClassId),
-          // The offerings endpoint returns only subject_id + subject_name.
-          // Join the catalog for the code, but never let this optional lookup
-          // break the drawer if it fails.
-          academicsApi.listSubjects().catch(() => []),
         ]);
+        if (cancelled) return;
+        setDrawerClass(classRes);
+        setDrawerStudents(studentsRes || []);
+        setDrawerSubjects(
+          (offeringsRes || []).map((offering) => ({
+            ...offering,
+            name: offering.subject_name || "",
+            code: offering.code || "",
+          }))
+        );
+        setDrawerLoading(false);
+        // The subject catalog only enriches labels with code/name metadata, so
+        // let the core class details render while that lookup is still pending.
+        const catalogRes = await catalogPromise;
         if (cancelled) return;
         const catalogById = new Map(
           (catalogRes || []).map((subject) => [subject.subject_id, subject])
         );
-        setDrawerClass(classRes);
-        setDrawerStudents(studentsRes || []);
-        setDrawerSubjects(
-          (offeringsRes || []).map((offering) => {
-            const catalog = catalogById.get(offering.subject_id);
-            return {
-              ...offering,
-              name: offering.subject_name || catalog?.name || "",
-              code: catalog?.code || offering.code || "",
-            };
-          })
-        );
+        if (catalogById.size) {
+          setDrawerSubjects((current) =>
+            current.map((offering) => {
+              const catalog = catalogById.get(offering.subject_id);
+              if (!catalog) return offering;
+              return {
+                ...offering,
+                name: offering.subject_name || catalog?.name || "",
+                code: catalog?.code || offering.code || "",
+              };
+            })
+          );
+        }
       } catch (err) {
-        toast(apiErrorMessage(err));
+        if (!cancelled) toast(apiErrorMessage(err));
       } finally {
         if (!cancelled) setDrawerLoading(false);
       }

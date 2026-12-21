@@ -1,11 +1,37 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { routeStatusColor, routeStatusTone } from "../src/pages/admin/transportHelpers.js";
 
 const component = readFileSync(new URL("../src/pages/admin/AdminRoutes.jsx", import.meta.url), "utf8");
 const drawers = readFileSync(new URL("../src/pages/admin/TransportDrawers.jsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/pages/admin/AdminRoutes.module.css", import.meta.url), "utf8");
 const transport = readFileSync(new URL("../src/api/transport.js", import.meta.url), "utf8");
+
+test("Route status colours are shared between the routes table and transport drawers", () => {
+  const expected = {
+    Running: ["green", "ok"],
+    "On route": ["green", "ok"],
+    Completed: ["green", "ok"],
+    Delayed: ["amber", "warn"],
+    Cancelled: ["red", "warn"],
+    "At Stop": ["purple", "info"],
+    Scheduled: ["purple", "info"],
+    "Starting Soon": ["purple", "info"],
+    Unknown: ["gray", "mute"],
+  };
+  for (const [status, [color, tone]] of Object.entries(expected)) {
+    assert.equal(routeStatusColor(status), color, status);
+    assert.equal(routeStatusTone(status), tone, status);
+  }
+  assert.match(component, /import \{ routeStatusTone \} from "\.\/transportHelpers"/);
+  assert.match(drawers, /import \{ routeStatusColor \} from "\.\/transportHelpers"/);
+  assert.match(drawers, /ROUTE_STATUS_BADGE_CLASS\[routeStatusColor\(status\)\]/);
+  assert.doesNotMatch(drawers, /if \(\["running", "on route", "completed"\]\.includes\(value\)\) return styles\.statusGreen/);
+  assert.match(drawers, /function routeDriverName\(route, pilotRecords\)/);
+  assert.match(drawers, /routeDriverName\(route, pilotRecords\) \|\| "Driver not assigned"/);
+  assert.match(drawers, /routeDriverName\(route, pilotRecords\) \|\| "Not assigned"/);
+});
 
 test("Transport page is split into Routes and Vehicles management sections", () => {
   assert.match(component, /AdminRoutes\.module\.css/);

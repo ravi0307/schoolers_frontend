@@ -13,15 +13,19 @@ import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import * as transportApi from "../../api/transport";
 import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
+import { routeStatusColor } from "./transportHelpers";
 import styles from "./AdminRoutes.module.css";
 
+const ROUTE_STATUS_BADGE_CLASS = {
+  green: styles.statusGreen,
+  amber: styles.statusAmber,
+  red: styles.statusRed,
+  purple: styles.statusPurple,
+  gray: styles.statusGray,
+};
+
 function routeStatusBadgeClass(status) {
-  const value = String(status || "").trim().toLowerCase();
-  if (["running", "on route", "completed"].includes(value)) return styles.statusGreen;
-  if (value === "delayed") return styles.statusAmber;
-  if (value === "cancelled") return styles.statusRed;
-  if (["at stop", "scheduled", "starting soon"].includes(value)) return styles.statusPurple;
-  return styles.statusGray;
+  return ROUTE_STATUS_BADGE_CLASS[routeStatusColor(status)] || styles.statusGray;
 }
 
 function parseTime(value) {
@@ -66,6 +70,16 @@ function pilotIdOf(route, pilotRecords) {
   if (!name) return "";
   const match = pilotRecords.find((record) => record.value === name);
   return match ? match.id : "";
+}
+
+// Resolve the displayed driver consistently across the drawer header, details
+// and removal summary: prefer the payload's driver_name, then the pilot linked
+// to the route.
+function routeDriverName(route, pilotRecords) {
+  if (!route) return "";
+  if (route.driver_name) return route.driver_name;
+  const driverId = pilotIdOf(route, pilotRecords);
+  return pilotRecords.find((record) => String(record.id) === String(driverId))?.value || "";
 }
 
 /** Shared transport drawer shell: RightDrawer plus an inline unsaved-changes guard. */
@@ -610,7 +624,7 @@ function RouteViewDetails({ route, vehicleRecords, pilotRecords, onStopsStateCha
     { label: "Vehicle Type", value: assignedVehicle?.type },
   ];
   const assignmentItems = [
-    { label: "Assigned Driver", value: route.driver_name || driver?.value || "Not assigned" },
+    { label: "Assigned Driver", value: routeDriverName(route, pilotRecords) || "Not assigned" },
     { label: "Driver Phone", value: driver?.phone },
     {
       label: "Route Status",
@@ -826,7 +840,7 @@ export function RouteDrawer({ initialMode = "add", route = null, vehicles = [], 
       : mode === "remove"
         ? "This route will be deactivated and removed from the listing."
         : route
-          ? `${route.name || "Route"} · ${route.vehicle || "Vehicle not assigned"} · ${route.driver_name || "Driver not assigned"}`
+          ? `${route.name || "Route"} · ${route.vehicle || "Vehicle not assigned"} · ${routeDriverName(route, pilotRecords) || "Driver not assigned"}`
           : "Route information, pickup and drop points, and assigned students.";
 
   const footer = (requestClose, guardAction) => {
@@ -885,7 +899,7 @@ export function RouteDrawer({ initialMode = "add", route = null, vehicles = [], 
           const removeItems = [
             { label: "Route Name", value: route?.name },
             { label: "Assigned Vehicle", value: route?.vehicle },
-            { label: "Assigned Driver", value: route?.driver_name || "Not assigned" },
+            { label: "Assigned Driver", value: routeDriverName(route, pilotRecords) || "Not assigned" },
             {
               label: "Route Status",
               value: route?.status ? (

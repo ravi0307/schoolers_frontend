@@ -298,6 +298,14 @@ export default function TeacherNotifications() {
     });
   }
 
+  const detailBusy = busyId !== null;
+
+  // Keep every dismissal path consistent with onBeforeClose while a read
+  // mutation is in flight, including footer/error Close and related navigation.
+  function requestCloseDetail() {
+    if (!detailBusy) closeDetail();
+  }
+
   async function changeRead(item, read) {
     setBusyId(item.notification_id);
     try {
@@ -711,7 +719,7 @@ export default function TeacherNotifications() {
           title="Notification Details"
           icon={<Bell size={19} />}
           onClose={closeDetail}
-          onBeforeClose={() => busyId === null}
+          onBeforeClose={() => !detailBusy}
           footer={detail && (
             <>
               <button
@@ -724,11 +732,16 @@ export default function TeacherNotifications() {
                 {detail.read_at ? "Mark as Unread" : "Mark as Read"}
               </button>
               {detailLink ? (
-                <button className="btn primary" type="button" onClick={() => navigate(detailLink)}>
+                <button
+                  className="btn primary"
+                  type="button"
+                  disabled={detailBusy}
+                  onClick={() => { if (!detailBusy) navigate(detailLink); }}
+                >
                   Open related page <ArrowRight size={15} />
                 </button>
               ) : (
-                <button className="btn ghost" type="button" onClick={closeDetail}>Close</button>
+                <button className="btn ghost" type="button" disabled={detailBusy} onClick={requestCloseDetail}>Close</button>
               )}
             </>
           )}
@@ -739,7 +752,7 @@ export default function TeacherNotifications() {
                 <button className="btn secondary sm" type="button" onClick={() => setDetailAttempt((attempt) => attempt + 1)}>
                   Retry
                 </button>
-                <button className="btn ghost sm" type="button" onClick={closeDetail}>Close</button>
+                <button className="btn ghost sm" type="button" disabled={detailBusy} onClick={requestCloseDetail}>Close</button>
               </div>
             )}
             {!detail && !detailError && <div className={styles.state}><Spinner /></div>}

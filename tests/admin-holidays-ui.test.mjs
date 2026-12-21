@@ -95,6 +95,9 @@ test("list view carries the required columns, filters, sorting and pagination", 
 test("add and edit use a right-side drawer rather than an inline table row", () => {
   assert.match(page, /<RightDrawer/);
   assert.match(page, /onClose=\{closeForm\}/);
+  assert.match(page, /closeLabel="Close holiday form"/);
+  assert.match(page, /initialFocusRef=\{nameFieldRef\}/);
+  assert.match(page, /ref=\{nameFieldRef\}/);
   assert.match(page, /styles\.drawerFooter/);
   assert.match(page, /form="holiday-form"/);
   assert.match(page, /Edit Holiday/);

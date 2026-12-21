@@ -1112,8 +1112,8 @@ export default function ParentLeave() {
   }, []);
 
   const requestDrawerClose = useCallback(() => {
-    if (!submitting && !uploading) closeDrawer();
-  }, [submitting, uploading, closeDrawer]);
+    if (!submitting) closeDrawer();
+  }, [submitting, closeDrawer]);
 
   const openDrawer = useCallback((mode, leave = null) => {
     setForm(leave ? formFromLeave(leave, childList) : emptyForm(selectedChild));
@@ -1223,7 +1223,7 @@ export default function ParentLeave() {
     <Button variant="outline" onClick={requestDrawerClose}>Close</Button>
   ) : (
     <>
-      <Button variant="outline" onClick={requestDrawerClose} disabled={submitting || uploading}>Cancel</Button>
+      <Button variant="outline" onClick={requestDrawerClose} disabled={submitting}>Cancel</Button>
       <Button
         type="submit"
         form="parent-leave-form"
@@ -1570,7 +1570,7 @@ export default function ParentLeave() {
           mode={drawer.mode}
           request={drawerLeave}
           onClose={requestDrawerClose}
-          onBeforeClose={() => !submitting && !uploading}
+          onBeforeClose={() => !submitting}
           footer={drawerFooter}
         >
           {drawer.mode === "view" ? (

@@ -849,6 +849,8 @@ export default function AdminHolidays() {
             ? "Update this closure and every affected date."
             : "Create a closure for one day or a continuous range."}
           icon={<CalendarDays size={20} aria-hidden="true" />}
+          closeLabel="Close holiday form"
+          initialFocusRef={nameFieldRef}
           onClose={closeForm}
           onBeforeClose={() => !busy}
           footer={

@@ -486,17 +486,19 @@ export default function AdminBroadcast() {
           </section>
         )}
 
-        <RightDrawer
-          open={!!selectedBroadcast}
-          title="Broadcast Details"
-          description={formatDate(createdAtOf(selectedBroadcast))}
-          icon={<Megaphone size={19} />}
-          onClose={() => setSelectedBroadcast(null)}
-        >
-          <div className={styles.detailsSender}><strong>{senderNameOf(selectedBroadcast)}</strong><span className={styles.roleBadge}>{roleNameOf(selectedBroadcast)}</span></div>
-          <div className={styles.detailsAudience}><Users size={16} />{scopeLabel(selectedBroadcast, classNames, routeNames)}</div>
-          <div className={styles.detailsMessage} dangerouslySetInnerHTML={{ __html: sanitizeRichText(selectedBroadcast.message) }} />
-        </RightDrawer>
+        {selectedBroadcast && (
+          <RightDrawer
+            open
+            title="Broadcast Details"
+            description={formatDate(createdAtOf(selectedBroadcast))}
+            icon={<Megaphone size={19} />}
+            onClose={() => setSelectedBroadcast(null)}
+          >
+            <div className={styles.detailsSender}><strong>{senderNameOf(selectedBroadcast)}</strong><span className={styles.roleBadge}>{roleNameOf(selectedBroadcast)}</span></div>
+            <div className={styles.detailsAudience}><Users size={16} />{scopeLabel(selectedBroadcast, classNames, routeNames)}</div>
+            <div className={styles.detailsMessage} dangerouslySetInnerHTML={{ __html: sanitizeRichText(selectedBroadcast.message) }} />
+          </RightDrawer>
+        )}
 
         <ConfirmDialog
           open={!!pendingDelete}

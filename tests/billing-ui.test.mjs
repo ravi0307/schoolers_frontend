@@ -110,6 +110,16 @@ test("Invoice refresh is independent, retryable and pauses payment entry", async
   assert.match(drawer, /onClick=\{\(\) => onRefresh\(invoice\.invoice_id\)\}>Retry/);
 });
 
+test("Shared drawer sits below toasts and confirm dialogs and yields keyboard control to child overlays", async () => {
+  const drawer = await read("../src/components/ui/RightDrawer.jsx");
+  const css = await read("../src/components/ui/RightDrawer.module.css");
+  assert.match(css, /\.overlay\s*\{[^}]*z-index:\s*var\(--z-drawer,\s*50\)/);
+  assert.match(css, /\.header p\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  assert.match(drawer, /data-date-calendar="true"/);
+  assert.match(drawer, /role="dialog"\]\[aria-modal="true"\]:not\(\[data-right-drawer\]\)/);
+  assert.match(drawer, /if \(childOverlayOpen \|\| inChildOverlay\(active\) \|\| inChildOverlay\(target\)\) return;/);
+});
+
 test("Shared drawer keeps focus inside when the focused control leaves the focus list", async () => {
   const drawer = await read("../src/components/ui/RightDrawer.jsx");
   assert.match(drawer, /const outside = !panelRef\.current\?\.contains\(active\);/);

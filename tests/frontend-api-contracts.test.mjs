@@ -1246,7 +1246,11 @@ test("admin route display uses the server-derived driver_name", () => {
     /\{route\.driver_name \|\| "Not assigned"\}/,
   ]);
   assertContains("src/pages/admin/TransportDrawers.jsx", [
-    /value:\s*route\.driver_name \|\| driver\?\.value \|\| "Not assigned"/,
+    /function routeDriverName\(route, pilotRecords\)/,
+    /if \(route\.driver_name\) return route\.driver_name;/,
+    /return pilotRecords\.find\(\(record\) => String\(record\.id\) === String\(driverId\)\)\?\.value \|\| "";/,
+    /value: routeDriverName\(route, pilotRecords\) \|\| "Not assigned"/,
+    /\$\{routeDriverName\(route, pilotRecords\) \|\| "Driver not assigned"\}/,
   ]);
   // The edit form reverse-maps the derived name back to an id; that fallback
   // must stay in place or opening the editor would silently drop the driver.
@@ -2346,12 +2350,21 @@ test("the cached session keeps username and email alongside the branding", () =>
   ]);
 });
 
-test("AdminClasses hydrates subject catalog metadata and falls back when catalog lookup fails", () => {
+test("AdminClasses hydrates subject catalog metadata without blocking core details", () => {
   const page = source("src/pages/admin/AdminClasses.jsx");
   assert.match(
     page,
-    /const \[classRes, studentsRes, offeringsRes, catalogRes\] = await Promise\.all\(\[[\s\S]*?academicsApi\.listClassOfferings\(drawerClassId\)[\s\S]*?academicsApi\.listSubjects\(\)\.catch\(\(\) => \[\]\)[\s\S]*?\]\);/,
+    /const catalogPromise = academicsApi\.listSubjects\(\)\.catch\(\(\) => \[\]\);/,
   );
+  assert.match(
+    page,
+    /const \[classRes, studentsRes, offeringsRes\] = await Promise\.all\(\[[\s\S]*?academicsApi\.listClassOfferings\(drawerClassId\)[\s\S]*?\]\);/,
+  );
+  const loadStart = page.indexOf("async function load()");
+  const loadingEnd = page.indexOf("setDrawerLoading(false);", loadStart);
+  const catalogAwait = page.indexOf("const catalogRes = await catalogPromise;", loadStart);
+  assert.ok(loadStart > 0 && loadingEnd > loadStart && catalogAwait > loadingEnd,
+    "core drawer details must render before the catalog lookup resolves");
   assertContains("src/pages/admin/AdminClasses.jsx", [
     /academicsApi\.listClasses\(\)\.then\(\(list\) => list\.find\(\(c\) => c\.class_id === drawerClassId\)\)/,
     /peopleApi\.listStudents\(\{ class_id: drawerClassId \}\)/,
