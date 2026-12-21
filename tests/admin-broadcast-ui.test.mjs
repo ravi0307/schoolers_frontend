@@ -26,3 +26,11 @@ test("admin broadcast page provides a responsive feed, filters, summary, and det
   assert.match(styles, /\.broadcastCard[\s\S]*?background: var\(--color-surface\)/);
   assert.match(styles, /@media \(max-width: 48rem\)/);
 });
+
+test("broadcast details drawer is only built when a broadcast is selected", () => {
+  assert.match(
+    page,
+    /\{selectedBroadcast && \(\s*<RightDrawer\s+open\s+title="Broadcast Details"[\s\S]*?description=\{formatDate\(createdAtOf\(selectedBroadcast\)\)\}/,
+  );
+  assert.doesNotMatch(page, /open=\{!!selectedBroadcast\}/);
+});

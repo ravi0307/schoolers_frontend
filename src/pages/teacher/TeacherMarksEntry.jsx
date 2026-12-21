@@ -25,7 +25,7 @@ import {
 import TeacherShell from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import DataTable from "../../components/ui/DataTable";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Skeleton from "../../components/ui/Skeleton";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import { ConfirmDialog, Empty, Pill, initials } from "../../components/ui/Primitives";
@@ -1132,9 +1132,9 @@ export default function TeacherMarksEntry() {
       />
 
       {correctionRow && (
-        <SideDrawer
+        <RightDrawer open
           title="Request a mark correction"
-          subtitle={`${display(correctionRow.name)} · ${display(correctionRow.subject_name || sessionRow?.subject_name)}`}
+          description={`${display(correctionRow.name)} · ${display(correctionRow.subject_name || sessionRow?.subject_name)}`}
           onClose={() => setCorrectionRow(null)}
         >
           <form className={styles.drawerStack} onSubmit={submitCorrection}>
@@ -1193,12 +1193,12 @@ export default function TeacherMarksEntry() {
               </button>
             </div>
           </form>
-        </SideDrawer>
+        </RightDrawer>
       )}
       {reviewOpen && (
-        <SideDrawer
+        <RightDrawer open
           title="Review marks"
-          subtitle={display(examination?.name || sessionRow?.examination_name)}
+          description={display(examination?.name || sessionRow?.examination_name)}
           onClose={() => setReviewOpen(false)}
           footer={
             <div className={styles.toolbar}>
@@ -1261,7 +1261,7 @@ export default function TeacherMarksEntry() {
               </div>
             )}
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
     </TeacherShell>

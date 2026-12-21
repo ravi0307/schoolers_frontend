@@ -1,5 +1,5 @@
 import { UserRound } from "lucide-react";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { Avatar, Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import { asArray } from "../../utils/teacherPortal";
 import styles from "./TeacherPortal.module.css";
@@ -104,9 +104,10 @@ export default function StudentProfileDrawer({
   const subjects = asArray(detail?.subjects);
 
   return (
-    <SideDrawer
+    <RightDrawer open
+      className={styles.drawerTheme}
       title={detail?.name || "Student profile"}
-      subtitle={detail
+      description={detail
         ? `${detail.class_name || "Class unavailable"} · ${detail.admission_no || `Student #${studentId}`}`
         : "Read-only view of your assigned students"}
       icon={<UserRound size={18} aria-hidden="true" />}
@@ -211,6 +212,6 @@ export default function StudentProfileDrawer({
           </>
         )}
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

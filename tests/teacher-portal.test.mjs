@@ -447,6 +447,11 @@ test("teacher inbox is owned by the signed-in teacher", () => {
     /communicationApi\.markTeacherNotificationRead/,
     /communicationApi\.markTeacherNotificationUnread/,
     /communicationApi\.markAllTeacherNotificationsRead/,
+    /const detailBusy = busyId !== null;/,
+    /function requestCloseDetail\(\) \{\s*if \(!detailBusy\) closeDetail\(\);\s*\}/,
+    /onBeforeClose=\{\(\) => !detailBusy\}/,
+    /disabled=\{detailBusy\} onClick=\{requestCloseDetail\}/,
+    /if \(!detailBusy\) navigate\(detailLink\)/,
   ]);
   assertOmits("src/pages/teacher/TeacherNotifications.jsx", [
     /teacherId/,
@@ -865,12 +870,20 @@ test("student profile is a deep-linkable teacher-safe drawer", () => {
     /<StudentProfileDrawer/,
   ]);
   assertContains("src/pages/teacher/StudentProfileDrawer.jsx", [
-    /import SideDrawer from "\.\.\/\.\.\/components\/ui\/SideDrawer"/,
+    /import RightDrawer from "\.\.\/\.\.\/components\/ui\/RightDrawer"/,
+    /<RightDrawer open\s+className=\{styles\.drawerTheme\}/,
     /class_teacher_name/,
     /academic_year_name/,
     /subject\.ownership === "teaches"/,
     /attendance\.total_marked/,
   ]);
+  const teacherCss = source("src/pages/teacher/TeacherPortal.module.css");
+  assert.match(teacherCss, /\.scope,\s*\.drawerTheme\s*\{[\s\S]*?--tp-teal:\s*#006b7d;/);
+  assert.match(teacherCss, /\.drawerTheme:global\(\[data-right-drawer-overlay\]\)/);
+  assert.match(teacherCss, /\.drawerTheme :global\(\[data-right-drawer\]\)\s*\{[^}]*width:\s*min\(690px,\s*58vw\)/s);
+  assert.match(teacherCss, /\.drawerTheme :global\(\[data-right-drawer\] > footer\)/);
+  assert.match(teacherCss, /\.drawerTheme :global\(\.pill\.ok\)/);
+  assert.doesNotMatch(teacherCss, /aside\[role="dialog"\]/, "stale SideDrawer selectors must be migrated to RightDrawer");
   const sensitive = [
     /parent/i,
     /aadhaar/i,

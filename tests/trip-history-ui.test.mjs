@@ -130,7 +130,7 @@ test("pilot trips page renders summary tiles, filters, and a trip table that ope
   assert.match(page, /stopCount/);
   assert.match(styles, /\.expandedDetails\s*\{[^}]*background:\s*#f8fbfc/s);
   assert.match(styles, /\.detailsTableWrap\s*\{[^}]*overflow-x:\s*auto/s);
-  assert.match(page, /<SideDrawer title="Trip Details" onClose=\{onClose\}>/);
+  assert.match(page, /<RightDrawer open title="Trip Details" onClose=\{onClose\}>/);
   assert.match(styles, /\.stopStepper\s*\{/);
   assert.match(styles, /\.stats\s*\{[^}]*grid/s);
   assert.match(styles, /\.table\s*\{/);
@@ -296,8 +296,8 @@ test("parent trip history reuses the shared drawer and responsive layout", () =>
   const page = source("src/pages/parent/ParentTripHistory.jsx");
   const styles = source("src/pages/parent/ParentTripHistory.module.css");
 
-  assert.ok(page.includes('import SideDrawer from "../../components/ui/SideDrawer"'));
-  assert.ok(page.includes("<SideDrawer"));
+  assert.ok(page.includes('import RightDrawer from "../../components/ui/RightDrawer"'));
+  assert.ok(page.includes("<RightDrawer"));
   assert.doesNotMatch(page, /role="dialog"/);
 
   assert.match(styles, /\.summaryGrid\s*\{[^}]*grid-template-columns:\s*repeat\(4,\s*minmax\(0,\s*1fr\)\)/s);
@@ -326,9 +326,9 @@ test("admin trip history exposes paginated summaries and detailed recorded activ
   assert.match(page, /aria-label="Trip summary"/);
   assert.match(page, /Student Activity \(\{students\.length\}\)/);
   assert.match(page, /Journey Events \(\{events\.length\}\)/);
-  assert.match(page, /<SideDrawer[\s\S]*?title="Trip Details"/);
-  assert.match(page, /<SideDrawer[\s\S]*?title="Reopen cancelled trip"/);
-  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/SideDrawer"/);
+  assert.match(page, /<RightDrawer[\s\S]*?title="Trip Details"/);
+  assert.match(page, /<RightDrawer[\s\S]*?title="Reopen cancelled trip"/);
+  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/RightDrawer"/);
   assert.match(styles, /\.detailTab\[aria-selected="true"\]/);
   assert.match(styles, /\.routeTimeline\s*\{[^}]*overflow-x:\s*auto/s);
   assert.match(styles, /\.studentTableWrap\s*\{[^}]*overflow-x:\s*auto/s);

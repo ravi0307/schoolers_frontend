@@ -22,7 +22,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { apiErrorMessage } from "../../api/client";
 import {
   isValidPhone,
@@ -686,9 +686,9 @@ export default function AdminStaff() {
 
       {/* Add / Edit Staff Drawer */}
       {formOpen && (
-        <SideDrawer
+        <RightDrawer open
           title={editingId ? "Edit Staff" : "Add Staff"}
-          subtitle={editingId
+          description={editingId
             ? "Update this staff member's details."
             : "Add a new staff member to your school."}
           onClose={resetForm}
@@ -940,7 +940,7 @@ export default function AdminStaff() {
                 </div>
               </div>
             </form>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {loading && <Spinner />}
@@ -1219,7 +1219,7 @@ export default function AdminStaff() {
 
       {/* Staff Details Drawer */}
       {drawerOpen && (
-        <SideDrawer
+        <RightDrawer open
           title="Staff Details"
           onClose={closeDrawer}
           closeLabel="Close staff details"
@@ -1427,7 +1427,7 @@ export default function AdminStaff() {
                 </div>
               )}
             </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
     </AdminShell>
   );

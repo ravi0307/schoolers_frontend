@@ -1,11 +1,37 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { routeStatusColor, routeStatusTone } from "../src/pages/admin/transportHelpers.js";
 
 const component = readFileSync(new URL("../src/pages/admin/AdminRoutes.jsx", import.meta.url), "utf8");
 const drawers = readFileSync(new URL("../src/pages/admin/TransportDrawers.jsx", import.meta.url), "utf8");
 const styles = readFileSync(new URL("../src/pages/admin/AdminRoutes.module.css", import.meta.url), "utf8");
 const transport = readFileSync(new URL("../src/api/transport.js", import.meta.url), "utf8");
+
+test("Route status colours are shared between the routes table and transport drawers", () => {
+  const expected = {
+    Running: ["green", "ok"],
+    "On route": ["green", "ok"],
+    Completed: ["green", "ok"],
+    Delayed: ["amber", "warn"],
+    Cancelled: ["red", "warn"],
+    "At Stop": ["purple", "info"],
+    Scheduled: ["purple", "info"],
+    "Starting Soon": ["purple", "info"],
+    Unknown: ["gray", "mute"],
+  };
+  for (const [status, [color, tone]] of Object.entries(expected)) {
+    assert.equal(routeStatusColor(status), color, status);
+    assert.equal(routeStatusTone(status), tone, status);
+  }
+  assert.match(component, /import \{ routeStatusTone \} from "\.\/transportHelpers"/);
+  assert.match(drawers, /import \{ routeStatusColor \} from "\.\/transportHelpers"/);
+  assert.match(drawers, /ROUTE_STATUS_BADGE_CLASS\[routeStatusColor\(status\)\]/);
+  assert.doesNotMatch(drawers, /if \(\["running", "on route", "completed"\]\.includes\(value\)\) return styles\.statusGreen/);
+  assert.match(drawers, /function routeDriverName\(route, pilotRecords\)/);
+  assert.match(drawers, /routeDriverName\(route, pilotRecords\) \|\| "Driver not assigned"/);
+  assert.match(drawers, /routeDriverName\(route, pilotRecords\) \|\| "Not assigned"/);
+});
 
 test("Transport page is split into Routes and Vehicles management sections", () => {
   assert.match(component, /AdminRoutes\.module\.css/);
@@ -71,7 +97,7 @@ test("Route drawer covers Add, View Details, Edit and Remove in the shared drawe
   // dedicated journey actions instead of the generic route PATCH.
   assert.doesNotMatch(drawers, /ROUTE_STATUS_OPTIONS/);
   assert.match(drawers, /Journey status is managed through transport journey actions\./);
-  assert.match(drawers, /<dt>Route Status<\/dt>/);
+  assert.match(drawers, /label: "Route Status"/);
   const updateRoutePayload = drawers.match(
     /transportApi\.updateRoute\(route\.route_id,\s*\{([\s\S]*?)\}\)/
   );
@@ -214,6 +240,53 @@ test("Route stops and students management lives in the drawer", () => {
   assert.match(styles, /\.studentPhoto\s*\{[^}]*object-fit:\s*cover/s);
 });
 
+test("Route Details follows the vehicle monitoring drawer visual language", () => {
+  assert.match(drawers, /import Card from "\.\.\/\.\.\/components\/ui\/Card"/);
+  assert.match(drawers, /import DescriptionList from "\.\.\/\.\.\/components\/ui\/DescriptionList"/);
+  assert.match(drawers, /icon=\{<Bus size=\{20\} \/>\}/);
+  assert.match(drawers, /<div className=\{styles\.drawerContent\}>/);
+  assert.match(drawers, /<Card as="section" aria-labelledby="route-summary-heading">/);
+  assert.match(drawers, /<h3 id="route-summary-heading">Route Summary<\/h3>/);
+  assert.match(drawers, /Read-only route overview/);
+  assert.match(drawers, /<DescriptionList items=\{routeItems\} emptyLabel="—" \/>/);
+  assert.match(drawers, /<DescriptionList items=\{assignmentItems\} emptyLabel="—" \/>/);
+  assert.match(drawers, /className=\{`\$\{styles\.statusBadge\} \$\{statusBadgeClass\}`\}/);
+  assert.match(drawers, /<Card as="section" aria-label="Pickup and drop points">/);
+  assert.match(drawers, /<Card as="section" aria-label="Students on this route">/);
+  assert.match(drawers, /className=\{styles\.drawerTable\}/);
+  assert.match(drawers, /className=\{styles\.studentList\}/);
+  assert.match(styles, /\.drawerContent\s*\{[^}]*display:\s*grid;[^}]*gap:\s*var\(--space-4\)/s);
+  assert.match(styles, /\.summaryDetailGrid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/s);
+  assert.match(styles, /\.cardSectionTitle\s*\{/);
+  assert.match(styles, /\.statusBadge\s*\{/);
+  assert.match(styles, /\.drawerTable\s*\{/);
+  assert.match(styles, /\.studentList\s*\{[^}]*grid-template-columns:\s*1fr/s);
+});
+
+test("Route add, edit and remove modes reuse the card section layout", () => {
+  assert.match(drawers, /className=\{`\$\{styles\.drawerForm\} \$\{styles\.cardForm\}`\}/);
+  assert.match(drawers, /<h3 id=\{`route-form-details-\$\{generatedId\}`\}>Route Details<\/h3>/);
+  assert.match(drawers, /<h3 id=\{`route-form-assignment-\$\{generatedId\}`\}>Vehicle &amp; Driver Assignment<\/h3>/);
+  assert.match(drawers, /<h3 id="route-remove-heading">Confirm Removal<\/h3>/);
+  assert.match(drawers, /const removeStatusClass = routeStatusBadgeClass\(route\?\.status\)/);
+  assert.match(drawers, /<DescriptionList items=\{removeItems\} emptyLabel="—" \/>/);
+  assert.match(drawers, /The route will be removed from the active listing\./);
+  assert.match(styles, /\.cardForm :global\(\.field\)\s*\{[^}]*margin-bottom:\s*0/s);
+});
+
+test("Vehicle drawer follows the same card layout for view, add, edit and remove", () => {
+  assert.match(drawers, /<h3 id="vehicle-summary-heading">Vehicle Summary<\/h3>/);
+  assert.match(drawers, /Read-only vehicle overview/);
+  assert.match(drawers, /<DescriptionList items=\{vehicleItems\} emptyLabel="—" \/>/);
+  assert.match(drawers, /<DescriptionList items=\{assignmentItems\} emptyLabel="—" \/>/);
+  assert.match(drawers, /<h3 id="vehicle-remove-heading">Confirm Removal<\/h3>/);
+  assert.match(drawers, /<DescriptionList items=\{removeItems\} emptyLabel="—" \/>/);
+  assert.match(drawers, /<h3 id=\{`vehicle-form-details-\$\{generatedId\}`\}>Vehicle Details<\/h3>/);
+  assert.match(drawers, /className=\{styles\.formStack\}/);
+  assert.match(styles, /\.formStack\s*\{[^}]*display:\s*grid;[^}]*gap:\s*var\(--space-4\)/s);
+  assert.doesNotMatch(styles, /\.detailGrid\b|\.detailItem\b/);
+});
+
 test("Transport API client keeps the existing transport endpoints", () => {
   assert.match(transport, /deleteRoute = \(id\) => client\.delete\(`\/routes\/\$\{id\}`\)/);
   assert.match(transport, /deactivateVehicle = \(id\) => client\.patch\(`\/vehicles\/\$\{id\}`, \{ is_active: false \}\)/);
@@ -231,7 +304,7 @@ test("Vehicle registration is required only on create and cleared type sends an 
 test("Page styles use design tokens and responsive module rules", () => {
   assert.match(styles, /@media \(max-width:\s*48rem\)/);
   assert.match(styles, /\.tableActions\s*\{/);
-  assert.match(styles, /\.detailGrid\s*\{/);
+  assert.match(styles, /\.summaryDetailGrid\s*\{/);
   assert.match(styles, /\.footerRow\s*\{/);
   assert.match(styles, /\.sectionTitle\s*\{/);
   assert.match(styles, /color:\s*var\(--color-text-muted\)/);

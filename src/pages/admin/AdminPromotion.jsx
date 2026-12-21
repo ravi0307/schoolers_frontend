@@ -27,7 +27,7 @@ import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import Pagination from "../../components/ui/Pagination";
 import Select from "../../components/ui/Select";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { apiErrorMessage, friendlyApiMessage } from "../../api/client";
 
 import styles from "./AdminPromotion.module.css";
@@ -101,16 +101,17 @@ function useDebounced(value, delay = 300) {
 
 function DrawerShell({ title, subtitle, onClose, footer, size = "", children }) {
   return (
-    <SideDrawer
+    <RightDrawer open
+      className={styles.drawerTheme}
       title={title}
-      subtitle={subtitle}
+      description={subtitle}
       onClose={onClose}
       footer={footer}
       closeLabel="Close drawer"
       size={size === "wide" ? "wide" : "default"}
     >
       {children}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 

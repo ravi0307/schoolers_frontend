@@ -28,7 +28,7 @@ import { useApi } from "../../hooks/useApi";
 import * as academicsApi from "../../api/academics";
 // import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty, ConfirmDialog, Select } from "../../components/ui/Primitives";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import DatePicker from "../../components/ui/DatePicker";
 import { apiErrorMessage } from "../../api/client";
 import {
@@ -1204,7 +1204,7 @@ export default function AdminAcademicCalendar() {
       </div>
 
       {yearModalOpen && (
-        <SideDrawer
+        <RightDrawer open
           title="New academic year"
           onClose={() => setYearModalOpen(false)}
           footer={
@@ -1270,11 +1270,11 @@ export default function AdminAcademicCalendar() {
               </div>
             </div>
           </form>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {termsModalYear && (
-        <SideDrawer
+        <RightDrawer open
           title={`Terms in ${termsModalYear.name}`}
           onClose={() => setTermsModalYear(null)}
           footer={
@@ -1361,7 +1361,7 @@ export default function AdminAcademicCalendar() {
               </div>
             </form>
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       <ConfirmDialog

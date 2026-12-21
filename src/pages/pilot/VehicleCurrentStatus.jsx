@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import PilotShell from "../../components/layout/PilotShell";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import PageHeader from "../../components/ui/PageHeader";
 import { useApi } from "../../hooks/useApi";
 import * as transportApi from "../../api/transport";
@@ -230,9 +230,9 @@ function ConfirmationDialog({ kind, route, journey, stops, students, pendingItem
   const title = isEnd ? "End this journey?" : "Start this journey?";
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={title}
-      subtitle={route?.name ? `${route.name} · #${route.route_id}` : undefined}
+      description={route?.name ? `${route.name} · #${route.route_id}` : undefined}
       onClose={onCancel}
       closeDisabled={busy}
       icon={<Bus size={20} aria-hidden="true" />}
@@ -271,7 +271,7 @@ function ConfirmationDialog({ kind, route, journey, stops, students, pendingItem
           </div>
         )}
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -1113,9 +1113,9 @@ export default function VehicleCurrentStatus() {
               onConfirm={confirmJourneyAction}
             />
             {dialog === "delay" && (
-              <SideDrawer
+              <RightDrawer open
                 title="Mark journey delayed"
-                subtitle="Add a reason so the journey history explains the delay."
+                description="Add a reason so the journey history explains the delay."
                 onClose={() => setDialog(null)}
                 closeDisabled={busy}
                 footer={
@@ -1150,7 +1150,7 @@ export default function VehicleCurrentStatus() {
                     required
                   />
                 </form>
-              </SideDrawer>
+              </RightDrawer>
             )}
           </>
         )}

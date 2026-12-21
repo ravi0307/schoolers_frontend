@@ -17,7 +17,7 @@ import { useRef, useState } from "react";
 import Button from "../../components/ui/Button";
 import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import FormField from "../../components/ui/FormField";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { paymentProblem, todayIso } from "../../utils/accountsPayment";
 import { formatCurrency, shortMonth } from "../../utils/accountsOverview";
 import * as accountsApi from "../../api/accounts";
@@ -74,9 +74,9 @@ export function AccountPaymentDialog({
   const amountValue = Number(amount) || 0;
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={kind === "salary" ? "Record salary" : "Record fee payment"}
-      subtitle={[person.name, personLine, typeLine, shortMonth(month)]
+      description={[person.name, personLine, typeLine, shortMonth(month)]
         .filter(Boolean)
         .join(" · ")}
       onClose={onClose}
@@ -176,6 +176,6 @@ export function AccountPaymentDialog({
         </div>
 
         {saving.current && <Spinner label="Recording…" />}
-    </SideDrawer>
+    </RightDrawer>
   );
 }

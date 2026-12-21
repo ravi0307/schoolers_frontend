@@ -58,7 +58,7 @@ test("history filters by status and paginates with the shared pager", () => {
 
 test("selecting a history row opens a focus-trapped details drawer", () => {
   assert.match(page, /function LeaveDetailsDrawer/);
-  assert.match(page, /<SideDrawer/);
+  assert.match(page, /<RightDrawer/);
   assert.match(page, /title="Leave Request Details"/);
   assert.match(page, /onClose=\{onClose\}/);
 });

@@ -30,7 +30,7 @@ import {
 import Tabs from "../../components/ui/Tabs";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import TimetableWeekHeader from "../../components/ui/TimetableWeekHeader";
 import WeekSelector from "../../components/ui/WeekSelector";
 import LoadingState from "../../components/ui/LoadingState";
@@ -907,9 +907,9 @@ function EntryDrawer({ drawer, now, subjectName, teacherName, periodNumber, acad
   const className = entry.class_name || (entry.class_id != null ? `Class #${entry.class_id}` : "Timetable slot");
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Timetable detail"
-      subtitle={`${dayLabel || "Selected day"} · ${subject}`}
+      description={`${dayLabel || "Selected day"} · ${subject}`}
       icon={<CalendarClock size={18} aria-hidden="true" />}
       onClose={onClose}
       footer={
@@ -1010,7 +1010,7 @@ function EntryDrawer({ drawer, now, subjectName, teacherName, periodNumber, acad
           <p className={styles.drawerNote}>Not active on this date.</p>
         )}
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 

@@ -72,14 +72,15 @@ test("header has Refresh and Export actions", () => {
 });
 
 test("approve and reject open a remark drawer with confirm and cancel", () => {
-  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/SideDrawer"/);
+  assert.match(page, /from "\.\.\/\.\.\/components\/ui\/RightDrawer"/);
   assert.match(page, /openDecision\(leave, "Approved"\)/);
   assert.match(page, /openDecision\(leave, "Rejected"\)/);
   assert.match(page, /leave-decision-remark/);
   assert.match(page, /htmlFor="leave-decision-remark"/);
   assert.match(page, /<textarea/);
-  assert.match(page, /Cancel\s*<\/button>/);
-  assert.match(page, /\{ remark: remark\.trim\(\) \}/);
+  // Match Button components in footer (handles multi-line formatting)
+  assert.match(page, /<Button[^>]*variant="outline"[^>]*>[\s\S]*?Cancel[\s\S]*?<\/Button>/);
+  assert.match(page, /{ remark: remark\.trim\(\) }/);
   assert.match(page, /leaveApi\.approveLeave\(decision\.request\.leave_id, body\)/);
   assert.match(page, /leaveApi\.rejectLeave\(decision\.request\.leave_id, body\)/);
 });
@@ -208,7 +209,7 @@ test("request detail drawer is available", () => {
   assert.match(page, /openDetail\(/);
   assert.match(page, /Leave Request Details/);
   assert.match(page, /View Details/);
-  assert.match(page, /<SideDrawer[\s\S]*?title="Leave Request Details"/);
+  assert.match(page, /<RightDrawer[\s\S]*?title="Leave Request Details"/);
   assert.match(styles, /\.detailBody\s*\{/);
   assert.doesNotMatch(page, /Eye/);
 });

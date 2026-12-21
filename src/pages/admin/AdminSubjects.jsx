@@ -20,7 +20,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminSubjects.module.css";
 import {
@@ -255,9 +255,9 @@ export default function AdminSubjects() {
 
       {/* Add / Edit Subject drawer */}
       {formOpen && (
-        <SideDrawer
+        <RightDrawer open
           title={editingId ? "Edit Subject" : "Add Subject"}
-          subtitle={editingId ? "Update this subject's details." : "Add a new subject to your school."}
+          description={editingId ? "Update this subject's details." : "Add a new subject to your school."}
           onClose={resetForm}
           closeLabel="Close subject form"
           footer={
@@ -327,7 +327,7 @@ export default function AdminSubjects() {
               </div>
             </div>
           </form>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {loading && <Spinner />}

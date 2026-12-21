@@ -20,7 +20,7 @@ import * as notificationsApi from "../../api/notifications";
 import { uploadImage } from "../../api/uploads";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Pill, Empty } from "../../components/ui/Primitives";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import { isValidPhone, isValidEmail, isValidPincode } from "../../utils/validation";
@@ -434,26 +434,24 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
 
   if (loading || error || !school) {
     return (
-      <SideDrawer
+      <RightDrawer open
         title="School Details"
-        subtitle="Complete information about the selected school."
+        description="Complete information about the selected school."
         icon={<Eye size={21} aria-hidden="true" />}
-        panelClassName={styles.schoolDrawer}
         onClose={closeDrawer}
       >
         {loading && <Spinner />}
         {error && <ErrorBanner message={error} />}
         {!loading && !error && !school && <ErrorBanner message="School not found." />}
-      </SideDrawer>
+      </RightDrawer>
     );
   }
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={panelTitle}
-      subtitle={panelSubtitle}
+      description={panelSubtitle}
       icon={panelIcon}
-      panelClassName={styles.schoolDrawer}
       onClose={closeDrawer}
       closeDisabled={statusSubmitting}
       footer={drawerMode === "edit" ? (
@@ -1038,6 +1036,6 @@ export default function MasterSchoolDetail({ schoolId, onClose, onUpdated }) {
           </div>
         </div>
       )}
-    </SideDrawer>
+    </RightDrawer>
   );
 }

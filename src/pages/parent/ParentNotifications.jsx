@@ -9,7 +9,7 @@ import Select from "../../components/ui/Select";
 import Pagination from "../../components/ui/Pagination";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { useParentContext } from "../../context/ParentContext";
 import { useParentCommunication } from "../../context/ParentCommunicationContext";
 import { useToast } from "../../context/ToastContext";
@@ -369,11 +369,13 @@ export default function ParentNotifications() {
       )}
 
       {openId != null && (
-        <SideDrawer
+        <RightDrawer
+          open={openId != null}
           title={detail?.title || "Notification"}
-          subtitle={detail ? `Notification · ${formatDateTime(detail.created_at)}` : "Notification"}
-          closeLabel="Close details"
+          description={detail ? `Notification · ${formatDateTime(detail.created_at)}` : "Notification"}
+          icon={<Bell size={19} aria-hidden="true" />}
           onClose={() => setOpenId(null)}
+          onBeforeClose={() => !busy}
           footer={drawerFooter}
         >
           {detailLoading ? (
@@ -429,7 +431,7 @@ export default function ParentNotifications() {
           ) : (
             <EmptyState>This notification is no longer available.</EmptyState>
           )}
-        </SideDrawer>
+        </RightDrawer>
       )}
     </main>
   );

@@ -9,6 +9,18 @@ test("admin dashboard uses data-backed widgets, navigation, and responsive token
   assert.match(page, /import styles from "\.\/AdminDashboard\.module\.css"/);
   assert.match(page, /schoolOverview\(user\?\.schoolId\)/);
   assert.match(page, /summarizeTransport\(routeRows, vehicleRows\)/);
+  assert.match(page, /mergeRouteStatuses\(rawRouteRows, monitoringRows\)/);
+  assert.match(page, /const date = localDateKey\(new Date\(\)\);/);
+  assert.match(page, /tripsApi\.getVehicleMonitoring\(date\)\.then\(\(rows\) => \(\{ date, rows \}\)\)/);
+  assert.match(page, /if \(!routeEnabled \|\| monitoring\.loading\) return undefined;/);
+  assert.match(page, /const timer = window\.setTimeout\(\(\) => \{[\s\S]*?refetchMonitoring\(\)[\s\S]*?\}, 30_000\);/);
+  assert.match(page, /return \(\) => window\.clearTimeout\(timer\);/);
+  assert.doesNotMatch(page, /window\.setInterval/);
+  assert.match(page, /monitoring\.data\?\.date === todayKey/);
+  assert.match(page, /monitoring\.error\s*\? "Live trip status is unavailable; showing saved route statuses\."/);
+  assert.match(page, /error=\{routes\.error \|\| vehicles\.error\}/);
+  assert.doesNotMatch(page, /error=\{routes\.error \|\| vehicles\.error \|\| monitoring\.error\}/);
+  assert.match(styles, /\.transportNote\s*\{/);
   assert.match(page, /studentsByClass\(studentRows, classRows\)/);
   assert.match(page, /upcomingSchoolEvents\(/);
   assert.match(page, /communicationApi\.listBroadcasts\(\)/);

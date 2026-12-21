@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search } from "lucide-react";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import styles from "./PersonPickerDialog.module.css";
 
 function initials(name) {
@@ -45,7 +45,7 @@ export default function PersonPickerDialog({
   }, [people, query]);
 
   return (
-    <SideDrawer title={title} onClose={onClose} closeLabel="Close person picker">
+    <RightDrawer open title={title} onClose={onClose} closeLabel="Close person picker">
         <div className={styles.searchWrap}>
           <Search size={16} aria-hidden="true" />
           <input
@@ -81,6 +81,6 @@ export default function PersonPickerDialog({
             ))
           )}
         </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

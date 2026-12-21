@@ -105,7 +105,10 @@ function createState(overrides = {}) {
     vehiclePatchGate: null,
     vehiclePatchStarted: null,
     stopListRequests: 0,
+    routeCreateBodies: [],
+    routeDeleteIds: [],
     patchRouteBodies: [],
+    vehicleCreateBodies: [],
     patchVehicleBodies: [],
     ...overrides,
   };
@@ -117,6 +120,10 @@ function json(route, status, body) {
     contentType: "application/json",
     body: JSON.stringify(body),
   });
+}
+
+function detailValue(scope, label) {
+  return scope.locator(`xpath=.//dt[normalize-space()="${label}"]/following-sibling::dd[1]`);
 }
 
 async function preparePage(page, state) {
@@ -154,6 +161,25 @@ async function preparePage(page, state) {
       return json(route, 200, state.routes);
     }
 
+    if (path === "/routes" && method === "POST") {
+      const body = request.postDataJSON();
+      state.routeCreateBodies.push(body);
+      const pilot = state.pilots.find((item) => item.pilot_id === body.driver_pilot_id);
+      const created = {
+        route_id: Math.max(0, ...state.routes.map((item) => item.route_id)) + 1,
+        ...body,
+        driver_name: pilot?.full_name || "",
+      };
+      state.routes = [...state.routes, created];
+      return json(route, 201, created);
+    }
+    if (/^\/routes\/\d+$/.test(path) && method === "DELETE") {
+      const id = Number(path.split("/").at(-1));
+      state.routeDeleteIds.push(id);
+      state.routes = state.routes.filter((item) => item.route_id !== id);
+      return route.fulfill({ status: 204 });
+    }
+
     if (/^\/routes\/\d+$/.test(path) && method === "PATCH") {
       const body = request.postDataJSON();
       state.patchRouteBodies.push(body);
@@ -166,6 +192,17 @@ async function preparePage(page, state) {
 
     if ((path === "/vehicles" || path === "/routes/vehicles") && method === "GET") {
       return json(route, 200, state.vehicles);
+    }
+    if (path === "/vehicles" && method === "POST") {
+      const body = request.postDataJSON();
+      state.vehicleCreateBodies.push(body);
+      const created = {
+        vehicle_id: Math.max(0, ...state.vehicles.map((item) => item.vehicle_id)) + 1,
+        ...body,
+        is_active: true,
+      };
+      state.vehicles = [...state.vehicles, created];
+      return json(route, 201, created);
     }
     if (/^\/(routes\/)?vehicles\/\d+$/.test(path) && method === "PATCH") {
       const body = request.postDataJSON();
@@ -444,4 +481,119 @@ test("partial stop deletion waits for both legs and refreshes before Details can
   await expect.poll(() => state.stopListRequests).toBeGreaterThan(initialStopReads);
   await expect(dialog.getByRole("button", { name: "Edit Route" })).toBeEnabled();
   await expect(dialog.getByRole("cell", { name: "Main Gate", exact: true })).toBeVisible();
+});
+
+test("route view and remove drawers use the card summary layout", async ({ page }) => {
+  const state = createState();
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  const routeRow = page.getByLabel("Routes").getByRole("row").filter({ hasText: ROUTE.name });
+  await routeRow.getByRole("button", { name: "View Details", exact: true }).click();
+  let dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Route Details" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Route Summary" })).toBeVisible();
+  await expect(dialog.getByText("Read-only route overview")).toBeVisible();
+  await expect(detailValue(dialog, "Route Name")).toHaveText(ROUTE.name);
+  await expect(detailValue(dialog, "Assigned Vehicle")).toHaveText(VEHICLE.vehicle_number);
+  await expect(detailValue(dialog, "Vehicle Registration Number")).toHaveText(VEHICLE.registration_number);
+  await expect(detailValue(dialog, "Vehicle Type")).toHaveText(VEHICLE.vehicle_type);
+  await expect(detailValue(dialog, "Assigned Driver")).toHaveText(ROUTE.driver_name);
+  await expect(detailValue(dialog, "Driver Phone")).toHaveText(PILOTS[0].phone);
+  await expect(detailValue(dialog, "Route Status")).toHaveText(ROUTE.status);
+  await expect(dialog.getByRole("heading", { name: "Pickup & drop points" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Students on this route" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await routeRow.getByRole("button", { name: "Remove", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Remove Route" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Confirm Removal" })).toBeVisible();
+  await expect(dialog.getByText(/Remove route .*Alpha Route.*This will deactivate it\./)).toBeVisible();
+  await expect(detailValue(dialog, "Route Name")).toHaveText(ROUTE.name);
+  await expect(detailValue(dialog, "Assigned Vehicle")).toHaveText(VEHICLE.vehicle_number);
+  await expect(detailValue(dialog, "Assigned Driver")).toHaveText(ROUTE.driver_name);
+  await expect(detailValue(dialog, "Route Status")).toHaveText(ROUTE.status);
+  await expect(dialog.getByText("The route will be removed from the active listing.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove Route" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.routeDeleteIds).toEqual([ROUTE.route_id]);
+  await expect(routeRow).toHaveCount(0);
+});
+
+test("vehicle add and view drawers render card summaries", async ({ page }) => {
+  const state = createState();
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  await page.getByRole("button", { name: /Add Vehicle/ }).click();
+  let dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Add Vehicle" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Vehicle Details" })).toBeVisible();
+  await dialog.getByLabel("Vehicle Number").fill("KA-02-CD-5678");
+  await dialog.getByLabel("Vehicle Type").fill("Mini Bus");
+  await dialog.getByLabel("Registration Number").fill("REG-5678");
+  await dialog.getByRole("button", { name: "Create Vehicle" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.vehicleCreateBodies).toEqual([{
+    vehicle_number: "KA-02-CD-5678",
+    vehicle_type: "Mini Bus",
+    registration_number: "REG-5678",
+  }]);
+
+  const vehicleRow = page.getByLabel("Vehicles").getByRole("row").filter({ hasText: "KA-02-CD-5678" });
+  await expect(vehicleRow).toBeVisible();
+  await vehicleRow.getByRole("button", { name: "View Details", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Vehicle Details" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Vehicle Summary" })).toBeVisible();
+  await expect(dialog.getByText("Read-only vehicle overview")).toBeVisible();
+  await expect(detailValue(dialog, "Vehicle Number")).toHaveText("KA-02-CD-5678");
+  await expect(detailValue(dialog, "Vehicle Type")).toHaveText("Mini Bus");
+  await expect(detailValue(dialog, "Registration Number")).toHaveText("REG-5678");
+  await expect(detailValue(dialog, "Assigned Route")).toHaveText("Not assigned");
+  await expect(detailValue(dialog, "Status")).toHaveText("Active");
+  await dialog.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
+test("vehicle edit and remove drawers render card summaries", async ({ page }) => {
+  const state = createState();
+  await preparePage(page, state);
+  await openRoutes(page);
+
+  const vehicleRow = page.getByLabel("Vehicles").getByRole("row").filter({ hasText: VEHICLE.vehicle_number });
+  await vehicleRow.getByRole("button", { name: "Edit", exact: true }).click();
+  let dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Edit Vehicle" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Vehicle Details" })).toBeVisible();
+  await expect(dialog.getByLabel("Vehicle Number")).toHaveValue(VEHICLE.vehicle_number);
+  await expect(dialog.getByLabel("Vehicle Type")).toHaveValue(VEHICLE.vehicle_type);
+  await expect(dialog.getByLabel("Registration Number")).toHaveValue(VEHICLE.registration_number);
+  await dialog.getByLabel("Vehicle Type").fill("School Bus");
+  await dialog.getByRole("button", { name: "Save Changes" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.patchVehicleBodies).toEqual([{
+    vehicle_number: VEHICLE.vehicle_number,
+    vehicle_type: "School Bus",
+    registration_number: VEHICLE.registration_number,
+  }]);
+  await expect(vehicleRow).toContainText("School Bus");
+
+  await vehicleRow.getByRole("button", { name: "Remove", exact: true }).click();
+  dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "Remove Vehicle" })).toBeVisible();
+  await expect(dialog.getByRole("heading", { name: "Confirm Removal" })).toBeVisible();
+  await expect(dialog.getByText(/Remove vehicle .*KA-01-AB-1234.*This will deactivate it\./)).toBeVisible();
+  await expect(detailValue(dialog, "Vehicle Number")).toHaveText(VEHICLE.vehicle_number);
+  await expect(detailValue(dialog, "Vehicle Type")).toHaveText("School Bus");
+  await expect(detailValue(dialog, "Registration Number")).toHaveText(VEHICLE.registration_number);
+  await expect(detailValue(dialog, "Assigned Route")).toHaveText(ROUTE.name);
+  await expect(detailValue(dialog, "Status")).toHaveText("Active");
+  await expect(dialog.getByText("This vehicle is currently assigned to Alpha Route.")).toBeVisible();
+  await dialog.getByRole("button", { name: "Remove Vehicle" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.patchVehicleBodies).toHaveLength(2);
+  expect(state.patchVehicleBodies[1]).toEqual({ is_active: false });
 });

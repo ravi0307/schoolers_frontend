@@ -26,7 +26,7 @@ import TeacherShell from "../../components/layout/TeacherShell";
 import Tabs from "../../components/ui/Tabs";
 import DataTable from "../../components/ui/DataTable";
 import Pagination, { PAGE_SIZE, usePagination, useServerPagination } from "../../components/ui/Pagination";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Skeleton from "../../components/ui/Skeleton";
 import { Empty, ErrorBanner, initials } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
@@ -963,9 +963,9 @@ export default function TeacherMarksDashboard() {
       </div>
 
       {detailExam && (
-        <SideDrawer
+        <RightDrawer open
           title={display(detailExam.name || detailExam.exam_name || detailExam.examination_name)}
-          subtitle={display(detailExam.academic_period || detailExam.period_name)}
+          description={display(detailExam.academic_period || detailExam.period_name)}
           onClose={() => setDetailExam(null)}
         >
           <div className={styles.drawerStack}>
@@ -1019,13 +1019,13 @@ export default function TeacherMarksDashboard() {
               </div>
             </section>
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {detailRequest && (
-        <SideDrawer
+        <RightDrawer open
           title="Correction Request Details"
-          subtitle={`Request #${detailRequest.request_id}`}
+          description={`Request #${detailRequest.request_id}`}
           onClose={() => setDetailRequest(null)}
         >
           <div className={styles.drawerStack}>
@@ -1127,13 +1127,13 @@ export default function TeacherMarksDashboard() {
             </div>
             <button type="button" className="btn ghost" onClick={refreshCorrectionHistory}>View full history</button>
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {student && (
-        <SideDrawer
+        <RightDrawer open
           title={display(student.name)}
-          subtitle={`Admission No. ${display(student.admission_no)}`}
+          description={`Admission No. ${display(student.admission_no)}`}
           onClose={() => setStudent(null)}
           footer={<button type="button" className="btn ghost" onClick={downloadReportCard}>Download report card</button>}
         >
@@ -1210,7 +1210,7 @@ export default function TeacherMarksDashboard() {
               )}
             </section>
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
     </TeacherShell>
   );

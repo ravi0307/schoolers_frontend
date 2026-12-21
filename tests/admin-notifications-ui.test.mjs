@@ -10,10 +10,10 @@ test("notification detail drawer matches the accounts drawer geometry", () => {
 
   // The drawer delegates to the shared right-side shell.
   assert.doesNotMatch(page, /import Modal from/);
-  assert.match(page, /<SideDrawer/);
+  assert.match(page, /<RightDrawer/);
   assert.match(page, /title="Notification Details"/);
-  assert.match(page, /closeLabel="Close notification details"/);
-  assert.match(page, /footer=\{/);
+  assert.match(page, /description=/);
+  assert.match(page, /onClose=/);
   // The shell owns the panel, backdrop, header and animation; the page only
   // keeps the body layout.
   assert.match(page, /className=\{styles\.notifDetailBody\}/);
@@ -27,7 +27,7 @@ test("admin notifications stylesheet has balanced blocks", () => {
   const closes = (withoutComments.match(/\}/g) || []).length;
   assert.equal(opens, closes, "every CSS block must be closed");
 
-  // The drawer shell lives in SideDrawer now; the page must not reintroduce a
+  // The drawer shell lives in RightDrawer now; the page must not reintroduce a
   // competing panel, backdrop or close button.
   assert.doesNotMatch(withoutComments, /\.drawer\s*\{/);
   assert.doesNotMatch(withoutComments, /\.drawerBackdrop\s*\{/);

@@ -37,7 +37,7 @@ import * as peopleApi from "../../api/people";
 import { useToast } from "../../context/ToastContext";
 import { ErrorBanner } from "../../components/ui/Primitives";
 import Modal from "../../components/ui/Modal";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import LoadingState from "../../components/ui/LoadingState";
@@ -1711,9 +1711,9 @@ export default function AdminTimetable() {
       )}
 
       {drawer && (
-        <SideDrawer
+        <RightDrawer open
           title={drawer.mode === "edit" ? "Edit Period" : "Add Period"}
-          subtitle={`${className} · ${drawerDayLabel} · ${drawerPeriodLabel}${drawer.mode === "edit" ? " · weekly template" : ""}`}
+          description={`${className} · ${drawerDayLabel} · ${drawerPeriodLabel}${drawer.mode === "edit" ? " · weekly template" : ""}`}
           onClose={closeDrawer}
           closeLabel="Close period form"
           closeDisabled={saving}
@@ -2062,7 +2062,7 @@ export default function AdminTimetable() {
                 )}
               </div>
             </form>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       <ConfirmAction
@@ -2090,9 +2090,9 @@ export default function AdminTimetable() {
       />
 
       {copyOpen && (
-        <SideDrawer
+        <RightDrawer open
           title="Copy timetable from another class"
-          subtitle={className}
+          description={className}
           closeDisabled={copying}
           onClose={() => {
             if (!copying) setCopyOpen(false);
@@ -2144,7 +2144,7 @@ export default function AdminTimetable() {
                 ))}
             </Select>
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
     </AdminShell>
   );

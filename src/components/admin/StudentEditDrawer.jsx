@@ -7,7 +7,7 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { isValidPhone, isValidEmail, isValidAadhaar, normalizeAadhaar, isNotFutureDate } from "../../utils/validation";
 import styles from "./StudentEditDrawer.module.css";
 
@@ -180,7 +180,7 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
   if (!open || !student) return null;
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Edit Student"
       onClose={handleClose}
       closeLabel="Close edit drawer"
@@ -392,6 +392,6 @@ export default function StudentEditDrawer({ student, onClose, onSaved, open = fa
             </div>
           </div>
         )}
-    </SideDrawer>
+    </RightDrawer>
   );
 }

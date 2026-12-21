@@ -147,7 +147,7 @@ test("student and staff report details open as right-side drawers", () => {
     ["student", studentDialog],
     ["staff", staffDialog],
   ]) {
-    assert.match(jsx, /<SideDrawer/, `${name} report uses the shared drawer`);
+    assert.match(jsx, /<RightDrawer/, `${name} report uses the shared drawer`);
     assert.match(jsx, /size="wide"/, `${name} report uses the wide variant`);
     assert.match(jsx, /className="sr-actions"/, `${name} report keeps its action row`);
   }

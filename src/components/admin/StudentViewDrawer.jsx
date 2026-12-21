@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { initials } from "../../components/ui/Primitives";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { resolveMediaUrl } from "../../api/client";
 import styles from "./StudentViewDrawer.module.css";
 
@@ -51,7 +51,7 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
   };
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Student Details"
       onClose={handleClose}
       closeLabel="Close student details"
@@ -287,6 +287,6 @@ export default function StudentViewDrawer({ student, onClose, onEdit, open = fal
             )}
           </div>
         </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

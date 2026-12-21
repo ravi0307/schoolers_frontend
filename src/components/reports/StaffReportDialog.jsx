@@ -15,7 +15,7 @@ import {
   statusTone,
 } from "../../utils/staffReport";
 import { downloadStaffReport } from "../../utils/staffReportPdf";
-import SideDrawer from "../ui/SideDrawer";
+import RightDrawer from "../ui/RightDrawer";
 import Tabs from "../ui/Tabs";
 import AttendanceHeatmap from "./AttendanceHeatmap";
 import styles from "./StaffReportDialog.module.css";
@@ -300,9 +300,9 @@ export function StaffReportDialog({ staffId, onClose, schoolName, schoolLogoUrl,
   };
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={staff?.name || "Staff report"}
-      subtitle={
+      description={
         staff
           ? [...new Set([
               staff.designation,
@@ -358,6 +358,6 @@ export function StaffReportDialog({ staffId, onClose, schoolName, schoolLogoUrl,
           />
         ) : null}
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

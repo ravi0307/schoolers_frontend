@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import fs from "node:fs";
 
-const sideDrawerCss = fs.readFileSync(
-  "src/components/ui/SideDrawer.module.css",
+const drawerCss = fs.readFileSync(
+  "src/components/ui/RightDrawer.module.css",
   "utf8",
 );
 
@@ -199,9 +199,9 @@ test("filters, table columns and actions are all present", () => {
 
 test("details drawer is accessible and shows only configured extras", () => {
   const page = read("src/pages/parent/ParentExamSchedule.jsx");
-  assert.match(page, /<SideDrawer/);
+  assert.match(page, /<RightDrawer/);
   assert.match(page, /title=\{row\.subjectName\}/);
-  assert.match(page, /subtitle=\{row\.examName\}/);
+  assert.match(page, /description=\{row\.examName\}/);
   assert.match(page, /onClose=\{onClose\}/);
   assert.match(page, /row\.reportingTime &&/);
   assert.match(page, /row\.instructions &&/);
@@ -248,9 +248,11 @@ test("stylesheet provides responsive, print and reduced-motion rules", () => {
   assert.match(css, /@media print/);
   assert.match(css, /prefers-reduced-motion/);
   // The phone layout turns the table into labelled cards; the drawer becomes a
-  // full-screen sheet owned by the shared SideDrawer shell.
+  // full-height sheet owned by the shared RightDrawer shell.
   assert.match(css, /content: attr\(data-label\)/);
-  assert.match(sideDrawerCss, /\.panel\s*\{[^}]*top:\s*0[^}]*right:\s*0[^}]*bottom:\s*0/s);
+  assert.match(drawerCss, /\.panel\s*\{[^}]*width:\s*min\(100%,\s*42rem\)[^}]*height:\s*100%/s);
+  // Printing the schedule while the drawer is open must not paint the portal.
+  assert.match(drawerCss, /@media print\s*\{\s*\.overlay,\s*\.panel\s*\{\s*display:\s*none !important;/);
 });
 
 /* -------------------------------------------------------------------------- */

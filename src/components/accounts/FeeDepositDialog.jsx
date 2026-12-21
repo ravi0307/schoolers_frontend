@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import * as accountsApi from "../../api/accounts";
 import { apiErrorMessage } from "../../api/client";
 import { ErrorBanner, Spinner } from "../ui/Primitives";
-import SideDrawer from "../ui/SideDrawer";
+import RightDrawer from "../ui/RightDrawer";
 import {
   depositProblem,
   depositRangeLabel,
@@ -94,9 +94,9 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
   }
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Record fee deposit"
-      subtitle={[student.name, student.secondary].filter(Boolean).join(" · ")}
+      description={[student.name, student.secondary].filter(Boolean).join(" · ")}
       onClose={onClose}
       closeLabel="Close fee deposit"
       footer={
@@ -227,6 +227,6 @@ export default function FeeDepositDialog({ student, plans, anchor, busy, onClose
             <p className="fd-hint">{depositResultText(preview)}</p>
           )}
         </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

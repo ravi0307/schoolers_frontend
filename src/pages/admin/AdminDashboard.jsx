@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
   ArrowRight,
@@ -27,11 +27,14 @@ import * as peopleApi from "../../api/people";
 import * as academicsApi from "../../api/academics";
 import * as leaveApi from "../../api/leave";
 import * as transportApi from "../../api/transport";
+import * as tripsApi from "../../api/trips";
 import * as communicationApi from "../../api/communication";
 import { isFeatureEnabled } from "../../features/registry";
 import { richTextToPlainText } from "../../components/ui/richText";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import {
+  localDateKey,
+  mergeRouteStatuses,
   studentsByClass,
   summarizeTransport,
   upcomingSchoolEvents,
@@ -150,6 +153,25 @@ export default function AdminDashboard() {
     () => routeEnabled ? transportApi.listVehicles() : Promise.resolve([]),
     [routeEnabled, refreshKey]
   );
+  const monitoring = useApi(
+    () => {
+      const date = localDateKey(new Date());
+      return routeEnabled
+        ? tripsApi.getVehicleMonitoring(date).then((rows) => ({ date, rows }))
+        : Promise.resolve({ date, rows: [] });
+    },
+    [routeEnabled, refreshKey]
+  );
+  const { refetch: refetchMonitoring } = monitoring;
+  useEffect(() => {
+    if (!routeEnabled || monitoring.loading) return undefined;
+    // Wait for the current request to settle before scheduling the next poll,
+    // so a slow monitoring request is never superseded by a timer tick.
+    const timer = window.setTimeout(() => {
+      refetchMonitoring().catch(() => {});
+    }, 30_000);
+    return () => window.clearTimeout(timer);
+  }, [routeEnabled, monitoring.loading, refetchMonitoring]);
   const holidays = useApi(() => academicsApi.listHolidays(), [refreshKey]);
   const academicEvents = useApi(
     () => calendarEnabled ? academicsApi.listAcademicEvents() : Promise.resolve([]),
@@ -163,7 +185,17 @@ export default function AdminDashboard() {
   const parentRows = asRows(parents.data);
   const classRows = asRows(classes.data);
   const leaveRows = asRows(leaves.data);
-  const routeRows = asRows(routes.data);
+  const rawRouteRows = asRows(routes.data);
+  const todayKey = localDateKey(new Date());
+  // Bind the live overlay to the date it was fetched for and drop it when the
+  // monitoring request fails, so saved route statuses remain the fallback.
+  const monitoringRows = !monitoring.error && monitoring.data?.date === todayKey
+    ? asRows(monitoring.data?.rows)
+    : [];
+  // Overlay today's live trip runs onto the persisted route rows so a route
+  // whose trip is in progress is reported as Running even if its stored
+  // journey status has not been updated yet.
+  const routeRows = mergeRouteStatuses(rawRouteRows, monitoringRows);
   const vehicleRows = asRows(vehicles.data);
   const pendingLeaves = leaveRows.filter((item) => item.status?.toLowerCase() === "pending");
   const transport = summarizeTransport(routeRows, vehicleRows);
@@ -203,6 +235,7 @@ export default function AdminDashboard() {
   const activeStaff = staffRows.filter((person) => person.is_active !== false);
   const studentsLoading = students.loading || classes.loading;
   const transportLoading = routeEnabled && (routes.loading || vehicles.loading);
+  const monitoringPending = monitoring.loading && !monitoring.data;
   const pendingError = leaves.error;
 
   return (
@@ -278,6 +311,13 @@ export default function AdminDashboard() {
               <>
                 <WidgetMessage loading={transportLoading} error={routes.error || vehicles.error} empty={!routeRows.length && "No active routes are configured."}>
                   <>
+                    {(monitoring.error || monitoringPending) && (
+                      <p className={styles.transportNote} role="status">
+                        {monitoring.error
+                          ? "Live trip status is unavailable; showing saved route statuses."
+                          : "Refreshing live trip statuses… Showing saved route statuses until live data arrives."}
+                      </p>
+                    )}
                     <div className={styles.transportMetrics}>
                       <TransportMetric icon={Bus} label="Vehicles" value={transport.vehicles} />
                       <TransportMetric icon={Users} label="Active routes" value={transport.routes} />

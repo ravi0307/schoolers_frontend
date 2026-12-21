@@ -31,7 +31,7 @@ import {
 import MediaLightbox from "./MediaLightbox";
 import GalleryMedia from "./GalleryMedia";
 import GalleryCard from "../ui/GalleryCard";
-import SideDrawer from "../ui/SideDrawer";
+import RightDrawer from "../ui/RightDrawer";
 import { Spinner, ErrorBanner, Empty, ConfirmDialog } from "../ui/Primitives";
 import Pagination, { usePagination } from "../ui/Pagination";
 import { useToast } from "../../context/ToastContext";
@@ -857,9 +857,9 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
           </Empty>
         ))}
       {openAlbum && (
-        <SideDrawer
+        <RightDrawer open
           title={openAlbum.title}
-          subtitle={[
+          description={[
             `${openAlbum.items.length} photo${openAlbum.items.length !== 1 ? "s" : ""}`,
             openAlbum.createdAt ? formatDateTime(openAlbum.createdAt) : "",
             openAlbum.postedBy || "",
@@ -970,7 +970,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
                 </div>
               ))}
             </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
       <MediaLightbox
         items={viewer?.items}

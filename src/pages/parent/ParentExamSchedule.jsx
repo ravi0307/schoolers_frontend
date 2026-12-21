@@ -32,7 +32,7 @@ import EmptyState from "../../components/ui/EmptyState";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import Skeleton from "../../components/ui/Skeleton";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { ErrorBanner } from "../../components/ui/Primitives";
 import { useParentContext } from "../../context/ParentContext";
 import { useApi } from "../../hooks/useApi";
@@ -136,9 +136,9 @@ function DetailsDrawer({ row, onClose, onPrint, onDownloadCsv }) {
       : [];
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={row.subjectName}
-      subtitle={row.examName}
+      description={row.examName}
       onClose={onClose}
       closeLabel="Close examination details"
       footer={<div className={styles.drawerFoot}>
@@ -220,7 +220,7 @@ function DetailsDrawer({ row, onClose, onPrint, onDownloadCsv }) {
             </p>
           )}
         </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 

@@ -24,7 +24,7 @@ import {
 import TeacherShell, { useTeacherNotifications } from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useRowMenu } from "../../hooks/useRowMenu";
@@ -296,6 +296,14 @@ export default function TeacherNotifications() {
       next.delete("notification");
       return next;
     });
+  }
+
+  const detailBusy = busyId !== null;
+
+  // Keep every dismissal path consistent with onBeforeClose while a read
+  // mutation is in flight, including footer/error Close and related navigation.
+  function requestCloseDetail() {
+    if (!detailBusy) closeDetail();
   }
 
   async function changeRead(item, read) {
@@ -706,10 +714,12 @@ export default function TeacherNotifications() {
       </div>
 
       {notificationId && (
-        <SideDrawer
+        <RightDrawer
+          open={!!notificationId}
           title="Notification Details"
           icon={<Bell size={19} />}
           onClose={closeDetail}
+          onBeforeClose={() => !detailBusy}
           footer={detail && (
             <>
               <button
@@ -722,11 +732,16 @@ export default function TeacherNotifications() {
                 {detail.read_at ? "Mark as Unread" : "Mark as Read"}
               </button>
               {detailLink ? (
-                <button className="btn primary" type="button" onClick={() => navigate(detailLink)}>
+                <button
+                  className="btn primary"
+                  type="button"
+                  disabled={detailBusy}
+                  onClick={() => { if (!detailBusy) navigate(detailLink); }}
+                >
                   Open related page <ArrowRight size={15} />
                 </button>
               ) : (
-                <button className="btn ghost" type="button" onClick={closeDetail}>Close</button>
+                <button className="btn ghost" type="button" disabled={detailBusy} onClick={requestCloseDetail}>Close</button>
               )}
             </>
           )}
@@ -737,7 +752,7 @@ export default function TeacherNotifications() {
                 <button className="btn secondary sm" type="button" onClick={() => setDetailAttempt((attempt) => attempt + 1)}>
                   Retry
                 </button>
-                <button className="btn ghost sm" type="button" onClick={closeDetail}>Close</button>
+                <button className="btn ghost sm" type="button" disabled={detailBusy} onClick={requestCloseDetail}>Close</button>
               </div>
             )}
             {!detail && !detailError && <div className={styles.state}><Spinner /></div>}
@@ -804,7 +819,7 @@ export default function TeacherNotifications() {
                 </div>
               </div>
             )}
-          </SideDrawer>
+          </RightDrawer>
         )}
     </TeacherShell>
   );

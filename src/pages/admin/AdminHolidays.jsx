@@ -31,7 +31,7 @@ import { Spinner, ErrorBanner, ConfirmDialog } from "../../components/ui/Primiti
 import PageHeader from "../../components/ui/PageHeader";
 import DatePicker from "../../components/ui/DatePicker";
 import Select from "../../components/ui/Select";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import { apiErrorMessage } from "../../api/client";
 import {
@@ -842,14 +842,17 @@ export default function AdminHolidays() {
       )}
 
       {formOpen && (
-        <SideDrawer
+        <RightDrawer
+          open={formOpen}
           title={editing ? "Edit Holiday" : "Add Holiday"}
-          subtitle={editing
+          description={editing
             ? "Update this closure and every affected date."
             : "Create a closure for one day or a continuous range."}
-          onClose={closeForm}
+          icon={<CalendarDays size={20} aria-hidden="true" />}
           closeLabel="Close holiday form"
           initialFocusRef={nameFieldRef}
+          onClose={closeForm}
+          onBeforeClose={() => !busy}
           footer={
             <div className={styles.drawerFooter}>
               {editing ? (
@@ -1085,7 +1088,7 @@ export default function AdminHolidays() {
                 </div>
               </div>
             </form>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       <ConfirmDialog

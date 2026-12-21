@@ -11,7 +11,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
 import FormField from "../../components/ui/FormField";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import {
   RefreshCw,
   Bell,
@@ -542,7 +542,7 @@ export default function AdminNotifications() {
       </div>
 
       {/* Notification detail modal */}
-      {detail && <NotificationDetail detail={detail} onClose={closeDetail} />}
+      {detail && <NotificationDetail detail={detail} onClose={closeDetail} open={true} />}
     </AdminShell>
   );
 }
@@ -550,16 +550,12 @@ export default function AdminNotifications() {
 function NotificationDetail({ detail, onClose }) {
   const DetailIcon = categoryIconOf(detail.type);
   return (
-    <SideDrawer
+    <RightDrawer
+      open={true}
       title="Notification Details"
-      subtitle="View details regarding this announcement or notification."
+      description="View details regarding this announcement or notification."
+      icon={<Bell size={19} aria-hidden="true" />}
       onClose={onClose}
-      closeLabel="Close notification details"
-      footer={
-        <button className="btn ghost" type="button" onClick={onClose}>
-          Close
-        </button>
-      }
     >
       <div className={styles.notifDetailBody}>
             <div className={styles.notifDetailRow}>
@@ -608,6 +604,6 @@ function NotificationDetail({ detail, onClose }) {
               </span>
             </div>
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

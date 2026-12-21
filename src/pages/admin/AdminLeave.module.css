@@ -549,6 +549,12 @@
   font-weight: var(--font-weight-semibold);
   color: var(--red-pen);
 }
+.decisionActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
 
 /* ===== Detail modal ===== */
 .detailBox {

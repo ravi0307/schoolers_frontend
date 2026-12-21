@@ -987,32 +987,6 @@
   margin-top: var(--space-4);
 }
 
-.cancelButton,
-.modalReopenButton {
-  min-height: 2.5rem;
-  padding: 0 var(--space-4);
-  border: var(--border-width-thin) solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
-}
-
-.modalReopenButton {
-  border-color: var(--color-primary);
-  background: var(--color-primary);
-  color: var(--color-text-on-dark);
-}
-
-.cancelButton:disabled,
-.modalReopenButton:disabled {
-  cursor: wait;
-  opacity: 0.6;
-}
-
 @media (max-width: 75rem) {
   .summaryGrid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1108,11 +1082,6 @@
 
   .modalActions {
     flex-wrap: wrap;
-  }
-
-  .cancelButton,
-  .modalReopenButton {
-    flex: 1 1 auto;
   }
 }
 

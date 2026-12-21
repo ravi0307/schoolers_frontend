@@ -4,7 +4,8 @@
    · side cards · right-side drawers for every view/edit action.
    ============================================================ */
 
-.page {
+.page,
+.drawerTheme {
   --p-ink: #0f2c3b;
   --p-ink-soft: #334f5d;
   --p-muted: #5d7480;
@@ -32,7 +33,9 @@
   --p-purple-line: #e4d9f7;
   --p-danger: #9e302c;
   --p-danger-soft: #fbeceb;
+}
 
+.page {
   background:
     radial-gradient(1200px 420px at 88% -12%, #e7f5f8 0%, transparent 70%),
     var(--p-bg);

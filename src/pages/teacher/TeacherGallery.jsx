@@ -26,7 +26,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import PageHeader from "../../components/ui/PageHeader";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Pagination from "../../components/ui/Pagination";
 import GalleryMedia from "../../components/gallery/GalleryMedia";
 import GalleryView from "../../components/gallery/GalleryView";
@@ -177,7 +177,7 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
     } catch (err) { setError(apiErrorMessage(err)); }
   }
 
-  return <SideDrawer
+  return <RightDrawer open
     title={album ? "Album Details" : "Gallery Details"}
     onClose={onClose}
     closeDisabled={saving}
@@ -215,7 +215,7 @@ function GalleryDetails({ item, onClose, onChanged, onViewAlbum }) {
     </>}
     {error && !editing && <ErrorBanner message={error} />}
     </div>
-  </SideDrawer>;
+  </RightDrawer>;
 }
 
 function AlbumCreate({ categories, onClose, onCreated }) {
@@ -233,7 +233,7 @@ function AlbumCreate({ categories, onClose, onCreated }) {
     } catch (err) { setError(apiErrorMessage(err)); }
     finally { setSaving(false); }
   }
-  return <SideDrawer
+  return <RightDrawer open
     title="Create Gallery Album"
     onClose={onClose}
     closeDisabled={saving}
@@ -249,7 +249,7 @@ function AlbumCreate({ categories, onClose, onCreated }) {
       <label>Visibility<select value={form.visibility} onChange={(event) => set("visibility", event.target.value)}><option value="parents">Parents &amp; School</option><option value="staff">Staff Only</option><option value="private">Private</option></select></label>
       {error && <ErrorBanner message={error} />}
     </form>
-  </SideDrawer>;
+  </RightDrawer>;
 }
 
 export default function TeacherGallery({ view = "gallery" }) {

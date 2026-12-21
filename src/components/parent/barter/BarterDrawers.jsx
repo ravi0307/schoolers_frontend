@@ -14,7 +14,7 @@ import {
   Trash2,
   UserRound,
 } from "lucide-react";
-import SideDrawer from "../../ui/SideDrawer";
+import RightDrawer from "../../ui/RightDrawer";
 import Button from "../../ui/Button";
 import FormField from "../../ui/FormField";
 import { ErrorBanner, Spinner } from "../../ui/Primitives";
@@ -96,9 +96,9 @@ export function ListingDetailsDrawer({
     .toUpperCase();
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Item Details"
-      subtitle={listing ? schoolLabel(listing.school_name) : "Loading listing"}
+      description={listing ? schoolLabel(listing.school_name) : "Loading listing"}
       onClose={onClose}
       footer={
         <Footer>
@@ -263,7 +263,7 @@ export function ListingDetailsDrawer({
           </Section>
         </>
       )}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -374,9 +374,9 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
   const saveDisabled = submitting || uploading || Boolean(errors.images);
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={listing ? "Edit Listing" : "Create a Listing"}
-      subtitle="Share an item with parents in your school only"
+      description="Share an item with parents in your school only"
       onClose={onClose}
       footer={
         <Footer>
@@ -518,7 +518,7 @@ export function ListingFormDrawer({ listing, onClose, onSave, submitting }) {
           </FormField>
         </div>
       </Section>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -552,9 +552,9 @@ export function RequestDrawer({ listing, action, myListings = [], initialExchang
   }
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={requestTypeLabel(action)}
-      subtitle={listing?.title}
+      description={listing?.title}
       onClose={onClose}
       footer={
         <Footer>
@@ -587,7 +587,7 @@ export function RequestDrawer({ listing, action, myListings = [], initialExchang
           <textarea id="barter-request-message" className={styles.formTextarea} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} />
         </FormField>
       </Section>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -600,9 +600,9 @@ export function InquiryDrawer({ listing, inquiry, currentUserId, onClose, onSubm
   }, [inquiry?.inquiry_id, replyVersion]);
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={isThread ? "Parent Conversation" : "Contact Seller"}
-      subtitle={isThread ? inquiry.item_title : listing?.title}
+      description={isThread ? inquiry.item_title : listing?.title}
       onClose={onClose}
       footer={
         <Footer>
@@ -667,7 +667,7 @@ export function InquiryDrawer({ listing, inquiry, currentUserId, onClose, onSubm
           </FormField>
         </Section>
       )}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -686,9 +686,9 @@ export function ReportDrawer({ listing, onClose, onSubmit, submitting }) {
   }
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Report Listing"
-      subtitle={listing?.title}
+      description={listing?.title}
       onClose={onClose}
       footer={
         <Footer>
@@ -712,7 +712,7 @@ export function ReportDrawer({ listing, onClose, onSubmit, submitting }) {
           Reports go to your school administrator. Schoolers provides the platform and does not guarantee private transactions between parents.
         </div>
       </Section>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -728,9 +728,9 @@ export function TransactionDrawer({ transactionId, initial, onClose, onConfirm, 
   );
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Transaction Details"
-      subtitle={transaction ? `${requestTypeLabel(transaction.transaction_type)} · ${statusLabel(transaction.status)}` : "Loading transaction"}
+      description={transaction ? `${requestTypeLabel(transaction.transaction_type)} · ${statusLabel(transaction.status)}` : "Loading transaction"}
       onClose={onClose}
       footer={
         <Footer>
@@ -768,7 +768,7 @@ export function TransactionDrawer({ transactionId, initial, onClose, onConfirm, 
           </div>
         </Section>
       )}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -779,9 +779,9 @@ export function RequestDetailDrawer({ request, onClose, onRespond, submitting })
   const canAcceptCounteroffer = active && !isReceived && request?.status === "countered";
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Request Details"
-      subtitle={request?.item_title}
+      description={request?.item_title}
       onClose={onClose}
       footer={
         <Footer>
@@ -823,6 +823,6 @@ export function RequestDetailDrawer({ request, onClose, onRespond, submitting })
         )}
         <p className={styles.sectionHint}>Latest update: {request?.latest_update || statusLabel(request?.status)}</p>
       </Section>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
