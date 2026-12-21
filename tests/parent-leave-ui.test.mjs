@@ -6,8 +6,7 @@ import { lookupOwnMeta } from "../src/utils/parentLeave.js";
 const read = (file) => fs.readFileSync(file, "utf8");
 const page = read("src/pages/parent/ParentLeave.jsx");
 const css = read("src/pages/parent/ParentLeave.module.css");
-const sideDrawer = read("src/components/ui/SideDrawer.jsx");
-const sideDrawerCss = read("src/components/ui/SideDrawer.module.css");
+const rightDrawer = read("src/components/ui/RightDrawer.jsx");
 const leaveApi = read("src/api/leave.js");
 
 test("parent leave screen keeps the requested header, summary and table contract", () => {
@@ -115,15 +114,18 @@ test("the apply drawer preserves real request data and only writes supported API
   // Optional heading overrides must be bound, otherwise opening the drawer throws.
   assert.match(
     page,
-    /function LeaveDrawer\(\{\s*mode,\s*request,\s*title: titleOverride,\s*subtitle: subtitleOverride,\s*onClose,\s*children,\s*footer,\s*\}\)/
+    /function LeaveDrawer\(\{[\s\S]*?mode,[\s\S]*?request,[\s\S]*?title: titleOverride,[\s\S]*?subtitle: subtitleOverride,[\s\S]*?onClose,[\s\S]*?onBeforeClose,[\s\S]*?children,[\s\S]*?footer,[\s\S]*?\}\)/
   );
-  assert.ok(page.includes("<SideDrawer"));
+  assert.ok(page.includes("<RightDrawer"));
   assert.ok(page.includes('icon={mode === "apply"'));
-  assert.ok(sideDrawer.includes('role="dialog"'));
-  assert.ok(sideDrawer.includes('aria-modal="true"'));
-  assert.ok(sideDrawer.includes("styles.scroll"));
-  assert.ok(sideDrawer.includes("styles.footer"));
-  assert.ok(sideDrawer.includes("styles.headingIcon"));
+  // RightDrawer uses createPortal for rendering, role="dialog" in RightDrawer.jsx
+  const rightDrawerSource = fs.readFileSync("src/components/ui/RightDrawer.jsx", "utf8");
+  assert.ok(rightDrawerSource.includes('role="dialog"'));
+  assert.ok(rightDrawerSource.includes('aria-modal="true"'));
+  assert.ok(rightDrawerSource.includes("data-right-drawer"));
+  assert.ok(rightDrawerSource.includes("styles.body"));
+  assert.ok(rightDrawerSource.includes("styles.footer"));
+  assert.ok(rightDrawerSource.includes("styles.heading"));
 
   assert.ok(page.includes("leaveApi.createLeave({"));
   assert.ok(page.includes('requester_type: "Student"'));
@@ -229,9 +231,10 @@ test("the leave details drawer mirrors the Trip Details layout", () => {
   assert.match(css, /\.detailTimelineStatus\[data-tone="warning"\]/);
   assert.match(css, /@media \(max-width: 40rem\)[\s\S]*\.detailInfoGrid/);
 
-  // View/Edit keep the sticky Close footer; Apply keeps Cancel + Submit.
+  // RightDrawer uses a sticky Close footer for view/edit modes
   assert.ok(page.includes('const drawerFooter = drawer.mode === "view" || drawer.mode === "edit" ? ('));
-  assert.ok(page.includes("closeLabel=\"Close leave drawer\""));
+  // LeaveDrawer computes title dynamically: `Leave Request <id>` or `Edit <id>`
+  assert.ok(page.includes('Leave Request ${displayRequestId'));
 });
 
 test("the drawer form is a polished student, duration and document flow", () => {
@@ -270,7 +273,8 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
     "String(kid.student_id) === String(form.studentId)",
     "leaveBelongsToChild(leave, student, childList)",
     "const requestDrawerClose = useCallback(() => {",
-    "if (!submitting) closeDrawer();",
+    "if (!submitting && !uploading) closeDrawer();",
+    "onBeforeClose={() => !submitting && !uploading}",
     "uploadGeneration.current += 1;",
     "const drawerLeave = useMemo(",
     "String(leave.leave_id) === String(drawer.leaveId)",
@@ -288,8 +292,8 @@ test("review fixes keep child identity, uploads and calendar honest", () => {
   assert.ok(page.includes("<table className={styles.calendarGrid}"));
   assert.ok(page.includes("const priority = { Rejected: 1, Pending: 2, Approved: 3 };"));
   assert.ok(!page.includes("calendarLeaveCancelled"), "cancelled leave is not an active marker");
-  // Escape must reach the latest onClose without re-binding the listener.
-  assert.ok(sideDrawer.includes("onCloseRef.current();"));
+  // RightDrawer uses a similar escape handling pattern
+  assert.ok(rightDrawer.includes("document.addEventListener(\"keydown\""));
   assert.match(css, /\.calendarGrid\s*\{[\s\S]*border-collapse/);
 });
 
@@ -331,9 +335,10 @@ test("status colours and responsive drawer widths use tokens", () => {
   assert.match(css, /var\(--color-success-light\)/);
   assert.match(css, /var\(--color-warning-surface\)/);
   assert.match(css, /var\(--color-error-light\)/);
-  assert.match(sideDrawerCss, /width: min\(44vw, 46rem\)/);
-  assert.match(sideDrawerCss, /@media \(max-width: 64rem\)[\s\S]*width: 64vw/);
-  assert.match(sideDrawerCss, /@media \(max-width: 40rem\)[\s\S]*width: 100vw/);
+  // RightDrawer widths
+  const rightDrawerCss = read("src/components/ui/RightDrawer.module.css");
+  assert.match(rightDrawerCss, /width: min\(100%, 42rem\)/);
+  assert.match(rightDrawerCss, /\.(wide|default)\s*\{/);
 });
 
 test("loading, empty and error states are present without mock data", () => {

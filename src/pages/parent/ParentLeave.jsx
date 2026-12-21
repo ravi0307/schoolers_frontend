@@ -40,7 +40,7 @@ import FormField from "../../components/ui/FormField";
 import EmptyState from "../../components/ui/EmptyState";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import DatePicker from "../../components/ui/DatePicker";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { ErrorBanner, Spinner, initials } from "../../components/ui/Primitives";
 import { useParentContext } from "../../context/ParentContext";
 import { useApi } from "../../hooks/useApi";
@@ -371,6 +371,7 @@ function LeaveDrawer({
   title: titleOverride,
   subtitle: subtitleOverride,
   onClose,
+  onBeforeClose,
   children,
   footer,
 }) {
@@ -390,16 +391,17 @@ function LeaveDrawer({
         : `Submitted ${formatDateTime(request?.created_at)}`);
 
   return (
-    <SideDrawer
+    <RightDrawer
+      open
       title={title}
-      subtitle={subtitle}
-      icon={mode === "apply" ? <CalendarPlus size={18} /> : <CalendarDays size={18} />}
+      description={subtitle}
+      icon={mode === "apply" ? <CalendarPlus size={20} /> : <CalendarDays size={20} />}
       onClose={onClose}
-      closeLabel="Close leave drawer"
+      onBeforeClose={onBeforeClose}
       footer={footer}
     >
       {children}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -1110,8 +1112,8 @@ export default function ParentLeave() {
   }, []);
 
   const requestDrawerClose = useCallback(() => {
-    if (!submitting) closeDrawer();
-  }, [submitting, closeDrawer]);
+    if (!submitting && !uploading) closeDrawer();
+  }, [submitting, uploading, closeDrawer]);
 
   const openDrawer = useCallback((mode, leave = null) => {
     setForm(leave ? formFromLeave(leave, childList) : emptyForm(selectedChild));
@@ -1568,6 +1570,7 @@ export default function ParentLeave() {
           mode={drawer.mode}
           request={drawerLeave}
           onClose={requestDrawerClose}
+          onBeforeClose={() => !submitting && !uploading}
           footer={drawerFooter}
         >
           {drawer.mode === "view" ? (

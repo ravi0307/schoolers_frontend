@@ -16,7 +16,7 @@ import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import DatePicker from "../../components/ui/DatePicker";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { apiErrorMessage, resolveMediaUrl } from "../../api/client";
 import styles from "./PilotLeave.module.css";
 
@@ -114,9 +114,16 @@ function attachmentLabel(url) {
  */
 function LeaveDetailsDrawer({ onClose, children }) {
   return (
-    <SideDrawer title="Leave Request Details" onClose={onClose}>
+    <RightDrawer
+      open
+      title="Leave Request Details"
+      description="View the leave request and its review information."
+      icon={<CalendarDays size={20} />}
+      size="wide"
+      onClose={onClose}
+    >
       {children}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 

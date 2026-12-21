@@ -4,7 +4,8 @@ import { useApi } from "../../hooks/useApi";
 import * as leaveApi from "../../api/leave";
 import { useToast } from "../../context/ToastContext";
 import { Spinner, ErrorBanner, Empty, initials } from "../../components/ui/Primitives";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
+import Button from "../../components/ui/Button";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
@@ -22,6 +23,7 @@ import {
   XCircle,
   Layers,
   CalendarDays,
+  FileText,
   Filter,
   Check,
   X as XIcon,
@@ -671,31 +673,39 @@ export default function AdminLeave() {
       </div>
 
       {/* Approve / Reject confirmation drawer */}
-      {decision && (
-        <SideDrawer
-          title={decision.action === "Approved" ? "Approve leave request" : "Reject leave request"}
-          subtitle={`${decision.request.requester_name} · ${decision.request.requester_type}`}
-          onClose={closeDecision}
-          closeDisabled={savingDecision}
-          footer={
-            <div className="confirm-actions">
-              <button className="btn ghost" type="button" onClick={closeDecision} disabled={savingDecision}>
-                Cancel
-              </button>
-              <button
-                className={decision.action === "Approved" ? "btn primary" : "btn danger"}
-                type="button"
-                onClick={confirmDecision}
-                disabled={savingDecision || !remark.trim()}
-              >
-                {savingDecision ? "Saving…" : decision.action === "Approved" ? "Confirm Approval" : "Confirm Rejection"}
-              </button>
-            </div>
-          }
-        >
+      <RightDrawer
+        open={Boolean(decision)}
+        title={decision?.action === "Approved" ? "Approve leave request" : "Reject leave request"}
+        description={
+          decision
+            ? `${decision.request.requester_name} · ${decision.request.requester_type}`
+            : undefined
+        }
+        icon={decision?.action === "Approved" ? <Check size={20} /> : <XCircle size={20} />}
+        size="narrow"
+        onClose={closeDecision}
+        onBeforeClose={() => !savingDecision}
+        footer={
+          <div className={styles.decisionActions}>
+            <Button variant="outline" onClick={closeDecision} disabled={savingDecision}>
+              Cancel
+            </Button>
+            <Button
+              variant={decision?.action === "Approved" ? "primary" : "danger"}
+              onClick={confirmDecision}
+              disabled={savingDecision || !remark.trim()}
+            >
+              {savingDecision ? "Saving…" : decision?.action === "Approved" ? "Confirm Approval" : "Confirm Rejection"}
+            </Button>
+          </div>
+        }
+      >
+        {decision && (
           <div className="confirm-message">
             {formatDate(decision.request.from_date)} – {formatDate(decision.request.to_date)}
           </div>
+        )}
+        {decision && (
           <div className={styles.field}>
             <label htmlFor="leave-decision-remark">
               Remark <span className={styles.requiredMark}>*</span>
@@ -711,22 +721,28 @@ export default function AdminLeave() {
             />
             {remarkError && <p className={styles.fieldError}>{remarkError}</p>}
           </div>
-        </SideDrawer>
-      )}
+        )}
+      </RightDrawer>
 
       {/* Request detail drawer */}
-      {detail && (
-        <SideDrawer
-          title="Leave Request Details"
-          onClose={closeDetail}
-          footer={
-            <div className="confirm-actions">
-              <button className="btn primary" type="button" onClick={closeDetail} disabled={savingDecision}>
-                Close
-              </button>
-            </div>
-          }
-        >
+      <RightDrawer
+        open={Boolean(detail)}
+        title="Leave Request Details"
+        description={
+          detail
+            ? `${detail.requester_name} · ${detail.requester_type} · ${detail.status}`
+            : undefined
+        }
+        icon={<FileText size={20} />}
+        size="wide"
+        onClose={closeDetail}
+        footer={
+          <Button variant="primary" onClick={closeDetail} disabled={savingDecision}>
+            Close
+          </Button>
+        }
+      >
+        {detail && (
           <div className={styles.detailBody}>
             <div className={styles.detailRow}>
               <div className="avatar">{initials(detail.requester_name)}</div>
@@ -774,8 +790,8 @@ export default function AdminLeave() {
               </div>
             )}
           </div>
-        </SideDrawer>
-      )}
+        )}
+      </RightDrawer>
     </AdminShell>
   );
 }
