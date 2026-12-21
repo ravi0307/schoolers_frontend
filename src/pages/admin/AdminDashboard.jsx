@@ -164,12 +164,14 @@ export default function AdminDashboard() {
   );
   const { refetch: refetchMonitoring } = monitoring;
   useEffect(() => {
-    if (!routeEnabled) return undefined;
-    const timer = window.setInterval(() => {
+    if (!routeEnabled || monitoring.loading) return undefined;
+    // Wait for the current request to settle before scheduling the next poll,
+    // so a slow monitoring request is never superseded by a timer tick.
+    const timer = window.setTimeout(() => {
       refetchMonitoring().catch(() => {});
     }, 30_000);
-    return () => window.clearInterval(timer);
-  }, [routeEnabled, refetchMonitoring]);
+    return () => window.clearTimeout(timer);
+  }, [routeEnabled, monitoring.loading, refetchMonitoring]);
   const holidays = useApi(() => academicsApi.listHolidays(), [refreshKey]);
   const academicEvents = useApi(
     () => calendarEnabled ? academicsApi.listAcademicEvents() : Promise.resolve([]),

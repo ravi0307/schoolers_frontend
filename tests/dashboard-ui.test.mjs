@@ -12,7 +12,10 @@ test("admin dashboard uses data-backed widgets, navigation, and responsive token
   assert.match(page, /mergeRouteStatuses\(rawRouteRows, monitoringRows\)/);
   assert.match(page, /const date = localDateKey\(new Date\(\)\);/);
   assert.match(page, /tripsApi\.getVehicleMonitoring\(date\)\.then\(\(rows\) => \(\{ date, rows \}\)\)/);
-  assert.match(page, /window\.setInterval\(\(\) => \{[\s\S]*?refetchMonitoring\(\)[\s\S]*?\}, 30_000\)/);
+  assert.match(page, /if \(!routeEnabled \|\| monitoring\.loading\) return undefined;/);
+  assert.match(page, /const timer = window\.setTimeout\(\(\) => \{[\s\S]*?refetchMonitoring\(\)[\s\S]*?\}, 30_000\);/);
+  assert.match(page, /return \(\) => window\.clearTimeout\(timer\);/);
+  assert.doesNotMatch(page, /window\.setInterval/);
   assert.match(page, /monitoring\.data\?\.date === todayKey/);
   assert.match(page, /monitoring\.error\s*\? "Live trip status is unavailable; showing saved route statuses\."/);
   assert.match(page, /error=\{routes\.error \|\| vehicles\.error\}/);
