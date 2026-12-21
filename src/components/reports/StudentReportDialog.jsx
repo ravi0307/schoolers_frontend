@@ -12,7 +12,7 @@ import {
   termsForSelector,
 } from "../../utils/studentReport";
 import { downloadStudentReport } from "../../utils/studentReportPdf";
-import SideDrawer from "../ui/SideDrawer";
+import RightDrawer from "../ui/RightDrawer";
 import Select from "../ui/Select";
 import Tabs from "../ui/Tabs";
 import AttendanceHeatmap from "./AttendanceHeatmap";
@@ -424,9 +424,9 @@ export function StudentReportDialog({ studentId, onClose, schoolName, schoolLogo
   };
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={student?.name || "Student report"}
-      subtitle={
+      description={
         student
           ? [student.admission_no, student.class_name].filter(Boolean).join(" · ")
           : "Building report..."
@@ -480,6 +480,6 @@ export function StudentReportDialog({ studentId, onClose, schoolName, schoolLogo
           />
         ) : null}
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

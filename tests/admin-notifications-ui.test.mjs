@@ -27,7 +27,7 @@ test("admin notifications stylesheet has balanced blocks", () => {
   const closes = (withoutComments.match(/\}/g) || []).length;
   assert.equal(opens, closes, "every CSS block must be closed");
 
-  // The drawer shell lives in SideDrawer now; the page must not reintroduce a
+  // The drawer shell lives in RightDrawer now; the page must not reintroduce a
   // competing panel, backdrop or close button.
   assert.doesNotMatch(withoutComments, /\.drawer\s*\{/);
   assert.doesNotMatch(withoutComments, /\.drawerBackdrop\s*\{/);

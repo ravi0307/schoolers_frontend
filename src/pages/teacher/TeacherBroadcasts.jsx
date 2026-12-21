@@ -31,7 +31,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTeacherContext } from "../../context/TeacherContext";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { ConfirmDialog, Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useRowMenu } from "../../hooks/useRowMenu";
@@ -650,7 +650,7 @@ export default function TeacherBroadcasts() {
       </div>
 
       {selected && (
-        <SideDrawer
+        <RightDrawer open
           title="Broadcast Details"
           icon={<Megaphone size={19} />}
           onClose={closeDrawer}
@@ -789,7 +789,7 @@ export default function TeacherBroadcasts() {
               </p>
             </section>
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       <ConfirmDialog

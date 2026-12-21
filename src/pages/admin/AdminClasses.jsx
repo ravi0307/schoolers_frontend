@@ -21,7 +21,7 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { apiErrorMessage } from "../../api/client";
 import styles from "./AdminClasses.module.css";
 import {
@@ -224,7 +224,7 @@ export default function AdminClasses() {
     return () => { cancelled = true; };
   }, [drawerOpen, drawerClassId]);
 
-  // Body scroll lock and Escape handling are owned by the shared SideDrawer
+  // Body scroll lock and Escape handling are owned by the shared RightDrawer
   // shell; a page-level effect here would restore a stale "hidden" on close.
 
   async function reassignTeacher(teacherId) {
@@ -381,7 +381,7 @@ export default function AdminClasses() {
         )}
       />
       {formOpen && (
-        <SideDrawer
+        <RightDrawer open
           title={editingId ? "Edit Class" : "Add Class"}
           onClose={resetForm}
           footer={
@@ -440,7 +440,7 @@ export default function AdminClasses() {
               </div>
             </div>
           </form>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {loading && <Spinner />}
@@ -718,9 +718,9 @@ export default function AdminClasses() {
 
       {/* Class Details Drawer */}
       {drawerOpen && (
-        <SideDrawer
+        <RightDrawer open
           title={drawerClass?.name || "Class Details"}
-          subtitle={drawerClass ? `#${String(drawerClassId).padStart(3, "0")}` : undefined}
+          description={drawerClass ? `#${String(drawerClassId).padStart(3, "0")}` : undefined}
           onClose={closeDrawer}
           closeLabel="Close drawer"
           size="wide"
@@ -1018,7 +1018,7 @@ export default function AdminClasses() {
                   </div>
                 )}
               </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
     </AdminShell>
   );

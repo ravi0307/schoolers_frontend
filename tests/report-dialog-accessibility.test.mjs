@@ -5,8 +5,8 @@ import test from "node:test";
 const read = (file) => fs.readFileSync(file, "utf8");
 const css = read("src/styles/global.css");
 const layout = read("src/styles/layout.css");
-const sideDrawer = read("src/components/ui/SideDrawer.jsx");
-const sideDrawerCss = read("src/components/ui/SideDrawer.module.css");
+const rightDrawer = read("src/components/ui/RightDrawer.jsx");
+const rightDrawerCss = read("src/components/ui/RightDrawer.module.css");
 const tokens = read("src/styles/tokens.css");
 
 function colorToken(name) {
@@ -31,25 +31,23 @@ test("light cards and report dialogs establish their own light text surface", ()
   assert.match(css, /\.card\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
   assert.match(css, /\.confirm-box\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
   assert.match(css, /\.sr-box\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
-  assert.match(sideDrawerCss, /\.panel\s*\{[^}]*background:\s*var\(--color-surface-raised\)[^}]*color:\s*var\(--color-text\)/s);
+  assert.match(rightDrawerCss, /\.panel\s*\{[^}]*background:\s*var\(--color-surface-raised[^}]*color:\s*var\(--color-text/s);
   assert.match(layout, /\.web-content\s*\{[^}]*color:\s*var\(--color-text-on-dark\)/s);
   assert.match(layout, /\.web-content \.card,\s*\.web-content \.kpi\s*\{[^}]*color:\s*var\(--color-text\)[^}]*--surface-text-muted:\s*var\(--color-text-muted\)/s);
 });
 
 test("student and staff report drawers trap focus, close on Escape, and restore focus", () => {
-  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/);
-  // Focus stay is enforced by boundary sentinels rather than cancelling Tab,
-  // so native video controls keep their own keyboard traversal.
-  assert.match(sideDrawer, /data-drawer-sentinel="start"/);
-  assert.match(sideDrawer, /data-drawer-sentinel="end"/);
-  assert.match(sideDrawer, /onFocus=\{\(\) => focusEdge\("last"\)\}/);
-  assert.match(sideDrawer, /onFocus=\{\(\) => focusEdge\("first"\)\}/);
-  assert.match(sideDrawer, /target\.focus\(\)/);
+  assert.match(rightDrawer, /event\.key === "Escape"[\s\S]*?requestClose\(\)/);
+  // Focus stays inside the drawer and Tab wraps at both ends.
+  assert.match(rightDrawer, /const outside = !panelRef\.current\?\.contains\(active\)/);
+  assert.match(rightDrawer, /event\.shiftKey \? items\.at\(-1\) : items\[0\]/);
+  assert.match(rightDrawer, /items\[0\]\.focus\(\)/);
+  assert.match(rightDrawer, /target\.focus\(\)/);
   for (const file of [
     "src/components/reports/StudentReportDialog.jsx",
     "src/components/reports/StaffReportDialog.jsx",
   ]) {
-    assert.match(read(file), /<SideDrawer/);
+    assert.match(read(file), /<RightDrawer/);
     assert.match(read(file), /className="sr-actions"/);
   }
 });

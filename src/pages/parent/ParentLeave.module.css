@@ -826,7 +826,7 @@
 /* -------------------------------------------------------------------------- */
 /* Shared right-side drawer                                                    */
 /* -------------------------------------------------------------------------- */
-/* The drawer shell lives in components/ui/SideDrawer so Leave Management and   */
+/* The drawer shell lives in components/ui/RightDrawer so Leave Management and */
 /* Transport History share one implementation, one focus trap and one width.    */
 
 /* -------------------------------------------------------------------------- */

@@ -17,8 +17,8 @@ const styles = fs.readFileSync(
   "src/pages/admin/AdminTimetable.module.css",
   "utf8",
 );
-const sideDrawerCss = fs.readFileSync(
-  "src/components/ui/SideDrawer.module.css",
+const drawerCss = fs.readFileSync(
+  "src/components/ui/RightDrawer.module.css",
   "utf8",
 );
 
@@ -146,7 +146,7 @@ test("clicking a cell opens one drawer for add and edit", () => {
   assert.match(page, /function openCell\(column, row\)/);
   assert.match(page, /mode: "edit"/);
   assert.match(page, /mode: "create"/);
-  assert.match(page, /<SideDrawer/);
+  assert.match(page, /<RightDrawer/);
   assert.match(page, /form="timetable-period-form"/);
   assert.match(page, /Save Changes/);
   assert.match(page, /Add Period/);
@@ -193,11 +193,11 @@ test("the period drawer makes slot type and required fields explicit", () => {
   assert.match(page, /ordinalPeriodLabel\(drawerPeriod\?\.period_no\)/);
 
   // The body scrolls while the footer stays put and clears the mobile safe area.
-  // Full-bleed width on small screens is owned by the shared SideDrawer shell.
+  // Full-bleed width on small screens is owned by the shared RightDrawer shell.
   assert.match(styles, /\.drawerBody\s*\{[\s\S]*?overflow-y:\s*auto/);
   assert.match(styles, /\.drawerFooter\s*\{[\s\S]*?border-top/);
   assert.match(styles, /env\(safe-area-inset-bottom/);
-  assert.match(sideDrawerCss, /@media \(max-width: 40rem\)\s*\{[\s\S]*?\.panel(,\s*\.panel\.wide)?\s*\{[\s\S]*?width:\s*100vw/);
+  assert.match(drawerCss, /\.panel\s*\{[^}]*width:\s*min\(100%,\s*42rem\)/s);
 });
 
 test("editing reuses the existing entry and never creates a duplicate", () => {

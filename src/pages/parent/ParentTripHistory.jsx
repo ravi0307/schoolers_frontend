@@ -28,7 +28,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import Button from "../../components/ui/Button";
 import FormField from "../../components/ui/FormField";
 import DatePicker from "../../components/ui/DatePicker";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Skeleton from "../../components/ui/Skeleton";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
 import { Empty, ErrorBanner, initials } from "../../components/ui/Primitives";
@@ -970,9 +970,9 @@ function TripDetailsDrawer({ trip, student, onClose }) {
   );
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Trip Details"
-      subtitle="Detailed information about this journey."
+      description="Detailed information about this journey."
       onClose={onClose}
       closeLabel="Close trip details"
       footer={<Button variant="outline" onClick={onClose}>Close</Button>}
@@ -991,7 +991,7 @@ function TripDetailsDrawer({ trip, student, onClose }) {
       ) : data ? (
         <TripDetailsContent detail={data} />
       ) : null}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 

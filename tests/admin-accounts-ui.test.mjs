@@ -217,7 +217,7 @@ test("payment history uses the student fee-history endpoint", () => {
   const fees = readFileSync(new URL("../src/components/accounts/FeesTab.jsx", import.meta.url), "utf8");
   assert.match(fees, /studentFeeHistory\(/);
   const dialog = readFileSync(new URL("../src/components/accounts/PaymentHistoryDialog.jsx", import.meta.url), "utf8");
-  assert.match(dialog, /SideDrawer/);
+  assert.match(dialog, /RightDrawer/);
   assert.match(dialog, /Payment History/);
 });
 

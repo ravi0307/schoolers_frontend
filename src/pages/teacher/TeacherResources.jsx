@@ -35,7 +35,7 @@ import {
 import PageHeader from "../../components/ui/PageHeader";
 import { Empty, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import Pagination from "../../components/ui/Pagination";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
 import { useTeacherContext } from "../../context/TeacherContext";
@@ -182,7 +182,7 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
   const previewSrc = isPdf && preview ? `${preview}#page=${page}&zoom=${zoom}` : preview;
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Resource & Gallery Details"
       onClose={onClose}
       closeLabel="Close details"
@@ -242,7 +242,7 @@ function ResourceDrawer({ resource, onClose, onChanged }) {
           </>}
           {error && !loading && <ErrorBanner message={error} />}
         </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 

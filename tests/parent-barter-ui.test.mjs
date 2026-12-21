@@ -239,7 +239,7 @@ test("ParentBarter exposes all nine screens, filters and marketplace actions", (
   assert.match(page, /\.pageItems\.map\(/);
   assert.match(page, /<Pagination \{\.\.\.pager\} \/>/);
   assert.match(page, /<ListingDetailsDrawer/);
-  assert.match(drawers, /<SideDrawer/);
+  assert.match(drawers, /<RightDrawer/);
   assert.match(shared, /role="tablist"/);
   assert.match(shared, /aria-current=\{active === value\}/);
 });

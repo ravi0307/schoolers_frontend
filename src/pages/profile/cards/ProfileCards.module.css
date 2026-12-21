@@ -1,8 +1,8 @@
 /* ==========================================================================
    Teacher My Profile — card layout on the dark portal workspace.
    Every colour is part of the existing Schoolers palette: pale-blue cards,
-   navy ink, teal accents. The right-side drawers reuse the shared SideDrawer
-   shell; this module only narrows its width and adds the slide-in motion.
+   navy ink, teal accents. The right-side drawers reuse the shared RightDrawer
+   shell for their width, focus handling and slide-in motion.
    ========================================================================== */
 
 .page {
@@ -617,21 +617,6 @@
 
 /* ---- Drawer content ----------------------------------------------------- */
 
-.profileDrawer.profileDrawer {
-  width: min(35rem, 92vw);
-  min-width: 0;
-  animation: profileDrawerIn 220ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-@keyframes profileDrawerIn {
-  from {
-    transform: translateX(100%);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
 .drawerForm {
   display: flex;
   min-width: 0;
@@ -771,12 +756,6 @@ textarea.input {
   }
 }
 
-@media (max-width: 64rem) {
-  .profileDrawer.profileDrawer {
-    width: min(80vw, 35rem);
-  }
-}
-
 @media (max-width: 56.25rem) {
   .cardGrid {
     grid-template-columns: minmax(0, 1fr);
@@ -800,12 +779,6 @@ textarea.input {
   .cardBody {
     padding-inline: 1rem;
   }
-
-  .profileDrawer.profileDrawer {
-    width: 100vw;
-    border-left: 0;
-    border-radius: 0;
-  }
 }
 
 @media (max-width: 34rem) {
@@ -821,11 +794,5 @@ textarea.input {
 
   .footerActions {
     justify-content: flex-end;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .profileDrawer.profileDrawer {
-    animation: none;
   }
 }

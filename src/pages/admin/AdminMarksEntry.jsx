@@ -25,7 +25,7 @@ import AdminShell from "../../components/layout/AdminShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination from "../../components/ui/Pagination";
 import Select from "../../components/ui/Select";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { Spinner, ErrorBanner, ConfirmDialog } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useAuth } from "../../context/AuthContext";
@@ -1675,7 +1675,7 @@ export default function AdminMarksEntry() {
 
       {/* Import preview */}
       {importPreview && (
-        <SideDrawer
+        <RightDrawer open
           title="Import marks preview"
           size="wide"
           onClose={() => setImportPreview(null)}
@@ -1747,7 +1747,7 @@ export default function AdminMarksEntry() {
               </span>
             </label>
           )}
-        </SideDrawer>
+        </RightDrawer>
       )}
       <ConfirmDialog
         open={commitConfirm}
@@ -1767,7 +1767,7 @@ export default function AdminMarksEntry() {
 
       {/* Row actions: correction, withholding and audit history */}
       {rowMenu && (
-        <SideDrawer
+        <RightDrawer open
           title={`Row actions · ${rowMenu.name}`}
           onClose={() => setRowMenu(null)}
           footer={
@@ -1831,12 +1831,12 @@ export default function AdminMarksEntry() {
               <History size={16} aria-hidden="true" /> Correction history
             </button>
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {/* Published-mark correction */}
       {correcting && (
-        <SideDrawer
+        <RightDrawer open
           title={`Correct published mark · ${correcting.name}`}
           onClose={() => setCorrecting(null)}
           footer={
@@ -1894,7 +1894,7 @@ export default function AdminMarksEntry() {
             and approval timestamps are recorded.
           </div>
           <ErrorBanner message={correctError} />
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       {historyRow && (
@@ -1911,7 +1911,7 @@ export default function AdminMarksEntry() {
 function CorrectionHistoryModal({ row, isGradeFormat, onClose }) {
   const trail = useApi(() => marksApi.listCorrections(row.mark_id), [row.mark_id]);
   return (
-    <SideDrawer
+    <RightDrawer open
       title={`Correction history · ${row.name}`}
       size="wide"
       onClose={onClose}
@@ -1957,6 +1957,6 @@ function CorrectionHistoryModal({ row, isGradeFormat, onClose }) {
             </div>
           </div>
         ))}
-    </SideDrawer>
+    </RightDrawer>
   );
 }

@@ -6,7 +6,7 @@ import ImageUpload from "../../components/ui/ImageUpload";
 import DocumentUpload from "../../components/ui/DocumentUpload";
 import Select from "../../components/ui/Select";
 import DatePicker from "../../components/ui/DatePicker";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { isValidPhone, isValidEmail, isValidAadhaar, normalizeAadhaar, isNotFutureDate } from "../../utils/validation";
 import styles from "./StudentAddDrawer.module.css";
 
@@ -129,7 +129,7 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
   if (!open) return null;
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Add Student"
       onClose={handleClose}
       closeLabel="Close add drawer"
@@ -317,6 +317,6 @@ export default function StudentAddDrawer({ onClose, onSaved, open = false }) {
             </div>
           </div>
         )}
-    </SideDrawer>
+    </RightDrawer>
   );
 }

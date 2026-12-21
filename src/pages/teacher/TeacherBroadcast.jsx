@@ -10,7 +10,7 @@ import * as academicsApi from "../../api/academics";
 import { useToast } from "../../context/ToastContext";
 import { ConfirmDialog, ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import PageHeader from "../../components/ui/PageHeader";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Select from "../../components/ui/Select";
 import { apiErrorMessage } from "../../api/client";
 import { asArray, classLabel } from "../../utils/teacherPortal";
@@ -613,7 +613,7 @@ export default function TeacherBroadcast() {
       </div>
 
       {previewOpen && (
-        <SideDrawer title="Announcement preview" subtitle={audienceLabel} icon={<Megaphone size={19} />} onClose={() => setPreviewOpen(false)}>
+        <RightDrawer open title="Announcement preview" description={audienceLabel} icon={<Megaphone size={19} />} onClose={() => setPreviewOpen(false)}>
           <div className={styles.drawerPreview}>
             <div className={styles.previewTags}><span>{categoryLabel}</span><span data-priority={form.priority}>{priorityLabel}</span></div>
             <h3>{form.title || "Your announcement title"}</h3>
@@ -624,7 +624,7 @@ export default function TeacherBroadcast() {
               </div>
             )}
           </div>
-        </SideDrawer>
+        </RightDrawer>
       )}
 
       <ConfirmDialog

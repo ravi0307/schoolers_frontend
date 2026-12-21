@@ -9,7 +9,7 @@ import Select from "../../components/ui/Select";
 import Pagination from "../../components/ui/Pagination";
 import EmptyState from "../../components/ui/EmptyState";
 import { ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { useParentContext } from "../../context/ParentContext";
 import { useToast } from "../../context/ToastContext";
 import { useApi } from "../../hooks/useApi";
@@ -334,9 +334,9 @@ export default function ParentAnnouncements() {
       )}
 
       {openId != null && (
-        <SideDrawer
+        <RightDrawer open
           title={detail?.title || "Announcement"}
-          subtitle={
+          description={
             detail
               ? `School announcement · ${categoryLabel(detail.category)} · ${detail.publisher}`
               : "School announcement"
@@ -412,7 +412,7 @@ export default function ParentAnnouncements() {
           ) : (
             <EmptyState>This announcement is no longer available.</EmptyState>
           )}
-        </SideDrawer>
+        </RightDrawer>
       )}
     </main>
   );

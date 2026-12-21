@@ -1,10 +1,10 @@
 import { useEffect, useId, useState } from "react";
 import Button from "../../../../components/ui/Button";
-import SideDrawer from "../../../../components/ui/SideDrawer";
+import RightDrawer from "../../../../components/ui/RightDrawer";
 import styles from "../ProfileCards.module.css";
 
 /**
- * The profile drawer shell: SideDrawer plus a fixed Cancel/Save footer and an
+ * The profile drawer shell: RightDrawer plus a fixed Cancel/Save footer and an
  * inline unsaved-changes guard.
  *
  * Closing with a dirty form (backdrop, Escape or Cancel) swaps the footer for
@@ -86,12 +86,11 @@ export default function DrawerShell({
   );
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={title}
-      subtitle={subtitle}
+      description={subtitle}
       icon={icon}
       onClose={requestClose}
-      panelClassName={styles.profileDrawer}
       footer={footer}
     >
       <form id={formId} className={styles.drawerForm} onSubmit={handleSubmit} noValidate>
@@ -102,6 +101,6 @@ export default function DrawerShell({
           </p>
         ) : null}
       </form>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

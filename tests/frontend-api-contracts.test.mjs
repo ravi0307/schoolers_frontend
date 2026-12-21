@@ -479,7 +479,7 @@ test("admin broadcast history uses direction tabs and teacher history separates 
     /publication_status === "draft"/,
     /isOwnBroadcast\(item, user\)/,
     /Continue editing/,
-    /<SideDrawer/,
+    /<RightDrawer/,
     /PAGE_SIZE = 10/,
   ]);
   const history = source("src/pages/teacher/TeacherBroadcasts.jsx");
@@ -854,7 +854,7 @@ test("teacher timetable is read-only while admin keeps write controls", () => {
 test("teacher timetable has four tabs, a shared drawer and no derived completion", () => {
   assertContains("src/pages/teacher/TeacherTimetable.jsx", [
     /import Tabs from "\.\.\/\.\.\/components\/ui\/Tabs"/,
-    /import SideDrawer from "\.\.\/\.\.\/components\/ui\/SideDrawer"/,
+    /import RightDrawer from "\.\.\/\.\.\/components\/ui\/RightDrawer"/,
     /label: "My Timetable"/,
     /label: "Daily Schedule"/,
     /label: "Class Timetable"/,
@@ -862,7 +862,7 @@ test("teacher timetable has four tabs, a shared drawer and no derived completion
     /aria-label="View"/,
     /aria-label="Subject filter"/,
     /aria-label="Search timetable"/,
-    /<SideDrawer/,
+    /<RightDrawer/,
     /teacherEntryStatus\(entry, now\)/,
     /unfilteredEntryAt/,
     /Filtered out/,
@@ -1717,7 +1717,7 @@ test("payment history uses the student fee-history endpoint", () => {
   const fees = source("src/components/accounts/FeesTab.jsx");
   assert.match(fees, /studentFeeHistory\(/);
   const dialog = source("src/components/accounts/PaymentHistoryDialog.jsx");
-  assert.match(dialog, /SideDrawer/);
+  assert.match(dialog, /RightDrawer/);
   assert.match(dialog, /Payment History/);
 });
 
@@ -1825,12 +1825,12 @@ test("searching the student list uses server-side search with filters", () => {
 
 test("the student report uses the shared drawer that closes on Escape", () => {
   const dialog = source("src/components/reports/StudentReportDialog.jsx");
-  const sideDrawer = source("src/components/ui/SideDrawer.jsx");
-  assert.match(dialog, /import SideDrawer from "\.\.\/ui\/SideDrawer"/);
-  assert.match(dialog, /<SideDrawer/);
-  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/, "Escape must close the report");
-  assert.match(sideDrawer, /role="dialog"/);
-  assert.match(sideDrawer, /aria-modal="true"/);
+  const rightDrawer = source("src/components/ui/RightDrawer.jsx");
+  assert.match(dialog, /import RightDrawer from "\.\.\/ui\/RightDrawer"/);
+  assert.match(dialog, /<RightDrawer/);
+  assert.match(rightDrawer, /event\.key === "Escape"[\s\S]*?requestClose\(\)/, "Escape must close the report");
+  assert.match(rightDrawer, /role="dialog"/);
+  assert.match(rightDrawer, /aria-modal="true"/);
   assert.match(dialog, /className="sr-actions"/);
 });
 
@@ -1973,12 +1973,12 @@ test("the staff list uses server-side pagination", () => {
 
 test("the staff report uses the shared drawer that closes on Escape", () => {
   const dialog = source("src/components/reports/StaffReportDialog.jsx");
-  const sideDrawer = source("src/components/ui/SideDrawer.jsx");
-  assert.match(dialog, /import SideDrawer from "\.\.\/ui\/SideDrawer"/);
-  assert.match(dialog, /<SideDrawer/);
-  assert.match(sideDrawer, /event\.key === "Escape"[\s\S]*?onCloseRef\.current\(\)/, "Escape must close the report");
-  assert.match(sideDrawer, /role="dialog"/);
-  assert.match(sideDrawer, /aria-modal="true"/);
+  const rightDrawer = source("src/components/ui/RightDrawer.jsx");
+  assert.match(dialog, /import RightDrawer from "\.\.\/ui\/RightDrawer"/);
+  assert.match(dialog, /<RightDrawer/);
+  assert.match(rightDrawer, /event\.key === "Escape"[\s\S]*?requestClose\(\)/, "Escape must close the report");
+  assert.match(rightDrawer, /role="dialog"/);
+  assert.match(rightDrawer, /aria-modal="true"/);
   assert.match(dialog, /className="sr-actions"/);
 });
 
@@ -2273,10 +2273,10 @@ test("the profile cards keep a responsive two-column grid", () => {
     css,
     /@media \(max-width: 56\.25rem\) \{[\s\S]*\.cardGrid \{\s*grid-template-columns: minmax\(0, 1fr\)/
   );
-  assert.match(
-    css,
-    /@media \(max-width: 40rem\) \{[\s\S]*\.profileDrawer\.profileDrawer \{\s*width: 100vw/
-  );
+  assertContains("src/pages/profile/cards/drawers/DrawerShell.jsx", [
+    /import RightDrawer from "\.\.\/\.\.\/\.\.\/\.\.\/components\/ui\/RightDrawer"/,
+    /<RightDrawer/,
+  ]);
   const summaryCss = source("src/components/profile/StaffSelfSummary.module.css");
   // The salary table keeps a min-width so its columns stay readable; the card
   // scrolls it internally rather than letting it widen the page.

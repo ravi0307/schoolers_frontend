@@ -16,7 +16,7 @@ const announcements = read("src/pages/parent/ParentAnnouncements.jsx");
 const notifications = read("src/pages/parent/ParentNotifications.jsx");
 const preferences = read("src/pages/parent/ParentNotificationPreferences.jsx");
 const drawer = read("src/components/parent/ParentDrawer.jsx");
-const sideDrawer = read("src/components/ui/SideDrawer.jsx");
+const rightDrawer = read("src/components/ui/RightDrawer.jsx");
 const inputComponent = read("src/components/ui/Input.jsx");
 const communicationContext = read("src/context/ParentCommunicationContext.jsx");
 const shell = read("src/components/layout/ParentShell.jsx");
@@ -106,10 +106,10 @@ test("notification actions do not nest a button inside a row button", () => {
 });
 
 test("shared parent drawer handles dismissal, focus and accessibility", () => {
-  // The shared ParentDrawer delegates to SideDrawer, which owns the dialog
+  // The shared ParentDrawer delegates to RightDrawer, which owns the dialog
   // role, Escape/Tab handling, scroll lock and focus restoration.
   for (const token of [
-    "<SideDrawer",
+    "<RightDrawer",
     "title={title}",
     "onClose={onClose}",
     'closeLabel="Close details"',
@@ -202,9 +202,9 @@ test("shared Input puts label targets on the native input", () => {
 });
 
 test("side drawer restores focus to a connected trigger or logical fallback", () => {
-  assert.ok(sideDrawer.includes("element.getClientRects().length > 0"));
-  assert.ok(sideDrawer.includes("data-drawer-return-focus"));
-  assert.ok(sideDrawer.includes("target.focus()"));
+  assert.ok(rightDrawer.includes("element.getClientRects().length > 0"));
+  assert.ok(rightDrawer.includes("data-drawer-return-focus"));
+  assert.ok(rightDrawer.includes("target.focus()"));
   assert.ok(announcements.includes("data-drawer-return-focus"));
   assert.ok(notifications.includes("data-drawer-return-focus"));
 });

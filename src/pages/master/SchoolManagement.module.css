@@ -220,11 +220,6 @@
   text-align: center;
 }
 
-.schoolDrawer.schoolDrawer {
-  width: min(64vw, 58rem);
-  min-width: 0;
-}
-
 .drawerIcon {
   width: 2.5rem;
   height: 2.5rem;
@@ -707,12 +702,6 @@
   font-size: var(--font-size-meta);
 }
 
-@media (max-width: 64rem) {
-  .schoolDrawer.schoolDrawer {
-    width: 76vw;
-  }
-}
-
 @media (max-width: 48rem) {
   .summaryGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -724,10 +713,6 @@
 
   .search {
     grid-column: 1 / -1;
-  }
-
-  .schoolDrawer.schoolDrawer {
-    width: min(68vw, 44rem);
   }
 
   .statsGrid {
@@ -756,10 +741,6 @@
 
   .search {
     grid-column: auto;
-  }
-
-  .schoolDrawer.schoolDrawer {
-    width: 100vw;
   }
 
   .tabs {

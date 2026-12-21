@@ -17,7 +17,7 @@ import * as tripsApi from "../../api/trips";
 import * as transportApi from "../../api/transport";
 import { Spinner, ErrorBanner, Empty, Pill } from "../../components/ui/Primitives";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import {
   statusPill,
   statusLabel,
@@ -186,9 +186,9 @@ function stopTone(state) {
  */
 function TripDetailsDrawer({ onClose, children }) {
   return (
-    <SideDrawer title="Trip Details" onClose={onClose}>
+    <RightDrawer open title="Trip Details" onClose={onClose}>
       <div className={styles.expandedDetails}>{children}</div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 

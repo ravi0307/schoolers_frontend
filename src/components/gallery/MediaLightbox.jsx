@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { resolveMediaUrl } from "../../api/client";
-import SideDrawer from "../ui/SideDrawer";
+import RightDrawer from "../ui/RightDrawer";
 
 function ViewerMedia({ current }) {
   const [failed, setFailed] = useState(!current?.file_url);
@@ -69,9 +69,9 @@ export default function MediaLightbox({ items, index, onClose, onNavigate }) {
   const many = list.length > 1;
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title={current.title || "Gallery media"}
-      subtitle={many ? <>{index + 1} of {list.length}</> : undefined}
+      description={many ? <>{index + 1} of {list.length}</> : undefined}
       onClose={onClose}
       closeLabel="Close"
       size="wide"
@@ -89,6 +89,6 @@ export default function MediaLightbox({ items, index, onClose, onNavigate }) {
       <figure className="media-viewer-figure">
         <ViewerMedia key={current.media_id ?? index} current={current} />
       </figure>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

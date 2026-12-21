@@ -118,7 +118,7 @@ test("create forms render directly below the page header", () => {
 
   // Classes opens its create form in the shared right-side drawer.
   const classes = read("src/pages/admin/AdminClasses.jsx");
-  assert.match(classes, /\{formOpen && \(\s*<SideDrawer/);
+  assert.match(classes, /\{formOpen && \(\s*<RightDrawer/);
 
   // MasterSchools opens onboarding in a right-side drawer, with a route alias
   // that preserves the same drawer for direct links.
@@ -151,12 +151,12 @@ test("create forms render directly below the page header", () => {
 
   const staff = read("src/pages/admin/AdminStaff.jsx");
   assert.match(staff, /setFormOpen\(true\)/);
-  assert.match(staff, /\{formOpen && \(\s*<SideDrawer/);
+  assert.match(staff, /\{formOpen && \(\s*<RightDrawer/);
   assert.match(staff, /form="staff-form"/);
 
   const subjects = read("src/pages/admin/AdminSubjects.jsx");
   assert.match(subjects, /setFormOpen\(true\)/);
-  assert.match(subjects, /\{formOpen && \(\s*<SideDrawer/);
+  assert.match(subjects, /\{formOpen && \(\s*<RightDrawer/);
 });
 
 test("route create form opens in the shared right-side drawer", () => {

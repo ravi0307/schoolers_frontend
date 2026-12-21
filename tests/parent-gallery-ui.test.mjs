@@ -106,7 +106,7 @@ test("media cards and drawers cover unavailable previews, downloads and reports"
   }
   const drawers = read("src/components/parent/ParentGalleryDrawers.jsx");
   for (const pattern of [
-    /<SideDrawer/,
+    /<RightDrawer/,
     /controls/,
     /Submit Report/,
     /title="Report Media"/,

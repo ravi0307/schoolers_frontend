@@ -169,16 +169,13 @@ test("Drawer content reuses shared primitives and token-based styles without inl
   assert.match(styles, /\.rosterGrid\s*\{[^}]*grid-template-columns:\s*1fr/s);
 });
 
-test("SideDrawer and RightDrawer share a reference-counted body scroll lock", () => {
-  const sideDrawer = read("../src/components/ui/SideDrawer.jsx");
+test("RightDrawer owns the reference-counted body scroll lock", () => {
   const rightDrawer = read("../src/components/ui/RightDrawer.jsx");
   const lock = read("../src/components/ui/bodyScrollLock.js");
 
-  for (const drawer of [sideDrawer, rightDrawer]) {
-    assert.match(drawer, /import \{ lockBodyScroll, releaseBodyScroll \} from "\.\/bodyScrollLock"/);
-    assert.match(drawer, /lockBodyScroll\(\)/);
-    assert.match(drawer, /releaseBodyScroll\(\)/);
-  }
+  assert.match(rightDrawer, /import \{ lockBodyScroll, releaseBodyScroll \} from "\.\/bodyScrollLock"/);
+  assert.match(rightDrawer, /lockBodyScroll\(\)/);
+  assert.match(rightDrawer, /releaseBodyScroll\(\)/);
   assert.match(lock, /if \(activeLocks === 0\)/);
   assert.match(lock, /activeLocks = Math\.max\(0, activeLocks - 1\)/);
   assert.match(lock, /document\.body\.style\.overflow = previousOverflow/);

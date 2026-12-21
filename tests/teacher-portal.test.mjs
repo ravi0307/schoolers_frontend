@@ -865,7 +865,7 @@ test("student profile is a deep-linkable teacher-safe drawer", () => {
     /<StudentProfileDrawer/,
   ]);
   assertContains("src/pages/teacher/StudentProfileDrawer.jsx", [
-    /import SideDrawer from "\.\.\/\.\.\/components\/ui\/SideDrawer"/,
+    /import RightDrawer from "\.\.\/\.\.\/components\/ui\/RightDrawer"/,
     /class_teacher_name/,
     /academic_year_name/,
     /subject\.ownership === "teaches"/,

@@ -20,7 +20,7 @@ import {
   Wallet,
 } from "lucide-react";
 import Button from "../../components/ui/Button";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import {
   formatCount,
   formatCurrency,
@@ -88,9 +88,9 @@ export function PaymentHistoryDialog({
   const fallbackMeta = kind === "salary" ? "Staff member" : "Student";
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Payment History"
-      subtitle={kind === "salary" ? "Staff salary" : "Student fees"}
+      description={kind === "salary" ? "Staff salary" : "Student fees"}
       onClose={onClose}
       closeLabel="Close payment history"
       footer={
@@ -209,6 +209,6 @@ export function PaymentHistoryDialog({
             </div>
           )}
         </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

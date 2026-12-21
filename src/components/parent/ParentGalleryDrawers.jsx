@@ -11,7 +11,7 @@ import {
   Video,
 } from "lucide-react";
 import Button from "../ui/Button";
-import SideDrawer from "../ui/SideDrawer";
+import RightDrawer from "../ui/RightDrawer";
 import { ErrorBanner, Spinner } from "../ui/Primitives";
 import { REPORT_REASONS } from "../../utils/parentGallery";
 import styles from "./ParentGalleryDrawers.module.css";
@@ -154,7 +154,7 @@ export function MediaDetailsDrawer({
   );
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Media Details"
       icon={media?.media_kind === "video" ? <Video size={18} /> : <Images size={18} />}
       onClose={onClose}
@@ -214,7 +214,7 @@ export function MediaDetailsDrawer({
           </p>
         </div>
       )}
-    </SideDrawer>
+    </RightDrawer>
   );
 }
 
@@ -247,7 +247,7 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
   );
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Report Media"
       icon={<Flag size={18} />}
       onClose={onClose}
@@ -305,6 +305,6 @@ export function ReportDrawer({ media, busy, error, onClose, onSubmit }) {
           Your report will be reviewed by the school administration. You will be notified about the action taken.
         </p>
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }

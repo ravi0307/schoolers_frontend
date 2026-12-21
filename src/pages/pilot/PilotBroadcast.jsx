@@ -13,7 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import PilotShell from "../../components/layout/PilotShell";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import PageHeader from "../../components/ui/PageHeader";
 import { ErrorBanner, Spinner } from "../../components/ui/Primitives";
 import { useAuth } from "../../context/AuthContext";
@@ -427,9 +427,9 @@ export default function PilotBroadcast() {
         const itemAudience = audienceOf(viewing.scope);
         const Icon = iconFor(viewing.scope);
         return (
-          <SideDrawer
+          <RightDrawer open
             title={itemTitle}
-            subtitle={`${itemAudience.label} · ${formatTimestamp(createdAtOf(viewing))}`}
+            description={`${itemAudience.label} · ${formatTimestamp(createdAtOf(viewing))}`}
             icon={<Icon size={17} />}
             onClose={() => setViewing(null)}
             footer={
@@ -447,7 +447,7 @@ export default function PilotBroadcast() {
             <p className={styles.detailFrom}>
               From <b>{viewing.sender_name || viewing.role_name || "School"}</b>
             </p>
-          </SideDrawer>
+          </RightDrawer>
         );
       })()}
     </PilotShell>

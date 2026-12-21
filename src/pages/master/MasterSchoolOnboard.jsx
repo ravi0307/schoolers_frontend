@@ -12,7 +12,7 @@ import {
   isDuplicateCodeError,
   randomCodeSuffix,
 } from "../../utils/schoolCode";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import Select from "../../components/ui/Select";
 import { FEATURES } from "../../features/registry";
 import styles from "./SchoolManagement.module.css";
@@ -317,11 +317,10 @@ export default function MasterSchoolOnboard({
     .map((feature) => feature.label);
 
   return (
-    <SideDrawer
+    <RightDrawer open
       title="Add New School"
-      subtitle="Onboard a new school to the platform."
+      description="Onboard a new school to the platform."
       icon={<School size={21} aria-hidden="true" />}
-      panelClassName={styles.schoolDrawer}
       onClose={closeDrawer}
       footer={
         <div className={styles.drawerFooter}>
@@ -698,6 +697,6 @@ export default function MasterSchoolOnboard({
           </form>
         </main>
       </div>
-    </SideDrawer>
+    </RightDrawer>
   );
 }
