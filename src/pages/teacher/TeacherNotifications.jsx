@@ -24,7 +24,7 @@ import {
 import TeacherShell, { useTeacherNotifications } from "../../components/layout/TeacherShell";
 import PageHeader from "../../components/ui/PageHeader";
 import Pagination, { usePagination } from "../../components/ui/Pagination";
-import SideDrawer from "../../components/ui/SideDrawer";
+import RightDrawer from "../../components/ui/RightDrawer";
 import { Empty, ErrorBanner, Pill, Spinner } from "../../components/ui/Primitives";
 import { useApi } from "../../hooks/useApi";
 import { useRowMenu } from "../../hooks/useRowMenu";
@@ -706,10 +706,12 @@ export default function TeacherNotifications() {
       </div>
 
       {notificationId && (
-        <SideDrawer
+        <RightDrawer
+          open={!!notificationId}
           title="Notification Details"
           icon={<Bell size={19} />}
           onClose={closeDetail}
+          onBeforeClose={() => busyId === null}
           footer={detail && (
             <>
               <button
@@ -804,7 +806,7 @@ export default function TeacherNotifications() {
                 </div>
               </div>
             )}
-          </SideDrawer>
+          </RightDrawer>
         )}
     </TeacherShell>
   );
