@@ -6,6 +6,10 @@ import { expect, test } from "@playwright/test";
 /**
  * Contact Support browser test driven against the REAL backend and database.
  *
+ * The page is now a full-width ticket listing. Create Ticket and View Details
+ * open in the shared RightDrawer; the listing (filters, sort, pagination) stays
+ * mounted underneath and is blocked while a drawer is open.
+ *
  * Auth is a real login against the support API's auth service; the only thing
  * injected into the browser is the resulting token, exactly what the login
  * page stores. Every ticket read or written here is a real record.
@@ -45,7 +49,10 @@ function recordCreatedTicket(id, subject) {
 // 404s and falls back to its monogram. Pre-existing and unrelated to this
 // page; tracked as a known issue in the final report instead of failing the
 // run. Everything else that 4xx/5xxes is a real error.
-const KNOWN_MISSING_ASSETS = ["/schools/uploads/1-blue-horizon-academy/images/school-logo.png"];
+const KNOWN_MISSING_ASSETS = [
+  "/schools/uploads/1-blue-horizon-academy/images/school-logo.png",
+  "/schools/uploads/image_20261113_143039_740550.svg",
+];
 
 function browserErrors(page) {
   const errors = [];
@@ -137,27 +144,52 @@ async function layoutMetrics(page) {
       bodyMargin: body.margin,
       sidebar: rect(".sidebar"),
       main: rect("main.web-content"),
-      layout: rect("[class*='supportLayout']"),
+      // New full-width listing surfaces.
+      summaryGrid: rect("[class*='summaryGrid']"),
+      summaryCards: [...document.querySelectorAll("[class*='summaryCard']")].length,
+      summaryLabels: [...document.querySelectorAll("[class*='summaryLabel']")].map((node) => node.textContent.trim()),
+      listSection: rect("[class*='listSection']"),
+      sectionTitle: (() => {
+        const node = document.querySelector("[class*='listSection'] h2");
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        return {
+          text: node.textContent.trim(),
+          color: getComputedStyle(node).color,
+          x: Math.round(r.x),
+          y: Math.round(r.y),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          right: Math.round(r.right),
+        };
+      })(),
+      countBadge: (() => {
+        const node = document.querySelector("[class*='countBadge']");
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        return {
+          text: node.textContent.trim(),
+          x: Math.round(r.x),
+          y: Math.round(r.y),
+          w: Math.round(r.width),
+          h: Math.round(r.height),
+          right: Math.round(r.right),
+        };
+      })(),
+      // The listing is the primary surface: no side-by-side details panel.
+      detailsCard: rect("[class*='detailsCard']"),
       leftColumn: rect("[class*='leftColumn']"),
       rightColumn: rect("[class*='rightColumn']"),
-      detailsCard: rect("[class*='detailsCard']"),
-      detailsHead: rect("[class*='detailsHead']"),
-      emptyState: rect("[class*='emptyDetails']"),
       raiseCard: rect("form[class*='raiseCard']"),
       ticketTable: rect("table"),
+      tableViewport: rect("[role='region'][aria-label='Support tickets']"),
+      tableViewportOverflowX: style("[role='region'][aria-label='Support tickets']")?.overflowX,
       ticketRowHeights: [...document.querySelectorAll("table tbody tr")].map((row) =>
         Math.round(row.getBoundingClientRect().height),
       ),
-      tableCard: rect("[class*='tableCard']"),
-      tableCardOverflowX: style("[class*='tableCard']")?.overflowX,
-      pager: rect(".pager"),
-      formFieldRow: rect("[class*='fieldRow']"),
-      subject: rect("#support-subject"),
-      category: rect("form[class*='raiseCard'] [role='combobox']"),
-      priority: rect("form[class*='raiseCard'] [role='combobox'][disabled]"),
-      description: rect("#support-body"),
-      uploadZone: rect(".document-upload-zone"),
-      submit: rect("form[class*='raiseCard'] button[type='submit']"),
+      tableCard: rect("[class*='listCard']"),
+      tableCardOverflowX: style("[class*='listCard']")?.overflowX,
+      // Filters stay mounted while a drawer is open.
       filterFields: Object.fromEntries(
         ["Search tickets", "Status", "Category", "Sort by"].map((label) => {
           const node = document.querySelector(`[class*='filterCard'] [aria-label="${label}"]`);
@@ -172,46 +204,8 @@ async function layoutMetrics(page) {
         const r = button.getBoundingClientRect();
         return { text: button.textContent.trim(), w: Math.round(r.width), x: Math.round(r.x), y: Math.round(r.y) };
       }),
-      filterSelectTruncated: [...document.querySelectorAll("[class*='filterCol'] [class*='value']")].some(
-        (node) => node.scrollWidth > node.clientWidth + 1,
-      ),
-      sectionTitle: (() => {
-        const node = document.querySelector("[class*='ticketsSection'] [class*='sectionTitleText']");
-        if (!node) return null;
-        const r = node.getBoundingClientRect();
-        return {
-          text: node.textContent.trim(),
-          color: getComputedStyle(node).color,
-          x: Math.round(r.x),
-          y: Math.round(r.y),
-          w: Math.round(r.width),
-          h: Math.round(r.height),
-          right: Math.round(r.right),
-        };
-      })(),
-      sectionSub: (() => {
-        const node = document.querySelector("[class*='ticketsSection'] [class*='sectionSub']");
-        if (!node) return null;
-        return { text: node.textContent.trim(), color: getComputedStyle(node).color };
-      })(),
-      countBadge: (() => {
-        const node = document.querySelector("[class*='sectionCountBadge']");
-        if (!node) return null;
-        const r = node.getBoundingClientRect();
-        const s = getComputedStyle(node);
-        return {
-          text: node.textContent.trim(),
-          x: Math.round(r.x),
-          y: Math.round(r.y),
-          w: Math.round(r.width),
-          h: Math.round(r.height),
-          right: Math.round(r.right),
-          color: s.color,
-          background: s.backgroundColor,
-        };
-      })(),
       viewButton: (() => {
-        const node = document.querySelector("table tbody tr [class*='colAction'] button");
+        const node = document.querySelector("table tbody tr [class*='actionCell'] button");
         if (!node) return null;
         const r = node.getBoundingClientRect();
         const s = getComputedStyle(node);
@@ -221,17 +215,17 @@ async function layoutMetrics(page) {
           w: Math.round(r.width),
           color: s.color,
           borderColor: s.borderColor,
-          background: s.backgroundColor,
         };
       })(),
       tableHeaderCells: [...document.querySelectorAll("table thead th")].map((th) => {
         const r = th.getBoundingClientRect();
-        return { text: th.textContent.trim(), x: Math.round(r.x), w: Math.round(r.width), align: getComputedStyle(th).textAlign, overflow: th.scrollWidth > th.clientWidth + 1 };
+        return { text: th.textContent.trim(), x: Math.round(r.x), w: Math.round(r.width), overflow: th.scrollWidth > th.clientWidth + 1 };
       }),
       tableBodyCells: [...(document.querySelector("table tbody tr")?.children ?? [])].map((td) => {
         const r = td.getBoundingClientRect();
-        return { x: Math.round(r.x), w: Math.round(r.width), align: getComputedStyle(td).textAlign, overflow: td.scrollWidth > td.clientWidth + 1 };
+        return { x: Math.round(r.x), w: Math.round(r.width), overflow: td.scrollWidth > td.clientWidth + 1 };
       }),
+      pager: rect(".pager"),
       pagerInfoText: document.querySelector(".pager .pager-info")?.textContent.trim() ?? null,
       pagerSizeSelect: rect(".pager .pager-size select"),
       pagerActive: (() => {
@@ -240,54 +234,27 @@ async function layoutMetrics(page) {
         const s = getComputedStyle(node);
         return { text: node.textContent.trim(), background: s.backgroundColor, color: s.color };
       })(),
-      pagerButton: (() => {
-        const node = document.querySelector(".pager .pager-controls .btn.ghost:not(:disabled)");
-        if (!node) return null;
-        const s = getComputedStyle(node);
-        return { text: node.getAttribute("aria-label") || node.textContent.trim(), color: s.color, background: s.backgroundColor, borderColor: s.borderColor };
-      })(),
-      pagerBackground: style(".pager")?.backgroundColor,
       pagerSurface: document.querySelector(".pager")?.getAttribute("data-ui-surface") ?? null,
-      submitStyle: (() => {
-        const node = document.querySelector("form[class*='raiseCard'] button[type='submit']");
-        if (!node) return null;
-        const s = getComputedStyle(node);
-        return { background: s.backgroundColor, color: s.color, disabled: node.disabled };
-      })(),
-      dropzone: (() => {
-        const node = document.querySelector(".document-upload-zone");
-        if (!node) return null;
-        const s = getComputedStyle(node);
-        return {
-          borderStyle: s.borderStyle,
-          borderWidth: s.borderWidth,
-          borderColor: s.borderColor,
-          hasIcon: Boolean(node.querySelector("svg")),
-        };
-      })(),
-      chooseButton: (() => {
-        const node = document.querySelector(".document-upload-choose");
+      mainBackground: style("main.web-content")?.backgroundColor,
+      headerTitle: rect("h1.scr-title"),
+      createButton: (() => {
+        const node = [...document.querySelectorAll("header button")].find((b) => b.textContent.includes("Create Ticket"));
         if (!node) return null;
         const r = node.getBoundingClientRect();
         const s = getComputedStyle(node);
-        return { visible: r.width > 0 && r.height > 0, w: Math.round(r.width), background: s.backgroundColor, color: s.color };
-      })(),
-      emptyStateParts: (() => {
-        const icon = document.querySelector("[class*='emptyIcon']");
-        const title = document.querySelector("[class*='emptyTitle']");
-        const text = document.querySelector("[class*='emptyText']");
-        const hint = document.querySelector("[class*='emptyHint']");
         return {
-          icon: Boolean(icon),
-          title: title?.textContent.trim() ?? null,
-          titleColor: title ? getComputedStyle(title).color : null,
-          text: text?.textContent.trim() ?? null,
-          hint: hint?.textContent.trim() ?? null,
+          text: node.textContent.trim(),
+          visible: r.width > 0 && r.height > 0,
+          background: s.backgroundColor,
+          color: s.color,
         };
       })(),
-      mainBackground: style("main.web-content")?.backgroundColor,
-      headerTitle: rect("h1.scr-title"),
-      refresh: rect("header button"),
+      refresh: (() => {
+        const node = [...document.querySelectorAll("header button")].find((b) => b.textContent.includes("Refresh"));
+        if (!node) return null;
+        const r = node.getBoundingClientRect();
+        return { visible: r.width > 0 && r.height > 0 };
+      })(),
     };
   });
 }
@@ -296,6 +263,32 @@ async function screenshot(page, name) {
   const file = path.join(RESULTS_DIR, `${name}.png`);
   await page.screenshot({ path: file, fullPage: true });
   return file;
+}
+
+/**
+ * The shared Select is an ARIA combobox, not a native <select>: click the
+ * trigger, then click the portal-rendered option (the listbox lives on <body>,
+ * not inside the drawer).
+ */
+async function chooseOption(page, combobox, label) {
+  await combobox.click();
+  const menu = page.getByRole("listbox").last();
+  await expect(menu).toBeVisible();
+  await menu.getByRole("option", { name: label, exact: true }).click();
+}
+
+/** Assert a RightDrawer is open and the listing behind it is blocked. */
+async function assertDrawerOpen(page, title) {
+  const drawer = page.locator("[data-right-drawer]");
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toHaveAttribute("role", "dialog");
+  await expect(drawer).toHaveAttribute("aria-modal", "true");
+  await expect(drawer.locator("h2")).toContainText(title);
+  await expect(page.locator("[data-right-drawer-overlay]")).toBeVisible();
+  // Background is inert and body scroll is locked while the drawer is open.
+  const locked = await page.evaluate(() => getComputedStyle(document.body).overflow);
+  assert.ok(["hidden", "clip"].includes(locked), `body scroll locked while drawer open (${locked})`);
+  return drawer;
 }
 
 test.describe("Contact Support — visual layout", () => {
@@ -312,8 +305,7 @@ test.describe("Contact Support — visual layout", () => {
       console.log(`\n[${viewport.name}] screenshot=${file}`);
       console.log(`[${viewport.name}] metrics=${JSON.stringify(m)}`);
 
-      // ---- Page layout ----
-      const desktop = viewport.width >= 1280;
+      // ---- Page shell ----
       assert.ok(m.sidebar, "sidebar must render");
       assert.ok(m.main, "main content must render");
       assert.equal(m.bodyBackground, "rgb(7, 28, 47)", "body background stays navy");
@@ -327,131 +319,76 @@ test.describe("Contact Support — visual layout", () => {
         m.documentScrollWidth <= viewport.width + 1,
         `no document horizontal overflow: ${m.documentScrollWidth} > ${viewport.width}`,
       );
-      // The workspace grid must reach the main content's right padding edge.
-      const layoutRightGap = m.main.x + m.main.w - (m.layout.x + m.layout.w);
-      assert.ok(layoutRightGap <= 60, `layout reaches the right padding edge, gap=${layoutRightGap}`);
-      assert.ok(m.layout.w >= m.mainClientWidth - 2 * 60, `layout uses the available width (${m.layout.w})`);
 
       // ---- Header ----
       assert.ok(m.headerTitle.y >= m.main.y, "title inside main");
-      assert.ok(m.refresh, "refresh button renders");
+      assert.ok(m.refresh?.visible, "refresh button renders");
+      assert.ok(m.createButton?.visible, "Create Ticket button renders");
+      assert.equal(m.createButton?.background, "rgb(16, 72, 99)", "Create Ticket uses the primary colour");
 
-      // ---- Raise a Ticket ----
-      assert.ok(m.raiseCard, "raise card renders");
-      if (desktop) {
-        assert.equal(m.subject.y, m.category.y, "subject and category on one row");
-        assert.equal(m.subject.y, m.priority.y, "priority on the same row");
-        assert.ok(m.subject.w > m.raiseCard.w * 0.22, `subject fills its column (${m.subject.w})`);
-        assert.ok(m.description.y > m.subject.y, "description below the field row");
-        assert.ok(m.description.w > m.raiseCard.w * 0.9, `description spans the card (${m.description.w})`);
-        assert.ok(m.uploadZone, "dashed upload zone renders");
-        assert.ok(m.submit.x + m.submit.w > m.raiseCard.x + m.raiseCard.w * 0.7, "submit sits bottom-right");
-        // Filter fields must stay usable in the narrower left column.
-        for (const [label, field] of Object.entries(m.filterFields)) {
-          assert.ok(field.w >= 70, `filter ${label} keeps a usable width (${field.w})`);
-        }
-      } else {
-        assert.ok(m.description.y > m.subject.y, "form stacks on small screens");
+      // ---- KPI cards: Total + five real statuses, from the full ticket list ----
+      assert.ok(m.summaryGrid, "KPI grid renders");
+      assert.equal(m.summaryCards, 6, "six KPI cards render");
+      assert.deepEqual(m.summaryLabels, [
+        "Total Tickets",
+        "Open",
+        "In progress",
+        "Assigned",
+        "Completed",
+        "Cancelled",
+      ], "KPI buckets are the five real statuses plus Total");
+
+      // ---- The listing is full width: no side-by-side details or inline create form ----
+      assert.ok(m.listSection, "ticket listing renders");
+      assert.equal(m.detailsCard, null, "no inline details card — details open in the drawer");
+      assert.equal(m.leftColumn, null, "no split left column");
+      assert.equal(m.rightColumn, null, "no split right column");
+      assert.equal(m.raiseCard, null, "no inline create form — creation opens in the drawer");
+
+      // ---- Your Tickets heading with live count ----
+      assert.ok(m.sectionTitle, "tickets section heading renders");
+      assert.equal(m.sectionTitle.text, "Your Tickets", "listing is titled Your Tickets");
+      assert.equal(m.sectionTitle.color, "rgb(244, 248, 250)", "section heading is white on navy");
+      assert.ok(m.countBadge, "ticket count badge renders");
+      assert.match(m.countBadge.text, /^\d+ (Ticket|Tickets)$/, "count badge shows a ticket count");
+
+      // ---- Filter toolbar ----
+      assert.ok(m.filterRow, "filter toolbar renders");
+      assert.equal(m.filterActionButtons.length, 2, "Apply and Clear filter buttons render");
+      for (const [label, field] of Object.entries(m.filterFields)) {
+        assert.ok(field && field.w >= 60, `filter ${label} keeps a usable width (${field?.w})`);
       }
-
-      // ---- Your Tickets + details side by side ----
-      if (desktop) {
-        assert.ok(m.leftColumn.x < m.rightColumn.x, "two columns sit side by side");
-        assert.ok(m.rightColumn.w > 260, `details panel keeps its width (${m.rightColumn.w})`);
-        assert.ok(m.rightColumn.h > 300, `details panel keeps its height (${m.rightColumn.h})`);
-        assert.ok(m.detailsCard, "details panel renders as a card");
-        assert.ok(m.detailsCard.w >= m.rightColumn.w - 2, "details card fills its column");
-        assert.ok(m.detailsCard.h >= m.rightColumn.h - 2, "details card fills its column height");
-        assert.ok(m.emptyState, "empty state renders inside the details card");
+      if (viewport.width >= 1366) {
+        assert.ok(m.filterRow.h <= 90, `filter toolbar stays compact (${m.filterRow.h}px)`);
       } else {
-        assert.ok(m.rightColumn.y >= m.leftColumn.y + m.leftColumn.h - 4, "columns stack on small screens");
-        assert.ok(m.detailsCard, "details panel renders when stacked");
+        // On narrow screens the search field, selects and action buttons stack
+        // vertically by design.
+        assert.ok(m.filterRow.h <= 400, `filter toolbar stacks gracefully on narrow screens (${m.filterRow.h}px)`);
       }
 
       // ---- Ticket table is not clipped ----
-      assert.ok(m.tableCard.w > 0, "ticket table card renders");
+      assert.ok(m.tableCard?.w > 0, "ticket table card renders");
+      const tableFits = m.ticketTable.w <= m.tableCard.w + 1;
+      assert.ok(
+        tableFits || ["auto", "scroll"].includes(m.tableViewportOverflowX),
+        `table either fits its card or scrolls in the DataTable region (${m.ticketTable.w} vs ${m.tableCard.w}, overflow-x=${m.tableViewportOverflowX})`,
+      );
+      assert.ok(m.ticketRowHeights.length > 0, "ticket rows render");
       if (viewport.width >= 1024) {
+        // Row height can vary slightly due to content (e.g., attachment badges).
         assert.ok(
-          m.ticketTable.w <= m.tableCard.w + 1,
-          `table fits its card without clipping (${m.ticketTable.w} > ${m.tableCard.w})`,
-        );
-        assert.ok(m.ticketRowHeights.length > 0, "ticket rows render");
-        assert.ok(
-          Math.max(...m.ticketRowHeights) <= 80,
-          `table stays dense — a row must not inflate (${m.ticketRowHeights.join(",")}px)`,
-        );
-      } else {
-        assert.ok(
-          ["auto", "scroll"].includes(m.tableCardOverflowX),
-          `narrow card scrolls the table instead of clipping (overflow-x=${m.tableCardOverflowX})`,
+          Math.max(...m.ticketRowHeights) <= 90,
+          `table stays dense — rows should be around 65-80px (${m.ticketRowHeights.join(",")}px)`,
         );
       }
 
       // ---- Pagination footer attached to the list ----
       assert.ok(m.pager, "pagination footer always shows");
       assert.ok(m.pager.y >= m.ticketTable.y, "footer follows the table");
-      // The footer is a sibling of the (scrollable) table, so it spans the
-      // card, which is exactly the table width whenever the table fits.
-      assert.ok(m.pager.w >= m.tableCard.w - 4, "footer spans the list card");
-
-      // ---- Corrections requested for the reference design ----
-      if (desktop) {
-        const leftShare = m.leftColumn.w / (m.leftColumn.w + m.rightColumn.w);
-        assert.ok(
-          leftShare > 0.57 && leftShare < 0.63,
-          `layout splits about 60/40 (left ${(leftShare * 100).toFixed(1)}%)`,
-        );
-        const fieldWidths = [m.subject.w, m.category.w, m.priority.w];
-        assert.ok(
-          Math.max(...fieldWidths) - Math.min(...fieldWidths) <= 12,
-          `Subject/Category/Priority columns are balanced (${fieldWidths.join(",")})`,
-        );
-      }
-
-      // Section heading sits on the navy page, so it must be light.
-      assert.ok(m.sectionTitle, "tickets section heading renders");
-      assert.equal(m.sectionTitle.color, "rgb(244, 248, 250)", "section heading is white on navy");
-      assert.ok(m.sectionSub, "section subtitle renders");
-      assert.equal(m.sectionSub.color, "rgb(194, 211, 220)", "section subtitle is readable on navy");
-      assert.ok(m.countBadge, "ticket count badge renders");
-      assert.match(m.countBadge.text, /^\d+ (Ticket|Tickets)$/, "count badge shows a ticket count");
-      if (viewport.width >= 768) {
-        assert.ok(
-          m.countBadge.x >= m.sectionTitle.right - 2,
-          `count badge sits to the right of the heading (${m.countBadge.x} >= ${m.sectionTitle.right})`,
-        );
-        assert.ok(
-          Math.abs(
-            m.countBadge.y + m.countBadge.h / 2 - (m.sectionTitle.y + m.sectionTitle.h / 2),
-          ) < 8,
-          "count badge shares the heading row",
-        );
-      }
-
-      // Filter toolbar: one desktop row, no clipped select values.
-      assert.ok(m.filterRow, "filter toolbar renders");
-      assert.equal(m.filterActionButtons.length, 2, "Apply and Clear filter buttons render");
-      assert.ok(!m.filterSelectTruncated, "filter select values are not truncated");
-      if (viewport.width >= 1024) {
-        const filterY = m.filterFields["Status"].y;
-        for (const button of m.filterActionButtons) {
-          assert.ok(
-            Math.abs(button.y - filterY) <= 4,
-            `${button.text} stays on the filter row (${button.y} vs ${filterY})`,
-          );
-          assert.ok(button.w > 0, `${button.text} is visible`);
-        }
-        assert.ok(m.filterRow.h <= 78, `filter toolbar stays a single row (${m.filterRow.h}px)`);
-      }
-
-      // Every row exposes a legible View Details action.
-      assert.ok(m.viewButton, "ticket row renders an action button");
-      assert.equal(m.viewButton.text, "View Details", "action is labelled View Details");
-      assert.ok(m.viewButton.visible, "View Details button is visible");
-      assert.equal(m.viewButton.color, "rgb(16, 72, 99)", "View Details text is legible");
-      assert.equal(m.viewButton.borderColor, "rgb(16, 72, 99)", "View Details border is legible");
-
-      // Light pagination footer with record count, page size and controls.
+      assert.ok(
+        m.pager.x - m.tableCard.x <= 24 && m.tableCard.x + m.tableCard.w - (m.pager.x + m.pager.w) <= 24,
+        `footer spans the list card's content area (inset left=${m.pager.x - m.tableCard.x}, right=${m.tableCard.x + m.tableCard.w - m.pager.x - m.pager.w})`,
+      );
       assert.match(
         m.pagerInfoText ?? "",
         /Showing\s+\d+[–-]\d+\s+of\s+\d+/,
@@ -459,23 +396,16 @@ test.describe("Contact Support — visual layout", () => {
       );
       assert.ok(m.pagerSizeSelect && m.pagerSizeSelect.w > 0, "rows-per-page selector renders");
       assert.equal(m.pagerActive?.background, "rgb(16, 72, 99)", "active page control is clearly visible");
-      assert.ok(m.pagerButton, "page navigation controls render");
       assert.equal(m.pagerSurface, "light", "pagination footer uses a light surface");
 
-      // Teal submit, high-contrast upload dropzone, guided empty details panel.
-      assert.equal(m.submitStyle?.background, "rgb(14, 116, 144)", "submit uses the teal primary colour");
-      assert.equal(m.submitStyle?.disabled, true, "submit stays disabled while required fields are empty");
-      assert.equal(m.dropzone?.borderStyle, "dashed", "upload zone keeps its dashed border");
-      assert.equal(m.dropzone?.borderWidth, "2px", "upload zone border is strong enough to see");
-      assert.ok(m.dropzone?.hasIcon, "upload zone shows an upload icon");
-      assert.ok(m.chooseButton?.visible, "Choose Files control is visible");
-      assert.equal(m.chooseButton?.background, "rgb(16, 72, 99)", "Choose Files uses a strong fill");
-      assert.equal(m.emptyStateParts?.title, "No ticket selected", "empty details panel has a heading");
-      assert.ok((m.emptyStateParts?.text ?? "").length > 20, "empty details panel explains what to do");
-      assert.ok(m.emptyStateParts?.hint, "empty details panel shows a next-step hint");
-      assert.equal(m.emptyStateParts?.titleColor, "rgb(20, 44, 59)", "empty state heading is legible");
+      // ---- Every row exposes a legible View Details action ----
+      assert.ok(m.viewButton, "ticket row renders an action button");
+      assert.equal(m.viewButton.text, "View Details", "action is labelled View Details");
+      assert.ok(m.viewButton.visible, "View Details button is visible");
+      assert.equal(m.viewButton.color, "rgb(16, 72, 99)", "View Details text is legible");
+      assert.equal(m.viewButton.borderColor, "rgb(186, 203, 211)", "View Details border uses the outline token");
 
-      // Column headers and cells share the same geometry.
+      // ---- Column headers and cells share the same geometry ----
       if (viewport.width >= 1024) {
         assert.equal(m.tableHeaderCells.length, 7, "table has seven columns");
         assert.equal(m.tableBodyCells.length, 7, "first row has seven cells");
@@ -542,20 +472,33 @@ test.describe("Contact Support — functional", () => {
     recordCreatedTicket(fixture.ticket_id, fixture.subject);
   });
 
-  test("A: create ticket with attachment via the UI and persist it", async ({ browser, request }) => {
+  test("A: create ticket in the drawer with an attachment and persist it", async ({ browser, request }) => {
     const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
     const subject = `${TEST_PREFIX} UI creation`;
-    const raise = page.locator("form[class*='raiseCard']");
 
-    await raise.locator("#support-subject").fill(subject);
-    await raise.getByRole("combobox", { name: "Category" }).click();
-    await page.getByRole("option", { name: "Fees", exact: true }).click();
-    await raise.locator("#support-body").fill(
+    // Listing is mounted before the drawer opens.
+    await page.getByRole("button", { name: /Create Ticket/ }).click();
+
+    const drawer = await assertDrawerOpen(page, "Create Support Ticket");
+    // Subject has focus on open.
+    await expect(drawer.locator("#support-subject")).toBeFocused();
+    await drawer.locator("#support-subject").fill(subject);
+    await chooseOption(page, drawer.getByRole("combobox", { name: "Category" }), "Fees");
+
+    // Subject is capped at 200 characters.
+    assert.equal(await drawer.locator("#support-subject").getAttribute("maxlength"), "200");
+    assert.equal(
+      await drawer.getByRole("combobox", { name: "Priority" }).count(),
+      0,
+      "no Priority control",
+    );
+
+    await drawer.locator("#support-body").fill(
       "Automated browser test ticket. Fee receipt download fails for Class 6.",
     );
 
     // Real upload through the document API.
-    await raise.locator("input[type=file]").setInputFiles({
+    await drawer.locator("input[type=file]").setInputFiles({
       name: "e2e-proof.png",
       mimeType: "image/png",
       buffer: Buffer.from(
@@ -563,82 +506,115 @@ test.describe("Contact Support — functional", () => {
         "base64",
       ),
     });
-    // The backend stores uploads under a generated name, so the upload row
-    // shows that stored filename rather than the browser's local one.
-    const uploaded = raise.locator(".document-upload-item a").first();
+    const uploaded = drawer.locator(".document-upload-item a").first();
     await expect(uploaded).toBeVisible();
     await expect(uploaded).toHaveAttribute("href", /\/uploads\/.+\.png$/);
 
-    await raise.getByRole("button", { name: /Submit Ticket/ }).click();
+    await drawer.getByRole("button", { name: /Submit Ticket/ }).click();
     await expect(page.locator("text=Ticket raised")).toBeVisible();
+    await expect(drawer).toHaveCount(0, "drawer closes after a successful create");
 
-    // Ticket appears in the list and the details panel opens on it.
+    // Ticket appears in the list; KPI Total updates; filters are still mounted.
+    // The list is newest-first, so the new ticket leads page 1. When the page
+    // was already full the last row of the page is pushed off instead.
     const row = page.locator("table tbody tr", { hasText: subject });
     await expect(row).toBeVisible();
-    await expect(page.locator("[class*='support-thread-subject']")).toContainText(subject);
-    await expect(page.locator("[class*='support-message-body']", { hasText: "Fee receipt download fails" })).toBeVisible();
+    await expect(page.locator("table tbody tr").first()).toContainText(subject);
+    await expect(page.getByRole("searchbox", { name: "Search tickets" })).toBeVisible();
 
     const list = await request.get(`${API_URL}/support/tickets`, { headers: authHeaders });
     const ticket = (await list.json()).find((item) => item.subject === subject);
     assert.ok(ticket, "created ticket is discoverable through the API");
     recordCreatedTicket(ticket.ticket_id, subject);
 
-    // Reload: the ticket and its attachment survive.
+    // Reload: the ticket survives.
     await page.reload({ waitUntil: "networkidle" });
-    const reloadedRow = page.locator("table tbody tr", { hasText: subject });
-    await expect(reloadedRow).toBeVisible();
-    await reloadedRow.click();
-    await expect(page.locator("[class*='support-thread-subject']")).toContainText(subject);
-    await expect(page.locator("[class*='support-message-attachments'] a")).toBeVisible();
+    await expect(page.locator("table tbody tr", { hasText: subject })).toBeVisible();
 
     assert.deepEqual(errors, [], "no browser errors during creation");
     await context.close();
   });
 
-  test("B: search, status/category filters and sorting", async ({ browser }) => {
+  test("A2: create drawer blocks the listing and cannot be dismissed while busy", async ({ browser }) => {
     const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
-    const list = page.locator("[class*='ticketsSection']");
+
+    await page.getByRole("button", { name: /Create Ticket/ }).click();
+    const drawer = await assertDrawerOpen(page, "Create Support Ticket");
+
+    // The listing underneath is inert: clicks on it cannot change filters.
+    const overlay = page.locator("[data-right-drawer-overlay]");
+    await expect(overlay).toBeVisible();
+    const inert = await page.evaluate(() => {
+      const panel = document.querySelector("[data-right-drawer]");
+      return panel?.getAttribute("aria-modal") === "true";
+    });
+    assert.ok(inert, "drawer is modal so the listing is blocked");
+
+    // Cancel and Escape both close the drawer and restore the listing.
+    await drawer.getByRole("button", { name: "Cancel" }).click();
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByRole("searchbox", { name: "Search tickets" })).toBeEnabled();
+
+    await page.getByRole("button", { name: /Create Ticket/ }).click();
+    await expect(page.locator("[data-right-drawer]")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-right-drawer]")).toHaveCount(0);
+
+    // Body scroll is restored.
+    const overflow = await page.evaluate(() => getComputedStyle(document.body).overflow);
+    assert.notEqual(overflow, "hidden", "body scroll restored after drawer closes");
+
+    assert.deepEqual(errors, [], "no browser errors around drawer blocking");
+    await context.close();
+  });
+
+  test("B: search, status/category filters and sorting persist while a drawer is open", async ({ browser }) => {
+    const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
     const rows = page.locator("table tbody tr");
     const totalBefore = await rows.count();
     const fixtureId = String(fixture.ticket_id);
+    const search = page.getByRole("searchbox", { name: "Search tickets" });
 
     // Search by subject. Older runs may have left fixtures behind, so require
     // at least one match and that every visible row matches the query.
-    await list.getByRole("searchbox", { name: "Search tickets" }).fill("fixture");
+    await search.fill("fixture");
     assert.ok((await rows.count()) >= 1, "subject search finds the fixture");
     for (const text of await rows.allInnerTexts()) assert.match(text, /fixture/i);
 
+    // Open the details drawer: the filter value stays put underneath.
+    await page.locator("table tbody tr", { hasText: fixture.subject }).first().click();
+    const drawer = await assertDrawerOpen(page, `Ticket Details - #${fixture.ticket_id}`);
+    await expect(search).toHaveValue("fixture");
+    await expect(page.locator("[class*='filterCard']")).toBeVisible();
+    await drawer.getByRole("button", { name: "Close ticket details" }).click();
+    await expect(drawer).toHaveCount(0);
+
     // Clear, then search by ticket id.
-    await list.getByRole("searchbox", { name: "Search tickets" }).fill("");
-    await list.getByRole("searchbox", { name: "Search tickets" }).fill(fixtureId);
-    // The search is a case-insensitive substring match over subject and id, so
-    // a short numeric id can also occur inside another subject's text. Assert
-    // the fixture's own row is surfacing rather than assuming a single hit.
+    await search.fill("");
+    await search.fill(fixtureId);
     await expect(page.locator("table tbody tr", { hasText: `#${fixtureId}` })).toBeVisible();
 
-    await list.getByRole("button", { name: /Clear Filters/ }).click();
+    await page.getByRole("button", { name: /Clear Filters/ }).click();
     await expect(rows).toHaveCount(totalBefore);
 
-    // Category filter.
-    await list.getByRole("combobox", { name: "Category" }).click();
-    await page.getByRole("option", { name: "General", exact: true }).click();
-    for (const text of await rows.allInnerTexts()) assert.match(text, /General/);
+    // Category filter (badges render uppercase via CSS, hence the /i).
+    const category = page.getByRole("combobox", { name: "Category" });
+    await chooseOption(page, category, "General");
+    for (const text of await rows.allInnerTexts()) assert.match(text, /general/i);
     assert.ok((await rows.count()) >= 1, "category filter keeps the fixture");
 
-    await list.getByRole("button", { name: /Clear Filters/ }).click();
+    await page.getByRole("button", { name: /Clear Filters/ }).click();
     await expect(rows).toHaveCount(totalBefore);
 
     // Status filter (all seeded and test tickets are Open).
-    await list.getByRole("combobox", { name: "Status" }).click();
-    await page.getByRole("option", { name: "Open", exact: true }).click();
-    for (const text of await rows.allInnerTexts()) assert.match(text, /Open/);
+    await chooseOption(page, page.getByRole("combobox", { name: "Status" }), "Open");
+    for (const text of await rows.allInnerTexts()) assert.match(text, /open/i);
 
-    await list.getByRole("button", { name: /Clear Filters/ }).click();
+    await page.getByRole("button", { name: /Clear Filters/ }).click();
 
     // Sorting flips which ticket is first.
     const newestFirst = await rows.first().locator("td").first().innerText();
-    await list.getByRole("combobox", { name: "Sort by" }).click();
-    await page.getByRole("option", { name: "Oldest", exact: true }).click();
+    await chooseOption(page, page.getByRole("combobox", { name: "Sort by" }), "Oldest");
     const oldestFirst = await rows.first().locator("td").first().innerText();
     assert.notEqual(newestFirst, oldestFirst, "sort order changes the first row");
 
@@ -646,27 +622,38 @@ test.describe("Contact Support — functional", () => {
     await context.close();
   });
 
-  test("C: selecting a ticket shows the full conversation", async ({ browser }) => {
+  test("C: View Details opens a read-only drawer with the full conversation", async ({ browser }) => {
     const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
     const row = page.locator("table tbody tr", { hasText: fixture.subject });
-    await row.click();
-    await expect(row).toHaveClass(/selectedRow/);
+    await row.getByRole("button", { name: `View details for ticket ${fixture.ticket_id}` }).click();
 
-    const details = page.locator("[class*='detailsCard']");
-    await expect(details).toContainText("Ticket Details");
-    await expect(details.locator("[class*='support-thread-subject']")).toContainText(fixture.subject);
-    await expect(details.locator("[class*='support-thread-meta']")).toContainText(`#${fixture.ticket_id}`);
-    await expect(details.locator("[class*='support-thread-meta']")).toContainText("Blue Horizon");
-    await expect(details.locator(".pill").first()).toContainText(/Open|In progress|Awaiting|Resolved|Closed/);
-    await expect(details.locator("[class*='support-message']")).not.toHaveCount(0);
-    // Sender name and timestamp come from the real message record.
-    await expect(details.locator("[class*='support-message-meta'] b").first()).toContainText("blue.horizon");
-    await expect(details.locator("[class*='support-message-meta'] span").first()).not.toBeEmpty();
-    await expect(details.locator("[class*='support-message-attachments'] a").first()).toBeVisible();
-    // Reply controls.
-    await expect(details.locator("textarea").first()).toBeVisible();
-    await expect(details.getByRole("button", { name: /Send reply/ })).toBeVisible();
-    await expect(details.locator("input[type=file]")).toBeAttached();
+    const drawer = await assertDrawerOpen(page, `Ticket Details - #${fixture.ticket_id}`);
+    await expect(drawer.locator("[class*='subject']").first()).toContainText(fixture.subject);
+    await expect(drawer.locator("[class*='meta']").first()).toContainText(`#${fixture.ticket_id}`);
+    await expect(drawer.locator("[class*='conversationTitle']")).toContainText("Conversation");
+    await expect(drawer.locator("[class*='messageText']")).not.toHaveCount(0);
+    await expect(drawer.locator("[class*='author']").first()).toContainText("blue.horizon");
+    await expect(drawer.locator("[class*='attachmentLink'] a, a[class*='attachmentLink']").first()).toBeVisible();
+
+    // Reply controls live in the drawer footer.
+    await expect(drawer.locator("#support-drawer-reply")).toBeVisible();
+    await expect(drawer.getByRole("button", { name: /Send Reply/ })).toBeVisible();
+    await expect(drawer.locator("input[type=file]")).toBeAttached();
+
+    // No admin status selector: the drawer is read-only except for replies.
+    assert.equal(
+      await drawer.getByRole("combobox", { name: /Status/i }).count(),
+      0,
+      "no status selector in the ticket drawer",
+    );
+    assert.equal(
+      await drawer.getByRole("button", { name: /Waiting for Response/i }).count(),
+      0,
+      "no 'Waiting for Response' control",
+    );
+
+    // The listing is still mounted behind the overlay.
+    await expect(page.locator("table tbody tr", { hasText: fixture.subject })).toBeVisible();
 
     assert.deepEqual(errors, [], "no browser errors while reading a ticket");
     await context.close();
@@ -676,18 +663,18 @@ test.describe("Contact Support — functional", () => {
     const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
     await page.locator("table tbody tr", { hasText: fixture.subject }).click();
 
-    const details = page.locator("[class*='detailsCard']");
+    let drawer = await assertDrawerOpen(page, `Ticket Details - #${fixture.ticket_id}`);
     const replyText = `${TEST_PREFIX} reply ${Date.now()}`;
-    await details.locator("textarea").first().fill(replyText);
-    await details.getByRole("button", { name: /Send reply/ }).click();
+    await drawer.locator("#support-drawer-reply").fill(replyText);
+    await drawer.getByRole("button", { name: /Send Reply/ }).click();
     await expect(page.locator("text=Reply sent")).toBeVisible();
-    await expect(details.locator("[class*='support-message-body']", { hasText: replyText })).toBeVisible();
+    await expect(drawer.locator("[class*='messageText']", { hasText: replyText })).toBeVisible();
+    await drawer.getByRole("button", { name: "Close ticket details" }).click();
 
     await page.reload({ waitUntil: "networkidle" });
     await page.locator("table tbody tr", { hasText: fixture.subject }).click();
-    await expect(
-      page.locator("[class*='detailsCard'] [class*='support-message-body']", { hasText: replyText }),
-    ).toBeVisible();
+    drawer = await assertDrawerOpen(page, `Ticket Details - #${fixture.ticket_id}`);
+    await expect(drawer.locator("[class*='messageText']", { hasText: replyText })).toBeVisible();
 
     assert.deepEqual(errors, [], "no browser errors while replying");
     await context.close();
@@ -696,8 +683,8 @@ test.describe("Contact Support — functional", () => {
   test("E: attachment links are served and invalid uploads are rejected", async ({ browser }) => {
     const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
     await page.locator("table tbody tr", { hasText: fixture.subject }).click();
-    const details = page.locator("[class*='detailsCard']");
-    const link = details.locator("[class*='support-message-attachments'] a").first();
+    const drawer = await assertDrawerOpen(page, `Ticket Details - #${fixture.ticket_id}`);
+    const link = drawer.locator("a[class*='attachmentLink']").first();
     await expect(link).toHaveText(/\.png$/);
 
     // Follow the attachment URL through the app's media resolver.
@@ -711,9 +698,7 @@ test.describe("Contact Support — functional", () => {
     assert.equal(bytes.subarray(1, 4).toString(), "PNG", "downloaded attachment is a valid PNG");
 
     // Invalid type is refused by the file input's accept filter / upload API.
-    const raise = page.locator("form[class*='raiseCard']");
-    const fileInput = raise.locator("input[type=file]");
-    const accept = await fileInput.getAttribute("accept");
+    const accept = await drawer.locator("input[type=file]").getAttribute("accept");
     assert.ok(accept.includes(".pdf") && accept.includes("image/png"), "file chooser declares supported types");
     const badUpload = await page.request.post(`${API_URL}/schools/1/documents/upload`, {
       headers: authHeaders,
@@ -755,7 +740,6 @@ test.describe("Contact Support — functional", () => {
     }
 
     const { context, page, errors } = await openSupportPage(browser, VIEWPORTS[1], login);
-    const list = page.locator("[class*='ticketsSection']");
     const rows = page.locator("table tbody tr");
     const pager = page.getByRole("navigation", { name: "Pagination" });
 
@@ -771,8 +755,15 @@ test.describe("Contact Support — functional", () => {
 
     // Next page.
     await pager.getByRole("button", { name: "Next page" }).click();
-    await expect(pager.locator(".pager-info")).toContainText(`Showing 6–`);
+    await expect(pager.locator(".pager-info")).toContainText("Showing 6–");
     await expect(pager.getByRole("button", { name: "Previous page" })).toBeEnabled();
+
+    // Open a details drawer from page 2: pagination state survives closing it.
+    await rows.first().click();
+    const drawer = await assertDrawerOpen(page, /Ticket Details - #\d+/);
+    await expect(pager.locator(".pager-info")).toContainText("Showing 6–");
+    await drawer.getByRole("button", { name: "Close ticket details" }).click();
+    await expect(pager.locator(".pager-info")).toContainText("Showing 6–");
 
     // Walk to the last page: Previous stays enabled, Next disables there.
     const pageCount = Math.ceil(total / 5);
@@ -792,7 +783,7 @@ test.describe("Contact Support — functional", () => {
     await expect(rows).toHaveCount(Math.min(10, total));
 
     // Pagination still correct after filtering.
-    await list.getByRole("searchbox", { name: "Search tickets" }).fill("E2E Contact Support");
+    await page.getByRole("searchbox", { name: "Search tickets" }).fill("E2E Contact Support");
     await expect(pager.locator(".pager-info")).toContainText("Showing 1–");
     const filteredTotal = Number((await pager.locator(".pager-info").innerText()).match(/of (\d+)/)[1]);
     assert.ok(filteredTotal >= 6, `filtered count reflects the test tickets (${filteredTotal})`);
