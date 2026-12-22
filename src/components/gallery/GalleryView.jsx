@@ -538,10 +538,12 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
             <button type="button" className="gallery-tile-remove" title={`Remove ${it.title}`} onClick={() => handleRemove(it)} hidden aria-hidden="true">✕</button>
           </div>
         )}
-        <button
-          type="button"
+        <div
           className={`album-open ${styles.previewHit}`}
+          role="button"
+          tabIndex={0}
           onClick={(event) => openViewer([it], 0, event.currentTarget)}
+          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openViewer([it], 0, event.currentTarget); }}}
           aria-label={`Open ${it.title || "media"} full size`}
         >
           <span className={styles.preview}>
@@ -564,7 +566,7 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
               </>
             )}
           </span>
-        </button>
+        </div>
         <div className={`gallery-tile-meta ${styles.meta}`}>
           <b>{it.title}</b>
           {it.description && (
