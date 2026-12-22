@@ -543,7 +543,13 @@ export default function GalleryView({ canUpload = false, canManage = false, empt
           role="button"
           tabIndex={0}
           onClick={(event) => openViewer([it], 0, event.currentTarget)}
-          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); openViewer([it], 0, event.currentTarget); }}}
+          onKeyDown={(event) => {
+              if (event.target !== event.currentTarget) return;
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                openViewer([it], 0, event.currentTarget);
+              }
+            }}
           aria-label={`Open ${it.title || "media"} full size`}
         >
           <span className={styles.preview}>
