@@ -1,4 +1,18 @@
-import { useState, useMemo, useEffect } from "react";
+import { useMemo, useState } from "react";
+import {
+  CheckCircle2,
+  Clock,
+  Eye,
+  Filter,
+  MessageCircle,
+  Plus,
+  RefreshCw,
+  Search as SearchIcon,
+  Ticket as TicketIcon,
+  UserCheck,
+  X as XIcon,
+  XCircle,
+} from "lucide-react";
 import AdminShell from "../../components/layout/AdminShell";
 import { useAuth } from "../../context/AuthContext";
 import { useApi } from "../../hooks/useApi";
@@ -9,170 +23,46 @@ import Pagination, { usePagination } from "../../components/ui/Pagination";
 import PageHeader from "../../components/ui/PageHeader";
 import Select from "../../components/ui/Select";
 import FormField from "../../components/ui/FormField";
-import DocumentUpload from "../../components/ui/DocumentUpload";
-import SupportTicketPanel from "../../components/support/SupportTicketPanel";
-import { apiErrorMessage } from "../../api/client";
+import Input from "../../components/ui/Input";
+import Button from "../../components/ui/Button";
+import Card from "../../components/ui/Card";
+import Badge from "../../components/ui/Badge";
+import DataTable from "../../components/ui/DataTable";
+import SupportCreateDrawer from "../../components/support/SupportCreateDrawer";
+import SupportTicketDrawer from "../../components/support/SupportTicketDrawer";
 import {
+  STATUS_BUCKETS,
   SUPPORT_STATUSES,
-  statusTone,
   formatTicketTimeParts,
-  validateTicketDraft,
+  statusBadgeVariant,
+  ticketCounts,
 } from "../../utils/support";
-import {
-  RefreshCw,
-  Search as SearchIcon,
-  Filter,
-  Ticket as TicketIcon,
-  MessageCircle,
-  ChevronRight,
-  Eye,
-  X as XIcon,
-} from "lucide-react";
 import styles from "./AdminSupport.module.css";
 
-const EMPTY_DRAFT = { subject: "", body: "" };
 const PAGE_SIZE_OPTIONS = [5, 10, 20];
-const CATEGORIES = [
-  "General",
-  "Dues",
-  "Activation",
-  "Fees",
-  "Attendance",
-  "Login & Access",
-  "Academics",
-  "Technical Issue",
-];
+
+const KPI_ICONS = {
+  total: TicketIcon,
+  open: Clock,
+  in_progress: Clock,
+  assigned: UserCheck,
+  completed: CheckCircle2,
+  cancelled: XCircle,
+};
+
+const TONE_CLASSES = {
+  info: styles.toneInfo,
+  warn: styles.toneWarn,
+  ok: styles.toneOk,
+  mute: styles.toneMute,
+};
 
 /**
- * Contact Support, admin side — redesigned to match the reference layout.
+ * Contact Support, admin side.
  *
- * Two-column grid on desktop:
- *   Left:  Raise a Ticket card + Your Tickets table
- *   Right: Ticket Details panel (shows the selected ticket's thread)
- *
- * On mobile the columns stack vertically.
+ * The ticket listing is the page: filters, sorting and pagination stay mounted
+ * while Create Ticket and Ticket Details open in the shared RightDrawer.
  */
-function RaiseTicketForm({ schoolId, onCreated }) {
-  const [draft, setDraft] = useState(EMPTY_DRAFT);
-  const [category, setCategory] = useState("");
-  const [attachments, setAttachments] = useState([]);
-  const [busy, setBusy] = useState(false);
-  const toast = useToast();
-
-  const problem = validateTicketDraft(draft);
-
-  async function submit(event) {
-    event.preventDefault();
-    if (busy || problem) return;
-    setBusy(true);
-    try {
-      const ticket = await supportApi.createTicket({
-        subject: draft.subject.trim(),
-        category: category || undefined,
-        body: draft.body.trim(),
-        attachments,
-      });
-      toast("Ticket raised. We will get back to you here.");
-      setDraft(EMPTY_DRAFT);
-      setCategory("");
-      setAttachments([]);
-      onCreated(ticket.ticket_id);
-    } catch (err) {
-      toast(apiErrorMessage(err));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form className={styles.raiseCard} onSubmit={submit}>
-      <div className={styles.cardHead}>
-        <div className={styles.cardHeadIcon}>
-          <TicketIcon size={20} strokeWidth={2} />
-        </div>
-        <div>
-          <div className={styles.cardTitle}>Raise a Ticket</div>
-          <div className={styles.cardSub}>
-            Describe your issue in detail and attach any relevant files or screenshots.
-          </div>
-        </div>
-      </div>
-
-      <div className={styles.fieldRow}>
-        <div className={styles.fieldCol}>
-          <FormField label="Subject" required>
-            <input
-              id="support-subject"
-              value={draft.subject}
-              onChange={(e) => setDraft((d) => ({ ...d, subject: e.target.value }))}
-              placeholder="e.g. Fee receipt is not downloading"
-              maxLength={200}
-            />
-          </FormField>
-        </div>
-        <div className={styles.fieldCol}>
-          <FormField label="Category" required>
-            <Select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              aria-label="Category"
-            >
-              <option value="">Select category</option>
-              {CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
-                </option>
-              ))}
-            </Select>
-          </FormField>
-        </div>
-        <div className={styles.fieldCol}>
-          <FormField label="Priority">
-            <Select value="Normal" disabled aria-label="Priority">
-              <option value="Normal">Normal</option>
-            </Select>
-          </FormField>
-        </div>
-      </div>
-
-      <div className={styles.fieldColFull}>
-        <FormField label="What happened?" required>
-          <textarea
-            id="support-body"
-            value={draft.body}
-            onChange={(e) => setDraft((d) => ({ ...d, body: e.target.value }))}
-            rows={4}
-            placeholder="Steps to reproduce, the class/student involved, and any error you saw."
-          />
-        </FormField>
-      </div>
-
-      <DocumentUpload
-        label="Attach screenshots or documents (optional)"
-        value={attachments}
-        onChange={setAttachments}
-        schoolId={schoolId}
-        variant="dropzone"
-        buttonLabel="Choose Files"
-        hint="Supported formats: JPG, PNG, PDF, DOCX (Max 5 MB each)"
-      />
-
-      <div className={styles.formActions}>
-        {problem && (draft.subject || draft.body || category || attachments.length > 0) ? (
-          <span className={styles.validationNote}>{problem}</span>
-        ) : null}
-        <button
-          className={`btn primary ${styles.submitBtn}`}
-          type="submit"
-          disabled={busy || Boolean(problem)}
-        >
-          {busy ? "Submitting…" : <><RefreshCw size={15} aria-hidden="true" /> Submit Ticket</>}
-        </button>
-      </div>
-    </form>
-  );
-}
-
 export default function AdminSupport() {
   const { user } = useAuth();
   const schoolId = user.schoolId;
@@ -180,10 +70,12 @@ export default function AdminSupport() {
 
   const { data, loading, error, refetch } = useApi(
     () => supportApi.listTickets(),
-    []
+    [],
   );
-  const allData = data || [];
+  const allData = useMemo(() => (Array.isArray(data) ? data : []), [data]);
+  const hasLoaded = Array.isArray(data);
 
+  const [createOpen, setCreateOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
 
   // Filter state
@@ -193,23 +85,22 @@ export default function AdminSupport() {
   const [sort, setSort] = useState("Newest first");
   const [pageSize, setPageSize] = useState(10);
 
-  // Derived data
-  const totalCount = allData.length;
+  const counts = useMemo(() => ticketCounts(allData), [allData]);
   const categories = useMemo(() => {
-    const catSet = new Set(allData.map((t) => t.category).filter(Boolean));
+    const catSet = new Set(allData.map((ticket) => ticket.category).filter(Boolean));
     return [...catSet].sort();
   }, [allData]);
 
   const filtered = useMemo(() => {
-    const list = allData.filter((t) => {
-      const q = search.trim().toLowerCase();
-      if (q) {
-        const subject = (t.subject || "").toLowerCase();
-        const id = String(t.ticket_id || "");
-        if (!subject.includes(q) && !id.includes(q)) return false;
+    const list = allData.filter((ticket) => {
+      const query = search.trim().toLowerCase();
+      if (query) {
+        const subject = (ticket.subject || "").toLowerCase();
+        const id = String(ticket.ticket_id || "");
+        if (!subject.includes(query) && !id.includes(query)) return false;
       }
-      if (statusFilter && t.status !== statusFilter) return false;
-      if (categoryFilter && t.category !== categoryFilter) return false;
+      if (statusFilter && ticket.status !== statusFilter) return false;
+      if (categoryFilter && ticket.category !== categoryFilter) return false;
       return true;
     });
     list.sort((a, b) => {
@@ -220,49 +111,26 @@ export default function AdminSupport() {
     return list;
   }, [allData, search, statusFilter, categoryFilter, sort]);
 
-  const pager = usePagination(filtered, pageSize);
+  const resetKey = `${search}|${statusFilter}|${categoryFilter}|${sort}`;
+  const pager = usePagination(filtered, pageSize, resetKey);
 
-  // Reset page when filters change
-  useEffect(() => {
-    pager.setPage(1);
-  }, [search, statusFilter, categoryFilter, sort, pageSize, pager.setPage]);
+  const activeFilterCount = [search.trim(), statusFilter, categoryFilter].filter(Boolean).length;
 
-  const activeFilters = search.trim() || statusFilter || categoryFilter;
+  function refreshTickets() {
+    refetch().catch(() => {});
+  }
 
   function handleClearFilters() {
     setSearch("");
     setStatusFilter("");
     setCategoryFilter("");
     setSort("Newest first");
+    pager.setPage(1);
   }
 
-  function handleOpenTicket(ticketId) {
-    setSelectedId(ticketId);
-  }
-
-  // --- Render ---
-  if (loading) {
-    return (
-      <AdminShell>
-        <PageHeader
-          title="Contact Support"
-          subtitle="Raise an issue, communicate with the Master Admin, and track your support requests until resolution."
-        />
-        <Spinner label="Loading tickets…" />
-      </AdminShell>
-    );
-  }
-
-  if (error) {
-    return (
-      <AdminShell>
-        <PageHeader
-          title="Contact Support"
-          subtitle="Raise an issue, communicate with the Master Admin, and track your support requests until resolution."
-        />
-        <ErrorBanner message={error} />
-      </AdminShell>
-    );
+  function handleTicketCreated() {
+    setCreateOpen(false);
+    refreshTickets();
   }
 
   return (
@@ -271,278 +139,258 @@ export default function AdminSupport() {
         title="Contact Support"
         subtitle="Raise an issue, communicate with the Master Admin, and track your support requests until resolution."
         action={
-          <button
-            className="btn primary sm"
-            type="button"
-            onClick={refetch}
-            disabled={loading}
-            aria-label="Refresh tickets"
-            title="Refresh"
-          >
-            <RefreshCw size={15} aria-hidden="true" />
-            <span>Refresh</span>
-          </button>
+          <div className={styles.pageActions}>
+            <Button
+              variant="outline"
+              onClick={refreshTickets}
+              disabled={loading}
+              aria-label="Refresh tickets"
+              title="Refresh"
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+              <span>Refresh</span>
+            </Button>
+            <Button onClick={() => setCreateOpen(true)}>
+              <Plus size={16} aria-hidden="true" />
+              <span>Create Ticket</span>
+            </Button>
+          </div>
         }
       />
 
-      <div className={styles.supportLayout}>
-        {/* ===== Left column: Raise a Ticket + Your Tickets ===== */}
-        <div className={styles.leftColumn}>
-          <RaiseTicketForm
-            schoolId={schoolId}
-            onCreated={(ticketId) => {
-              // Open the new ticket and refresh the list so its row and the
-              // counts appear immediately instead of waiting for a manual
-              // Refresh.
-              handleOpenTicket(ticketId);
-              refetch();
-            }}
-          />
-
-          <div className={styles.ticketsSection}>
-            <div className={styles.sectionHead}>
-              <div className={styles.sectionTitle}>
-                <div className={styles.sectionIcon}>
-                  <MessageCircle size={17} strokeWidth={2} />
+      <section className={styles.summaryGrid} aria-label="Ticket summary">
+        {STATUS_BUCKETS.map((bucket) => {
+          const Icon = KPI_ICONS[bucket.key] || TicketIcon;
+          return (
+            <Card key={bucket.key} variant="raised" className={styles.summaryCard}>
+              <span
+                className={`${styles.summaryIcon} ${TONE_CLASSES[bucket.tone] || styles.toneInfo}`}
+                aria-hidden="true"
+              >
+                <Icon size={20} />
+              </span>
+              <div className={styles.summaryContent}>
+                <div className={styles.summaryValue}>
+                  {hasLoaded ? counts[bucket.key] ?? 0 : "–"}
                 </div>
-                <div>
-                  <div className={styles.titleRow}>
-                    <span className={styles.sectionTitleText}>Your Tickets</span>
-                    <span className={styles.sectionCountBadge}>
-                      {totalCount} {totalCount === 1 ? "Ticket" : "Tickets"}
-                    </span>
-                  </div>
-                  <div className={styles.sectionSub}>
-                    {totalCount} ticket{totalCount === 1 ? "" : "s"} in the portal
-                  </div>
-                </div>
+                <div className={styles.summaryLabel}>{bucket.label}</div>
               </div>
+            </Card>
+          );
+        })}
+      </section>
+
+      <section className={styles.listSection} aria-labelledby="your-tickets-title">
+        <div className={styles.sectionHead}>
+          <div className={styles.titleRow}>
+            <h2 id="your-tickets-title" className={styles.sectionTitle}>Your Tickets</h2>
+            <span className={styles.countBadge}>
+              {hasLoaded ? `${allData.length} ${allData.length === 1 ? "Ticket" : "Tickets"}` : "Loading…"}
+            </span>
+          </div>
+        </div>
+
+        <Card variant="raised" className={styles.filterCard}>
+          <div className={styles.filterRow}>
+            <div className={styles.filterField}>
+              <FormField label="Search">
+                <Input
+                  type="search"
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Search by ticket ID or subject..."
+                  aria-label="Search tickets"
+                  leftIcon={<SearchIcon size={16} aria-hidden="true" />}
+                />
+              </FormField>
             </div>
+            <div className={styles.filterField}>
+              <FormField label="Status">
+                <Select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                  aria-label="Status"
+                >
+                  <option value="">All</option>
+                  {SUPPORT_STATUSES.map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+            <div className={styles.filterField}>
+              <FormField label="Category">
+                <Select
+                  value={categoryFilter}
+                  onChange={(event) => setCategoryFilter(event.target.value)}
+                  aria-label="Category"
+                >
+                  <option value="">All</option>
+                  {categories.map((category) => (
+                    <option key={category} value={category}>{category}</option>
+                  ))}
+                </Select>
+              </FormField>
+            </div>
+            <div className={styles.filterField}>
+              <FormField label="Sort By">
+                <Select
+                  value={sort}
+                  onChange={(event) => setSort(event.target.value)}
+                  aria-label="Sort by"
+                >
+                  <option value="Newest first">Newest</option>
+                  <option value="Oldest first">Oldest</option>
+                </Select>
+              </FormField>
+            </div>
+            <div className={styles.filterActions}>
+              <Button
+                size="sm"
+                onClick={() => {
+                  pager.setPage(1);
+                  toast(activeFilterCount > 0 ? "Filters applied" : "Showing all tickets");
+                }}
+              >
+                <Filter size={15} aria-hidden="true" />
+                <span>Apply Filters</span>
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleClearFilters}>
+                <XIcon size={15} aria-hidden="true" />
+                <span>Clear Filters</span>
+              </Button>
+            </div>
+          </div>
+          {activeFilterCount > 0 && (
+            <span className={styles.activeFilters}>
+              <SearchIcon size={14} aria-hidden="true" />
+              {activeFilterCount === 1 ? "1 active filter" : `${activeFilterCount} active filters`}
+            </span>
+          )}
+        </Card>
 
-            {/* Filter toolbar */}
-            <div className={`${styles.filterCard} card`}>
-              <div className={styles.filterRow}>
-                <div className={styles.filterCol}>
-                  <FormField label="Search">
-                    <span className={styles.searchWrap}>
-                      <SearchIcon size={16} aria-hidden="true" />
-                      <input
-                        className={`${styles.filterInput} ${styles.searchInput}`}
-                        type="search"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        placeholder="Search by ticket ID or subject..."
-                        aria-label="Search tickets"
-                      />
-                    </span>
-                  </FormField>
+        <Card className={styles.listCard} padding="none">
+          {loading && !hasLoaded ? (
+            <div className={styles.statePad}>
+              <Spinner label="Loading tickets…" />
+            </div>
+          ) : error && !hasLoaded ? (
+            <div className={styles.statePad}>
+              <ErrorBanner message={error} />
+              <Button variant="outline" size="sm" onClick={refreshTickets}>Retry</Button>
+            </div>
+          ) : (
+            <>
+              {error && (
+                <div className={styles.inlineError}>
+                  <ErrorBanner message={error} />
                 </div>
-                <div className={styles.filterCol}>
-                  <FormField label="Status">
-                    <Select
-                      value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
-                      aria-label="Status"
-                    >
-                      <option value="">All</option>
-                      {SUPPORT_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {status}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-                </div>
-                <div className={styles.filterCol}>
-                  <FormField label="Category">
-                    <Select
-                      value={categoryFilter}
-                      onChange={(e) => setCategoryFilter(e.target.value)}
-                      aria-label="Category"
-                    >
-                      <option value="">All</option>
-                      {categories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </Select>
-                  </FormField>
-                </div>
-                <div className={styles.filterCol}>
-                  <FormField label="Sort By">
-                    <Select
-                      value={sort}
-                      onChange={(e) => setSort(e.target.value)}
-                      aria-label="Sort by"
-                    >
-                      <option value="Newest first">Newest</option>
-                      <option value="Oldest first">Oldest</option>
-                    </Select>
-                  </FormField>
-                </div>
-                <div className={styles.filterActions}>
-                  <button className="btn primary sm" type="button" onClick={() => { pager.setPage(1); toast(activeFilters > 0 ? "Filters applied" : "Showing all tickets"); }}>
-                    <Filter size={15} aria-hidden="true" />
-                    <span>Apply Filters</span>
-                  </button>
-                  <button className="btn ghost sm" type="button" onClick={handleClearFilters}>
-                    <XIcon size={15} aria-hidden="true" />
-                    <span>Clear Filters</span>
-                  </button>
-                </div>
-              </div>
-              {activeFilters > 0 && (
-                <span className={styles.activeFilters}>
-                  <SearchIcon size={14} aria-hidden="true" />
-                  {activeFilters > 1 ? `${activeFilters} active filters` : "1 active filter"}
-                </span>
               )}
-            </div>
-
-            {/* Ticket table */}
-            <div className={styles.tableCard}>
-              <table className={`${styles.ticketTable} data-table`}>
-                <thead>
-                  <tr>
-                    <th className={styles.colTicketId}>ID</th>
-                    <th className={styles.colSubject}>SUBJECT</th>
-                    <th className={styles.colCategory}>CATEGORY</th>
-                    <th className={styles.colCreated}>CREATED</th>
-                    <th className={styles.colMessages}>MESSAGES</th>
-                    <th className={styles.colStatus}>STATUS</th>
-                    <th className={styles.colAction}>ACTION</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {pager.pageItems.length ? (
-                    pager.pageItems.map((ticket) => {
-                      const isSelected = selectedId === ticket.ticket_id;
-                      return (
-                        <tr
-                          key={ticket.ticket_id}
-                          className={`${styles.ticketRow} ${isSelected ? styles.selectedRow : ""}`}
-                          onClick={() => handleOpenTicket(ticket.ticket_id)}
-                          role="button"
-                          tabIndex={-1}
-                          aria-label={`View ticket ${ticket.ticket_id}: ${ticket.subject}`}
-                        >
-                          <td className={styles.colTicketId}>
-                            <span className={styles.ticketIdBadge}>#{ticket.ticket_id}</span>
-                          </td>
-                          <td className={styles.colSubject}>
-                            <span className={styles.ticketSubject}>{ticket.subject}</span>
-                          </td>
-                          <td className={styles.colCategory}>
-                            <span
-                              className={`${styles.categoryPill} ${styles[`catPill${(ticket.category || "General").replace(/[^a-zA-Z0-9]/g, "")}`]}`}
-                            >
-                              {ticket.category || "General"}
-                            </span>
-                          </td>
-                          <td className={styles.colCreated}>
-                            {(() => {
-                              const created = formatTicketTimeParts(ticket.created_at);
-                              return created ? (
-                                <span className={styles.ticketDate}>
-                                  <span>{created.date}</span>
-                                  <span className={styles.ticketDateTime}>{created.time}</span>
-                                </span>
-                              ) : (
-                                "—"
-                              );
-                            })()}
-                          </td>
-                          <td className={styles.colMessages}>
-                            <span className={styles.messageCount}>
-                              <MessageCircle size={12} strokeWidth={1.8} aria-hidden="true" />
-                              {ticket.message_count}
-                            </span>
-                          </td>
-                          <td className={styles.colStatus}>
-                            <span
-                              className={`${styles.statusPill} ${statusTone(ticket.status) === "ok" ? styles.statusOk : statusTone(ticket.status) === "warn" ? styles.statusWarn : styles.statusInfo}`}
-                            >
-                              {ticket.status}
-                            </span>
-                          </td>
-                          <td className={styles.colAction}>
-                            <button
-                              className={`btn ghost sm ${styles.viewBtn}`}
-                              type="button"
-                              onClick={(event) => { event.stopPropagation(); handleOpenTicket(ticket.ticket_id); }}
-                              aria-label={`View details for ticket ${ticket.ticket_id}`}
-                            >
-                              <Eye size={14} aria-hidden="true" />
-                              <span>View Details</span>
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  ) : (
+              <DataTable label="Support tickets">
+                <table className={`data-table ${styles.ticketTable}`}>
+                  <thead>
                     <tr>
-                      <td colSpan={7}>
-                        <Empty>No tickets match your search or filters.</Empty>
-                      </td>
+                      <th>ID</th>
+                      <th>Subject</th>
+                      <th>Category</th>
+                      <th>Created</th>
+                      <th className={styles.messagesHead}>Messages</th>
+                      <th>Status</th>
+                      <th className={styles.actionHead}>Action</th>
                     </tr>
-                  )}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {pager.pageItems.length ? (
+                      pager.pageItems.map((ticket) => {
+                        const created = formatTicketTimeParts(ticket.created_at);
+                        const isSelected = selectedId === ticket.ticket_id;
+                        return (
+                          <tr
+                            key={ticket.ticket_id}
+                            className={`${styles.ticketRow} ${isSelected ? styles.selectedRow : ""}`}
+                            onClick={() => setSelectedId(ticket.ticket_id)}
+                          >
+                            <td className={styles.ticketId}>#{ticket.ticket_id}</td>
+                            <td className={styles.subjectCell}>
+                              <span className={styles.subjectText}>{ticket.subject}</span>
+                            </td>
+                            <td className={styles.badgeCell}>
+                              <Badge variant="secondary">{ticket.category || "Uncategorized"}</Badge>
+                            </td>
+                            <td className={styles.createdCell}>
+                              {created ? (
+                                <>
+                                  <span className={styles.createdDate}>{created.date}</span>
+                                  <span className={styles.createdTime}>{created.time}</span>
+                                </>
+                              ) : "—"}
+                            </td>
+                            <td className={styles.messagesCell}>
+                              <span className={styles.messageCount}>
+                                <MessageCircle size={13} aria-hidden="true" />
+                                {ticket.message_count}
+                              </span>
+                            </td>
+                            <td className={styles.badgeCell}>
+                              <Badge variant={statusBadgeVariant(ticket.status)}>{ticket.status}</Badge>
+                            </td>
+                            <td className={styles.actionCell}>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setSelectedId(ticket.ticket_id);
+                                }}
+                                aria-label={`View details for ticket ${ticket.ticket_id}`}
+                              >
+                                <Eye size={14} aria-hidden="true" />
+                                <span>View Details</span>
+                              </Button>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    ) : (
+                      <tr>
+                        <td colSpan={7}>
+                          <Empty>No tickets match your search or filters.</Empty>
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </DataTable>
               {pager.total > 0 && (
-                <Pagination
-                  {...pager}
-                  alwaysShow
-                  pageSizeOptions={PAGE_SIZE_OPTIONS}
-                  onPageSizeChange={setPageSize}
-                />
+                <div className={styles.pagerWrap}>
+                  <Pagination
+                    {...pager}
+                    alwaysShow
+                    pageSizeOptions={PAGE_SIZE_OPTIONS}
+                    onPageSizeChange={setPageSize}
+                  />
+                </div>
               )}
-            </div>
-          </div>
-        </div>
+            </>
+          )}
+        </Card>
+      </section>
 
-        {/* ===== Right column: Ticket Details ===== */}
-        <div className={styles.rightColumn}>
-          <div className={styles.detailsCard}>
-            <div className={styles.detailsHead}>
-              <div className={styles.sectionIcon}>
-                <TicketIcon size={17} strokeWidth={2} />
-              </div>
-              <div>
-                <div className={styles.sectionTitleText}>Ticket Details</div>
-                <div className={styles.sectionSub}>
-                  {selectedId
-                    ? `Ticket #${selectedId} · conversation and replies`
-                    : "Select a ticket to view the conversation"}
-                </div>
-              </div>
-            </div>
-            <div className={styles.detailsBody}>
-              {selectedId ? (
-                <SupportTicketPanel
-                  ticketId={selectedId}
-                  schoolId={schoolId}
-                  onChanged={refetch}
-                />
-              ) : (
-                <div className={styles.emptyDetails}>
-                  <div className={styles.emptyIcon}>
-                    <TicketIcon size={30} strokeWidth={1.8} />
-                  </div>
-                  <div className={styles.emptyTitle}>No ticket selected</div>
-                  <p className={styles.emptyText}>
-                    Choose a ticket from the list to read its conversation, check attachments and reply.
-                  </p>
-                  <span className={styles.emptyHint}>
-                    <ChevronRight size={14} aria-hidden="true" />
-                    Select a row or click View Details
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+      {createOpen && (
+        <SupportCreateDrawer
+          schoolId={schoolId}
+          onClose={() => setCreateOpen(false)}
+          onCreated={handleTicketCreated}
+        />
+      )}
+      {selectedId != null && (
+        <SupportTicketDrawer
+          ticketId={selectedId}
+          schoolId={schoolId}
+          onClose={() => setSelectedId(null)}
+          onChanged={refreshTickets}
+        />
+      )}
     </AdminShell>
   );
 }

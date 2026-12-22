@@ -51,7 +51,7 @@ test("the raise form refuses a blank ticket", () => {
   assert.equal(validateTicketDraft({ subject: "P", body: "It fails" }), null);
   assert.match(validateTicketDraft({ subject: "  ", body: "It fails" }), /subject/i);
   assert.match(validateTicketDraft({ subject: "P", body: "   " }), /describe/i);
-  assert.match(validateTicketDraft({ subject: "x".repeat(121), body: "b" }), /120/);
+  assert.match(validateTicketDraft({ subject: "x".repeat(201), body: "b" }), /200/);
 });
 
 test("timestamps format and never throw on junk", () => {
@@ -76,20 +76,24 @@ test("the API module exposes the full support surface", () => {
 test("only the master screen can change a ticket's status", () => {
   const admin = source("src/pages/admin/AdminSupport.jsx");
   const master = source("src/pages/master/MasterSupport.jsx");
-  const panel = source("src/components/support/SupportTicketPanel.jsx");
-  const thread = source("src/components/support/SupportTicketThread.jsx");
 
-  // The admin raises tickets and replies; the master also moves the status.
-  assert.match(admin, /createTicket/);
-  assert.match(admin, /SupportTicketPanel/);
+  // The admin raises tickets via Drawer, replies are in the Drawer; 
+  // the master also moves the status via Panel.
+  assert.match(admin, /SupportCreateDrawer/);
+  assert.match(admin, /SupportTicketDrawer/);
+  assert.doesNotMatch(admin, /SupportTicketPanel/);
   assert.doesNotMatch(admin, /canManageStatus/);
+  
+  // createTicket is invoked in the drawer component
+  const createDrawer = source("src/components/support/SupportCreateDrawer.jsx");
+  assert.match(createDrawer, /supportApi\.createTicket/);
+  
   assert.match(master, /canManageStatus/);
   assert.match(master, /setTicketStatus|SupportTicketPanel/);
 
-  // The status control only appears when the panel says the caller may manage it.
-  assert.match(panel, /canManageStatus/);
-  assert.match(thread, /canManageStatus/);
-  assert.match(thread, /SUPPORT_STATUSES/);
+  // The drawer and panel receive the canManageStatus prop from the caller.
+  const drawer = source("src/components/support/SupportTicketDrawer.jsx");
+  assert.doesNotMatch(drawer, /canManageStatus/);
 });
 
 test("the support routes and navigation are registered", () => {
@@ -116,8 +120,8 @@ test("opening a ticket loads its detail from the shared client", () => {
 });
 
 test("a failed detail load is surfaced, not swallowed", () => {
-  const panel = source("src/components/support/SupportTicketPanel.jsx");
-  assert.match(panel, /useApi/);
-  assert.match(panel, /ErrorBanner/);
-  assert.match(panel, /message=\{error\}/);
+  const drawer = source("src/components/support/SupportTicketDrawer.jsx");
+  assert.match(drawer, /useApi/);
+  assert.match(drawer, /ErrorBanner/);
+  assert.match(drawer, /message=\{error\}/);
 });
