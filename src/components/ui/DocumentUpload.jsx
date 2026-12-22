@@ -48,8 +48,8 @@ export default function DocumentUpload({
     // The caller learns the batch size so it can reserve the right number of
     // attachment slots while these files are in flight.
     onUploadStateChange?.(true, list.length);
+    const urls = [];
     try {
-      const urls = [];
       for (const file of list) {
         const { url } = await uploadDocument(file, schoolId);
         urls.push(url);
@@ -63,6 +63,14 @@ export default function DocumentUpload({
         onChange([...docsRef.current, ...urls]);
       }
     } catch (err) {
+      // Deliver any partially uploaded URLs before reporting the error.
+      if (urls.length > 0) {
+        if (onUploadComplete) {
+          onUploadComplete(urls);
+        } else {
+          onChange([...docsRef.current, ...urls]);
+        }
+      }
       onError?.(apiErrorMessage(err));
     } finally {
       setUploading(false);

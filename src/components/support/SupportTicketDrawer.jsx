@@ -31,6 +31,7 @@ export default function SupportTicketDrawer({ ticketId, schoolId, onClose, onCha
   const [uploading, setUploading] = useState(false);
 
   const remainingSlots = remainingAttachmentSlots(attachments);
+  const dirty = Boolean(reply.trim() || attachments.length);
 
   async function sendReply(event) {
     event.preventDefault();
@@ -47,15 +48,15 @@ export default function SupportTicketDrawer({ ticketId, schoolId, onClose, onCha
       setReply("");
       setAttachments([]);
       onChanged?.();
-      try {
-        await refetch();
-      } catch (refreshError) {
-        toast(`Reply sent, but the conversation could not refresh: ${apiErrorMessage(refreshError)}`);
-      }
     } catch (err) {
       toast(apiErrorMessage(err));
     } finally {
       setBusy(false);
+    }
+    try {
+      await refetch();
+    } catch (refreshError) {
+      toast(`Reply sent, but the conversation could not refresh: ${apiErrorMessage(refreshError)}`);
     }
   }
 
@@ -107,8 +108,9 @@ export default function SupportTicketDrawer({ ticketId, schoolId, onClose, onCha
       description="Conversation and replies for this support request."
       icon={<LifeBuoy size={20} aria-hidden="true" />}
       onClose={onClose}
+      onBeforeClose={() => !busy && !uploading && (!dirty || window.confirm("Discard reply draft?"))}
       closeLabel="Close ticket details"
-      closeDisabled={busy}
+      closeDisabled={busy || uploading}
       footer={footer}
     >
       {!ticket && loading && <Spinner label="Loading ticket…" />}

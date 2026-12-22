@@ -67,6 +67,7 @@ export default function SupportCreateDrawer({ schoolId, onClose, onCreated }) {
       onCreated?.(ticket);
     } catch (err) {
       toast(apiErrorMessage(err));
+    } finally {
       setBusy(false);
     }
   }
@@ -84,8 +85,9 @@ export default function SupportCreateDrawer({ schoolId, onClose, onCreated }) {
       description="Describe your issue and provide the information required by the support team."
       icon={<LifeBuoy size={20} aria-hidden="true" />}
       onClose={onClose}
+      onBeforeClose={() => !busy && !uploading && (!dirty || window.confirm("Discard draft ticket?"))}
       closeLabel="Close create ticket drawer"
-      closeDisabled={busy}
+      closeDisabled={busy || uploading}
       initialFocusRef={subjectRef}
       footer={
         <>
@@ -97,7 +99,7 @@ export default function SupportCreateDrawer({ schoolId, onClose, onCreated }) {
               {footerNote}
             </span>
           )}
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="outline" onClick={() => (!busy && !uploading && (!dirty || window.confirm("Discard draft ticket?"))) && onClose()} disabled={busy || uploading}>
             Cancel
           </Button>
           <Button
